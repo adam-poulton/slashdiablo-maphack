@@ -660,9 +660,7 @@ void ItemMover::OnGamePacketRecv(BYTE* packet, bool* block) {
 				LiveContext context;
 				//PrintText(1, "Item packet: %s, %s, %X, %d, %d", item.name.c_str(), item.code, item.attrs->flags, item.sockets, GetDefense(&item));
 				if ((item.action == ITEM_ACTION_NEW_GROUND || item.action == ITEM_ACTION_OLD_GROUND) && success) {
-					RuleLists lists = { &MapRuleList, &DoNotBlockRuleList,
-						&IgnoreRuleList };
-					RuleMatch match = MatchRules(lists, item, context.Context(),
+					RuleMatch match = MatchItem(item, context.Context(),
 						Item::GetPingLevel());
 					bool showOnMap = match.showOnMap;
 					bool noTracking = match.noTracking;

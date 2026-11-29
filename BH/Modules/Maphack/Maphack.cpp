@@ -974,13 +974,23 @@ void Maphack::OnAutomapDraw() {
 						for (const Action *action : GetItemMapActions(&uInfo)) {
 							// skip action if the ping level requirement isn't met
 							if (action->pingLevel > Item::GetPingLevel()) continue;
+							xPos = unit->pItemPath->dwPosX;
+							yPos = unit->pItemPath->dwPosY;
+							// A rule of the Forge's marks an item as a chest is
+							// marked. The style is copied: the rule may be gone by
+							// the time this is drawn.
+							if (action->marker) {
+								MapIconStyle style = *action->marker;
+								automapBuffer.push_top_layer([style, xPos, yPos, MyPos]()->void{
+									DrawChestMarker(style, xPos, yPos, MyPos);
+								});
+								continue;
+							}
 							auto color = action->colorOnMap;
 							auto borderColor = action->borderColor;
 							auto dotColor = action->dotColor;
 							auto pxColor = action->pxColor;
 							auto lineColor = action->lineColor;
-							xPos = unit->pItemPath->dwPosX;
-							yPos = unit->pItemPath->dwPosY;
 							automapBuffer.push_top_layer(
 									[color, unit, xPos, yPos, MyPos, borderColor, dotColor, pxColor, lineColor]()->void{
 								POINT automapLoc;

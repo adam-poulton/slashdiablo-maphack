@@ -21,6 +21,7 @@
 // A rule is written below the conditions it is built from, and one condition
 // holds rules of its own.
 struct Rule;
+struct MapIconStyle;
 
 // All the types able to be combined with the + operator
 #define COMBO_STATS					\
@@ -703,7 +704,12 @@ struct Action {
 	// Position of the owning rule in the config file. Rules are split across
 	// several lists, so this is how their relative order is recovered later.
 	unsigned int index;
+	// How the item is marked on the automap, for a rule of the Forge's, which
+	// marks an item as it marks a monster. NULL for a rule that draws the boxes
+	// its colours above ask for.
+	const MapIconStyle *marker;
 	Action() :
+		marker(NULL),
 		colorOnMap(UNDEFINED_COLOR),
 		borderColor(UNDEFINED_COLOR),
 		dotColor(UNDEFINED_COLOR),

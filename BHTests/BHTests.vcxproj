@@ -91,6 +91,8 @@
     <ClCompile Include="RuleWalkTests.cpp" />
     <ClCompile Include="ConditionTreeTests.cpp" />
     <ClCompile Include="ItemForgeTests.cpp" />
+    <ClCompile Include="ItemForgeMatchTests.cpp" />
+    <ClCompile Include="ConditionRowsTests.cpp" />
     <ClCompile Include="AreaConditionTests.cpp" />
     <ClCompile Include="ItemFactsCatalogueTests.cpp" />
     <ClCompile Include="AccountStoreTests.cpp" />
@@ -209,6 +211,10 @@
     <ClCompile Include="..\BH\Modules\Item\ConditionTree.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForge.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeCodec.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeMatch.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeShared.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionRows.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemSample.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -34,6 +34,7 @@ namespace Settings {
 		// the categories it shows rather than taking every one registered.
 		const char* const Clickables = "Clickables";
 		const char* const Monsters = "Monsters";
+		const char* const Items = "Items";
 	}
 
 	// Headings that more than one module registers under. Two modules naming the

@@ -39,6 +39,9 @@ namespace BH {
 	extern Config* itemConfig;
 	// What the Forge styles, kept in a file of its own beside the settings.
 	extern ForgeFile* forge;
+	// The item filter the Forge edits, in a file of its own so that a filter
+	// can be handed to someone else without the rest of what the Forge styles.
+	extern ForgeFile* itemForge;
 	// The item filter the settings name, which is not always the one itemConfig
 	// holds: a filter that cannot be read falls back to BH.cfg without the
 	// selection being forgotten.

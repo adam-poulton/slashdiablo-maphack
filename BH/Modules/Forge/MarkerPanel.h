@@ -78,6 +78,9 @@ class MarkerPanel : public UIPanel {
 		void UpdateTip();
 		void HideTip();
 
+		// Whether there is anything to list, and so anything to lay out.
+		bool HasRows() { return !markers.empty() || ListsWithoutMarkers(); };
+
 	protected:
 		// A derived panel's own rows are numbered from here, clear of the
 		// markers, which are numbered as they were registered.
@@ -103,6 +106,10 @@ class MarkerPanel : public UIPanel {
 		// Sync() is called every frame before anything is laid out, for bringing
 		// what the panel edits and what it shows into step.
 		virtual void Sync() {};
+
+		// Whether the tab has rows of its own to show where the registry holds
+		// no marker for it, as a tab that lists nothing but what it edits does.
+		virtual bool ListsWithoutMarkers() { return false; };
 
 		// The caption over the markers, for a tab that lists more than them.
 		virtual std::string MarkersCaption() { return std::string(); };

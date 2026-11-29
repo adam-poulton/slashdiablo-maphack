@@ -316,7 +316,9 @@ namespace ItemForge {
 		return count;
 	}
 
-	bool RenameTier(Filter& filter, const std::string& from, const std::string& to) {
+	bool RenameTier(Filter& filter, const std::string& given, const std::string& to) {
+		// Copied: the name given may be the tier's own, which is about to change.
+		const std::string from = given;
 		std::string name = Trimmed(to);
 		if (name.empty() || from.empty() || !FindTier(filter, from))
 			return false;
@@ -335,7 +337,9 @@ namespace ItemForge {
 		return true;
 	}
 
-	bool RemoveTier(Filter& filter, const std::string& name) {
+	bool RemoveTier(Filter& filter, const std::string& given) {
+		// Copied: the name given may be the tier's own, which is about to go.
+		const std::string name = given;
 		if (name.empty() || !FindTier(filter, name))
 			return false;
 

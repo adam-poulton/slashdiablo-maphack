@@ -1,5 +1,6 @@
 ﻿#include "ItemDisplay.h"
 #include "ItemFactsLive.h"
+#include "ItemForgeMatch.h"
 #include "Item.h"
 #include "../../D2Helpers.h"
 #include "../../StampedCache.h"
@@ -37,6 +38,10 @@ struct ItemVerdict {
 
 	bool described;
 	string description;
+
+	// What the Forge decided, where it was a rule of the Forge's that claimed
+	// the item: the label and the description it is to be given.
+	ItemForge::Verdict forge;
 
 	ItemVerdict() : named(false), described(false) {}
 };
@@ -84,10 +89,9 @@ static ItemVerdict &VerdictFor(UnitItemInfo *uInfo, World &world) {
 	if (held)
 		return *held;
 
-	RuleLists lists = { &MapRuleList, &DoNotBlockRuleList, &IgnoreRuleList };
 	ItemVerdict verdict;
-	verdict.match = MatchRules(lists, *uInfo->facts, world.Now(),
-		Item::GetPingLevel());
+	verdict.match = MatchItem(*uInfo->facts, world.Now(), Item::GetPingLevel(),
+		&verdict.forge);
 	return item_verdicts.Hold(id, flags, std::move(verdict));
 }
 
@@ -99,6 +103,23 @@ void ResetItemVerdicts() {
 unsigned int ItemVerdictsGeneration() {
 	return verdicts_generation;
 }
+
+/*
+ * The Forge's filter, made ready to judge by.
+ *
+ * Made again here, once a frame on the game loop, when the filter has been
+ * edited or the settings a condition is read against have been read again, and
+ * nowhere else: a verdict points into the rules it was reached by, and naming
+ * an item goes out through the game and back in here, so the rules must not be
+ * swapped from under a verdict that is still in hand.
+ */
+static ItemForge::Shared forge_filter;
+static bool forge_enabled = true;
+static std::unique_ptr<ItemForge::Matcher> forge_matcher;
+static unsigned int forge_matcher_revision = 0;
+static bool forge_matcher_stale = true;
+
+static void RefreshForgeRules();
 
 /*
  * Forgets what was worked out under a world that has since changed.
@@ -127,6 +148,8 @@ unsigned int ItemVerdictsGeneration() {
 void ForgetVerdictsIfWorldChanged() {
 	static DWORD judgedAtLevel = 0;
 	static DWORD judgedInArea = 0;
+
+	RefreshForgeRules();
 
 	UnitAny *player = D2CLIENT_GetPlayerUnit();
 	if (!player)
@@ -159,10 +182,16 @@ void GetItemName(UnitItemInfo *uInfo, string &name) {
 		// Each rule that has a say writes over what the ones before it made of
 		// the name, starting from the name the game gave the item.
 		string built(name);
-		std::vector<const Action*> actions = MatchingActions(NameRuleList,
-			*uInfo->facts, world.Now(), PING_LEVEL_ALL);
-		for (unsigned int i = 0; i < actions.size(); i++)
-			SubstituteNameVariables(uInfo, built, actions[i]->name);
+		if (verdict.forge.claimed) {
+			// The Forge hands over one label with every name part already in
+			// it, so there is one pass and not one for each rule.
+			SubstituteNameVariables(uInfo, built, verdict.forge.label);
+		} else {
+			std::vector<const Action*> actions = MatchingActions(NameRuleList,
+				*uInfo->facts, world.Now(), PING_LEVEL_ALL);
+			for (unsigned int i = 0; i < actions.size(); i++)
+				SubstituteNameVariables(uInfo, built, actions[i]->name);
+		}
 
 		// An item a rule would hide is still named while it is in the world,
 		// since only a packet can be stopped. Saying so is how a rule set that
@@ -184,10 +213,14 @@ std::string GetItemDescription(UnitItemInfo *uInfo) {
 	ItemVerdict &verdict = VerdictFor(uInfo, world);
 	if (!verdict.described) {
 		string built;
-		std::vector<const Action*> actions = MatchingActions(DescRuleList,
-			*uInfo->facts, world.Now(), PING_LEVEL_ALL);
-		for (unsigned int i = 0; i < actions.size(); i++)
-			SubstituteNameVariables(uInfo, built, actions[i]->description);
+		if (verdict.forge.claimed) {
+			SubstituteNameVariables(uInfo, built, verdict.forge.description);
+		} else {
+			std::vector<const Action*> actions = MatchingActions(DescRuleList,
+				*uInfo->facts, world.Now(), PING_LEVEL_ALL);
+			for (unsigned int i = 0; i < actions.size(); i++)
+				SubstituteNameVariables(uInfo, built, actions[i]->description);
+		}
 
 		verdict.description = built;
 		verdict.described = true;
@@ -397,8 +430,30 @@ static ItemFilterSettings ReadFilterSettings() {
 	return settings;
 }
 
+	// What the rules were last read against, kept for the Forge's, which are
+	// read again each time they are edited.
+	static ItemFilterSettings held_settings;
+
 	bool UntestedSettingsUsed() {
 		return condition_group.size() > 0;
+	}
+
+	ItemForge::Shared& ForgeFilter() {
+		return forge_filter;
+	}
+
+	bool& ForgeEnabled() {
+		return forge_enabled;
+	}
+
+	std::vector<ItemForge::Problem> ForgeProblems() {
+		if (!forge_matcher)
+			return std::vector<ItemForge::Problem>();
+		return forge_matcher->Problems();
+	}
+
+	const ItemFilterSettings& FilterSettings() {
+		return held_settings;
 	}
 
 	void InitializeItemRules() {
@@ -415,6 +470,8 @@ static ItemFilterSettings ReadFilterSettings() {
 		BH::itemConfig->ReadAssoc("ConditionGroup", condition_group);
 
 		ItemFilterSettings settings = ReadFilterSettings();
+		held_settings = settings;
+		forge_matcher_stale = true;
 
 		BH::itemConfig->ReadMapList("ItemDisplay", rules);
 		for (unsigned int i = 0; i < rules.size(); i++) {
@@ -483,6 +540,48 @@ static ItemFilterSettings ReadFilterSettings() {
 		DoNotBlockRuleList.clear();
 		IgnoreRuleList.clear();
 	}
+}
+
+static void RefreshForgeRules() {
+	// Read with the rules of the filter source and dropped with them: until the
+	// game's tables are in there is nothing to read a condition against.
+	if (!ItemDisplay::item_display_initialized) {
+		if (forge_matcher) {
+			ResetItemVerdicts();
+			forge_matcher.reset();
+		}
+		return;
+	}
+
+	unsigned int revision = forge_filter.Revision();
+	if (forge_matcher && !forge_matcher_stale && revision == forge_matcher_revision)
+		return;
+
+	// Before the rules go, since a verdict points into them.
+	ResetItemVerdicts();
+	forge_matcher.reset(new ItemForge::Matcher(forge_filter.Get(),
+		ItemDisplay::held_settings));
+	forge_matcher_revision = revision;
+	forge_matcher_stale = false;
+}
+
+RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
+		unsigned int pingLevel, ItemForge::Verdict *forge) {
+	if (forge)
+		*forge = ItemForge::Verdict();
+
+	if (forge_enabled && forge_matcher && ItemDisplay::item_display_initialized) {
+		RuleMatch match;
+		ItemForge::Verdict verdict;
+		if (forge_matcher->Judge(facts, context, pingLevel, match, verdict)) {
+			if (forge)
+				*forge = verdict;
+			return match;
+		}
+	}
+
+	RuleLists lists = { &MapRuleList, &DoNotBlockRuleList, &IgnoreRuleList };
+	return MatchRules(lists, facts, context, pingLevel);
 }
 
 void HandleUnknownItemCode(char *code, char *tag) {

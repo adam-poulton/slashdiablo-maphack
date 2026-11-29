@@ -9,6 +9,8 @@
 #include "ItemFacts.h"
 
 #include "ItemFilter.h"
+#include "ItemForge.h"
+#include "ItemForgeShared.h"
 
 extern std::map<std::string, int> UnknownItemCodes;
 
@@ -26,7 +28,31 @@ namespace ItemDisplay {
 	void InitializeItemRules();
 	void UninitializeItemRules();
 	bool UntestedSettingsUsed();
+
+	// The filter the Forge edits, which is put to an item ahead of the rules
+	// above, and whether it is put to items at all.
+	ItemForge::Shared& ForgeFilter();
+	bool& ForgeEnabled();
+
+	// What stops parts of the Forge's filter being used, as the filter was when
+	// items were last judged by it.
+	std::vector<ItemForge::Problem> ForgeProblems();
+
+	// What a condition is read against, for whoever reads one outside the rules:
+	// the skills a player has said are worth counting, and what the tables hold.
+	const ItemFilterSettings& FilterSettings();
 }
+
+/*
+ * What both filters make of one item, whichever way it reached them.
+ *
+ * The Forge's rules are asked first. An item one of them claims is that rule's
+ * and the rules of the filter source are not asked about it at all; any other
+ * item is theirs, exactly as it would be with no Forge. forge is given what the
+ * Forge decided, which says whether it claimed the item.
+ */
+RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
+		unsigned int pingLevel, ItemForge::Verdict *forge = NULL);
 void HandleUnknownItemCode(char *code, char *tag);
 
 /*

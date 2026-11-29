@@ -51,6 +51,11 @@
     <ClCompile Include="Modules\Item\ConditionTree.cpp" />
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
+    <ClCompile Include="Modules\Item\ItemForgeMatch.cpp" />
+    <ClCompile Include="Modules\Item\ItemForgeShared.cpp" />
+    <ClCompile Include="Modules\Item\ConditionRows.cpp" />
+    <ClCompile Include="Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="Modules\Forge\ItemPanel.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemMover.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemGrid.cpp" />
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
@@ -212,6 +217,11 @@
     <ClInclude Include="Modules\Item\ConditionTree.h" />
     <ClInclude Include="Modules\Item\ItemForge.h" />
     <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
+    <ClInclude Include="Modules\Item\ItemForgeMatch.h" />
+    <ClInclude Include="Modules\Item\ItemForgeShared.h" />
+    <ClInclude Include="Modules\Item\ConditionRows.h" />
+    <ClInclude Include="Modules\Item\ItemSample.h" />
+    <ClInclude Include="Modules\Forge\ItemPanel.h" />
     <ClInclude Include="Modules\ItemMover\ItemMover.h" />
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />
     <ClInclude Include="Modules\Maphack\Maphack.h" />
