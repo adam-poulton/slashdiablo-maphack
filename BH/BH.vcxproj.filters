@@ -48,6 +48,9 @@
     <ClCompile Include="Modules\Gamefilter\Gamefilter.cpp" />
     <ClCompile Include="Modules\Item\Item.cpp" />
     <ClCompile Include="Modules\Item\ItemDisplay.cpp" />
+    <ClCompile Include="Modules\Item\ConditionTree.cpp" />
+    <ClCompile Include="Modules\Item\ItemForge.cpp" />
+    <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemMover.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemGrid.cpp" />
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
@@ -206,6 +209,9 @@
     <ClInclude Include="Modules\Gamefilter\Gamefilter.h" />
     <ClInclude Include="Modules\Item\Item.h" />
     <ClInclude Include="Modules\Item\ItemDisplay.h" />
+    <ClInclude Include="Modules\Item\ConditionTree.h" />
+    <ClInclude Include="Modules\Item\ItemForge.h" />
+    <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
     <ClInclude Include="Modules\ItemMover\ItemMover.h" />
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />
     <ClInclude Include="Modules\Maphack\Maphack.h" />
