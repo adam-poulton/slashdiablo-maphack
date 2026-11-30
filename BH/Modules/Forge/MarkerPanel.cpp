@@ -21,10 +21,8 @@ using namespace Drawing;
 // The most the list takes before it cuts the names short instead.
 #define MM_LIST_MAX			180
 
-// Either side of the rule between the list and the editor, which is drawn as the
-// footer's is.
-#define MM_DIVIDER_GAP		8
-#define MM_DIVIDER_COLOR	Tokens::Fill::Rule
+// Either side of the line between the list and the editor.
+#define MM_DIVIDER_GAP		Tokens::Space::M
 
 // The widest the editor is laid out. Past it the preview only gets emptier.
 #define MM_DETAIL_MAX		360
@@ -39,13 +37,23 @@ using namespace Drawing;
 #define MM_LABEL_COLOR		Tokens::Text::Label
 
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
-		UIPanel(name, ui), category(category), builtVersion(0), divider(NULL),
-		tip(NULL), shownTip(-1), listWidth(0), labelWidth(0), detailMinWidth(0),
-		minWidth(0), minHeight(0), list(NULL) {
-	list = new MarkerListhook(tab, 0, 0);
-	divider = new Boxhook(tab, 0, 0, 1, 0);
-	divider->SetColor(MM_DIVIDER_COLOR);
-	divider->SetTransparency(BTNormal);
+		UIPanel(name, ui), category(category), builtVersion(0), root(NULL),
+		listColumn(NULL), detail(NULL), tip(NULL), shownTip(-1), listWidth(0),
+		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
+	typedef Flexhook::Rule Rule;
+
+	// How wide the list and the editor's column are is said once the markers
+	// have been measured.
+	root = new Flexhook(tab, Flexhook::Row);
+	root->SetPadding(UI_CONTENT_MARGIN - MM_ROW_INSET, MM_TOP, UI_CONTENT_MARGIN, MM_BOTTOM);
+	root->SetAlign(Flex::AlignStretch);
+	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(0));
+	list = listColumn->Add(new MarkerListhook(listColumn->GetContent(), 0, 0), Rule::Grow());
+	root->AddSpace(MM_DIVIDER_GAP);
+	root->AddDivider();
+	root->AddSpace(MM_DIVIDER_GAP);
+	detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
+
 	// Placed and switched on by UpdateTip().
 	tip = new Tooltiphook(InGame, 0, 0);
 	tip->SetActive(false);
@@ -53,6 +61,18 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 
 MarkerPanel::~MarkerPanel() {
 	delete tip;
+}
+
+Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label) {
+	FormRow row;
+	row.line = column->Add(new Flexhook(column->GetContent(), Flexhook::Row),
+		Flexhook::Rule::Fixed(MAP_ICON_ROW_HEIGHT));
+	row.line->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	row.label = row.line->Add(new Texthook(row.line->GetContent(), 0, 0, "%s", label),
+		Flexhook::Rule::Fixed((int)labelWidth));
+	row.label->SetColor(MM_LABEL_COLOR);
+	formRows.push_back(row);
+	return row.line;
 }
 
 // Only a setting that can be off says anything about whether the marker is drawn.
@@ -100,8 +120,8 @@ void MarkerPanel::EnsureMarkers() {
 		marker.label = setting->label;
 		marker.style = setting->styleValue;
 		marker.options = setting->styleOptions;
-		marker.editor = new MapIconhook(tab, 0, 0, setting->styleValue,
-			setting->styleOptions);
+		marker.editor = detail->Add(new MapIconhook(detail->GetContent(), 0, 0,
+			setting->styleValue, setting->styleOptions));
 		marker.help = setting->help;
 		FindParent(marker, setting->parent);
 		markers.push_back(marker);
@@ -119,10 +139,10 @@ void MarkerPanel::EnsureMarkers() {
 			built.insert(setting->key);
 			Attached attached;
 			attached.key = setting->key;
-			attached.label = new Texthook(tab, 0, 0, "%s", setting->label.c_str());
-			attached.label->SetColor(MM_LABEL_COLOR);
-			attached.control = new Combohook(tab, 0, 0, MM_ATTACHED_WIDTH,
-				setting->intValue, setting->options);
+			attached.line = AddFormRow(detail, setting->label.c_str());
+			attached.control = attached.line->Add(new Combohook(attached.line->GetContent(),
+				0, 0, MM_ATTACHED_WIDTH, setting->intValue, setting->options),
+				Flexhook::Rule::Fixed(MM_ATTACHED_WIDTH));
 			marker.attached.push_back(attached);
 			break;
 		}
@@ -154,12 +174,11 @@ void MarkerPanel::PushRows() {
 void MarkerPanel::Measure() {
 	listWidth = list->GetNaturalXSize();
 	labelWidth = 0;
-	for (const Marker& marker : markers) {
+	for (const Marker& marker : markers)
 		labelWidth = (std::max)(labelWidth, marker.editor->GetNaturalLabelWidth());
-		for (const Attached& attached : marker.attached)
-			labelWidth = (std::max)(labelWidth,
-				attached.label->GetXSize() + MAP_ICON_LABEL_GAP);
-	}
+	for (const FormRow& row : formRows)
+		labelWidth = (std::max)(labelWidth,
+			row.label->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 	listWidth = (std::min)(listWidth, (unsigned int)MM_LIST_MAX);
 
 	unsigned int detailHeight = 0, listMinHeight = list->GetNaturalYSize();
@@ -176,8 +195,16 @@ void MarkerPanel::Measure() {
 			(unsigned int)marker.attached.size() * MAP_ICON_ROW_HEIGHT);
 	}
 
+	// What was measured is what the containers are told: the list's width, the
+	// most the editor's column grows to, and the column every label is given.
+	root->SetRule(listColumn, Flexhook::Rule::Fixed((int)listWidth));
+	root->SetRule(detail, Flexhook::Rule::Grow().AtMost(
+		(int)(std::max)((unsigned int)MM_DETAIL_MAX, detailMinWidth)));
+	for (const FormRow& row : formRows)
+		row.line->SetRule(row.label, Flexhook::Rule::Fixed((int)labelWidth));
+
 	unsigned int detailX = UI_CONTENT_MARGIN - MM_ROW_INSET + listWidth +
-		MM_DIVIDER_GAP + 1 + MM_DIVIDER_GAP;
+		MM_DIVIDER_GAP + DIVIDER_WIDTH + MM_DIVIDER_GAP;
 	minWidth = !HasRows() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
 
 	unsigned int tallest = (std::max)(ListHeaderHeight() + listMinHeight + ListFooterHeight(),
@@ -185,62 +212,38 @@ void MarkerPanel::Measure() {
 	minHeight = !HasRows() ? 0 : MM_TOP + tallest + MM_BOTTOM;
 }
 
-// The list down the left, the rule beside it, and the editor of the marker in
+// The list down the left, the line beside it, and the editor of the marker in
 // hand with what is attached to it under it. Every other marker's controls are
-// put away, so only one marker's are ever answering the mouse.
+// put away, so only one marker's are ever answering the mouse and only its
+// rows take room in the column.
 void MarkerPanel::Layout() {
-	unsigned int tabWidth = tab->GetXSize();
 	unsigned int tabHeight = tab->GetYSize();
-
-	unsigned int rowX = UI_CONTENT_MARGIN - MM_ROW_INSET;
-	unsigned int dividerX = rowX + listWidth + MM_DIVIDER_GAP;
-	unsigned int detailX = dividerX + 1 + MM_DIVIDER_GAP;
-	unsigned int room = tabWidth > detailX + UI_CONTENT_MARGIN ?
-		tabWidth - detailX - UI_CONTENT_MARGIN : 0;
-	// A window held smaller than the editor by the screen it is on gives what it
-	// has rather than drawing past its own edge.
-	unsigned int detailWidth = room < detailMinWidth ? room :
-		(std::min)(room, (std::max)((unsigned int)MM_DETAIL_MAX, detailMinWidth));
-
 	unsigned int innerHeight = tabHeight > MM_TOP + MM_BOTTOM ?
 		tabHeight - MM_TOP - MM_BOTTOM : 0;
 	unsigned int header = (std::min)(ListHeaderHeight(), innerHeight);
 	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight - header);
 
-	list->SetActive(HasRows());
-	list->SetBaseX(rowX);
-	list->SetBaseY(MM_TOP + header);
-	list->SetSize(listWidth, innerHeight - header - footer);
-
-	divider->SetActive(HasRows());
-	divider->SetBaseX(dividerX);
-	divider->SetBaseY(MM_TOP);
-	divider->SetYSize(innerHeight);
+	root->SetActive(HasRows());
+	listColumn->SetPadding(0, (int)header, 0, (int)footer);
 
 	int selected = list->GetSelected();
 	for (unsigned int i = 0; i < markers.size(); i++) {
-		Marker& marker = markers[i];
 		bool editing = ((int)i == selected);
-		marker.editor->SetActive(editing);
-		marker.editor->SetBaseX(detailX);
-		marker.editor->SetBaseY(MM_TOP);
-		marker.editor->SetXSize(detailWidth);
-
-		unsigned int y = MM_TOP + marker.editor->GetYSize();
-		for (Attached& attached : marker.attached) {
-			attached.label->SetActive(editing);
-			attached.control->SetActive(editing);
-			attached.label->SetBaseX(detailX);
-			attached.label->SetBaseY(MapIconhook::RowY(y, attached.label));
-			attached.control->SetBaseX(detailX + labelWidth);
-			attached.control->SetBaseY(MapIconhook::RowY(y, attached.control));
-			y += MAP_ICON_ROW_HEIGHT;
-		}
+		markers[i].editor->SetActive(editing);
+		for (Attached& attached : markers[i].attached)
+			attached.line->SetActive(editing);
 	}
 
+	// Laid now rather than as it is next drawn: a derived panel is told where
+	// the list and the editor's column are, and may place its own controls there.
+	root->Resize(tab->GetXSize(), tabHeight);
+	root->LayOut();
+
 	if (HasRows())
-		LayoutExtra(selected, rowX, listWidth, MM_TOP + innerHeight - footer, detailX,
-			MM_TOP, detailWidth, labelWidth);
+		LayoutExtra(selected, listColumn->GetX() - tab->GetX(), listWidth,
+			list->GetY() + list->GetYSize() - tab->GetY(),
+			detail->GetX() - tab->GetX(), detail->GetY() - tab->GetY(),
+			detail->GetXSize(), labelWidth);
 }
 
 // Over the row the pointer is on, rebuilt only when that changes: the pointer

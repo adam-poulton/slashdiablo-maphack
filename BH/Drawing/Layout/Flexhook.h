@@ -93,6 +93,7 @@ namespace Drawing {
 			Flex::Align align;
 			Flex::Justify justify;
 			int surfaceFill, surfaceEdge;	// palette colours, or -1 for none
+			int textLine;					// the least a row's line of text is below its top
 
 			bool Lays(const Child& child) const;
 			Flex::Item ItemFor(const Child& child, bool wide) const;
@@ -150,6 +151,11 @@ namespace Drawing {
 			void SetAlign(Flex::Align across) { Lock(); align = across; Unlock(); };
 			void SetJustify(Flex::Justify along) { Lock(); justify = along; Unlock(); };
 
+			// How far below a row's top its line of text is put, where nothing on
+			// the row needs it lower. For rows that have to share a line with
+			// rows something else lays out.
+			void SetTextLine(int down) { Lock(); textLine = down; Unlock(); };
+
 			// The room the container has been given, or what its children come
 			// to where nothing has given it any.
 			unsigned int GetXSize();
@@ -160,6 +166,12 @@ namespace Drawing {
 			unsigned int GetMinXSize() { return Extent(true, true); };
 			unsigned int GetMinYSize() { return Extent(false, true); };
 			void Resize(unsigned int width, unsigned int height);
+
+			// Places the children now, and has each of them place its own. The
+			// container does this for itself as it draws; this is for a panel
+			// that has to know where a child went before then. Measures text, so
+			// from the draw thread.
+			void LayOut();
 
 			void OnDraw();
 	};

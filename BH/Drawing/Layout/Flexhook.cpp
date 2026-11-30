@@ -41,7 +41,7 @@ Flexhook::Flexhook(HookGroup* group, Direction direction) :
 	Hook(group, 0, 0), direction(direction), xSize(0), ySize(0), sized(false), gap(0),
 	padLeft(0), padTop(0), padRight(0), padBottom(0),
 	align(direction == Row ? Flex::AlignText : Flex::AlignStretch),
-	justify(Flex::JustifyStart), surfaceFill(-1), surfaceEdge(-1) {
+	justify(Flex::JustifyStart), surfaceFill(-1), surfaceEdge(-1), textLine(0) {
 	content = new FlexContent(this);
 }
 
@@ -141,7 +141,7 @@ Flex::Item Flexhook::ItemFor(const Child& child, bool wide) const {
 }
 
 int Flexhook::TextLine() const {
-	int line = 0;
+	int line = textLine;
 	for (const Child& child : children) {
 		if (child.hook && Lays(child) && AlignOf(child) == Flex::AlignText)
 			line = (std::max)(line, (int)child.hook->GetTextInset());
@@ -231,6 +231,15 @@ void Flexhook::Arrange() {
 		hook->SetBaseX((unsigned int)(padLeft + (row ? spans[i].at : over.at)));
 		hook->SetBaseY((unsigned int)(padTop + (row ? over.at : spans[i].at)));
 	}
+}
+
+void Flexhook::LayOut() {
+	Lock();
+	Arrange();
+	for (const Child& child : children)
+		if (child.hook && Lays(child))
+			child.hook->LayOut();
+	Unlock();
 }
 
 void Flexhook::OnDraw() {

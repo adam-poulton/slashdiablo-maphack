@@ -5,6 +5,7 @@
 #include "../Window/UIPanel.h"
 #include "../../Config.h"
 #include "../../Drawing/Advanced/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Layout/Flexhook.h"
 
 // How one kind of marker on the automap is drawn, one marker at a time: the list
 // of them down the left, a rule, and the one picked edited on the right.
@@ -19,6 +20,11 @@
 // form only gets harder to read. What the two need between them is the smallest
 // the window can be made.
 //
+// The list, the line and the editor's column are a row of containers. The
+// editor of a marker and what is attached to it are laid down that column, and
+// a derived panel lays what it edits there too, or is told where the column is
+// and places its controls itself.
+//
 // A tab with more to list than the registry's markers is a panel derived from
 // this one. It gives rows of its own after the markers, under ids from
 // ExtraIdBase up, and lays out whatever edits the one of them that is picked.
@@ -26,9 +32,17 @@ class MarkerPanel : public UIPanel {
 	private:
 		struct Attached {
 			std::string key;
-			Drawing::Texthook* label;
+			Drawing::Flexhook* line;	// the row its label and control are laid across
 			Drawing::Hook* control;
 		};
+
+		// A row of a form and the label it starts with, which is given the
+		// column every label shares once that has been measured.
+		struct FormRow {
+			Drawing::Flexhook* line;
+			Drawing::Texthook* label;
+		};
+		std::vector<FormRow> formRows;
 
 		struct Marker {
 			std::string key;
@@ -52,7 +66,12 @@ class MarkerPanel : public UIPanel {
 		std::vector<Marker> markers;
 		unsigned int builtVersion;	// registry version the markers were built for
 
-		Drawing::Boxhook* divider;
+		// The list in a column of its own, which keeps the room a derived panel
+		// asks for over and under it; a line; and the column the editor of the
+		// marker picked is laid down.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* listColumn;
+		Drawing::Flexhook* detail;
 
 		// Not in the tab: a tip sits wherever there is room for it, which may be
 		// outside the window.
@@ -100,6 +119,16 @@ class MarkerPanel : public UIPanel {
 		// changed.
 		void Measure();
 
+		// The column the list is in and the column the editors are laid down,
+		// for a derived panel that lays its own controls with them.
+		Drawing::Flexhook* ListSide() { return listColumn; };
+		Drawing::Flexhook* DetailColumn() { return detail; };
+
+		// A row of a form, added to a column: as tall as one of an editor's own
+		// rows, its text on the line theirs is on, and starting with a label in
+		// the column every label shares. What the label names is added after it.
+		Drawing::Flexhook* AddFormRow(Drawing::Flexhook* column, const char* label);
+
 		// What a derived panel adds. All but Sync() and AppendRows() are asked
 		// only once the markers are built.
 		//
@@ -131,7 +160,9 @@ class MarkerPanel : public UIPanel {
 
 		// Places its controls, and puts away the ones the row picked has no use
 		// for. footerY is where the room kept under the list starts; the room
-		// kept over it starts where the editor column does, at detailY.
+		// kept over it starts where the editor column does, at detailY. All of
+		// it is where the containers have just put the list and the column, from
+		// the tab's own corner.
 		virtual void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 			unsigned int footerY, unsigned int detailX, unsigned int detailY,
 			unsigned int detailWidth, unsigned int labelWidth) {};

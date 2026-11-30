@@ -7,8 +7,8 @@
 
 // Above a tab's first row and below whatever is lowest in it, clear of the
 // footer's rule.
-#define MM_TOP				8
-#define MM_BOTTOM			8
+#define MM_TOP				::Drawing::Tokens::Space::M
+#define MM_BOTTOM			::Drawing::Tokens::Space::M
 #define MM_TEXT_HEIGHT		::Drawing::BodyTextHeight
 
 // Tall enough for the game's sprite with room above and below it, so a marker
@@ -135,6 +135,7 @@ class MarkerListhook : public Drawing::Hook {
 		unsigned int GetXSize() { return xSize; };
 		unsigned int GetYSize() { return ySize; };
 		void SetSize(unsigned int width, unsigned int height);
+		void Resize(unsigned int width, unsigned int height) { SetSize(width, height); };
 
 		// How wide the widest row is with its marker ahead of its name, and how
 		// tall every row is together: what the list would be with room for all

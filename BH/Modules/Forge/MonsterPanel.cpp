@@ -22,22 +22,23 @@ using namespace MonsterMarks;
 // caption and two of them. With more it scrolls.
 #define MP_LIST_MIN_HEIGHT	(2 * MM_CAPTION_HEIGHT + 6 * MM_ROW_HEIGHT)
 
-// Under the list: what adds a rule, clear of the last row.
-#define MP_FOOTER_GAP		6
-#define MP_FOOTER_HEIGHT	(MP_FOOTER_GAP + MM_TEXT_HEIGHT + 2)
+// Under the list: what adds a rule, clear of the last row and of the foot of
+// the tab.
+#define MP_FOOTER_GAP		Tokens::Space::S
+#define MP_FOOTER_FOOT		Tokens::Space::XXS
 #define MP_ADD_INSET		2
 
 // Between what a rule matches and how it is drawn, and between that and
 // what acts on the rule itself.
-#define MP_SECTION_GAP		8
-#define MP_ACTION_GAP		14
+#define MP_SECTION_GAP		Tokens::Space::M
+#define MP_ACTION_GAP		Tokens::Space::L
 #define MP_CONDITION_ROWS	6
 
 // The least a box that names things is laid out at, and what sits between the
 // ticks of a row of them and either side of the word between the level boxes.
 #define MP_INPUT_MIN		140
-#define MP_RANK_GAP			10
-#define MP_LEVEL_GAP		6
+#define MP_RANK_GAP			Tokens::Space::L
+#define MP_LEVEL_GAP		Tokens::Space::S
 #define MP_LEVEL_DIGITS		3
 
 // Kept between the longest modifier's name and the arrow of the box it is in.
@@ -64,18 +65,11 @@ static_assert((int)MapIconOverride::LineUnchanged == (int)LineUnchanged &&
 	(int)MapIconOverride::LineOn == (int)LineOn,
 	"the editor's line choices are the rule's line changes");
 
-static Texthook* Label(HookGroup* group, const char* text) {
-	Texthook* label = new Texthook(group, 0, 0, text);
-	label->SetColor(Tokens::Text::Label);
-	return label;
-}
-
 static Texthook* Action(HookGroup* group, const char* text, std::function<void()> clicked) {
 	Texthook* action = new Texthook(group, 0, 0, text);
 	action->SetColor(Tokens::Text::Action);
 	action->SetHoverColor(Tokens::Text::ActionHover);
 	action->SetOnClick(clicked);
-	action->SetActive(false);
 	return action;
 }
 
@@ -86,7 +80,6 @@ static Inputhook* Box(HookGroup* group, unsigned int width, const char* placehol
 	// Grey is what a box's hint is drawn in, so what is in the box is drawn
 	// brighter than that whether or not it is being typed in.
 	box->SetColor(Tokens::Text::Value);
-	box->SetActive(false);
 	return box;
 }
 
@@ -113,9 +106,7 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 		RuleList* rules) :
 		MarkerPanel(ui, name, category), rules(rules), seenRevision(0), modelStamp(1),
 		built(false), editingIndex(-1), modifierIndex(0), labelsStamp(0), labelsNames(0),
-		nameLabel(NULL), nameBox(NULL), monstersLabel(NULL), monstersBox(NULL),
-		rankLabel(NULL), difficultyLabel(NULL), modifierLabel(NULL), modifierBox(NULL),
-		levelLabel(NULL),
+		form(NULL), nameBox(NULL), monstersBox(NULL), modifierBox(NULL),
 		minBox(NULL), toLabel(NULL), maxBox(NULL), editor(NULL), addAction(NULL),
 		upAction(NULL), downAction(NULL), removeAction(NULL), picker(NULL),
 		pickerOpen(false), summaryHerd(false), summaryNames(0), summaryLimit(0), wantAdd(false),
@@ -140,36 +131,46 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 // monsters is the last thing here and is drawn over everything else.
 void MonsterPanel::BuildControls() {
 	built = true;
+	typedef Flexhook::Rule Rule;
 
-	nameLabel = Label(tab, "Name");
-	nameBox = Box(tab, MP_INPUT_MIN, "");
+	form = DetailColumn()->Add(new Flexhook(DetailColumn()->GetContent(), Flexhook::Column), Rule::Grow());
+	form->SetActive(false);
+
+	// A box that names things takes what its row has past the labels' column.
+	Flexhook* row = AddFormRow(form, "Name");
+	nameBox = row->Add(Box(row->GetContent(), MP_INPUT_MIN, ""), Rule::Grow());
 	nameBox->SetSelectOnFocus(true);
 
-	monstersLabel = Label(tab, "Monsters");
-	monstersBox = Box(tab, MP_INPUT_MIN, "Any monster");
+	row = AddFormRow(form, "Monsters");
+	monstersBox = row->Add(Box(row->GetContent(), MP_INPUT_MIN, "Any monster"), Rule::Grow());
 	// What it shows at rest is what was picked, not something to search for.
 	monstersBox->SetClearOnFocus(true);
 
-	rankLabel = Label(tab, "Rank");
+	row = AddFormRow(form, "Rank");
 	rankWidth = 0;
 	for (int i = 0; i < RankCount; i++) {
-		rankChecks[i] = new Checkhook(tab, 0, 0, &rank[i], RankLabel((Rank)i));
+		if (i > 0)
+			row->AddSpace(MP_RANK_GAP);
+		rankChecks[i] = row->Add(new Checkhook(row->GetContent(), 0, 0, &rank[i],
+			RankLabel((Rank)i)));
 		rankChecks[i]->SetTextColor(Tokens::Text::Action);
 		rankChecks[i]->SetHoverColor(Tokens::Text::ActionHover);
 		rankWidth += rankChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
-	difficultyLabel = Label(tab, "Difficulty");
+	row = AddFormRow(form, "Difficulty");
 	difficultyWidth = 0;
 	for (int i = 0; i < DifficultyCount; i++) {
-		difficultyChecks[i] = new Checkhook(tab, 0, 0, &difficulty[i],
-			DifficultyLabel((Difficulty)i));
+		if (i > 0)
+			row->AddSpace(MP_RANK_GAP);
+		difficultyChecks[i] = row->Add(new Checkhook(row->GetContent(), 0, 0, &difficulty[i],
+			DifficultyLabel((Difficulty)i)));
 		difficultyChecks[i]->SetTextColor(Tokens::Text::Action);
 		difficultyChecks[i]->SetHoverColor(Tokens::Text::ActionHover);
 		difficultyWidth += difficultyChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
-	modifierLabel = Label(tab, "Modifier");
+	row = AddFormRow(form, "Modifier");
 	std::vector<std::string> modifiers;
 	modifiers.push_back(ModifierLabel(AnyModifier, 0));
 	modifierValues.push_back({ AnyModifier, 0 });
@@ -182,31 +183,43 @@ void MonsterPanel::BuildControls() {
 	}
 	modifierWidth = 2 * COMBO_PADDING_X + widest + MP_ARROW_ROOM +
 		(unsigned int)Texthook::GetTextSize("v", Tokens::Type::Body).x;
-	modifierBox = new Combohook(tab, 0, 0, modifierWidth, &modifierIndex, modifiers);
+	modifierBox = row->Add(new Combohook(row->GetContent(), 0, 0, modifierWidth,
+		&modifierIndex, modifiers), Rule::Fixed((int)modifierWidth));
 	modifierBox->SetMaxVisible(MP_PICKER_ROWS);
 
-	levelLabel = Label(tab, "Level");
+	row = AddFormRow(form, "Level");
 	unsigned int boxWidth = 2 * INPUT_PADDING_X + 4 + (std::max)(
 		(unsigned int)Texthook::GetTextSize("999", Tokens::Type::Body).x,
 		(unsigned int)Texthook::GetTextSize("Any", Tokens::Type::Body).x);
-	minBox = Box(tab, boxWidth, "Any");
+	minBox = row->Add(Box(row->GetContent(), boxWidth, "Any"), Rule::Fixed((int)boxWidth));
 	minBox->SetSelectOnFocus(true);
-	toLabel = new Texthook(tab, 0, 0, "to");
+	row->AddSpace(MP_LEVEL_GAP);
+	toLabel = row->Add(new Texthook(row->GetContent(), 0, 0, "to"));
 	toLabel->SetColor(Tokens::Text::Muted);
-	maxBox = Box(tab, boxWidth, "Any");
+	row->AddSpace(MP_LEVEL_GAP);
+	maxBox = row->Add(Box(row->GetContent(), boxWidth, "Any"), Rule::Fixed((int)boxWidth));
 	maxBox->SetSelectOnFocus(true);
 	levelWidth = 2 * boxWidth + 2 * MP_LEVEL_GAP + toLabel->GetXSize();
 	conditionsWidth = (std::max)((std::max)((std::max)(rankWidth, difficultyWidth), modifierWidth),
 		(std::max)(levelWidth, (unsigned int)MP_INPUT_MIN));
 
-	editor = new MapIconhook(tab, 0, 0, &editing.style, MarkerOptions(0),
-		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase));
+	form->AddSpace(MP_SECTION_GAP);
+	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
+		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
 
-	addAction = Action(tab, "+ Add rule", [this]() { wantAdd = true; });
-	addAction->SetActive(true);
-	upAction = Action(tab, "Move up", [this]() { wantMove = -1; });
-	downAction = Action(tab, "Move down", [this]() { wantMove = 1; });
-	removeAction = Action(tab, "Remove", [this]() { wantRemove = true; });
+	// At the foot of the column, on the line of what adds a rule under the
+	// list, so what acts on the list reads as one row across the tab.
+	form->AddSpace(0, 1);
+	Flexhook* foot = form->Add(new Flexhook(form->GetContent(), Flexhook::Row));
+	foot->SetGap(MP_ACTION_GAP);
+	foot->SetPadding(0, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
+	upAction = foot->Add(Action(foot->GetContent(), "Move up", [this]() { wantMove = -1; }));
+	downAction = foot->Add(Action(foot->GetContent(), "Move down", [this]() { wantMove = 1; }));
+	removeAction = foot->Add(Action(foot->GetContent(), "Remove", [this]() { wantRemove = true; }));
+
+	Flexhook* under = ListSide()->Add(new Flexhook(ListSide()->GetContent(), Flexhook::Row));
+	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
+	addAction = under->Add(Action(under->GetContent(), "+ Add rule", [this]() { wantAdd = true; }));
 
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	std::vector<ListColumn> columns;
@@ -614,10 +627,6 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 	if (!built)
 		return;
 
-	Texthook* labels[] = { nameLabel, monstersLabel, rankLabel, difficultyLabel,
-		modifierLabel, levelLabel };
-	for (Texthook* label : labels)
-		labelWidth = (std::max)(labelWidth, label->GetXSize() + MAP_ICON_LABEL_GAP);
 	labelWidth = (std::max)(labelWidth, editor->GetNaturalLabelWidth());
 	editor->SetLabelWidth(labelWidth);
 
@@ -627,116 +636,37 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 		MP_SECTION_GAP + editor->GetYSize() + MP_SECTION_GAP + MM_TEXT_HEIGHT);
 }
 
-unsigned int MonsterPanel::ListFooterHeight() {
-	return MP_FOOTER_HEIGHT;
-}
-
+// The form lays itself out, so all that is left is to say whether it is there
+// and to hang the list of monsters off its box.
 void MonsterPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 		unsigned int footerY, unsigned int detailX, unsigned int detailY,
 		unsigned int detailWidth, unsigned int labelWidth) {
 	if (!built)
 		return;
 
-	addAction->SetBaseX(listX + MP_ADD_INSET);
-	addAction->SetBaseY(footerY + MP_FOOTER_GAP);
-
 	bool on = editingIndex >= 0 && selectedId == ExtraIdBase + editingIndex;
-	Hook* controls[] = {
-		nameLabel, nameBox, monstersLabel, monstersBox, rankLabel, rankChecks[0],
-		rankChecks[1], rankChecks[2], rankChecks[3], difficultyLabel,
-		difficultyChecks[0], difficultyChecks[1], difficultyChecks[2], modifierLabel,
-		modifierBox,
-		levelLabel, minBox, toLabel, maxBox, editor, upAction, downAction, removeAction,
-	};
-	for (Hook* control : controls)
-		control->SetActive(on);
+	form->SetActive(on);
 	picker->SetActive(on && pickerOpen);
 	if (!on)
 		return;
-
-	unsigned int controlX = detailX + labelWidth;
-	unsigned int controlWidth = detailWidth > labelWidth ? detailWidth - labelWidth : 0;
-	unsigned int y = detailY;
-
-	nameLabel->SetBaseX(detailX);
-	nameLabel->SetBaseY(MapIconhook::RowY(y, nameLabel));
-	nameBox->SetBaseX(controlX);
-	nameBox->SetBaseY(MapIconhook::RowY(y, nameBox));
-	nameBox->SetXSize(controlWidth);
-	y += MAP_ICON_ROW_HEIGHT;
-
-	monstersLabel->SetBaseX(detailX);
-	monstersLabel->SetBaseY(MapIconhook::RowY(y, monstersLabel));
-	monstersBox->SetBaseX(controlX);
-	monstersBox->SetBaseY(MapIconhook::RowY(y, monstersBox));
-	monstersBox->SetXSize(controlWidth);
-	y += MAP_ICON_ROW_HEIGHT;
-
-	rankLabel->SetBaseX(detailX);
-	rankLabel->SetBaseY(MapIconhook::RowY(y, rankLabel));
-	unsigned int x = controlX;
-	for (int i = 0; i < RankCount; i++) {
-		rankChecks[i]->SetBaseX(x);
-		rankChecks[i]->SetBaseY(MapIconhook::RowY(y, rankChecks[i]));
-		x += rankChecks[i]->GetXSize() + MP_RANK_GAP;
-	}
-	y += MAP_ICON_ROW_HEIGHT;
-
-	difficultyLabel->SetBaseX(detailX);
-	difficultyLabel->SetBaseY(MapIconhook::RowY(y, difficultyLabel));
-	x = controlX;
-	for (int i = 0; i < DifficultyCount; i++) {
-		difficultyChecks[i]->SetBaseX(x);
-		difficultyChecks[i]->SetBaseY(MapIconhook::RowY(y, difficultyChecks[i]));
-		x += difficultyChecks[i]->GetXSize() + MP_RANK_GAP;
-	}
-	y += MAP_ICON_ROW_HEIGHT;
-
-	modifierLabel->SetBaseX(detailX);
-	modifierLabel->SetBaseY(MapIconhook::RowY(y, modifierLabel));
-	modifierBox->SetBaseX(controlX);
-	modifierBox->SetBaseY(MapIconhook::RowY(y, modifierBox));
-	y += MAP_ICON_ROW_HEIGHT;
-
-	levelLabel->SetBaseX(detailX);
-	levelLabel->SetBaseY(MapIconhook::RowY(y, levelLabel));
-	minBox->SetBaseX(controlX);
-	minBox->SetBaseY(MapIconhook::RowY(y, minBox));
-	toLabel->SetBaseX(controlX + minBox->GetXSize() + MP_LEVEL_GAP);
-	toLabel->SetBaseY(MapIconhook::RowY(y, toLabel));
-	maxBox->SetBaseX(toLabel->GetBaseX() + toLabel->GetXSize() + MP_LEVEL_GAP);
-	maxBox->SetBaseY(MapIconhook::RowY(y, maxBox));
-	y += MAP_ICON_ROW_HEIGHT + MP_SECTION_GAP;
-
-	editor->SetBaseX(detailX);
-	editor->SetBaseY(y);
 	editor->SetLabelWidth(labelWidth);
-	editor->SetXSize(detailWidth);
-
-	// At the foot of the column, on the line of what adds a rule under the
-	// list, so what acts on the list reads as one row across the tab.
-	x = detailX;
-	Texthook* actions[] = { upAction, downAction, removeAction };
-	for (Texthook* action : actions) {
-		action->SetBaseX(x);
-		action->SetBaseY(footerY + MP_FOOTER_GAP);
-		x += action->GetXSize() + MP_ACTION_GAP;
-	}
 
 	// Under the box it is filled from, or over it where the screen has no room
-	// under.
+	// under. The list is the tab's and the box its row's, so the box is asked
+	// where on screen it is.
 	if (pickerOpen) {
 		unsigned int rowCount = (std::min)((unsigned int)pickerEntries.size(),
 			(unsigned int)MP_PICKER_ROWS);
 		unsigned int height = (std::max)(rowCount, 1u) * picker->GetRowHeight();
-		unsigned int below = monstersBox->GetBaseY() + monstersBox->GetYSize() + MP_PICKER_DROP;
+		unsigned int boxX = monstersBox->GetX() - tab->GetX();
+		unsigned int boxY = monstersBox->GetY() - tab->GetY();
 		unsigned int screenBelow = monstersBox->GetY() + monstersBox->GetYSize() + MP_PICKER_DROP;
-		picker->SetBaseX(monstersBox->GetBaseX());
+		picker->SetBaseX(boxX);
 		if (screenBelow + height + MP_PICKER_DROP > Hook::GetScreenHeight() &&
-				monstersBox->GetBaseY() >= height + MP_PICKER_DROP)
-			picker->SetBaseY(monstersBox->GetBaseY() - MP_PICKER_DROP - height);
+				boxY >= height + MP_PICKER_DROP)
+			picker->SetBaseY(boxY - MP_PICKER_DROP - height);
 		else
-			picker->SetBaseY(below);
+			picker->SetBaseY(boxY + monstersBox->GetYSize() + MP_PICKER_DROP);
 		picker->SetSize(monstersBox->GetXSize(), height);
 	}
 }

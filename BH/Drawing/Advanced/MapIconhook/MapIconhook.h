@@ -162,6 +162,7 @@ namespace Drawing {
 			// the controls take what they need of it.
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int width);
+			void Resize(unsigned int width, unsigned int height) { SetXSize(width); };
 			unsigned int GetYSize() { return ySize; };
 
 			// The narrowest the controls fit in, label column included.

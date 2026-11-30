@@ -160,6 +160,11 @@ namespace Drawing {
 			//at a size of its own takes no notice.
 			virtual void Resize(unsigned int width, unsigned int height) {};
 
+			//Places whatever the hook lays out, now rather than as it is next
+			//drawn, for whoever has to read where things went this frame. A hook
+			//that lays nothing out has nothing to do.
+			virtual void LayOut() {};
+
 
 			//Returns when the hook will be drawn compared to other hooks.
 			int GetZOrder();

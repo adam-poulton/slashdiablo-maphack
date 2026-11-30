@@ -51,18 +51,16 @@ class MonsterPanel : public MarkerPanel {
 		unsigned int labelsStamp;
 		size_t labelsNames;
 
-		Drawing::Texthook* nameLabel;
+		// What edits a rule, laid down the editor's column and put away whole
+		// while a rank is picked: a row for each thing it matches, how it is
+		// drawn, and at the foot what acts on the rule itself.
+		Drawing::Flexhook* form;
 		Drawing::Inputhook* nameBox;
 		std::string shownPlaceholder;
-		Drawing::Texthook* monstersLabel;
 		Drawing::Inputhook* monstersBox;
-		Drawing::Texthook* rankLabel;
 		Drawing::Checkhook* rankChecks[MonsterMarks::RankCount];
-		Drawing::Texthook* difficultyLabel;
 		Drawing::Checkhook* difficultyChecks[MonsterMarks::DifficultyCount];
-		Drawing::Texthook* modifierLabel;
 		Drawing::Combohook* modifierBox;
-		Drawing::Texthook* levelLabel;
 		Drawing::Inputhook* minBox;
 		Drawing::Texthook* toLabel;
 		Drawing::Inputhook* maxBox;
@@ -119,7 +117,6 @@ class MonsterPanel : public MarkerPanel {
 		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight);
-		unsigned int ListFooterHeight();
 		void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 			unsigned int footerY, unsigned int detailX, unsigned int detailY,
 			unsigned int detailWidth, unsigned int labelWidth);
