@@ -585,7 +585,12 @@ bool Listhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
 
 	Lock();
 	rightClickedRow = RowAt(x, y);
+	const int row = rightClickedRow;
 	Unlock();
+	if (onRowRightClicked) {
+		std::function<void(int)> told = onRowRightClicked;
+		Post([told, row]() { told(row); });
+	}
 	return true;
 }
 
@@ -694,6 +699,11 @@ bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	Lock();
 	clickedRow = (int)index;
 	Unlock();
+	if (onRowClicked) {
+		std::function<void(int)> told = onRowClicked;
+		const int row = (int)index;
+		Post([told, row]() { told(row); });
+	}
 	return true;
 }
 

@@ -6,20 +6,18 @@
 #include "SessionRows.h"
 
 // A tab of the session window: a list of rows. What the rows are, and where
-// they are read from, is each tab's to say. Keeping the list the size of the
-// tab, reading the rows again as time passes, pushing them only when they have
+// they are read from, is each tab's to say. Laying the list out in the tab,
+// reading the rows again as time passes, pushing them only when they have
 // changed and saying which was clicked is the same for all of them, and is here.
 class SessionListPanel : public UIPanel {
 	private:
+		Drawing::Flexhook* root;
 		Drawing::Listhook* list;
 		std::vector<SessionRows::Row> pushed;	// what the list was last given
 		std::string search;						// what the window's search box holds
 		std::string status;
 		unsigned long long refreshedAt;
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
 
-		void ApplyLayout();
 		void Refresh();
 
 	protected:

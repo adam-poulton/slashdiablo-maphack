@@ -167,6 +167,10 @@ namespace Drawing {
 			// clicking one of its rows is supposed to mean.
 			int clickedRow;
 			int rightClickedRow;
+
+			// What to do about a row clicked, for whoever would rather be told
+			// than ask.
+			std::function<void(int)> onRowClicked, onRowRightClicked;
 			bool draggingThumb;	// scrollbar thumb held by the mouse
 			int thumbGrabOffset;	// where in the thumb it was grabbed, in pixels
 
@@ -378,6 +382,12 @@ namespace Drawing {
 			// clicking the same row twice changes nothing about it.
 			int TakeClickedRow();
 			int TakeRightClickedRow();
+
+			// What to do when a row is clicked, told which row as it was numbered
+			// when it was clicked. Run with the other queued events, as what a
+			// click on any control sets off is.
+			void SetOnRowClicked(std::function<void(int)> handler) { Lock(); onRowClicked = handler; Unlock(); };
+			void SetOnRowRightClicked(std::function<void(int)> handler) { Lock(); onRowRightClicked = handler; Unlock(); };
 
 			// True while the scrollbar thumb is being dragged, in which case the
 			// list is following the mouse and clicks belong to the scrollbar.

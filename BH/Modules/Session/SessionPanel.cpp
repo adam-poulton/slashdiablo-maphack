@@ -12,7 +12,7 @@ namespace {
 	// showing seconds.
 	const unsigned long long kRefreshEveryMs = 250;
 
-	const unsigned int kColumnGap = 10;
+	const unsigned int kColumnGap = Tokens::Space::M;
 
 	// Experience at which a level starts is ExpByLevel[level - 1], and the table
 	// stops at the last level there is.
@@ -96,16 +96,18 @@ namespace {
 
 SessionListPanel::SessionListPanel(std::string name, UI* ui,
 		const std::vector<ListColumn>& columns) : UIPanel(name, ui), refreshedAt(0) {
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	// The list is the whole of the tab, in from the window's edge either side.
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, 0);
+	list = root->Add(new Listhook(root->GetContent(), 0, 0, 0, 0), Flexhook::Rule::Grow());
 	list->SetColumns(columns);
-	ApplyLayout();
-}
-
-void SessionListPanel::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-	list->SetSize(laidOutWidth > 2 * UI_CONTENT_MARGIN ? laidOutWidth - 2 * UI_CONTENT_MARGIN : 0,
-		laidOutHeight);
+	// The row clicked is one of those the list was last given.
+	list->SetOnRowClicked([this](int row) {
+		if (row >= 0 && (size_t)row < pushed.size()) {
+			OnRowClicked(pushed[row]);
+			refreshedAt = 0;
+		}
+	});
 }
 
 void SessionListPanel::Refresh() {
@@ -141,16 +143,7 @@ void SessionListPanel::Search(const std::string& text) {
 void SessionListPanel::OnDraw() {
 	if (!IsActive())
 		return;
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
-
-	// Taken before the rows are read again: the row clicked is one of those the
-	// list was last given.
-	const int clicked = list->TakeClickedRow();
-	if (clicked >= 0 && (size_t)clicked < pushed.size()) {
-		OnRowClicked(pushed[clicked]);
-		refreshedAt = 0;
-	}
+	root->Resize(tab->GetXSize(), tab->GetYSize());
 
 	const unsigned long long tick = BHGetTickCount();
 	if (refreshedAt == 0 || tick - refreshedAt >= kRefreshEveryMs) {
