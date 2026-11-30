@@ -44,6 +44,13 @@ namespace Drawing {
 	#define UI_SURFACE_BAND		0xB5	// behind the row in hand
 	#define UI_SURFACE_RULE		0x05	// a line between two parts of a window
 
+	// What says that something is on, and that it is off: the fill of a switch
+	// and the mark on a row that reports the same thing. Whatever says so asks
+	// for these rather than for a green or a grey of its own, so that all of it
+	// reads alike and changes together.
+	#define UI_SUCCESS			0x7D	// a mid green
+	#define UI_INACTIVE			0xD0	// the grey of an unlit thumb
+
 	enum BoxTrans {BTThreeFourths, BTOneHalf, BTOneFourth, BTWhite, BTBlack, BTNormal, BTScreen, BTHighlight, BTFull};
 	enum {None=0, Center=1, Right=2, Top=4};
 

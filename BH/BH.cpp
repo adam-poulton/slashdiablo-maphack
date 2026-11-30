@@ -22,6 +22,7 @@ ModuleManager* BH::moduleManager;
 Config* BH::config;
 Config* BH::itemConfig;
 ForgeFile* BH::forge;
+ForgeFile* BH::itemForge;
 string BH::itemFilterSource = FilterSource::Default;
 Drawing::StatsDisplay* BH::statsDisplay;
 bool BH::initialized;
@@ -95,6 +96,8 @@ void BH::Initialize()
 	// as they read their config.
 	forge = new ForgeFile(path + "BH_forge.json");
 	forge->Load();
+	itemForge = new ForgeFile(path + "BH_items.json");
+	itemForge->Load();
 
 	// Do this asynchronously because D2GFX_GetHwnd() will be null if
 	// we inject on process start
@@ -216,6 +219,7 @@ bool BH::ReloadConfig() {
 		config->Parse();
 		ReadItemConfig();
 		forge->Load();
+		itemForge->Load();
 		if (D2CLIENT_GetPlayerUnit()) {
 			PrintText(0, "Reloading config: %s", config->GetConfigName().c_str());
 			PrintText(0, "Reloading Item config: %s", itemConfig->GetConfigName().c_str());

@@ -53,9 +53,13 @@
 #include "ItemDisplay.h"
 #include "ItemCapture.h"
 #include "ItemFactsLive.h"
+#include "../Forge/ForgeFile.h"
 #include "../../MPQInit.h"
 #include "lrucache.hpp"
 #include <algorithm>
+
+// What the item filter's section of its file is called.
+static const char* const ItemsTab = "items";
 
 ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, ItemsTxtStat* pOrigin);
 ItemsTxtStat* GetItemsTxtStatByMod(ItemsTxtStat* pStats, int nStats, int nStat, int nStatParam);
@@ -159,6 +163,21 @@ void Item::LoadConfig() {
 		scrollVisibilityThreshold = MAX_SCROLL_VISIBILITY_THRESHOLD;
 	ItemCapture::LoadConfig();
 
+	BH::config->ReadBoolean("Use Forge Item Rules", ItemDisplay::ForgeEnabled());
+	BH::config->ReadBoolean("Item Drop Sounds", ItemDisplay::DropSoundsEnabled());
+	// Bound each time the config is read: reading the file again forgets what
+	// was bound to it. A list the file does not hold is the list as it starts.
+	ForgeStore& forge = BH::itemForge->GetStore();
+	for (int i = 0; i < ItemForge::Shared::ListCount; i++) {
+		ItemForge::Shared::List list = (ItemForge::Shared::List)i;
+		forge.BindValue(ItemsTab, ItemForge::Shared::ListKey(list),
+			[list]() { return ItemDisplay::ForgeFilter().ListJson(list); },
+			[list](const std::string* stored) {
+				ItemDisplay::ForgeFilter().SetListJson(list, stored);
+			},
+			[list]() { return ItemDisplay::ForgeFilter().IsDefault(list); });
+	}
+
 	ItemDisplay::UninitializeItemRules();
 
 	//InitializeMPQData();
@@ -232,6 +251,23 @@ void Item::RegisterSettings() {
 		&filterSourceSetting, FilterSource::Options(BH::itemFilterSource),
 		"Which file the item display rules are read from: the one BH ships with, "
 		"or any .cfg in the filters folder.");
+	Settings::AddBool(GetName(), Settings::Category::Filter, "Use Forge Item Rules",
+		"Use Forge item rules", &ItemDisplay::ForgeEnabled(),
+		"Puts every item to the rules made in the Forge before the filter source's. "
+		"An item a Forge rule claims is shown or hidden by that rule alone. Off, "
+		"every item is the filter source's.", "Advanced Item Display");
+	Settings::AddBool(GetName(), Settings::Category::Filter, "Item Drop Sounds",
+		"Drop sounds", &ItemDisplay::DropSoundsEnabled(),
+		"Plays the sound a Forge rule or its tier gives an item as the item drops. "
+		"When several drop at once only the best tier's is played.",
+		"Use Forge Item Rules");
+	// Not shown in the settings window, which does not list the Forge's tabs:
+	// registered so that an edit in the Forge is unsaved work and can be put back.
+	Settings::AddRecord(GetName(), Settings::Category::Items,
+		std::string(ItemsTab) + ".filter", "Filter",
+		[]() { return ItemDisplay::ForgeFilter().Json(); },
+		[](const std::string& text) { ItemDisplay::ForgeFilter().SetJson(text); },
+		"", "Advanced Item Display");
 	Settings::AddEnum(GetName(), Settings::Category::Filter, "Filter Level", "Filter level",
 		&filterLevelSetting,
 		{ "0 - None", "1 - Minimal", "2 - Moderate", "3 - Aggressive" },
@@ -295,6 +331,11 @@ void Item::OnUnload() {
 
 void Item::OnLoop() {
 	ForgetVerdictsIfWorldChanged();
+
+	// A sound is made here, on the game loop, wherever it was asked for.
+	unsigned int sound = ItemDisplay::TakeSoundDue(GetTickCount());
+	if (sound != 0 && D2CLIENT_GetPlayerUnit())
+		D2CLIENT_PlaySound((int)sound);
 
 	if (!D2CLIENT_GetUIState(0x01))
 		viewingUnit = NULL;
@@ -411,6 +452,7 @@ void __stdcall Item::OnProperties(wchar_t * wTxt)
 
 	// Add description
 	if (Toggles["Advanced Item Display"].state) {
+		NoteItemPointedAt(&uInfo);
 		int aLen = wcslen(wTxt);
 		string desc = GetItemDescription(&uInfo);
 		if (desc != "") {

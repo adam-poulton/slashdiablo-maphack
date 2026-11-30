@@ -405,6 +405,7 @@ namespace Settings {
 		// shadows know nothing about.
 		BH::config->Write();
 		BH::forge->Save();
+		BH::itemForge->Save();
 		Rebaseline();
 	}
 

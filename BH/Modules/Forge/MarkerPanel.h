@@ -78,6 +78,9 @@ class MarkerPanel : public UIPanel {
 		void UpdateTip();
 		void HideTip();
 
+		// Whether there is anything to list, and so anything to lay out.
+		bool HasRows() { return !markers.empty() || ListsWithoutMarkers(); };
+
 	protected:
 		// A derived panel's own rows are numbered from here, clear of the
 		// markers, which are numbered as they were registered.
@@ -104,6 +107,10 @@ class MarkerPanel : public UIPanel {
 		// what the panel edits and what it shows into step.
 		virtual void Sync() {};
 
+		// Whether the tab has rows of its own to show where the registry holds
+		// no marker for it, as a tab that lists nothing but what it edits does.
+		virtual bool ListsWithoutMarkers() { return false; };
+
 		// The caption over the markers, for a tab that lists more than them.
 		virtual std::string MarkersCaption() { return std::string(); };
 
@@ -118,11 +125,13 @@ class MarkerPanel : public UIPanel {
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight) {};
 
-		// Room kept under the list for the panel's own controls there.
+		// Room kept over and under the list for the panel's own controls there.
+		virtual unsigned int ListHeaderHeight() { return 0; };
 		virtual unsigned int ListFooterHeight() { return 0; };
 
 		// Places its controls, and puts away the ones the row picked has no use
-		// for. footerY is where the room kept under the list starts.
+		// for. footerY is where the room kept under the list starts; the room
+		// kept over it starts where the editor column does, at detailY.
 		virtual void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 			unsigned int footerY, unsigned int detailX, unsigned int detailY,
 			unsigned int detailWidth, unsigned int labelWidth) {};

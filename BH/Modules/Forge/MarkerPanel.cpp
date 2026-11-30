@@ -178,10 +178,11 @@ void MarkerPanel::Measure() {
 
 	unsigned int detailX = UI_CONTENT_MARGIN - MM_ROW_INSET + listWidth +
 		MM_DIVIDER_GAP + 1 + MM_DIVIDER_GAP;
-	minWidth = markers.empty() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
+	minWidth = !HasRows() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
 
-	unsigned int tallest = (std::max)(listMinHeight + ListFooterHeight(), detailHeight);
-	minHeight = markers.empty() ? 0 : MM_TOP + tallest + MM_BOTTOM;
+	unsigned int tallest = (std::max)(ListHeaderHeight() + listMinHeight + ListFooterHeight(),
+		detailHeight);
+	minHeight = !HasRows() ? 0 : MM_TOP + tallest + MM_BOTTOM;
 }
 
 // The list down the left, the rule beside it, and the editor of the marker in
@@ -203,14 +204,15 @@ void MarkerPanel::Layout() {
 
 	unsigned int innerHeight = tabHeight > MM_TOP + MM_BOTTOM ?
 		tabHeight - MM_TOP - MM_BOTTOM : 0;
-	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight);
+	unsigned int header = (std::min)(ListHeaderHeight(), innerHeight);
+	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight - header);
 
-	list->SetActive(!markers.empty());
+	list->SetActive(HasRows());
 	list->SetBaseX(rowX);
-	list->SetBaseY(MM_TOP);
-	list->SetSize(listWidth, innerHeight - footer);
+	list->SetBaseY(MM_TOP + header);
+	list->SetSize(listWidth, innerHeight - header - footer);
 
-	divider->SetActive(!markers.empty());
+	divider->SetActive(HasRows());
 	divider->SetBaseX(dividerX);
 	divider->SetBaseY(MM_TOP);
 	divider->SetYSize(innerHeight);
@@ -236,7 +238,7 @@ void MarkerPanel::Layout() {
 		}
 	}
 
-	if (!markers.empty())
+	if (HasRows())
 		LayoutExtra(selected, rowX, listWidth, MM_TOP + innerHeight - footer, detailX,
 			MM_TOP, detailWidth, labelWidth);
 }
@@ -283,7 +285,7 @@ void MarkerPanel::OnClose() {
 // while one is up rather than moving to another marker from under it, and a box
 // being typed in keeps the keys it does not use itself.
 bool MarkerPanel::OnKey(bool up, BYTE key) {
-	if (markers.empty() || Colorhook::current || Combohook::current ||
+	if (!HasRows() || Colorhook::current || Combohook::current ||
 			Inputhook::current || OverlayOpen())
 		return false;
 	switch (key) {
@@ -323,6 +325,9 @@ std::string MarkerPanel::GetStatus() {
 	const std::string& problem = BH::forge->GetProblem();
 	if (!problem.empty())
 		return problem;
+	const std::string& itemProblem = BH::itemForge->GetProblem();
+	if (!itemProblem.empty())
+		return itemProblem;
 	int selected = list->GetSelected();
 	if (selected < 0)
 		return std::string();

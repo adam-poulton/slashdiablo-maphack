@@ -89,6 +89,15 @@
     <ClCompile Include="FilterReplayTests.cpp" />
     <ClCompile Include="RuleFixture.cpp" />
     <ClCompile Include="RuleWalkTests.cpp" />
+    <ClCompile Include="ConditionTreeTests.cpp" />
+    <ClCompile Include="ConditionTreeEditTests.cpp" />
+    <ClCompile Include="ItemForgeTests.cpp" />
+    <ClCompile Include="ItemForgeMatchTests.cpp" />
+    <ClCompile Include="ConditionRowsTests.cpp" />
+    <ClCompile Include="DropSoundsTests.cpp" />
+    <ClCompile Include="TabLayoutTests.cpp" />
+    <ClCompile Include="ItemNamesTests.cpp" />
+    <ClCompile Include="ItemForgeImportTests.cpp" />
     <ClCompile Include="AreaConditionTests.cpp" />
     <ClCompile Include="ItemFactsCatalogueTests.cpp" />
     <ClCompile Include="AccountStoreTests.cpp" />
@@ -205,6 +214,18 @@
     <ClCompile Include="..\BH\Catalogue\AffixCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\BaseItemCatalogue.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemFilter.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionTree.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionTreeEdit.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForge.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeCodec.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeMatch.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeShared.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeImport.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionRows.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\DropSounds.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemNames.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionStats.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

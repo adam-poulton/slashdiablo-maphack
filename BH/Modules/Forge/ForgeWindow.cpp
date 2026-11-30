@@ -1,7 +1,9 @@
 #include "ForgeWindow.h"
 #include "ForgeFile.h"
+#include "ItemPanel.h"
 #include "MarkerPanel.h"
 #include "MonsterPanel.h"
+#include "../Item/ItemDisplay.h"
 #include "../Maphack/Maphack.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
@@ -17,8 +19,8 @@ void ForgeWindow::OnLoad() {
 
 	RegisterToggleKey(Settings::Category::Input, "Forge window",
 		"Opens the Forge, where how chests, containers and monsters are marked on "
-		"the map is styled. Bound to nothing, it is still reached by typing .forge "
-		"in chat.");
+		"the map is styled, and the rules items are shown by are made. Bound to "
+		"nothing, it is still reached by typing .forge in chat.");
 
 	CreateUI("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
 	// The tabs are what the Forge styles, so they are shown even where there is
@@ -36,15 +38,20 @@ void ForgeWindow::OnLoad() {
 		AddPanel(monsters);
 	}
 
+	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
+	AddPanel(items);
+
 	// Saved as it closes and offered back while open, as the settings window is.
 	// A file that cannot be saved is said in the footer while the window is open,
 	// and here, as the window goes, where the footer can no longer be read.
 	GetUI()->SetOnMinimized([]() -> void {
 		Settings::Persist();
-		const std::string& problem = BH::forge->GetProblem();
-		if (!problem.empty() && D2CLIENT_GetPlayerUnit())
-			PrintText(Red, "\377c4Forge:\377c1 %s, so your changes are not saved.",
-				problem.c_str());
+		for (ForgeFile* file : { BH::forge, BH::itemForge }) {
+			const std::string& problem = file->GetProblem();
+			if (!problem.empty() && D2CLIENT_GetPlayerUnit())
+				PrintText(Red, "\377c4Forge:\377c1 %s, so your changes are not saved.",
+					problem.c_str());
+		}
 	});
 }
 
