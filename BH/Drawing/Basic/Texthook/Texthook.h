@@ -13,6 +13,14 @@ namespace Drawing {
 			std::string text;//Text to be drawn.
 			unsigned int font;//Determines which built-in diablo font to use.
 			TextColor color, hoverColor, disabledColor;//Determines which color to use.
+
+			//Whether the text is cut to the width whatever lays it out gives it,
+			//and that width.
+			bool fitted;
+			unsigned int laidWidth;
+
+			//The text as drawn: all of it, or as much as fits.
+			std::string Shown();
 		public:
 			//Two Hook Initializations; one for basic hooks, one for grouped hooks.
 			Texthook(HookVisibility visibility, unsigned int x, unsigned int y, std::string formatString, ...);
@@ -53,6 +61,13 @@ namespace Drawing {
 
 			//Set what text you want drawn
 			void SetText(std::string formatString, ...);
+
+			//Cuts the text to the room it is given, ending in TEXT_ELLIPSIS, rather
+			//than running past it: for a name of any length on a line with other
+			//things. It still asks for the room the whole of it would take.
+			void SetFitted(bool fit) { Lock(); fitted = fit; Unlock(); };
+			unsigned int GetNaturalXSize();
+			void Resize(unsigned int width, unsigned int height) { Lock(); laidWidth = width; Unlock(); };
 
 			//Determine the pixel length of the text.
 			unsigned int GetXSize();

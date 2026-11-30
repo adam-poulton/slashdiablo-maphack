@@ -12,6 +12,8 @@ using namespace Drawing;
 Texthook::Texthook(HookVisibility visibility, unsigned int x, unsigned int y, std::string formatString, ...) :
 Hook(visibility, x, y) {
 	//Correctly format the string from the given arguments.
+	fitted = false;
+	laidWidth = 0;
 	SetFont(Tokens::Type::Body);
 	SetColor(Tokens::Text::Body);
 	SetHoverColor(Disabled);
@@ -30,6 +32,8 @@ Hook(visibility, x, y) {
 Texthook::Texthook(HookGroup *group, unsigned int x, unsigned int y, std::string formatString, ...) :
 Hook(group, x, y) {
 	//Correctly format the string from the given arguments.
+	fitted = false;
+	laidWidth = 0;
 	SetFont(Tokens::Type::Body);
 	SetColor(Tokens::Text::Body);
 	SetHoverColor(Disabled);
@@ -128,9 +132,17 @@ void Texthook::SetText(std::string formatString, ...) {
 /* GetXSize()
  *	Returns how long the text is.
  */
+std::string Texthook::Shown() {
+	return fitted ? Fit(text, laidWidth, font) : text;
+}
+
+unsigned int Texthook::GetNaturalXSize() {
+	return (unsigned int)GetTextSize(text, font).x;
+}
+
 unsigned int Texthook::GetXSize() {
 	DWORD width, fileNo;
-	wchar_t* wString = AnsiToUnicode(text.c_str());
+	wchar_t* wString = AnsiToUnicode(Shown().c_str());
 	DWORD oldFont = D2WIN_SetTextSize(font);
 	D2WIN_GetTextWidthFileNo(wString, &width, &fileNo);
 	D2WIN_SetTextSize(oldFont);
@@ -153,7 +165,7 @@ void Texthook::OnDraw() {
 		return;
 
 	Lock();
-	wchar_t* wString = AnsiToUnicode(text.c_str());
+	wchar_t* wString = AnsiToUnicode(Shown().c_str());
 
 	unsigned int drawColor = color;
 	if (!IsEnabled())

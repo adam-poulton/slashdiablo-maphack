@@ -359,6 +359,7 @@ GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
 		{ "Band", Tokens::Fill::Band }, { "Rule", Tokens::Fill::Rule },
 		{ "Edge", Tokens::Fill::Edge }, { "Lit", Tokens::Fill::Lit },
 		{ "Accent", Tokens::Fill::Accent }, { "AccentLit", Tokens::Fill::AccentLit },
+		{ "AccentDim", Tokens::Fill::AccentDim }, { "AccentDeep", Tokens::Fill::AccentDeep },
 		{ "Danger", Tokens::Fill::Danger }, { "Success", Tokens::Fill::Success },
 		{ "Inactive", Tokens::Fill::Inactive }, { "OnSuccess", Tokens::Fill::OnSuccess },
 		{ "Selection", Tokens::Fill::Selection },

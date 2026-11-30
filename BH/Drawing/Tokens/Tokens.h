@@ -32,7 +32,8 @@ namespace Tokens {
 
 		constexpr int Accent = 0x0E;	// gold: what is showing or in force, and where the keyboard is
 		constexpr int AccentLit = 0x6A;	// the accent under the mouse
-		constexpr int AccentDim = 0x0D;	// the accent pressed
+		constexpr int AccentDim = 0x0D;	// a deeper gold: a fill with words on it, which the accent is too pale for
+		constexpr int AccentDeep = 0x07;	// that fill pressed
 		constexpr int Danger = 0x0A;	// red
 
 		// What says that something is on, and that it is off: the fill of a
@@ -64,7 +65,7 @@ namespace Tokens {
 
 		constexpr TextColor Disabled = Grey;		// switched off, and answering nothing
 		constexpr TextColor Danger = Red;			// a problem, or an action that destroys
-		constexpr TextColor OnAccent = Black;		// on a fill of the accent
+		constexpr TextColor OnAccent = White;		// on a fill of the accent
 	}
 
 	// Which of the game's fonts.

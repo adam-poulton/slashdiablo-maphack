@@ -67,6 +67,14 @@ void Flexhook::AddChild(Hook* child, Rule rule) {
 	Unlock();
 }
 
+void Flexhook::SetRule(Hook* child, Rule rule) {
+	Lock();
+	for (Child& each : children)
+		if (each.hook == child)
+			each.rule = rule;
+	Unlock();
+}
+
 void Flexhook::AddSpace(int size, int grow) {
 	Rule rule = Rule::Fixed(size);
 	rule.grow = grow;

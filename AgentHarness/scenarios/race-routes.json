@@ -13,7 +13,7 @@
     {"check": "over its splits",
      "drawn": {"text": "Andariel", "inside": [205, 48, 455, 320]}},
     {"check": "with Start ready to be pressed",
-     "drawn": {"text": "Start", "color": 4}},
+     "drawn": {"text": "Start", "color": 0}},
     {"check": "and Stop not, there being no run",
      "drawn": {"text": "Stop", "color": 5}},
     {"check": "under them is the box for a new character's run to start by itself",
@@ -77,7 +77,7 @@
     {"check": "the splits there are to add on the right, under their difficulty",
      "drawn": {"text": "Add a split at the end"}},
     {"check": "and Done where Start and Stop were",
-     "drawn": {"text": "Done", "color": 4}},
+     "drawn": {"text": "Done", "color": 0}},
     {"shot": "edit", "crop": [0, 0, 680, 420]},
 
     {"do": ["click:60,55", "move:700,450"]},

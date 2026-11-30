@@ -29,7 +29,7 @@ unsigned int Badgehook::Paint(unsigned int x, unsigned int y, const std::string&
 	int fill = Tokens::Fill::Band;
 	TextColor ink = Tokens::Text::Body;
 	if (tone == Accent) {
-		fill = Tokens::Fill::Accent;
+		fill = Tokens::Fill::AccentDim;
 		ink = Tokens::Text::OnAccent;
 	} else if (tone == Success) {
 		fill = Tokens::Fill::Success;

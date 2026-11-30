@@ -47,10 +47,16 @@ class EditPage {
 			ActCount
 		};
 
+		// The page: the route's splits, a line, and the splits there are to add.
+		// The splits' pane is as wide as the run page's routes were, so the line
+		// does not move as the two pages change places.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* splits;
+		Drawing::Flexhook* splitActions;
+
 		// The route: its name, its splits, and what is done to the one picked.
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
-		Drawing::Boxhook* rule;
 
 		// The splits there are to add, and the way back.
 		Drawing::Texthook* addTitle;
@@ -88,14 +94,9 @@ class EditPage {
 		bool cancelName;		// escape was pressed in the name box
 		bool escapeHeld;
 
-		// How the parts were last laid out.
-		bool laidOut;
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
-		unsigned int laidOutSplits;
-		unsigned int addWidth;
+		bool columnsGiven;		// the lists have their columns, which wait for the first draw
 
-		void AddAction(Drawing::HookGroup* group, Action action, const char* text);
+		void AddAction(Drawing::Flexhook* line, Action action, const char* text);
 
 		void TakeName();
 		void CommitName();
@@ -108,7 +109,6 @@ class EditPage {
 
 		void Refresh();
 		void RefreshChoices();
-		void Layout(unsigned int width, unsigned int height, unsigned int splitsWidth);
 		void UpdateTexts();
 		void KeepPicks();
 };

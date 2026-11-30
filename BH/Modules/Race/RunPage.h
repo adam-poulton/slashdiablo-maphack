@@ -48,11 +48,15 @@ class RunPage {
 			ActCount
 		};
 
+		// The page: the routes, a line, and the route picked. The routes' pane is
+		// as wide as their names ask.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* routes;
+
 		// The routes, and what is done to the list of them.
 		Drawing::Texthook* routesTitle;
 		Drawing::Listhook* routeList;
 		Drawing::Texthook* actions[ActCount];
-		Drawing::Boxhook* rule;
 
 		// The route picked.
 		Drawing::Texthook* routeName;
@@ -89,16 +93,11 @@ class RunPage {
 		bool wantsEdit;
 		bool wantsRename;
 
-		// How the parts were last laid out, and what for.
-		bool laidOut;
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
-		bool laidOutRestore;
+		bool columnsGiven;		// the lists have their columns, which wait for the first draw
 		unsigned int routesWidth;
-		unsigned int nameWidth;
 
 		Drawing::Texthook* AddText(Drawing::HookGroup* group, TextColor color, const char* text);
-		void AddAction(Drawing::HookGroup* group, Action action, const char* text);
+		void AddAction(Drawing::Flexhook* line, Action action, const char* text);
 
 		void TakePicks();
 		void TakeAction();
@@ -107,7 +106,6 @@ class RunPage {
 
 		void Refresh();
 		void MeasureRoutes();
-		void Layout(unsigned int width, unsigned int height);
 		void UpdateTexts();
 		void KeepPicks();
 };

@@ -123,6 +123,10 @@ namespace Drawing {
 			};
 			void AddChild(Hook* child, Rule rule);
 
+			// Changes how a child already laid shares the room: for a pane whose
+			// width follows what it holds.
+			void SetRule(Hook* child, Rule rule);
+
 			// Clear space: so many pixels, and a share of whatever is left over.
 			// With a share it pushes what follows it to the far end.
 			void AddSpace(int size, int grow = 0);
