@@ -242,6 +242,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\Basic\Scrollbar\Scrollbar.cpp" />
     <ClCompile Include="Drawing\Advanced\Scrollhook\Scrollhook.cpp" />
     <ClCompile Include="Drawing\Advanced\Tabhook\Tabhook.cpp" />
+    <ClCompile Include="Drawing\Advanced\Togglehook\Togglehook.cpp" />
     <ClCompile Include="Drawing\Advanced\Sliderhook\Sliderhook.cpp" />
     <ClCompile Include="Modules\ModuleManager.cpp" />
     <ClCompile Include="Modules\Party\Party.cpp" />
@@ -432,6 +433,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Basic\Scrollbar\Scrollbar.h" />
     <ClInclude Include="Drawing\Advanced\Scrollhook\Scrollhook.h" />
     <ClInclude Include="Drawing\Advanced\Tabhook\Tabhook.h" />
+    <ClInclude Include="Drawing\Advanced\Togglehook\Togglehook.h" />
     <ClInclude Include="Drawing\Advanced\Tabhook\TabLayout.h" />
     <ClInclude Include="Drawing\Advanced\Sliderhook\Sliderhook.h" />
     <ClInclude Include="Drawing\Advanced\Sliderhook\SliderRange.h" />

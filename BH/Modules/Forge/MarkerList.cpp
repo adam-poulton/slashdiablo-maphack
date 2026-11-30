@@ -28,6 +28,43 @@ static_assert(MM_ROW_HEIGHT >= MapIcon::ChestHeight + 4,
 // After the longest name, inside the band.
 #define ML_LIST_PAD			8
 
+// Between a name and the mark that says how its row is set, which stands
+// against the band's right edge: a tick for on and a cross for off. Each is
+// drawn a pixel at a time, since a line this short does not come out the same
+// on both of its diagonals.
+#define ML_STATE_GAP		6
+#define ML_STATE_RIGHT		7
+#define ML_STATE_WIDTH		8
+#define ML_STATE_HEIGHT		7
+
+namespace {
+	const char* const TickMark[ML_STATE_HEIGHT] = {
+		".......#",
+		"......##",
+		".....##.",
+		"#...##..",
+		"##.##...",
+		".###....",
+		"..#.....",
+	};
+	const char* const CrossMark[ML_STATE_HEIGHT] = {
+		"........",
+		"##...##.",
+		".##.##..",
+		"..###...",
+		".##.##..",
+		"##...##.",
+		"........",
+	};
+
+	void DrawMark(const char* const* mark, unsigned int x, unsigned int y, unsigned int color) {
+		for (unsigned int row = 0; row < ML_STATE_HEIGHT; row++)
+			for (unsigned int column = 0; column < ML_STATE_WIDTH; column++)
+				if (mark[row][column] == '#')
+					Boxhook::Draw(x + column, y + row, 1, 1, color, BTNormal);
+	}
+}
+
 // Gold for what can be clicked, white on a band for the one in hand, grey for a
 // marker that draws nothing at all and for a caption, which is not to be clicked.
 #define ML_ROW_COLOR		Gold
@@ -46,6 +83,14 @@ MarkerListhook::MarkerListhook(HookGroup* group, unsigned int x, unsigned int y)
 
 unsigned int MarkerListhook::RowHeight(const MarkerListRow& row) {
 	return row.caption ? MM_CAPTION_HEIGHT : MM_ROW_HEIGHT;
+}
+
+// What of a row's width its name does not get.
+unsigned int MarkerListhook::TakenBeside(const MarkerListRow& row) {
+	unsigned int taken = ML_ROW_INSET + (row.caption ? 0 : ML_ROW_LABEL_LEFT) + ML_LIST_PAD;
+	if (row.state != MarkerListRow::Unstated)
+		taken += ML_STATE_GAP + ML_STATE_WIDTH + ML_STATE_RIGHT - ML_LIST_PAD;
+	return taken;
 }
 
 void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
@@ -75,8 +120,7 @@ unsigned int MarkerListhook::GetNaturalXSize() {
 	Lock();
 	for (const MarkerListRow& row : rows) {
 		unsigned int text = (unsigned int)Texthook::GetTextSize(row.label, 0).x;
-		unsigned int width = ML_ROW_INSET + (row.caption ? 0 : ML_ROW_LABEL_LEFT) + text +
-			ML_LIST_PAD;
+		unsigned int width = TakenBeside(row) + text;
 		widest = (std::max)(widest, width);
 	}
 	Unlock();
@@ -362,10 +406,18 @@ void MarkerListhook::DrawRow(unsigned int index, unsigned int y, unsigned int wi
 		color = ML_ROW_SELECTED;
 	else if (hovered)
 		color = ML_ROW_HOVER;
-	else if (!row.plain && !row.style.Draws())
+	else if (row.state == MarkerListRow::Off || row.muted)
+		color = ML_ROW_OFF;
+	else if (!row.plain && !row.style.Draws() && row.state == MarkerListRow::Unstated)
 		color = ML_ROW_OFF;
 	Texthook::Draw(x + ML_ROW_INSET + ML_ROW_LABEL_LEFT, y + ML_ROW_TEXT_TOP, None, 0,
 		color, "%s", fitted[index].c_str());
+
+	if (row.state == MarkerListRow::Unstated)
+		return;
+	bool on = row.state == MarkerListRow::On;
+	DrawMark(on ? TickMark : CrossMark, x + width - ML_STATE_RIGHT - ML_STATE_WIDTH,
+		y + (MM_ROW_HEIGHT - ML_STATE_HEIGHT) / 2, on ? UI_SUCCESS : UI_INACTIVE);
 }
 
 void MarkerListhook::OnDraw() {
@@ -388,8 +440,7 @@ void MarkerListhook::OnDraw() {
 	if (fitted.size() != rows.size() || fittedWidth != width) {
 		fitted.clear();
 		for (const MarkerListRow& row : rows) {
-			unsigned int taken = ML_ROW_INSET + (row.caption ? 0 : ML_ROW_LABEL_LEFT) +
-				ML_LIST_PAD;
+			unsigned int taken = TakenBeside(row);
 			fitted.push_back(Texthook::Fit(row.label, width > taken ? width - taken : 0, 0));
 		}
 		fittedWidth = width;

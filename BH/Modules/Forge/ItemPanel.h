@@ -16,6 +16,7 @@ namespace Drawing {
 	class Inputhook;
 	class Listhook;
 	class Tabhook;
+	class Togglehook;
 	class Texthook;
 }
 
@@ -120,8 +121,8 @@ class ItemPanel : public MarkerPanel {
 
 		Drawing::Texthook* nameLabel;
 		Drawing::Inputhook* nameBox;
-		Drawing::Texthook* usedLabel;
-		Drawing::Checkhook* enabledCheck;
+		Drawing::Texthook* enabledLabel;
+		Drawing::Togglehook* enabledToggle;
 
 		Drawing::Tabhook* pageTabs;
 		Drawing::Texthook* doesLabel;

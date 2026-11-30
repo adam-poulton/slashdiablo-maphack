@@ -17,6 +17,7 @@
 #include "../../Drawing/Advanced/Inputhook/Inputhook.h"
 #include "../../Drawing/Advanced/Listhook/Listhook.h"
 #include "../../Drawing/Advanced/Tabhook/Tabhook.h"
+#include "../../Drawing/Advanced/Togglehook/Togglehook.h"
 
 using namespace Drawing;
 using namespace ForgeControls;
@@ -52,8 +53,8 @@ using namespace ItemForge;
 // something matches.
 #define IP_CONDITION_ROWS	7
 #define IP_TIER_ROWS		6
-#define IP_RULE_MATCH_ROWS	(4 + IP_CONDITION_ROWS)
-#define IP_RULE_LOOK_ROWS	8
+#define IP_RULE_MATCH_ROWS	(5 + IP_CONDITION_ROWS)
+#define IP_RULE_LOOK_ROWS	9
 #define IP_PART_ROWS		(5 + IP_CONDITION_ROWS)
 
 
@@ -116,10 +117,6 @@ namespace {
 		"Replaces the name",
 	};
 
-	std::string Switched(bool enabled, const std::string& label) {
-		return enabled ? label : "(off) " + label;
-	}
-
 	// The room a rule's items are given where it is said by what it asks.
 	const size_t SaidItems = 28;
 
@@ -132,11 +129,11 @@ namespace {
 				ConditionForm::SkillName);
 		if (rule.hide)
 			label += " - hidden";
-		return Switched(rule.enabled, label);
+		return label;
 	}
 
 	std::string GroupLabel(const ItemForge::Group& group) {
-		return Switched(group.enabled, "[ " + (group.name.empty() ? "Group" : group.name) + " ]");
+		return "[ " + (group.name.empty() ? "Group" : group.name) + " ]";
 	}
 
 	// What a name part goes by where it has no name: what it does.
@@ -150,7 +147,7 @@ namespace {
 			default: label = "Becomes " + part.text; break;
 			}
 		}
-		return Switched(part.enabled, label);
+		return label;
 	}
 
 	ItemAttributes* LookUpItem(const std::string& code) {
@@ -219,8 +216,9 @@ void ItemPanel::BuildControls() {
 	nameLabel = FieldLabel(tab, "Name");
 	nameBox = Box(tab, IP_INPUT_MIN, "");
 	nameBox->SetSelectOnFocus(true);
-	usedLabel = FieldLabel(tab, "Used");
-	enabledCheck = Check(tab, &enabled, "On");
+	enabledLabel = FieldLabel(tab, "Enabled");
+	enabledToggle = new Togglehook(tab, 0, 0, &enabled);
+	enabledToggle->SetActive(false);
 
 	// The pages something is edited on: what it matches as rows, the same as a
 	// tree, and for a rule how it looks.
@@ -1034,7 +1032,7 @@ void ItemPanel::DoRequests() {
 
 	if (wantAddPart) {
 		wantAddPart = false;
-		// Off until it is ticked on: with no condition yet it would be done to
+		// Off until it is switched on: with no condition yet it would be done to
 		// every name there is.
 		NamePart added;
 		added.enabled = false;
@@ -1061,7 +1059,7 @@ void ItemPanel::DoRequests() {
 		wantAddRule = false;
 		importing = false;
 		int into = TargetGroup();
-		// Off until it is ticked on: a rule with no condition yet matches every
+		// Off until it is switched on: a rule with no condition yet matches every
 		// item there is.
 		ItemForge::Rule added;
 		added.enabled = false;
@@ -1442,7 +1440,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	if (view == NamesView) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
-				PartLabel(model.nameParts[i]), model.nameParts[i].condition));
+				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
+				.Switched(model.nameParts[i].enabled));
 		return;
 	}
 
@@ -1450,11 +1449,12 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
 		listed.push_back(MarkerListRow::Plain(PlaceId((int)g), GroupLabel(each),
-			each.condition));
+			each.condition).Switched(each.enabled));
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
-				in.hide ? none : Resolve(model, in).marker, in.condition));
+				in.hide ? none : Resolve(model, in).marker, in.condition)
+				.Switched(in.enabled, !each.enabled));
 		}
 	}
 }
@@ -1467,7 +1467,7 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	if (!built)
 		return;
 
-	Texthook* labels[] = { nameLabel, usedLabel, labelLabel, pingLabel, notifyLabel,
+	Texthook* labels[] = { nameLabel, enabledLabel, labelLabel, pingLabel, notifyLabel,
 		trackingLabel, soundLabel, doesLabel, tierLabel, descriptionLabel, changeLabel,
 		textLabel };
 	for (Texthook* label : labels)
@@ -1485,8 +1485,7 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	}
 
 	unsigned int widest = (std::max)((std::max)(notifyWidth, tierWidth),
-		(std::max)(doesWidth + IP_OWN_GAP + enabledCheck->GetXSize(),
-			(std::max)(changeWidth, (unsigned int)IP_INPUT_MIN)));
+		(std::max)(doesWidth, (std::max)(changeWidth, (unsigned int)IP_INPUT_MIN)));
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editorWidth, labelWidth + ownWidth + widest));
 
@@ -1569,8 +1568,8 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 	pageTabs->SetShown(LookPage, onRule);
 	doesLabel->SetActive(matches);
 	doesBox->SetActive(matches);
-	usedLabel->SetActive(onGroup || onPart);
-	enabledCheck->SetActive(matches || onGroup || onPart);
+	enabledLabel->SetActive(paged);
+	enabledToggle->SetActive(paged);
 	// The form is shown by whichever of the ways through here has a use for
 	// it, and put away by the rest.
 	auto noForm = [&]() { form->Layout(false, 0, 0, 0, 0, 0, 0); };
@@ -1717,8 +1716,8 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 
 	// What is the same on every page comes ahead of the pages, so they do not
 	// move as they are turned.
-	if (onGroup || onPart)
-		place(usedLabel, enabledCheck, controlX);
+	if (paged)
+		place(enabledLabel, enabledToggle, controlX);
 	if (onPart) {
 		place(changeLabel, changeBox, controlX);
 		if (colours) {
@@ -1737,11 +1736,8 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		y += MAP_ICON_ROW_HEIGHT;
 	}
 
-	if (matches) {
-		enabledCheck->SetBaseX(controlX + doesBox->GetXSize() + IP_OWN_GAP);
-		enabledCheck->SetBaseY(MapIconhook::RowY(y, enabledCheck));
+	if (matches)
 		place(doesLabel, doesBox, controlX);
-	}
 
 	if (tree) {
 		placeBox(rawLabel, rawBox);
@@ -1869,7 +1865,7 @@ std::string ItemPanel::GetStatus() {
 	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
 		return "Matches nothing: " + conditionProblem;
 	if (editingKind == RuleKind && !rule.enabled)
-		return "Off: tick On once it asks what you want";
+		return "Off: switch it on once it asks what you want";
 	// A sound that will not be heard, said to whoever has just picked one.
 	bool sounds = (editingKind == TierKind && tier.look.sound != 0) ||
 		(editingKind == RuleKind && page == LookPage && Resolve(model, rule).sound != 0);
@@ -1878,7 +1874,7 @@ std::string ItemPanel::GetStatus() {
 	if (editingKind == RuleKind && !model.groups[editingGroup].enabled)
 		return "Not used while its group is off";
 	if (editingKind == PartKind && !part.enabled)
-		return "Off: tick On once it asks what you want";
+		return "Off: switch it on once it asks what you want";
 	return std::string();
 }
 

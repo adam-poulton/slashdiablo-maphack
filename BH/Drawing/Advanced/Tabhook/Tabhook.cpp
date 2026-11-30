@@ -1,7 +1,6 @@
 #include "Tabhook.h"
 #include "../../Basic/Boxhook/Boxhook.h"
 #include "../../Basic/Texthook/Texthook.h"
-#include "../../Basic/Texthook/TextMetrics.h"
 
 namespace Drawing {
 
@@ -25,13 +24,6 @@ unsigned int Tabhook::GetXSize() {
 		return width;
 	std::vector<TabSpan> spans = Spans();
 	return spans.empty() ? 0 : spans.back().x + spans.back().width;
-}
-
-// The label is centred in what of the tab is above its mark.
-unsigned int Tabhook::GetTextInset() {
-	const unsigned int room = TAB_STRIP_HEIGHT - TAB_MARK_HEIGHT;
-	const unsigned int text = BaselineOffset(TAB_FONT);
-	return room > text ? (room - text) / 2 : 0;
 }
 
 void Tabhook::SetShown(unsigned int tab, bool show) {
@@ -81,7 +73,7 @@ void Tabhook::OnDraw() {
 		}
 		if (!IsEnabled())
 			tone = DISABLED_TEXT_COLOR;
-		Texthook::Draw(left + spans[i].width / 2, y + GetTextInset(), Center, TAB_FONT, tone,
+		Texthook::Draw(left + spans[i].width / 2, y + TAB_LABEL_TOP, Center, TAB_FONT, tone,
 			"%s", labels[i].c_str());
 	}
 

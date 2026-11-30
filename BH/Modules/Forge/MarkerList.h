@@ -32,11 +32,27 @@ struct MarkerListRow {
 	// with nothing drawn ahead of its name.
 	bool plain;
 
+	// Whether what the row stands for is switched on or off, for a row of
+	// something that is. A mark at the row's right says so, a tick or a cross,
+	// and the name of one that is off is dimmed. A row is also dimmed where what it
+	// belongs to is off, whatever it is set to itself.
+	enum State { Unstated, On, Off };
+	State state;
+	bool muted;
+
 	std::string label;
 	std::string help;		// shown over the row while it is pointed at
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
-	MarkerListRow() : caption(false), id(-1), plain(false) {};
+	MarkerListRow() : caption(false), id(-1), plain(false), state(Unstated), muted(false) {};
+
+	// The same row, saying how it is set.
+	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
+		MarkerListRow row = *this;
+		row.state = on ? On : Off;
+		row.muted = underSomethingOff;
+		return row;
+	};
 
 	static MarkerListRow Caption(const std::string& label, const std::string& help = "") {
 		MarkerListRow row;
@@ -67,7 +83,7 @@ struct MarkerListRow {
 
 	bool operator==(const MarkerListRow& other) const {
 		return caption == other.caption && id == other.id && plain == other.plain &&
-			label == other.label && help == other.help && style == other.style;
+			state == other.state && muted == other.muted && label == other.label && help == other.help && style == other.style;
 	};
 };
 
@@ -100,6 +116,7 @@ class MarkerListhook : public Drawing::Hook {
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
 		unsigned int RowWidth() const;
+		static unsigned int TakenBeside(const MarkerListRow& row);
 		int IndexOf(int id) const;
 		int IndexAt(unsigned int x, unsigned int y);
 		unsigned int RowTop(unsigned int index);

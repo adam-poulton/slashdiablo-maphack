@@ -6,9 +6,11 @@
 #include "TabLayout.h"
 
 namespace Drawing {
-	// A tab is as tall as a row of controls less the gap rows keep above them,
-	// so a strip sits on a row with its rule along the row's foot.
-	#define TAB_STRIP_HEIGHT	20
+	// A tab is as tall as a row of controls, and its label is as far down it as
+	// a row's text is, so a strip takes a row whole with its rule along the
+	// row's foot.
+	#define TAB_STRIP_HEIGHT	22
+	#define TAB_LABEL_TOP		6
 	#define TAB_RULE_HEIGHT		1
 	#define TAB_MARK_HEIGHT		2
 	#define TAB_LABEL_PADDING	9
@@ -47,7 +49,7 @@ namespace Drawing {
 			void SetFill(bool newFill) { Lock(); fill = newFill; Unlock(); };
 			unsigned int GetXSize();
 			unsigned int GetYSize() { return TAB_STRIP_HEIGHT; };
-			unsigned int GetTextInset();
+			unsigned int GetTextInset() { return TAB_LABEL_TOP; };
 
 			// A tab not shown takes no room, and the rest close up over it.
 			void SetShown(unsigned int tab, bool show);
