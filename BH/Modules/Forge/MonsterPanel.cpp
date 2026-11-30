@@ -217,7 +217,7 @@ void MonsterPanel::BuildControls() {
 	downAction = foot->Add(Action(foot->GetContent(), "Move down", [this]() { wantMove = 1; }));
 	removeAction = foot->Add(Action(foot->GetContent(), "Remove", [this]() { wantRemove = true; }));
 
-	Flexhook* under = ListSide()->Add(new Flexhook(ListSide()->GetContent(), Flexhook::Row));
+	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
 	addAction = under->Add(Action(under->GetContent(), "+ Add rule", [this]() { wantAdd = true; }));
 
@@ -642,9 +642,7 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 
 // The form lays itself out, so all that is left is to say whether it is there
 // and to hang the list of monsters off its box.
-void MonsterPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
-		unsigned int footerY, unsigned int detailX, unsigned int detailY,
-		unsigned int detailWidth, unsigned int labelWidth) {
+void MonsterPanel::ShowExtra(int selectedId) {
 	if (!built)
 		return;
 
@@ -653,7 +651,7 @@ void MonsterPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int 
 	picker->SetActive(on && pickerOpen);
 	if (!on)
 		return;
-	editor->SetLabelWidth(labelWidth);
+	editor->SetLabelWidth(LabelWidth());
 
 	// Under the box it is filled from, or over it where the screen has no room
 	// under. The list is the tab's and the box its row's, so the box is asked

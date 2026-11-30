@@ -118,9 +118,7 @@ class MonsterPanel : public MarkerPanel {
 		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight);
-		void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
-			unsigned int footerY, unsigned int detailX, unsigned int detailY,
-			unsigned int detailWidth, unsigned int labelWidth);
+		void ShowExtra(int selectedId);
 		bool OverlayOpen() { return pickerOpen; };
 
 	public:

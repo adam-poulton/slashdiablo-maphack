@@ -24,8 +24,9 @@ A child that is put away takes no room. That is how a panel shows one of two
 things in the same place, where it used to place both and switch one off.
 
 A panel that has to read where something went before the frame is drawn asks
-the tree to lay itself out there and then. The Forge's Items tab does, since
-it still places its own controls inside the frame the containers give it.
+the tree to lay itself out there and then. The Forge's Items tab does: the
+rows a condition is asked in are a scrolling form that lays itself out, and
+the tab tells it where the room left for it came to.
 
 A grid was considered and is not there: every panel so far is rows in columns,
 and a label column shared down a form is a fixed width given to each row.
@@ -69,6 +70,7 @@ slightly differently, by each thing that hung over a window.
 
 ## What is not finished
 
-- The Forge's Items tab places its own controls.
+- The form a condition is asked in lays its own rows out, inside the room a
+  container leaves it.
 - A panel whose draw has to act on a click at a set point still keeps a flag
   for it, set by the handler. The controls themselves have nothing to ask.

@@ -563,7 +563,7 @@
   "kind": "text",
   "text": "+ BH.cfg line",
   "rect": [
-   119,
+   115,
    542,
    82,
    10
@@ -597,11 +597,11 @@
  },
  {
   "kind": "text",
-  "text": "Tiers",
+  "text": "+ Group",
   "rect": [
-   57,
-   43,
-   31,
+   55,
+   542,
+   52,
    10
   ],
   "color": 4,
@@ -609,11 +609,11 @@
  },
  {
   "kind": "text",
-  "text": "+ Group",
+  "text": "Tiers",
   "rect": [
    57,
-   542,
-   52,
+   43,
+   31,
    10
   ],
   "color": 4,

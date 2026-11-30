@@ -38,7 +38,8 @@ using namespace Drawing;
 
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), root(NULL),
-		listColumn(NULL), detail(NULL), tip(NULL), shownTip(-1), listWidth(0),
+		listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL), tip(NULL),
+		shownTip(-1), listWidth(0),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
@@ -48,7 +49,9 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	root->SetPadding(UI_CONTENT_MARGIN - MM_ROW_INSET, MM_TOP, UI_CONTENT_MARGIN, MM_BOTTOM);
 	root->SetAlign(Flex::AlignStretch);
 	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(0));
+	listHead = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
 	list = listColumn->Add(new MarkerListhook(listColumn->GetContent(), 0, 0), Rule::Grow());
+	listFoot = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
 	root->AddSpace(MM_DIVIDER_GAP);
 	root->AddDivider();
 	root->AddSpace(MM_DIVIDER_GAP);
@@ -63,15 +66,22 @@ MarkerPanel::~MarkerPanel() {
 	delete tip;
 }
 
-Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label) {
-	FormRow row;
-	row.line = column->Add(new Flexhook(column->GetContent(), Flexhook::Row),
+Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {
+	Flexhook* line = column->Add(new Flexhook(column->GetContent(), Flexhook::Row),
 		Flexhook::Rule::Fixed(MAP_ICON_ROW_HEIGHT));
-	row.line->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	line->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	return line;
+}
+
+Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label, Texthook** made) {
+	FormRow row;
+	row.line = AddPlainRow(column);
 	row.label = row.line->Add(new Texthook(row.line->GetContent(), 0, 0, "%s", label),
 		Flexhook::Rule::Fixed((int)labelWidth));
 	row.label->SetColor(MM_LABEL_COLOR);
 	formRows.push_back(row);
+	if (made)
+		*made = row.label;
 	return row.line;
 }
 
@@ -207,8 +217,8 @@ void MarkerPanel::Measure() {
 		MM_DIVIDER_GAP + DIVIDER_WIDTH + MM_DIVIDER_GAP;
 	minWidth = !HasRows() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
 
-	unsigned int tallest = (std::max)(ListHeaderHeight() + listMinHeight + ListFooterHeight(),
-		detailHeight);
+	unsigned int tallest = (std::max)(listHead->GetNaturalYSize() + listMinHeight +
+		listFoot->GetNaturalYSize(), detailHeight);
 	minHeight = !HasRows() ? 0 : MM_TOP + tallest + MM_BOTTOM;
 }
 
@@ -217,14 +227,7 @@ void MarkerPanel::Measure() {
 // put away, so only one marker's are ever answering the mouse and only its
 // rows take room in the column.
 void MarkerPanel::Layout() {
-	unsigned int tabHeight = tab->GetYSize();
-	unsigned int innerHeight = tabHeight > MM_TOP + MM_BOTTOM ?
-		tabHeight - MM_TOP - MM_BOTTOM : 0;
-	unsigned int header = (std::min)(ListHeaderHeight(), innerHeight);
-	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight - header);
-
 	root->SetActive(HasRows());
-	listColumn->SetPadding(0, (int)header, 0, (int)footer);
 
 	int selected = list->GetSelected();
 	for (unsigned int i = 0; i < markers.size(); i++) {
@@ -234,16 +237,9 @@ void MarkerPanel::Layout() {
 			attached.line->SetActive(editing);
 	}
 
-	// Laid now rather than as it is next drawn: a derived panel is told where
-	// the list and the editor's column are, and may place its own controls there.
-	root->Resize(tab->GetXSize(), tabHeight);
-	root->LayOut();
-
+	root->Resize(tab->GetXSize(), tab->GetYSize());
 	if (HasRows())
-		LayoutExtra(selected, listColumn->GetX() - tab->GetX(), listWidth,
-			list->GetY() + list->GetYSize() - tab->GetY(),
-			detail->GetX() - tab->GetX(), detail->GetY() - tab->GetY(),
-			detail->GetXSize(), labelWidth);
+		ShowExtra(selected);
 }
 
 // Over the row the pointer is on, rebuilt only when that changes: the pointer

@@ -129,7 +129,9 @@ Flex::Align Flexhook::AlignOf(const Child& child) const {
 // no least can be drawn down to the least it says it can.
 Flex::Item Flexhook::ItemFor(const Child& child, bool wide) const {
 	int own = 0, least = 0;
-	if (child.hook) {
+	if (child.hook && child.rule.basis == Rule::AsItIs) {
+		own = least = (int)(wide ? child.hook->GetXSize() : child.hook->GetYSize());
+	} else if (child.hook) {
 		own = (int)(wide ? child.hook->GetNaturalXSize() : child.hook->GetNaturalYSize());
 		least = (int)(wide ? child.hook->GetMinXSize() : child.hook->GetMinYSize());
 	}

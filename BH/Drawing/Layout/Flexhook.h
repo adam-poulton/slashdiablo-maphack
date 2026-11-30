@@ -50,7 +50,7 @@ namespace Drawing {
 			// How one child shares the room along the container's direction,
 			// and where it sits across it.
 			struct Rule {
-				int basis;		// the size it would like, or -1 for its own
+				int basis;		// the size it would like, -1 for its own, or AsItIs
 				int grow;		// its share of room left over
 				int shrink;		// its share of room that is missing
 				int least;		// the least it is given, or -1 for its own
@@ -58,6 +58,12 @@ namespace Drawing {
 				int align;		// a Flex::Align, or -1 for the container's
 
 				Rule() : basis(-1), grow(0), shrink(0), least(-1), most(-1), align(-1) {};
+
+				// A basis that is whatever size the child is at now, for a
+				// control its owner sizes: a dropdown made as wide as its
+				// options and kept there.
+				enum { AsItIs = -2 };
+				static Rule Kept() { Rule rule; rule.basis = AsItIs; return rule; };
 
 				// As long as it is told, whatever room there is.
 				static Rule Fixed(int size) { Rule rule; rule.basis = size; return rule; };

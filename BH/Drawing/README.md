@@ -87,7 +87,7 @@ root->Resize(tab->GetXSize(), tab->GetYSize());
 - A `Rule` says how a child shares the room: `Fixed(size)`, `Grow(weight,
   least)`, and with `shrink` and `least` set, a child that gives width up when
   the row runs short. `AtMost(size)` caps one that grows. With no rule a child
-  is as big as it measures.
+  is as big as it measures, and with `Kept()` as big as its owner last made it.
 - A row puts every child's text on one line, whatever each draws round its
   text. `SetAlign` changes that; `SetTextLine` holds the line at a depth, for
   rows that have to match rows something else lays out.
@@ -218,9 +218,10 @@ what every window draws with a saved copy: a change you meant is recorded with
 
 ## Not on containers yet
 
-- The Forge's Items tab (`ItemPanel`, `ConditionForm`) places its own controls
-  inside the frame `MarkerPanel` lays out. `MonsterPanel` is the pattern to
-  move it to: a column of `AddFormRow` rows.
+- The rows a condition is asked in (`ConditionForm`, in the Forge's Items tab)
+  are laid by the form itself, in a scrolling box it is given the room for.
+  The tab round it is containers: `ItemPanel` leaves the form an empty one,
+  lays the tab out, and tells the form where that came to.
 - `MapIconhook` and `Colorhook` lay their own insides out.
 - The HUDs (`PlacedHud`, `StatsDisplay`) are drawn directly, not built from
   hooks.
