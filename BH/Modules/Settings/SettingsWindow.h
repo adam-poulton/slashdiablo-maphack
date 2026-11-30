@@ -31,6 +31,9 @@ class SettingsWindow : public WindowModule {
 		// set from.
 		bool fadeUnfocusedWindows;
 
+		// Whether a switch's knob and the mark under a tab slide into place.
+		bool animateInterface;
+
 		unsigned int builtVersion;	// registry version the panels were built for
 		bool showedDirty;			// what the footer last said about unsaved work
 
@@ -50,6 +53,7 @@ class SettingsWindow : public WindowModule {
 			// the default a missing key falls back to.
 			legacyReloadConfigHotkey(true),
 			fadeUnfocusedWindows(false),
+			animateInterface(true),
 			builtVersion(0),
 			showedDirty(false) {};
 

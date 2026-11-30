@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Hook.h"
+#include "../../Motion/Motion.h"
 
 namespace Drawing {
 	// The switch, and the clear space between it and the word after it.
@@ -22,11 +23,13 @@ namespace Drawing {
 	class Togglehook : public Hook {
 		private:
 			bool* state;
+			Tween knob;		// how far along the track the knob is drawn
 
 		public:
-			// The track and its knob.
+			// The track and its knob. The knob is at its end of the track unless
+			// it is said where along it to be, which a switch that is sliding does.
 			static void DrawSwitch(unsigned int x, unsigned int y, unsigned int width,
-				unsigned int height, bool on);
+				unsigned int height, bool on, int knobAt = -1);
 
 			Togglehook(HookGroup* group, unsigned int x, unsigned int y, bool* on);
 

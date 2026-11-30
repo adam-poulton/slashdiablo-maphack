@@ -6,6 +6,7 @@
 #include <list>
 #include "../Hook.h"
 #include "../Advanced/Buttonhook/Buttonhook.h"
+#include "../Motion/Motion.h"
 
 namespace Drawing {
 	class UI;
@@ -25,6 +26,7 @@ namespace Drawing {
 	#define TITLE_BUTTON_MARK	7
 	#define TITLE_BUTTON_INSET	::Drawing::Tokens::Space::XXS
 	#define TAB_HEIGHT 14
+	#define UI_TAB_MARK 2		// how deep the accent along the foot of the tab in front is
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234
 
@@ -113,6 +115,10 @@ namespace Drawing {
 			std::string subtitle;//Drawn after the name, in grey, when there is one
 			std::string configKey;//Section of UI.ini the window is remembered under
 			UITab* currentTab;//Current tab open at the time.
+
+			// How far in from the window's left the accent under the tab in front
+			// is drawn: it slides from the tab that was in front to the one that is.
+			Tween tabMark;
 
 			// Whether the tab row is drawn while the window has a single tab.
 			bool loneTabShown;

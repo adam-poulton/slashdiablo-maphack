@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "../../Hook.h"
+#include "../../Motion/Motion.h"
 #include "TabLayout.h"
 
 namespace Drawing {
@@ -36,6 +37,10 @@ namespace Drawing {
 			unsigned int selected;
 			int pressed;			// the tab the button went down on, -1 for none
 			int picked;				// the tab clicked and not yet asked after
+
+			// Where the mark along the foot of the tab showing is drawn, and how
+			// wide: it slides from the tab that was showing to the one that is.
+			Tween markAt, markWidth;
 
 			std::vector<TabSpan> Spans();
 		public:

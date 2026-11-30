@@ -72,8 +72,6 @@ void Tabhook::OnDraw() {
 		TextColor tone = Tokens::Text::Action;
 		if (i == selected) {
 			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Band, BTNormal);
-			Boxhook::Draw(left, y + body, spans[i].width, TAB_MARK_HEIGHT, TAB_MARK_COLOR,
-				BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
 			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Hover, BTNormal);
@@ -83,6 +81,13 @@ void Tabhook::OnDraw() {
 			tone = Tokens::Text::Disabled;
 		Texthook::Draw(left + spans[i].width / 2, y + TAB_LABEL_TOP, Center, TAB_FONT, tone,
 			"%s", labels[i].c_str());
+	}
+
+	if (selected < spans.size() && spans[selected].width > 0) {
+		const int at = markAt.Toward((int)spans[selected].x);
+		const int wide = markWidth.Toward((int)spans[selected].width);
+		Boxhook::Draw(x + (unsigned int)at, y + body, (unsigned int)wide, TAB_MARK_HEIGHT,
+			TAB_MARK_COLOR, BTNormal);
 	}
 
 	Unlock();

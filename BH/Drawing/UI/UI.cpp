@@ -659,6 +659,15 @@ void UI::OnDraw() {
 				Tokens::Fill::Rule, BTNormal);
 		for (list<UITab*>::iterator it = Tabs.begin(); it != Tabs.end(); it++)
 			(*it)->OnDraw();
+		if (GetTabBandHeight() > 0 && GetActiveTab()) {
+			// Measured from the window's own left, so the mark keeps to its tab
+			// while the window is dragged, and kept inside the window's edge.
+			UITab* front = GetActiveTab();
+			const unsigned int width = front->GetTabSize() > 2 ? front->GetTabSize() - 2 : 0;
+			const int at = tabMark.Toward((int)(front->GetTabX() - GetX()) + 1);
+			Boxhook::Draw(GetX() + (unsigned int)at, front->GetTabY() + TAB_HEIGHT - UI_TAB_MARK, width,
+				UI_TAB_MARK, Tokens::Fill::Accent, BTNormal);
+		}
 		DrawChrome();
 		// Last, so it sits over whatever the tab drew into the corner.
 		DrawResizeGrip();

@@ -20,6 +20,7 @@
 #include "Drawing\Advanced\Tabhook\Tabhook.h"
 #include "Drawing\Advanced\Togglehook\Togglehook.h"
 #include "Drawing\Layout\Flexhook.h"
+#include "Drawing\Motion\Motion.h"
 
 #include "Drawing\Overlay.h"
 #include "Drawing\UI\UI.h"

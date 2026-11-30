@@ -4,9 +4,6 @@
 #include "../../D2Ptrs.h"
 #include <algorithm>
 
-// How deep the accent along the foot of the tab in front is.
-#define UI_TAB_MARK	2
-
 using namespace Drawing;
 
 UITab::~UITab() {
@@ -53,13 +50,12 @@ void UITab::OnDraw() {
 	const unsigned int right = (std::min)(GetTabX() + GetTabSize(), limit);
 	const unsigned int width = right > left ? right - left : 0;
 
-	// The tab in front stands on a band with the accent along its foot, in
-	// white; the rest are in the colour of what is clicked, on a fill of their
-	// own under the mouse.
+	// The tab in front stands on a band, in white, with the accent along its
+	// foot, which the window draws so that it can slide from tab to tab; the
+	// rest are in the colour of what is clicked, on a fill of their own under
+	// the mouse.
 	if (front) {
 		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - UI_TAB_MARK, Tokens::Fill::Band, BTNormal);
-		Boxhook::Draw(left, GetTabY() + TAB_HEIGHT - UI_TAB_MARK, width, UI_TAB_MARK,
-			Tokens::Fill::Accent, BTNormal);
 	} else if (hovering) {
 		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - 1, Tokens::Fill::Hover, BTNormal);
 	}

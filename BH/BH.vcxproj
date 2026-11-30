@@ -186,6 +186,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\Basic\Texthook\Texthook.cpp" />
     <ClCompile Include="Drawing\Hook.cpp" />
     <ClCompile Include="Drawing\Overlay.cpp" />
+    <ClCompile Include="Drawing\Motion\Motion.cpp" />
     <ClCompile Include="Drawing\Basic\Icons\Icons.cpp" />
     <ClCompile Include="Drawing\Layout\Flexhook.cpp" />
     <ClCompile Include="Drawing\Stats\StatsDisplay.cpp" />
@@ -373,6 +374,8 @@ if defined D2Path (
     <ClInclude Include="Drawing\Tokens\Tokens.h" />
     <ClInclude Include="Drawing\Hook.h" />
     <ClInclude Include="Drawing\Overlay.h" />
+    <ClInclude Include="Drawing\Motion\Motion.h" />
+    <ClInclude Include="Drawing\Motion\MotionCurve.h" />
     <ClInclude Include="Drawing\Basic\Icons\Icons.h" />
     <ClInclude Include="Drawing\Layout\Flexhook.h" />
     <ClInclude Include="Drawing\Layout\FlexSolver.h" />

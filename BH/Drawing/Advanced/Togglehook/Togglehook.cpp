@@ -42,7 +42,7 @@ unsigned int Togglehook::GetXSize() {
 }
 
 void Togglehook::DrawSwitch(unsigned int x, unsigned int y, unsigned int width,
-		unsigned int height, bool on) {
+		unsigned int height, bool on, int knobAt) {
 	Boxhook::Draw(x, y, width, TOGGLE_EDGE, TOGGLE_EDGE_COLOR, BTNormal);
 	Boxhook::Draw(x, y + height - TOGGLE_EDGE, width, TOGGLE_EDGE, TOGGLE_EDGE_COLOR, BTNormal);
 	Boxhook::Draw(x, y, TOGGLE_EDGE, height, TOGGLE_EDGE_COLOR, BTNormal);
@@ -54,6 +54,8 @@ void Togglehook::DrawSwitch(unsigned int x, unsigned int y, unsigned int width,
 		return;
 	unsigned int knob = height - 2 * TOGGLE_KNOB_INSET;
 	unsigned int knobX = on ? x + width - TOGGLE_KNOB_INSET - knob : x + TOGGLE_KNOB_INSET;
+	if (knobAt >= 0)
+		knobX = x + (unsigned int)knobAt;
 	Boxhook::Draw(knobX, y + TOGGLE_KNOB_INSET, knob, knob,
 		on ? TOGGLE_KNOB_ON : TOGGLE_EDGE_COLOR, BTNormal);
 }
@@ -64,7 +66,11 @@ void Togglehook::OnDraw() {
 	Lock();
 	const bool on = IsOn();
 	const bool hovered = IsHovered();
-	DrawSwitch(GetX(), GetY(), TOGGLE_WIDTH, TOGGLE_HEIGHT, on && IsEnabled());
+	// The fill says at once which way the switch is set, and the knob slides
+	// across to say that it was just set.
+	const int knobSide = TOGGLE_HEIGHT - 2 * TOGGLE_KNOB_INSET;
+	const int knobEnd = on ? TOGGLE_WIDTH - TOGGLE_KNOB_INSET - knobSide : TOGGLE_KNOB_INSET;
+	DrawSwitch(GetX(), GetY(), TOGGLE_WIDTH, TOGGLE_HEIGHT, on && IsEnabled(), knob.Toward(knobEnd));
 	TextColor tone = !IsEnabled() ? Tokens::Text::Disabled :
 		(hovered ? Tokens::Text::ActionHover : (on ? Tokens::Text::Selected : Tokens::Text::Muted));
 	Texthook::Draw(GetX() + TOGGLE_WIDTH + TOGGLE_LABEL_GAP, GetY() + TOGGLE_LABEL_TOP, None,
