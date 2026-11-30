@@ -220,7 +220,7 @@ Whatever the outcome, its screenshot goes in the report.
 - `"baseline": NAME, "inside": [x, y, w, h]`: everything BH drew wholly within
   the rectangle is what it was when the baseline was recorded: the same text,
   boxes and lines, in the same places, colours and fonts. The baseline is
-  `AgentHarness\baseline\<scenario>\NAME.json`, and
+  `AgentHarness\baseline\<scenario>\NAME.json`, which is not committed, and
   `bhctl.py scenario FILE.json --rebaseline` records it in place of comparing,
   once two frames in a row are alike. A check has `drawn`, `item` or
   `baseline`, one of them. A baseline is of what the GDI renderer draws.
@@ -237,10 +237,17 @@ A baseline is what BH draws and not a picture of it, so the world behind a
 window, the weather and the cursor cannot fail one, and a failure says which
 text or box moved and from where. Keep the rectangle to a window whose contents
 do not change by themselves: a clock in it would, and so would what BH draws on
-the map under the window, which is somewhere else on every map. `baseline.json`
-plays with the session HUD and the map's labels and paths switched off for
-that reason. When a change to how a window looks is meant, run the scenario with `--rebaseline`, look at its screenshots,
-and commit the new files with the change.
+the map under the window, which is somewhere else on every map: a scenario
+with a baseline switches those off, with `"Session HUD": "False"`,
+`"Show Automap On Join": "False, None"`, `"Display Level Names": "False, None"`
+and `"Draw Path": "False, None"` in its `settings`.
+
+A baseline is for a change that is meant to leave what a window draws alone:
+a refactor of how it is laid out or built. Write a scenario that opens the
+window and checks a baseline of it, record it with `--rebaseline` on the code
+as it was, make the change, and run the scenario again. No baseline is kept
+in the repository and no scenario there checks one: a change that is meant to
+alter how a window looks would only have to record it again.
 
 `AgentHarness\scenarios\` holds scenarios worth running again: `smoke.json`
 for BH loading and its settings, `item-drops.json` and
@@ -261,8 +268,7 @@ and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
 game's own boxes, `settings.json` for the Settings window's rows, sections
 and search, and `codex.json` for the Codex's list, its description docked and
 floating, and its conditions, `forge-items.json` for an item rule made, its
-items picked and a `BH.cfg` line taken, and `baseline.json` for what every window draws,
-compared with its baseline. One written to check a single change can stay
+items picked and a `BH.cfg` line taken. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

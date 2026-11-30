@@ -214,9 +214,10 @@ The agent build (`/p:BHAgent=true`) has two windows no player sees:
   login screen, over made up accounts.
 
 `AgentHarness/scenarios/` has a scenario for each window. Run the ones your
-change touches, and add a check for what you changed. `baseline.json` compares
-what every window draws with a saved copy: a change you meant is recorded with
-`--rebaseline`.
+change touches, and add a check for what you changed. For a change that is
+meant to leave what a window draws alone, a scenario can record a baseline of
+everything drawn in it before the change and compare after: the harness's
+README says how.
 
 ## Not on containers yet
 
