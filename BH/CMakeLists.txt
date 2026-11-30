@@ -142,6 +142,7 @@ set(MODULE_SOURCES "Modules/Module.cpp"
                    "Modules/StashExport/StashExport.cpp")
 
 set(DRAWING_SOURCES "Drawing/Hook.cpp"
+                    "Drawing/Overlay.cpp"
                     "Drawing/Advanced/Checkhook/Checkhook.cpp"
                     "Drawing/Advanced/Colorhook/Colorhook.cpp"
                     "Drawing/Advanced/MapIconhook/MapIconhook.cpp"

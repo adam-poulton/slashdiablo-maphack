@@ -1,4 +1,5 @@
 #include "../Hook.h"
+#include "../Overlay.h"
 #include "../../D2Ptrs.h"
 #include "UITab.h"
 #include "../../BH.h"
@@ -54,6 +55,7 @@ unsigned int UIChrome::GetYSize() { return ui->GetYSize(); }
 bool UIChrome::IsActive() { return ui->IsVisible() && !ui->IsMinimized(); }
 
 bool UIChrome::IsCoveredAt(unsigned int x, unsigned int y) { return ui->IsCoveredAt(x, y); }
+HookGroup* UIChrome::GetWindow() { return ui; }
 
 // The chrome is on whichever screen its window is.
 HookVisibility UIChrome::GetVisibility() { return ui->GetVisibility(); }
@@ -855,8 +857,12 @@ void UI::Draw(HookVisibility screen) {
 	UIs.sort(ZSortDraw);
 	for (list<UI*>::iterator it = UIs.begin(); it!=UIs.end(); ++it) {
 			(*it)->Lock();
-			if ((*it)->GetVisibility() == screen)
+			if ((*it)->GetVisibility() == screen) {
 				(*it)->OnDraw();
+				// Before the next window, so one in front of this one is drawn
+				// over what hangs over this one too.
+				Overlays::DrawOver(*it);
+			}
 			(*it)->Unlock();
 	}
 }	

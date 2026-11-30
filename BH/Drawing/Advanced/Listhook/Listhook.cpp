@@ -50,10 +50,6 @@ selectedRow(-1), clickedRow(-1), rightClickedRow(-1),
 draggingThumb(false), thumbGrabOffset(0) {
 }
 
-Listhook::~Listhook() {
-	floaters.remove(this);
-}
-
 void Listhook::SetSize(unsigned int newXSize, unsigned int newYSize) {
 	Lock();
 	xSize = newXSize;
@@ -524,39 +520,23 @@ int Listhook::RowAt(unsigned int x, unsigned int y) {
 	return (position < shown.size()) ? (int)shown[position] : -1;
 }
 
-std::list<Listhook*> Listhook::floaters;
-
 void Listhook::SetFloating(bool float_) {
 	Lock();
 	floating = float_;
-	floaters.remove(this);
 	if (float_)
-		floaters.push_back(this);
+		Overlays::Open(this);
+	else
+		Overlays::Close(this);
 	Unlock();
 }
 
-bool Listhook::CoveredByFloater(Hook* below, unsigned int x, unsigned int y) {
-	for (std::list<Listhook*>::iterator it = floaters.begin();
-			it != floaters.end(); ++it) {
-		if ((*it) == below || !(*it)->IsActive())
-			continue;
-		// A list whose own window is behind another one here covers nothing
-		// of that window.
-		HookGroup* window = (*it)->GetGroup();
-		if (window && window->IsCoveredAt(x, y))
-			continue;
-		// The panel it draws for itself, rather than its rows, since that is
-		// what is actually covering whatever is underneath.
-		unsigned int left = ((*it)->GetX() > LIST_FLOAT_PADDING) ?
-			((*it)->GetX() - LIST_FLOAT_PADDING) : 0;
-		unsigned int top = ((*it)->GetY() > LIST_FLOAT_PADDING) ?
-			((*it)->GetY() - LIST_FLOAT_PADDING) : 0;
-		if (x >= left && y >= top &&
-				x < left + (*it)->GetXSize() + (2 * LIST_FLOAT_PADDING) &&
-				y < top + (*it)->GetYSize() + (2 * LIST_FLOAT_PADDING))
-			return true;
-	}
-	return false;
+// The panel it draws for itself, rather than its rows, since that is what is
+// actually covering whatever is underneath.
+bool Listhook::OverlayContains(unsigned int x, unsigned int y) {
+	unsigned int left = (GetX() > LIST_FLOAT_PADDING) ? (GetX() - LIST_FLOAT_PADDING) : 0;
+	unsigned int top = (GetY() > LIST_FLOAT_PADDING) ? (GetY() - LIST_FLOAT_PADDING) : 0;
+	return x >= left && y >= top && x < left + GetXSize() + (2 * LIST_FLOAT_PADDING) &&
+		y < top + GetYSize() + (2 * LIST_FLOAT_PADDING);
 }
 
 // Nothing is hovered through a list drawn over this one. Without this a row
@@ -565,7 +545,7 @@ bool Listhook::CoveredByFloater(Hook* below, unsigned int x, unsigned int y) {
 int Listhook::GetHoveredRow() {
 	unsigned int x = (unsigned int)Hook::GetMouseX();
 	unsigned int y = (unsigned int)Hook::GetMouseY();
-	if (CoveredByFloater(this, x, y))
+	if (IsCoveredAt(x, y))
 		return -1;
 	return RowAt(x, y);
 }
@@ -759,12 +739,19 @@ void Listhook::Scroll(int rowDelta) {
 	Unlock();
 }
 
+// A floating list is drawn with the overlays, after everything else in its
+// window, rather than where it happens to stand among the window's hooks.
 void Listhook::OnDraw() {
 	if (!IsActive()) {
 		// A list that has stopped being drawn can't be being dragged either.
 		draggingThumb = false;
 		return;
 	}
+	if (!floating)
+		Paint();
+}
+
+void Listhook::Paint() {
 
 	Lock();
 	// Before anything else, so the rows and the scrollbar are drawn onto it. A

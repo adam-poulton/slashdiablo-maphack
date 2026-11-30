@@ -72,6 +72,7 @@ namespace Drawing {
 			bool IsActive();
 			HookVisibility GetVisibility();
 			bool IsCoveredAt(unsigned int x, unsigned int y);
+			HookGroup* GetWindow();
 	};
 
 	class UI : public HookGroup {

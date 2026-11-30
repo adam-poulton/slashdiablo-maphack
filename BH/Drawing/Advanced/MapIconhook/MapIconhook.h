@@ -95,6 +95,7 @@ namespace Drawing {
 			bool IsActive();
 			HookVisibility GetVisibility();
 			bool IsCoveredAt(unsigned int x, unsigned int y);
+			HookGroup* GetWindow();
 	};
 
 	// Edits how one kind of marker is drawn: its icon and size, the colours of the

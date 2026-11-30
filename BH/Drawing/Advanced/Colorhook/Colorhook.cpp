@@ -70,7 +70,6 @@ using namespace Drawing;
 #define PICKER_HOVER_EDGE		Tokens::Fill::Lit
 #define PICKER_CHOSEN_EDGE		Tokens::Fill::Edge
 
-Colorhook* Colorhook::current;
 
 static int PickerLeft() {
 	return ((int)Hook::GetScreenWidth() - PICKER_WIDTH) / 2;
@@ -218,11 +217,6 @@ void Colorhook::SetColor(unsigned int newColor) {
 	Unlock();
 }
 
-Colorhook::~Colorhook() {
-	if (Colorhook::current == this)
-		Colorhook::current = NULL;
-}
-
 int Colorhook::PaletteAt(int x, int y) {
 	if (allowNone && x >= NoneLeft() && y >= NoneTop() &&
 			x < NoneLeft() + PICKER_NONE_SIZE && y < NoneTop() + PICKER_NONE_SIZE)
@@ -242,40 +236,28 @@ int Colorhook::PaletteAt(int x, int y) {
  * before it, and a release anywhere but on an entry leaves the picker open.
  */
 bool Colorhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
-	if (Colorhook::current == this) {
+	if (Overlays::IsOpen(this)) {
 		int entry = PaletteAt((int)x, (int)y);
 		if (up && entry >= 0) {
 			SetColor((unsigned int)entry);
-			Colorhook::current = NULL;
+			Overlays::Close(this);
 		}
 		return true;
 	}
-	if (InRange(x, y) && !Colorhook::current) {
+	if (InRange(x, y)) {
 		if (up)
-			Colorhook::current = this;
+			Overlays::Open(this);
 		return true;
 	}
 	return false;
 }
 
 bool Colorhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-	if (Colorhook::current == this) {
-		Colorhook::current = NULL;
+	if (Overlays::IsOpen(this)) {
+		Overlays::Close(this);
 		return true;
 	}
 	return false;
-}
-
-/* Escape closes the picker and leaves the colour as it was, as it closes every
- * other interface of ours. Taken on the release, and the press swallowed with
- * it, so the window the picker was opened from doesn't close on the same key.
- */
-bool Colorhook::OnKey(bool up, BYTE key, LPARAM lParam) {
-	if (Colorhook::current != this || key != VK_ESCAPE)
-		return false;
-	if (up)
-		Colorhook::current = NULL;
-	return true;
 }
 
 /* GetXSize()
@@ -321,9 +303,9 @@ void Colorhook::DrawSwatch(MapIcon::Icon swatch, int x, int y, unsigned int colo
 		D2GFX_DrawRectangle(x - half + 1, y - half + 1, x + half, y + half, color, trans);
 }
 
-void Colorhook::OnDraw() {
+void Colorhook::DrawOverlay() {
 	Lock();
-	if (Colorhook::current == this) {
+	{
 		int left = PickerLeft();
 		int top = PickerTop();
 		//Draw the shaded background
@@ -355,7 +337,15 @@ void Colorhook::OnDraw() {
 			Tokens::Text::Body, "Left click - Select");
 		Texthook::Draw(left + PICKER_TEXT_LEFT, top + PICKER_CLOSE_TOP, None, Tokens::Type::Body,
 			Tokens::Text::Body, "Right click / Esc - Close");
-	} else {
+	}
+	Unlock();
+}
+
+void Colorhook::OnDraw() {
+	if (!IsActive())
+		return;
+	Lock();
+	{
 		DWORD size = D2WIN_SetTextSize(0);
 		wchar_t* wText = AnsiToUnicode(GetText().c_str());
 		unsigned int drawColor = IsEnabled() ?

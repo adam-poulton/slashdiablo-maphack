@@ -1,7 +1,5 @@
 #include "Hook.h"
-#include "Advanced/Colorhook/Colorhook.h"
-#include "Advanced/Combohook/Combohook.h"
-#include "Advanced/Listhook/Listhook.h"
+#include "Overlay.h"
 #include "../D2Ptrs.h"
 #include <cmath>
 
@@ -349,7 +347,7 @@ bool Hook::IsPressed() {
 bool Hook::IsCoveredAt(unsigned int x, unsigned int y) {
 	if (group && group->IsCoveredAt(x, y))
 		return true;
-	return Listhook::CoveredByFloater(this, x, y);
+	return Overlays::Covers(this, x, y);
 }
 
 bool Hook::InRange(unsigned int x, unsigned int y) {
@@ -473,18 +471,6 @@ void Hook::Draw(HookVisibility type) {
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->GetVisibility() == type || (*it)->GetVisibility() == Perm)
 			(*it)->OnDraw();
-
-	// An open dropdown, over the top of everything drawn so far. It has to be:
-	// the list hangs down over whatever is laid out under it, and a hook inside a
-	// panel is drawn in the order the panel holds it, which is before its
-	// neighbours. Only in the in game pass, so it is drawn once per frame.
-	if (type == InGame && Combohook::current)
-		Combohook::current->DrawOpenList();
-
-	if (Colorhook::current) {
-		Colorhook::current->OnDraw();
-		return;
-	}
 }
 
 /* Hook::LeftClick(bool up, unsigned int x, unsigned int y)
@@ -514,11 +500,13 @@ bool Hook::AnswersOn(HookVisibility screen) {
 
 bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
-	if (Colorhook::current) {
-		// The open picker takes the whole gesture, so there is nothing to pair.
+	Overlay* top = Overlays::Top(screen);
+	if (top && top->OverlayIsModal()) {
+		// What takes the whole screen takes the whole gesture, wherever it lands,
+		// so there is nothing to pair.
 		pressedHook = NULL;
 		overlayGesture = true;
-		Colorhook::current->OnLeftClick(up, x, y);
+		top->OverlayHook()->OnLeftClick(up, x, y);
 		return true;
 	}
 
@@ -540,28 +528,29 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 	pressedHook = NULL;
 	overlayGesture = false;
 	bool block = false;
-	// An open dropdown hangs over the hooks laid out below it, and has to be
+	// The overlay in front hangs over the hooks laid out below it, and has to be
 	// offered the press ahead of them for the same reason it is drawn over them.
-	// A press it takes is on the list, so none of what the list covers hears it:
-	// a slider or a list under it acts on the press itself.
-	Hook* front = Combohook::current;
-	if (front && front->IsActive() && front->IsEnabled() && front->AnswersOn(screen) &&
-			front->OnLeftClick(false, x, y)) {
+	// A press it takes is on it, so none of what it covers hears it: a slider or
+	// a list under it acts on the press itself.
+	Hook* front = top ? top->OverlayHook() : NULL;
+	if (front && front->OnLeftClick(false, x, y)) {
 		pressedHook = front;
 		overlayGesture = true;
 		return true;
 	}
-	// Every hook hears the press - it is how an input box loses the caret and how
-	// an open dropdown shuts - but only the first to claim it holds the gesture.
+	// A press it did not take landed somewhere else, which sends it away.
+	if (top && Overlays::IsOpen(top))
+		top->DismissOverlay();
+	// Every hook hears the press - it is how an input box loses the caret - but
+	// only the first to claim it holds the gesture.
 	for (HookIterator it = Hooks.begin(); it != Hooks.end(); ++it) {
 		if ((*it) == front || !(*it)->IsActive() || !(*it)->IsEnabled())
 			continue;
 		if (!(*it)->AnswersOn(screen))
 			continue;
-		// A hook under another window or a floating list still hears that
-		// there was a press, so its box gives up the caret and its dropdown
-		// shuts, but hears it as one that landed nowhere near it and cannot
-		// claim it.
+		// A hook under another window or an overlay still hears that there was
+		// a press, so its box gives up the caret, but hears it as one that
+		// landed nowhere near it and cannot claim it.
 		if ((*it)->IsCoveredAt(x, y)) {
 			(*it)->OnLeftClick(false, PRESS_ELSEWHERE, PRESS_ELSEWHERE);
 			continue;
@@ -581,8 +570,9 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 bool Hook::RightClick(HookVisibility screen, bool up, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
 	bool block = false;
-	if (Colorhook::current) {
-		Colorhook::current->OnRightClick(up, x, y);
+	Overlay* top = Overlays::Top(screen);
+	if (top && top->OverlayIsModal()) {
+		top->OverlayHook()->OnRightClick(up, x, y);
 		return true;
 	}
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
@@ -599,14 +589,15 @@ bool Hook::RightClick(HookVisibility screen, bool up, unsigned int x, unsigned i
  */
 bool Hook::MouseWheel(HookVisibility screen, int notches, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
-	// An open dropdown is over whatever scrolls behind it, so it hears the wheel
-	// first, as it does a click.
-	Hook* front = Combohook::current;
-	if (front && front->IsActive() && front->IsEnabled() && front->AnswersOn(screen) &&
-			front->OnMouseWheel(notches, x, y))
+	// The overlay in front is over whatever scrolls behind it, so it hears the
+	// wheel first, as it does a click, and one that takes the whole screen
+	// leaves the wheel to nothing else.
+	Overlay* top = Overlays::Top(screen);
+	if (top && (top->OverlayHook()->OnMouseWheel(notches, x, y) || top->OverlayIsModal()))
 		return true;
+	Hook* front = top ? top->OverlayHook() : NULL;
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
-		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
+		if ((*it) != front && (*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
 				!(*it)->IsCoveredAt(x, y))
 			if ((*it)->OnMouseWheel(notches, x, y))
 				return true;
@@ -619,10 +610,16 @@ bool Hook::MouseWheel(HookVisibility screen, int notches, unsigned int x, unsign
 bool Hook::KeyClick(HookVisibility screen, bool bUp, BYTE bKey, LPARAM lParam) {
 	Hooks.sort(ZSort);
 	bool block = false;
-	// The open picker covers the screen, so it hears the key before the hooks it
-	// is drawn over, as it does with a click.
-	if (Colorhook::current && Colorhook::current->OnKey(bUp, bKey, lParam))
+	// Escape sends away whatever is up for the moment and is heard by nothing
+	// else, so one press undoes one thing. Taken on the release, and the press
+	// swallowed with it, so the window it was opened from doesn't close on the
+	// same key.
+	Overlay* top = Overlays::Top(screen);
+	if (top && bKey == VK_ESCAPE) {
+		if (bUp)
+			top->DismissOverlay();
 		return true;
+	}
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen))
 			if ((*it)->OnKey(bUp, bKey, lParam))

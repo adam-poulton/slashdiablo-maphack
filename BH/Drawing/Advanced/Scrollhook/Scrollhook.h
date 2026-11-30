@@ -30,6 +30,7 @@ namespace Drawing {
 			// whatever that panel's window is on.
 			HookVisibility GetVisibility();
 			bool IsCoveredAt(unsigned int x, unsigned int y);
+			HookGroup* GetWindow();
 	};
 
 	// A vertically scrolling box that other hooks live inside, for contents taller

@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include "../../../Constants.h"
-#include "../../Hook.h"
+#include "../../Overlay.h"
 #include "../../Basic/Texthook/TextMetrics.h"
 
 namespace Drawing {
@@ -15,7 +15,7 @@ namespace Drawing {
 	// Where the list's scrollbar sits, in from the list's right edge.
 	#define COMBO_SCROLLBAR_INSET	3
 
-	class Combohook : public Hook {
+	class Combohook : public Hook, public Overlay {
 		private:
 			std::vector<std::string> options;
 			unsigned int xSize;
@@ -74,16 +74,10 @@ namespace Drawing {
 			virtual void OnSelected(unsigned int index) {};
 
 		public:
-			// The combo box whose list is open, if any, so that whoever draws last
-			// can put it on top. The colour picker holds itself the same way.
-			static Combohook* current;
-
 			Combohook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize, unsigned int* currentIndex, std::vector<std::string> options);
 			Combohook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, unsigned int* currentIndex, std::vector<std::string> options);
 
-			//The open list is held in the static above, which would dangle if the
-			//box behind it were destroyed while it was still open.
-			virtual ~Combohook();
+			virtual ~Combohook() {};
 
 			// Whether the box carries the arrow that says it has a list, and so
 			// whether its value sits after the left inset or in the middle.
@@ -145,10 +139,14 @@ namespace Drawing {
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 			void OnDraw();
 
-			// The list an open combo box hangs below itself. Drawn separately, and
-			// last, because it covers whatever is laid out under the box - which
-			// the box's own OnDraw() cannot do, being drawn before its neighbours.
+			// The list an open combo box hangs below itself, which is an overlay:
+			// it covers whatever is laid out under the box, which the box's own
+			// OnDraw() cannot do, being drawn before its neighbours.
 			void DrawOpenList();
+			Hook* OverlayHook() { return this; };
+			bool OverlayContains(unsigned int x, unsigned int y);
+			void DrawOverlay() { DrawOpenList(); };
+			void DismissOverlay() { SetOpen(false); };
 
 			//The closed box, which is exactly what it draws now that it reports its
 			//own height honestly.

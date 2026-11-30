@@ -4,7 +4,7 @@
 #include <set>
 #include <string>
 #include <vector>
-#include "../../Hook.h"
+#include "../../Overlay.h"
 #include "../../Basic/Texthook/Texthook.h"
 
 namespace Drawing {
@@ -103,13 +103,8 @@ namespace Drawing {
 	//
 	// SetColumns()/SetRows()/SetFont()/SetSize() measure text with the game's
 	// font routines, so call them from the draw thread (a module's OnDraw).
-	class Listhook : public Hook {
+	class Listhook : public Hook, public Overlay {
 		private:
-			// Every floating list there is. Short by construction - a floating
-			// list is one that hangs over a panel, and a window has at most a
-			// few - and walked only to ask whether the mouse is over one.
-			static std::list<Listhook*> floaters;
-
 			// Where a column ended up once its share of the width was resolved.
 			// Parallel to columns.
 			struct ColumnLayout {
@@ -222,10 +217,6 @@ namespace Drawing {
 			Listhook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize);
 			Listhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize);
 
-			// Takes a floating list back out of the list of them, which would
-			// otherwise be left holding an address nobody owns.
-			~Listhook();
-
 			// Resizing relays the columns out and brings the view back into
 			// range. Prefer SetSize() when both change, so the list is only
 			// measured once.
@@ -284,13 +275,15 @@ namespace Drawing {
 			bool IsFloating() { return floating; };
 			void SetFloating(bool float_);
 
-			// Whether a point is under some other floating list, one that is
-			// not itself behind another window there. What a floating list
-			// covers hears no press or wheel on that point and is not hovered
-			// through it: a box under the list would otherwise take the caret
-			// from the press that was choosing from the list.
-			static bool CoveredByFloater(Hook* below, unsigned int x,
-				unsigned int y);
+			// A floating list is an overlay, and one that stays up: it hangs over
+			// its window until whoever put it there takes it away. What it covers
+			// hears no press or wheel on that point and is not hovered through
+			// it: a box under the list would otherwise take the caret from the
+			// press that was choosing from the list.
+			Hook* OverlayHook() { return this; };
+			bool OverlayContains(unsigned int x, unsigned int y);
+			bool OverlayIsTransient() { return false; };
+			void DrawOverlay() { Paint(); };
 
 			// For a filter that has to show what it matched whether or not its
 			// heading was folded.
@@ -387,5 +380,8 @@ namespace Drawing {
 			int RowAt(unsigned int x, unsigned int y);
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 			void OnDraw();
+
+		private:
+			void Paint();
 	};
 };

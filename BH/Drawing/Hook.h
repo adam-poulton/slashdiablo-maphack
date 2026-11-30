@@ -34,6 +34,12 @@ namespace Drawing {
 			// group inside a hook asks that hook, and one that nothing is ever
 			// drawn in front of has nothing to say.
 			virtual bool IsCoveredAt(unsigned int x, unsigned int y) { return false; };
+
+			// The window the group is part of: itself where it is one, and NULL for
+			// a group inside a hook that hangs off the screen rather than off a
+			// window. What is drawn over a window is drawn after that window, and
+			// this is how it is known which one that is.
+			virtual HookGroup* GetWindow() { return this; };
 	};
 
 	enum BoxTrans {BTThreeFourths, BTOneHalf, BTOneFourth, BTWhite, BTBlack, BTNormal, BTScreen, BTHighlight, BTFull};

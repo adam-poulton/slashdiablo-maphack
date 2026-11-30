@@ -248,7 +248,7 @@ void MarkerPanel::Layout() {
 // which the tip would be drawn over, nor through a window drawn over this one.
 void MarkerPanel::UpdateTip() {
 	int over = -1;
-	if (IsActive() && !Colorhook::current && !Combohook::current && !OverlayOpen())
+	if (IsActive() && !Overlays::AnyTransient() && !OverlayOpen())
 		over = list->GetHoveredRow();
 	const MarkerListRow* row = over < 0 ? NULL : list->GetRow((unsigned int)over);
 	unsigned int x = 0, y = 0, width = 0, height = 0;
@@ -285,8 +285,7 @@ void MarkerPanel::OnClose() {
 // while one is up rather than moving to another marker from under it, and a box
 // being typed in keeps the keys it does not use itself.
 bool MarkerPanel::OnKey(bool up, BYTE key) {
-	if (!HasRows() || Colorhook::current || Combohook::current ||
-			Inputhook::current || OverlayOpen())
+	if (!HasRows() || Overlays::AnyTransient() || Inputhook::current || OverlayOpen())
 		return false;
 	switch (key) {
 		case VK_UP:

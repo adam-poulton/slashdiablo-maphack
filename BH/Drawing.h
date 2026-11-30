@@ -17,6 +17,7 @@
 #include "Drawing\Advanced\Sliderhook\Sliderhook.h"
 #include "Drawing\Advanced\Tooltiphook\Tooltiphook.h"
 
+#include "Drawing\Overlay.h"
 #include "Drawing\UI\UI.h"
 #include "Drawing\UI\UITab.h"
 

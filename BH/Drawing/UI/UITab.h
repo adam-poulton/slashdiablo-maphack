@@ -17,6 +17,7 @@ namespace Drawing {
 			// window is.
 			HookVisibility GetVisibility() { return ui->GetVisibility(); };
 			bool IsCoveredAt(unsigned int x, unsigned int y) { return ui->IsCoveredAt(x, y); };
+			HookGroup* GetWindow() { return ui; };
 
 			unsigned int GetX() { return ui->GetX(); };
 			unsigned int GetY() { return ui->GetY() + ui->GetChromeAboveHeight(); };

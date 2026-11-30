@@ -12,6 +12,7 @@ void GameDraw() {
 	Drawing::UI::Draw(Drawing::InGame);
 	Drawing::StatsDisplay::Draw();
 	Drawing::Hook::Draw(Drawing::InGame);
+	Drawing::Overlays::DrawFront(Drawing::InGame);
 #ifdef BH_AGENT
 	AgentDriver::FrameEnd(true);
 #endif
@@ -30,6 +31,7 @@ void OOGDraw() {
 	// its frame yet is one drawn before it has any columns, any rows or any size.
 	__raise BH::moduleManager->OnOOGDraw();
 	Drawing::UI::Draw(Drawing::OutOfGame);
+	Drawing::Overlays::DrawFront(Drawing::OutOfGame);
 #ifdef BH_AGENT
 	AgentDriver::FrameEnd(false);
 #endif

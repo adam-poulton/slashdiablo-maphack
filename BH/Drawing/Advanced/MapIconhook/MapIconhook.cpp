@@ -307,6 +307,10 @@ bool MapIconContent::IsCoveredAt(unsigned int x, unsigned int y) {
 	return editor->IsCoveredAt(x, y);
 }
 
+HookGroup* MapIconContent::GetWindow() {
+	return editor->GetGroup() ? editor->GetGroup()->GetWindow() : NULL;
+}
+
 /* MapIconhook
  */
 static Texthook* Label(HookGroup* group, unsigned int x, const char* text) {

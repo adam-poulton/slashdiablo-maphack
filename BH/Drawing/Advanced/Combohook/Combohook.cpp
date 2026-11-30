@@ -12,8 +12,6 @@ using namespace std;
 // hold of.
 #define COMBO_THUMB_MIN			8
 
-Combohook* Combohook::current;
-
 void Combohook::Init(unsigned int width, unsigned int* index, std::vector<std::string> opts) {
 	SetXSize(width);
 	currentIndex = index;
@@ -32,7 +30,7 @@ void Combohook::SetOpen(bool open) {
 	active = open;
 	dragging = false;
 	if (open) {
-		current = this;
+		Overlays::Open(this);
 		// Opened with the option in force in view, moving the list no further
 		// than it takes.
 		unsigned int chosen = GetSelectedIndex();
@@ -42,8 +40,8 @@ void Combohook::SetOpen(bool open) {
 			ScrollTo((int)chosen - (int)VisibleRows() + 1);
 		else
 			ScrollTo((int)scroll);
-	} else if (current == this) {
-		current = NULL;
+	} else {
+		Overlays::Close(this);
 	}
 	Unlock();
 }
@@ -56,11 +54,6 @@ Combohook::Combohook(HookVisibility visibility, unsigned int x, unsigned int y, 
 Combohook::Combohook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, unsigned int* index, std::vector<std::string> opts)
 	: Hook(group, x, y) {
 	Init(xSize, index, opts);
-}
-
-Combohook::~Combohook() {
-	if (Combohook::current == this)
-		Combohook::current = NULL;
 }
 
 // Where the value and the options are drawn from, which is the one place the
@@ -123,6 +116,12 @@ int Combohook::OptionAt(unsigned int x, unsigned int y) {
 		return -1;
 	unsigned int index = scroll + (y - top) / GetRowHeight();
 	return index < options.size() ? (int)index : -1;
+}
+
+bool Combohook::OverlayContains(unsigned int x, unsigned int y) {
+	const unsigned int top = GetListY();
+	return active && x >= GetX() && x < GetX() + GetXSize() && y >= top &&
+		y < top + GetListHeight();
 }
 
 bool Combohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
@@ -214,11 +213,6 @@ void Combohook::OnDraw() {
 void Combohook::DrawOpenList() {
 	if (!active)
 		return;
-	// Scrolled out of view, or its window closed, while the list was open.
-	if (!IsActive()) {
-		SetOpen(false);
-		return;
-	}
 
 	unsigned int mouseX = Hook::GetMouseX();
 	unsigned int mouseY = Hook::GetMouseY();

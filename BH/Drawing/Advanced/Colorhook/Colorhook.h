@@ -1,13 +1,13 @@
 #pragma once
 
 #include "../../../Constants.h"
-#include "../../Hook.h"
+#include "../../Overlay.h"
 #include "../../MapIcon/MapIcon.h"
 
 namespace Drawing {
 	class Colorhook;
 
-	class Colorhook : public Hook {
+	class Colorhook : public Hook, public Overlay {
 		private:
 			std::string text;//Text to have linked
 			unsigned int* currentColor;//Color that we will be changing
@@ -32,15 +32,9 @@ namespace Drawing {
 			//cell for no colour, or -1 for nothing.
 			int PaletteAt(int x, int y);
 		public:
-			static Colorhook* current;//Pointer to the current colorhook
-
 			//Two Hook Initializations; one for basic hooks, one for grouped hooks.
 			Colorhook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int* color, std::string formatString, ...);
 			Colorhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int* color, std::string formatString, ...);
-
-			//The open picker is held in a static, which would dangle if the hook
-			//behind it were destroyed while it was still open.
-			~Colorhook();
 
 			std::string GetText() { return text; };
 			void SetText(std::string newText);
@@ -65,8 +59,16 @@ namespace Drawing {
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnRightClick(bool up, unsigned int x, unsigned int y);
-			bool OnKey(bool up, BYTE key, LPARAM lParam);
 			void OnDraw();
+
+			// The picker, which takes the whole screen while it is up: every click
+			// is its own, a right click or Escape closes it, and it is drawn over
+			// everything.
+			Hook* OverlayHook() { return this; };
+			bool OverlayContains(unsigned int x, unsigned int y) { return true; };
+			bool OverlayIsModal() { return true; };
+			void DrawOverlay();
+			void DismissOverlay() { Overlays::Close(this); };
 
 			unsigned int GetXSize();
 			unsigned int GetYSize();
