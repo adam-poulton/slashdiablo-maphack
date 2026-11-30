@@ -28,11 +28,15 @@ struct MarkerListRow {
 	// picked. It outlives the rows being given again.
 	int id;
 
+	// A row for something that is not a marker: it is picked as a marker is,
+	// with nothing drawn ahead of its name.
+	bool plain;
+
 	std::string label;
 	std::string help;		// shown over the row while it is pointed at
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
-	MarkerListRow() : caption(false), id(-1) {};
+	MarkerListRow() : caption(false), id(-1), plain(false) {};
 
 	static MarkerListRow Caption(const std::string& label, const std::string& help = "") {
 		MarkerListRow row;
@@ -52,9 +56,18 @@ struct MarkerListRow {
 		return row;
 	};
 
+	static MarkerListRow Plain(int id, const std::string& label, const std::string& help = "") {
+		MarkerListRow row;
+		row.id = id;
+		row.plain = true;
+		row.label = label;
+		row.help = help;
+		return row;
+	};
+
 	bool operator==(const MarkerListRow& other) const {
-		return caption == other.caption && id == other.id && label == other.label &&
-			help == other.help && style == other.style;
+		return caption == other.caption && id == other.id && plain == other.plain &&
+			label == other.label && help == other.help && style == other.style;
 	};
 };
 

@@ -180,7 +180,8 @@ void MarkerPanel::Measure() {
 		MM_DIVIDER_GAP + 1 + MM_DIVIDER_GAP;
 	minWidth = !HasRows() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
 
-	unsigned int tallest = (std::max)(listMinHeight + ListFooterHeight(), detailHeight);
+	unsigned int tallest = (std::max)(ListHeaderHeight() + listMinHeight + ListFooterHeight(),
+		detailHeight);
 	minHeight = !HasRows() ? 0 : MM_TOP + tallest + MM_BOTTOM;
 }
 
@@ -203,12 +204,13 @@ void MarkerPanel::Layout() {
 
 	unsigned int innerHeight = tabHeight > MM_TOP + MM_BOTTOM ?
 		tabHeight - MM_TOP - MM_BOTTOM : 0;
-	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight);
+	unsigned int header = (std::min)(ListHeaderHeight(), innerHeight);
+	unsigned int footer = (std::min)(ListFooterHeight(), innerHeight - header);
 
 	list->SetActive(HasRows());
 	list->SetBaseX(rowX);
-	list->SetBaseY(MM_TOP);
-	list->SetSize(listWidth, innerHeight - footer);
+	list->SetBaseY(MM_TOP + header);
+	list->SetSize(listWidth, innerHeight - header - footer);
 
 	divider->SetActive(HasRows());
 	divider->SetBaseX(dividerX);

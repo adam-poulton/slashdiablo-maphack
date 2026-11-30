@@ -708,8 +708,15 @@ struct Action {
 	// marks an item as it marks a monster. NULL for a rule that draws the boxes
 	// its colours above ask for.
 	const MapIconStyle *marker;
+	// The sound the item makes as it drops, by the game's number for it, 0 for
+	// none, and how it ranks among the sounds of a burst of drops, of which the
+	// lowest is the one heard. Only a rule of the Forge's has one.
+	unsigned int sound;
+	unsigned int soundRank;
 	Action() :
 		marker(NULL),
+		sound(0),
+		soundRank(0),
 		colorOnMap(UNDEFINED_COLOR),
 		borderColor(UNDEFINED_COLOR),
 		dotColor(UNDEFINED_COLOR),
@@ -829,6 +836,11 @@ struct RuleMatch {
 	int color;
 	int pingLevel;
 
+	// The sound to make as the item drops, 0 for none, and its rank among the
+	// sounds of a burst. Set only where the item is shown on the map.
+	unsigned int sound;
+	unsigned int soundRank;
+
 	/*
 	 * The map actions the item matched, in the order they were written.
 	 *
@@ -845,7 +857,7 @@ struct RuleMatch {
 
 	RuleMatch() : keepIndex(NO_RULE_MATCH), ignoreIndex(NO_RULE_MATCH),
 		blocked(false), showOnMap(false), noTracking(false),
-		color(UNDEFINED_COLOR), pingLevel(-1) {}
+		color(UNDEFINED_COLOR), pingLevel(-1), sound(0), soundRank(0) {}
 };
 
 // The three lists a rule is sorted into when it is read, in the order they are

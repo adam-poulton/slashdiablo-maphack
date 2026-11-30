@@ -9,6 +9,7 @@
 #include "ItemFacts.h"
 
 #include "ItemFilter.h"
+#include "DropSounds.h"
 #include "ItemForge.h"
 #include "ItemForgeShared.h"
 
@@ -34,6 +35,17 @@ namespace ItemDisplay {
 	ItemForge::Shared& ForgeFilter();
 	bool& ForgeEnabled();
 
+	// Whether an item makes its rule's sound as it drops, and the drops waiting
+	// to have one made for them.
+	bool& DropSoundsEnabled();
+	DropSounds::Burst& DropSoundBurst();
+
+	// Has a sound made as the game loop next comes round, for whoever wants to
+	// hear one from another thread, and gives up the sound that is due: that
+	// one, or else a burst of drops'. 0 for none.
+	void PlaySoundSoon(unsigned int sound);
+	unsigned int TakeSoundDue(unsigned long nowMs);
+
 	// What stops parts of the Forge's filter being used, as the filter was when
 	// items were last judged by it.
 	std::vector<ItemForge::Problem> ForgeProblems();
@@ -53,6 +65,41 @@ namespace ItemDisplay {
  */
 RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
 		unsigned int pingLevel, ItemForge::Verdict *forge = NULL);
+
+/*
+ * How one item came to be shown as it is: which filter had the say, and what
+ * of it.
+ *
+ * For the Forge that is the rule that claimed the item and the name parts that
+ * were done to its name. For the filter source it is the line that had the last
+ * say: the one that hid the item, or else the last to write its name.
+ */
+struct ItemTrace {
+	bool judged;				// false where there was no item to judge
+	std::string item;			// what the game calls it
+	bool forge;					// a rule of the Forge's claimed it
+	bool hidden;
+	unsigned int group, rule;	// which rule, where one of the Forge's did
+	std::vector<unsigned int> nameParts;
+	std::string label;			// as the game writes it, colour codes and all
+	std::string description;
+	std::string line;			// the filter source's line, where it had the say
+
+	ItemTrace() : judged(false), forge(false), hidden(false), group(0), rule(0) {}
+};
+
+// The trace of an item that is made up: values is what each token of a label
+// stands for on it, by the token's name, with what the game calls it as NAME.
+ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
+		const std::map<std::string, std::string> &values);
+
+// The trace of an item in the world.
+ItemTrace TraceItem(UnitItemInfo *uInfo);
+
+// Keeps the trace of the item the pointer is on, for whoever asks afterwards
+// what was last pointed at: by then the pointer has moved on.
+void NoteItemPointedAt(UnitItemInfo *uInfo);
+ItemTrace LastItemPointedAt();
 void HandleUnknownItemCode(char *code, char *tag);
 
 /*

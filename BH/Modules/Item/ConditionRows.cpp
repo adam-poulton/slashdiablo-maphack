@@ -34,11 +34,36 @@ namespace ConditionRows {
 
 		// The filter's words for a kind of item. The numbered ones, such as EQ1
 		// and WP10, are told by how they start.
-		const char* const KindWords[] = {
-			"ARMOR", "BELT", "CHEST", "HELM", "SHIELD", "GLOVES", "BOOTS", "CIRC",
-			"DRU", "BAR", "DIN", "NEC", "SIN", "SOR", "ZON",
-			"WEAPON", "AXE", "MACE", "SWORD", "DAGGER", "THROWING", "JAV", "SPEAR",
-			"POLEARM", "BOW", "XBOW", "STAFF", "WAND", "SCEPTER",
+		const ItemKind Kinds[] = {
+			{ "ARMOR", "Any armor" },
+			{ "HELM", "Helms" },
+			{ "CHEST", "Body armor" },
+			{ "SHIELD", "Shields" },
+			{ "GLOVES", "Gloves" },
+			{ "BOOTS", "Boots" },
+			{ "BELT", "Belts" },
+			{ "CIRC", "Circlets" },
+			{ "DRU", "Druid pelts" },
+			{ "BAR", "Barbarian helms" },
+			{ "DIN", "Paladin shields" },
+			{ "NEC", "Necromancer heads" },
+			{ "SIN", "Assassin claws" },
+			{ "SOR", "Sorceress orbs" },
+			{ "ZON", "Amazon weapons" },
+			{ "WEAPON", "Any weapon" },
+			{ "AXE", "Axes" },
+			{ "MACE", "Maces" },
+			{ "SWORD", "Swords" },
+			{ "DAGGER", "Daggers" },
+			{ "THROWING", "Throwing weapons" },
+			{ "JAV", "Javelins" },
+			{ "SPEAR", "Spears" },
+			{ "POLEARM", "Polearms" },
+			{ "BOW", "Bows" },
+			{ "XBOW", "Crossbows" },
+			{ "STAFF", "Staves" },
+			{ "WAND", "Wands" },
+			{ "SCEPTER", "Scepters" },
 		};
 
 		bool AllDigits(const std::string& text) {
@@ -121,6 +146,11 @@ namespace ConditionRows {
 		}
 	}
 
+	const std::vector<ItemKind>& ItemKinds() {
+		static const std::vector<ItemKind> kinds(Kinds, Kinds + sizeof(Kinds) / sizeof(Kinds[0]));
+		return kinds;
+	}
+
 	bool IsItemWord(const std::string& word) {
 		// A code is three characters with no capital among them, which is how
 		// the filter itself tells one.
@@ -132,8 +162,8 @@ namespace ConditionRows {
 			if (!capital)
 				return true;
 		}
-		for (const char* kind : KindWords)
-			if (word == kind)
+		for (const ItemKind& kind : ItemKinds())
+			if (word == kind.word)
 				return true;
 		const char* const numbered[] = { "EQ", "CL", "WP" };
 		for (const char* start : numbered)

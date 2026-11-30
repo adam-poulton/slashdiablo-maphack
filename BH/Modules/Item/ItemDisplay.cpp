@@ -1,9 +1,11 @@
 ﻿#include "ItemDisplay.h"
 #include "ItemFactsLive.h"
 #include "ItemForgeMatch.h"
+#include "ItemSample.h"
 #include "Item.h"
 #include "../../D2Helpers.h"
 #include "../../StampedCache.h"
+#include <atomic>
 #include <optional>
 #include <utility>
 
@@ -442,6 +444,29 @@ static ItemFilterSettings ReadFilterSettings() {
 		return forge_filter;
 	}
 
+	static bool drop_sounds_enabled = false;
+	static DropSounds::Burst drop_sound_burst;
+	static std::atomic<unsigned int> sound_asked_for(0);
+
+	bool& DropSoundsEnabled() {
+		return drop_sounds_enabled;
+	}
+
+	DropSounds::Burst& DropSoundBurst() {
+		return drop_sound_burst;
+	}
+
+	void PlaySoundSoon(unsigned int sound) {
+		sound_asked_for = sound;
+	}
+
+	unsigned int TakeSoundDue(unsigned long nowMs) {
+		unsigned int asked = sound_asked_for.exchange(0);
+		// Taken either way, so a burst is not left to sound late.
+		unsigned int dropped = drop_sound_burst.Take(nowMs);
+		return asked ? asked : dropped;
+	}
+
 	bool& ForgeEnabled() {
 		return forge_enabled;
 	}
@@ -582,6 +607,113 @@ RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
 
 	RuleLists lists = { &MapRuleList, &DoNotBlockRuleList, &IgnoreRuleList };
 	return MatchRules(lists, facts, context, pingLevel);
+}
+
+// The line of the filter source a rule was read from, as the file writes it.
+static std::string LegacyLine(unsigned int index) {
+	if (index >= rules.size())
+		return std::string();
+	return "ItemDisplay[" + rules[index].first + "]: " + rules[index].second;
+}
+
+// What both filters decided, bar what the item comes to be called, which
+// depends on whether there is an item to ask.
+static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &context,
+		const RuleMatch &match, const ItemForge::Verdict &forge) {
+	ItemTrace trace;
+	trace.judged = true;
+	trace.hidden = match.blocked;
+	trace.forge = forge.claimed;
+	if (forge.claimed) {
+		trace.group = forge.group;
+		trace.rule = forge.rule;
+		trace.nameParts = forge.nameParts;
+		return trace;
+	}
+
+	if (match.blocked) {
+		trace.line = LegacyLine(match.ignoreIndex);
+	} else {
+		std::vector<const Action*> named = MatchingActions(NameRuleList, facts, context,
+			PING_LEVEL_ALL);
+		if (!named.empty())
+			trace.line = LegacyLine(named.back()->index);
+	}
+	return trace;
+}
+
+ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
+		const std::map<std::string, std::string> &values) {
+	ItemForge::Verdict forge;
+	RuleMatch match = MatchItem(facts, context, Item::GetPingLevel(), &forge);
+	ItemTrace trace = TraceVerdict(facts, context, match, forge);
+
+	std::map<std::string, std::string> filled = values;
+	trace.item = filled["NAME"];
+	if (forge.claimed) {
+		trace.label = ItemSample::Fill(forge.label, filled);
+		filled["NAME"] = "";
+		trace.description = ItemSample::Fill(forge.description, filled);
+		return trace;
+	}
+
+	// Each line that has a say writes over what the ones before it made of the
+	// name, as it does for an item in the world.
+	std::string built = trace.item;
+	for (const Action *action : MatchingActions(NameRuleList, facts, context, PING_LEVEL_ALL)) {
+		filled["NAME"] = built;
+		built = ItemSample::Fill(action->name, filled);
+	}
+	trace.label = built;
+	built.clear();
+	for (const Action *action : MatchingActions(DescRuleList, facts, context, PING_LEVEL_ALL)) {
+		filled["NAME"] = built;
+		built = ItemSample::Fill(action->description, filled);
+	}
+	trace.description = built;
+	return trace;
+}
+
+ItemTrace TraceItem(UnitItemInfo *uInfo) {
+	World world;
+	// Copied out before the item is named: naming it goes out through the game
+	// and back in here, and what is kept may have moved by then.
+	RuleMatch match;
+	ItemForge::Verdict forge;
+	{
+		ItemVerdict &verdict = VerdictFor(uInfo, world);
+		match = verdict.match;
+		forge = verdict.forge;
+	}
+	ItemTrace trace = TraceVerdict(*uInfo->facts, world.Now(), match, forge);
+	trace.item = uInfo->attrs->name;
+	// Asked of the game, which names the item as it does on the ground and so
+	// comes back in through the rules above.
+	trace.label = GetItemName(uInfo->item);
+	trace.description = GetItemDescription(uInfo);
+	return trace;
+}
+
+static ItemTrace pointed_at;
+
+void NoteItemPointedAt(UnitItemInfo *uInfo) {
+	// The pointer rests on one item for many frames, and nothing about it
+	// changes while the rules and the item are what they were.
+	static DWORD notedId = 0, notedFlags = 0;
+	static unsigned int notedGeneration = 0;
+	DWORD id = uInfo->item->dwUnitId;
+	DWORD flags = uInfo->item->pItemData->dwFlags;
+	if (pointed_at.judged && id == notedId && flags == notedFlags &&
+			notedGeneration == verdicts_generation)
+		return;
+	pointed_at = TraceItem(uInfo);
+	notedId = id;
+	notedFlags = flags;
+	notedGeneration = verdicts_generation;
+}
+
+ItemTrace LastItemPointedAt() {
+	return pointed_at;
 }
 
 void HandleUnknownItemCode(char *code, char *tag) {

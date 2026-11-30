@@ -347,7 +347,9 @@ void MarkerListhook::DrawRow(unsigned int index, unsigned int y, unsigned int wi
 
 	int iconX = (int)x + ML_ROW_INSET + ML_ROW_ICON_CENTRE;
 	int centreY = (int)y + MM_ROW_HEIGHT / 2;
-	if (!row.style.DrawsIcon()) {
+	if (row.plain) {
+		// Nothing stands ahead of its name.
+	} else if (!row.style.DrawsIcon()) {
 		D2GFX_DrawLine(iconX - ML_ROW_NONE_HALF, centreY, iconX + ML_ROW_NONE_HALF,
 			centreY, ML_ROW_NONE_COLOR, -1);
 	} else {
@@ -360,7 +362,7 @@ void MarkerListhook::DrawRow(unsigned int index, unsigned int y, unsigned int wi
 		color = ML_ROW_SELECTED;
 	else if (hovered)
 		color = ML_ROW_HOVER;
-	else if (!row.style.Draws())
+	else if (!row.plain && !row.style.Draws())
 		color = ML_ROW_OFF;
 	Texthook::Draw(x + ML_ROW_INSET + ML_ROW_LABEL_LEFT, y + ML_ROW_TEXT_TOP, None, 0,
 		color, "%s", fitted[index].c_str());

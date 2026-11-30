@@ -17,7 +17,7 @@
  */
 namespace ItemForge {
 	// Whether a look puts an item on the map and says it has dropped: it has a
-	// marker that draws, or a colour of its own to be said in.
+	// marker that draws, a colour of its own to be said in, or a sound.
 	bool Pings(const Look& look);
 
 	// The action a look amounts to. It points at the look's marker, so the look

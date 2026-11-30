@@ -164,6 +164,7 @@ void Item::LoadConfig() {
 	ItemCapture::LoadConfig();
 
 	BH::config->ReadBoolean("Use Forge Item Rules", ItemDisplay::ForgeEnabled());
+	BH::config->ReadBoolean("Item Drop Sounds", ItemDisplay::DropSoundsEnabled());
 	// Bound each time the config is read: reading the file again forgets what
 	// was bound to it. A list the file does not hold is the list as it starts.
 	ForgeStore& forge = BH::itemForge->GetStore();
@@ -255,6 +256,11 @@ void Item::RegisterSettings() {
 		"Puts every item to the rules made in the Forge before the filter source's. "
 		"An item a Forge rule claims is shown or hidden by that rule alone. Off, "
 		"every item is the filter source's.", "Advanced Item Display");
+	Settings::AddBool(GetName(), Settings::Category::Filter, "Item Drop Sounds",
+		"Drop sounds", &ItemDisplay::DropSoundsEnabled(),
+		"Plays the sound a Forge rule or its tier gives an item as the item drops. "
+		"When several drop at once only the best tier's is played.",
+		"Use Forge Item Rules");
 	// Not shown in the settings window, which does not list the Forge's tabs:
 	// registered so that an edit in the Forge is unsaved work and can be put back.
 	Settings::AddRecord(GetName(), Settings::Category::Items,
@@ -325,6 +331,11 @@ void Item::OnUnload() {
 
 void Item::OnLoop() {
 	ForgetVerdictsIfWorldChanged();
+
+	// A sound is made here, on the game loop, wherever it was asked for.
+	unsigned int sound = ItemDisplay::TakeSoundDue(GetTickCount());
+	if (sound != 0 && D2CLIENT_GetPlayerUnit())
+		D2CLIENT_PlaySound((int)sound);
 
 	if (!D2CLIENT_GetUIState(0x01))
 		viewingUnit = NULL;
@@ -441,6 +452,7 @@ void __stdcall Item::OnProperties(wchar_t * wTxt)
 
 	// Add description
 	if (Toggles["Advanced Item Display"].state) {
+		NoteItemPointedAt(&uInfo);
 		int aLen = wcslen(wTxt);
 		string desc = GetItemDescription(&uInfo);
 		if (desc != "") {

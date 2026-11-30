@@ -8,7 +8,7 @@ namespace ItemForge {
 	}
 
 	bool Pings(const Look& look) {
-		return look.marker.Draws() || look.notify >= 0;
+		return look.marker.Draws() || look.notify >= 0 || look.sound != 0;
 	}
 
 	Action ActionFor(const Look& look) {
@@ -25,6 +25,7 @@ namespace ItemForge {
 			look.notify == NotifyDefault ? UNDEFINED_COLOR : look.notify;
 		action.pingLevel = look.pingLevel;
 		action.noTracking = look.noTracking;
+		action.sound = look.sound;
 		action.stopProcessing = true;
 		return action;
 	}
@@ -51,6 +52,8 @@ namespace ItemForge {
 		match.color = action->notifyColor;
 		match.noTracking = action->noTracking;
 		match.pingLevel = (int)action->pingLevel;
+		match.sound = action->sound;
+		match.soundRank = action->soundRank;
 		return match;
 	}
 
@@ -68,6 +71,17 @@ namespace ItemForge {
 			actions.push_back(std::vector<Action>());
 			for (const Look& look : inGroup)
 				actions.back().push_back(ActionFor(look));
+		}
+		// A rule's sound ranks by where its tier stands among the tiers, and a
+		// rule in no tier after every one of them.
+		for (unsigned int g = 0; g < source.groups.size(); g++) {
+			for (unsigned int r = 0; r < source.groups[g].rules.size(); r++) {
+				unsigned int rank = (unsigned int)source.tiers.size();
+				for (unsigned int t = 0; t < source.tiers.size(); t++)
+					if (source.tiers[t].name == source.groups[g].rules[r].tier)
+						rank = t;
+				actions[g][r].soundRank = rank;
+			}
 		}
 	}
 

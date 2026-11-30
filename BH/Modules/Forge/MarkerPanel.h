@@ -125,11 +125,13 @@ class MarkerPanel : public UIPanel {
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight) {};
 
-		// Room kept under the list for the panel's own controls there.
+		// Room kept over and under the list for the panel's own controls there.
+		virtual unsigned int ListHeaderHeight() { return 0; };
 		virtual unsigned int ListFooterHeight() { return 0; };
 
 		// Places its controls, and puts away the ones the row picked has no use
-		// for. footerY is where the room kept under the list starts.
+		// for. footerY is where the room kept under the list starts; the room
+		// kept over it starts where the editor column does, at detailY.
 		virtual void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 			unsigned int footerY, unsigned int detailX, unsigned int detailY,
 			unsigned int detailWidth, unsigned int labelWidth) {};

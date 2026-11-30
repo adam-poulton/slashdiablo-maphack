@@ -680,6 +680,14 @@ void ItemMover::OnGamePacketRecv(BYTE* packet, bool* block) {
 						outcome.pingLevel = pingLevel;
 						ItemCapture::RecordDrop((const unsigned char*)packet, item, outcome);
 					}
+					// Once, as the item first lands: an item come back to is one
+					// already heard.
+					if (!blocked && showOnMap && match.sound != 0 &&
+							item.action == ITEM_ACTION_NEW_GROUND &&
+							ItemDisplay::DropSoundsEnabled()) {
+						ItemDisplay::DropSoundBurst().Offer(match.sound, match.soundRank,
+							GetTickCount());
+					}
 					if (blocked) {
 						*block = true;
 						//PrintText(1, "Blocking item: %s, %s, %d", item.name.c_str(), item.code, item.amount);

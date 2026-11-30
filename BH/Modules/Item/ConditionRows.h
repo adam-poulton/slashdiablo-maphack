@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 /*
  * The common things a condition asks, as the rows of a form.
@@ -66,6 +67,15 @@ namespace ConditionRows {
 
 	// The condition the rows amount to.
 	std::string Write(const Rows& rows);
+
+	// One of the filter's words for a kind of item, and what the kind is called.
+	struct ItemKind {
+		const char* word;
+		const char* label;
+	};
+
+	// The kinds a condition can name by a word, armour then weapons.
+	const std::vector<ItemKind>& ItemKinds();
 
 	// Whether the word names an item or a kind of item: an item's code, or one
 	// of the filter's words such as ARMOR or SWORD.
