@@ -16,6 +16,7 @@
 #include "../../Drawing/Advanced/Combohook/Combohook.h"
 #include "../../Drawing/Advanced/Inputhook/Inputhook.h"
 #include "../../Drawing/Advanced/Listhook/Listhook.h"
+#include "../../Drawing/Advanced/Tabhook/Tabhook.h"
 
 using namespace Drawing;
 using namespace ForgeControls;
@@ -31,7 +32,6 @@ using namespace ItemForge;
 
 // Over the list: which part of the filter it shows.
 #define IP_HEADER_HEIGHT	MAP_ICON_ROW_HEIGHT
-#define IP_VIEW_GAP			10
 
 // Under the list: what adds to it, clear of the last row.
 #define IP_FOOTER_GAP		6
@@ -41,7 +41,6 @@ using namespace ItemForge;
 
 #define IP_SECTION_GAP		8
 #define IP_ACTION_GAP		14
-#define IP_PAGE_GAP			16
 #define IP_OWN_GAP			8
 #define IP_INPUT_MIN		150
 
@@ -82,7 +81,9 @@ using namespace ItemForge;
 #define IP_IMPORT_HINT		"Paste one ItemDisplay line and press Enter."
 
 namespace {
+	// In the order of ItemPanel's views and of its pages.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
+	const char* const PageLabels[] = { "Matches", "Tree", "Look" };
 
 	const char* const TestSourceLabels[] = { "Item last pointed at", "A made-up item" };
 	const char* const TestLineLabels[] = { "Item", "Decided by", "Tier", "Name parts",
@@ -198,7 +199,6 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
 		wantImport(false), wantRemove(false), wantNodeInside(false), wantNodeAfter(false),
 		wantNodeNot(false), wantNodeRemove(false), wantGoToRule(false), wantMove(0),
-		wantPage(-1), wantView(-1),
 		removeAsked(false), labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		doesWidth(0), changeWidth(0), colorWidth(0), ownWidth(0) {
 	static_assert(ExtraIdBase == 1000, "the rows are numbered from where a panel's own start");
@@ -212,12 +212,9 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 void ItemPanel::BuildControls() {
 	built = true;
 
-	OnClick viewClicked[ViewCount] = { OnRulesViewClicked, OnTiersViewClicked,
-		OnNamesViewClicked, OnTesterViewClicked };
-	for (int i = 0; i < ViewCount; i++) {
-		viewLinks[i] = Link(tab, ViewLabels[i], viewClicked[i], this);
-		viewLinks[i]->SetActive(true);
-	}
+	viewTabs = new Tabhook(tab, 0, 0,
+		std::vector<std::string>(ViewLabels, ViewLabels + ViewCount));
+	viewTabs->SetFill(true);
 
 	nameLabel = FieldLabel(tab, "Name");
 	nameBox = Box(tab, IP_INPUT_MIN, "");
@@ -227,9 +224,8 @@ void ItemPanel::BuildControls() {
 
 	// The pages something is edited on: what it matches as rows, the same as a
 	// tree, and for a rule how it looks.
-	matchesTab = Link(tab, "Matches", OnMatchesClicked, this);
-	treeTab = Link(tab, "Tree", OnTreeClicked, this);
-	lookTab = Link(tab, "Look", OnLookClicked, this);
+	pageTabs = new Tabhook(tab, 0, 0, std::vector<std::string>(PageLabels, PageLabels + 3));
+	pageTabs->SetActive(false);
 
 	std::vector<std::string> does(DoesLabels, DoesLabels + 2);
 	doesLabel = FieldLabel(tab, "Does");
@@ -989,13 +985,12 @@ void ItemPanel::DoImport() {
 }
 
 void ItemPanel::DoRequests() {
-	if (wantView >= 0) {
-		ShowView((unsigned int)wantView);
-		wantView = -1;
-	}
-	if (wantPage >= 0) {
-		page = (unsigned int)wantPage;
-		wantPage = -1;
+	int viewPicked = viewTabs->TakePicked();
+	if (viewPicked >= 0)
+		ShowView((unsigned int)viewPicked);
+	int pagePicked = pageTabs->TakePicked();
+	if (pagePicked >= 0) {
+		page = (unsigned int)pagePicked;
 		DropFocus();
 	}
 
@@ -1202,14 +1197,11 @@ void ItemPanel::UpdateActions() {
 		removeAction->SetColor(removeAsked ? Red : LabelColor);
 	}
 
-	for (unsigned int i = 0; i < ViewCount; i++)
-		viewLinks[i]->SetColor(i == view ? White : LabelColor);
+	viewTabs->SetSelected(view);
 	// Only a rule has a look, so anything else on that page is on the first.
 	if (page == LookPage && editingKind != RuleKind)
 		page = MatchesPage;
-	matchesTab->SetColor(page == MatchesPage ? White : LabelColor);
-	treeTab->SetColor(page == TreePage ? White : LabelColor);
-	lookTab->SetColor(page == LookPage ? White : LabelColor);
+	pageTabs->SetSelected(page);
 
 	// The tree's rows, each set in under what it belongs to.
 	std::vector<MarkerListRow> nodes;
@@ -1532,12 +1524,10 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 
 	// Over the list, which part of the filter it shows; under it, what adds to
 	// that part.
-	unsigned int x = listX + IP_ADD_INSET;
-	for (Texthook* link : viewLinks) {
-		link->SetBaseX(x);
-		link->SetBaseY(MapIconhook::RowY(detailY, link));
-		x += link->GetXSize() + IP_VIEW_GAP;
-	}
+	viewTabs->SetBaseX(listX);
+	viewTabs->SetBaseY(MapIconhook::RowY(detailY, viewTabs));
+	viewTabs->SetXSize(listWidth);
+	unsigned int x;
 	Texthook* adders[] = { addRuleAction, addGroupAction, importAction, addTierAction,
 		addPartAction };
 	const unsigned int adderView[] = { RulesView, RulesView, RulesView, TiersView, NamesView };
@@ -1575,9 +1565,8 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 	Hook* previews[] = { previewLabel, previewText, previewDescription };
 	for (Hook* control : previews)
 		control->SetActive(previewed);
-	matchesTab->SetActive(paged);
-	treeTab->SetActive(paged);
-	lookTab->SetActive(onRule);
+	pageTabs->SetActive(paged);
+	pageTabs->SetShown(LookPage, onRule);
 	doesLabel->SetActive(matches);
 	doesBox->SetActive(matches);
 	usedLabel->SetActive(onGroup || onPart);
@@ -1742,15 +1731,9 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 
 	// The pages, over whatever of the one in hand they turn between.
 	if (paged) {
-		Texthook* pages[] = { matchesTab, treeTab, lookTab };
-		unsigned int at = controlX;
-		for (Texthook* each : pages) {
-			if (!each->IsActive())
-				continue;
-			each->SetBaseX(at);
-			each->SetBaseY(MapIconhook::RowY(y, each));
-			at += each->GetXSize() + IP_PAGE_GAP;
-		}
+		pageTabs->SetBaseX(detailX);
+		pageTabs->SetBaseY(MapIconhook::RowY(y, pageTabs));
+		pageTabs->SetXSize(detailWidth);
 		y += MAP_ICON_ROW_HEIGHT;
 	}
 
@@ -1947,18 +1930,6 @@ bool ItemPanel::OnRemoveClicked(bool up, Hook* hook, void* self) {
 	return true;
 }
 
-bool ItemPanel::OnMatchesClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantPage = MatchesPage;
-	return true;
-}
-
-bool ItemPanel::OnTreeClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantPage = TreePage;
-	return true;
-}
-
 bool ItemPanel::OnNodeInsideClicked(bool up, Hook* hook, void* self) {
 	if (up)
 		((ItemPanel*)self)->wantNodeInside = true;
@@ -1983,12 +1954,6 @@ bool ItemPanel::OnNodeRemoveClicked(bool up, Hook* hook, void* self) {
 	return true;
 }
 
-bool ItemPanel::OnTesterViewClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantView = TesterView;
-	return true;
-}
-
 bool ItemPanel::OnGoToRuleClicked(bool up, Hook* hook, void* self) {
 	if (up)
 		((ItemPanel*)self)->wantGoToRule = true;
@@ -1998,29 +1963,5 @@ bool ItemPanel::OnGoToRuleClicked(bool up, Hook* hook, void* self) {
 bool ItemPanel::OnPlayClicked(bool up, Hook* hook, void* self) {
 	if (up)
 		((ItemPanel*)self)->wantPlay = true;
-	return true;
-}
-
-bool ItemPanel::OnLookClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantPage = LookPage;
-	return true;
-}
-
-bool ItemPanel::OnRulesViewClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantView = RulesView;
-	return true;
-}
-
-bool ItemPanel::OnTiersViewClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantView = TiersView;
-	return true;
-}
-
-bool ItemPanel::OnNamesViewClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantView = NamesView;
 	return true;
 }

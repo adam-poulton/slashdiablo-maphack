@@ -95,6 +95,7 @@
     <ClCompile Include="ItemForgeMatchTests.cpp" />
     <ClCompile Include="ConditionRowsTests.cpp" />
     <ClCompile Include="DropSoundsTests.cpp" />
+    <ClCompile Include="TabLayoutTests.cpp" />
     <ClCompile Include="ItemNamesTests.cpp" />
     <ClCompile Include="ItemForgeImportTests.cpp" />
     <ClCompile Include="AreaConditionTests.cpp" />

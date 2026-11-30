@@ -13,6 +13,7 @@
     <ClCompile Include="D2Version.cpp" />
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="Drawing\Advanced\Buttonhook\Buttonhook.cpp" />
+    <ClCompile Include="Drawing\Advanced\Tabhook\Tabhook.cpp" />
     <ClCompile Include="Drawing\Advanced\Checkhook\Checkhook.cpp" />
     <ClCompile Include="Drawing\Advanced\Colorhook\Colorhook.cpp" />
     <ClCompile Include="Drawing\Advanced\MapIconhook\MapIconhook.cpp" />
@@ -174,6 +175,8 @@
     <ClInclude Include="D2Version.h" />
     <ClInclude Include="Drawing.h" />
     <ClInclude Include="Drawing\Advanced\Buttonhook\Buttonhook.h" />
+    <ClInclude Include="Drawing\Advanced\Tabhook\Tabhook.h" />
+    <ClInclude Include="Drawing\Advanced\Tabhook\TabLayout.h" />
     <ClInclude Include="Drawing\Advanced\Checkhook\Checkhook.h" />
     <ClInclude Include="Drawing\Advanced\Colorhook\Colorhook.h" />
     <ClInclude Include="Drawing\Advanced\MapIconhook\MapIconhook.h" />

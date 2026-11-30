@@ -15,6 +15,7 @@ namespace Drawing {
 	class Combohook;
 	class Inputhook;
 	class Listhook;
+	class Tabhook;
 	class Texthook;
 }
 
@@ -115,16 +116,14 @@ class ItemPanel : public MarkerPanel {
 		bool tracked;					// the tick is for being tracked, the look for not
 		bool enabled;
 
-		Drawing::Texthook* viewLinks[ViewCount];
+		Drawing::Tabhook* viewTabs;
 
 		Drawing::Texthook* nameLabel;
 		Drawing::Inputhook* nameBox;
 		Drawing::Texthook* usedLabel;
 		Drawing::Checkhook* enabledCheck;
 
-		Drawing::Texthook* matchesTab;
-		Drawing::Texthook* treeTab;
-		Drawing::Texthook* lookTab;
+		Drawing::Tabhook* pageTabs;
 		Drawing::Texthook* doesLabel;
 		Drawing::Combohook* doesBox;
 
@@ -209,8 +208,6 @@ class ItemPanel : public MarkerPanel {
 		bool wantNodeInside, wantNodeAfter, wantNodeNot, wantNodeRemove, wantGoToRule;
 		bool wantPlay;
 		int wantMove;
-		int wantPage;			// a Page, or -1
-		int wantView;			// a View, or -1
 		bool removeAsked;		// asked once, and done when asked again
 
 		// Where each rule is in the model, in the order the list shows them.
@@ -267,19 +264,12 @@ class ItemPanel : public MarkerPanel {
 		static bool OnUpClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnDownClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnMatchesClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnTreeClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnNodeInsideClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnNodeAfterClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnNodeNotClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnNodeRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnTesterViewClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnGoToRuleClicked(bool up, Drawing::Hook* hook, void* self);
 		static bool OnPlayClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnLookClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRulesViewClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnTiersViewClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNamesViewClicked(bool up, Drawing::Hook* hook, void* self);
 
 	protected:
 		void Sync();
