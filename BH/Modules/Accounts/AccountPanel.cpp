@@ -96,19 +96,19 @@ AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 	// panel draws for itself, because a panel draws before its window paints its
 	// frame and anything drawn there is painted over.
 	rule = new Boxhook(tab, UI_CONTENT_MARGIN, 0, 0, 1);
-	rule->SetColor(Grey);
+	rule->SetColor(Tokens::Fill::Rule);
 	rule->SetTransparency(BTNormal);
 
 	// Not gold, which is for what can be clicked. This only names the account
 	// the actions below it act on.
 	inHandLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	inHandLabel->SetColor(Silver);
+	inHandLabel->SetColor(Tokens::Text::Value);
 	inHandLabel->SetActive(false);
 
 	doneAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "Done");
 	doneAction->SetAlignment(Right);
-	doneAction->SetColor(Gold);
-	doneAction->SetHoverColor(Tan);
+	doneAction->SetColor(Tokens::Text::Action);
+	doneAction->SetHoverColor(Tokens::Text::ActionHover);
 	doneAction->SetLeftCallback(OnDoneClicked, this);
 	doneAction->SetActive(false);
 
@@ -120,28 +120,28 @@ AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 	rosterBox->SetActive(false);
 
 	favouriteAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	favouriteAction->SetColor(Gold);
-	favouriteAction->SetHoverColor(Tan);
+	favouriteAction->SetColor(Tokens::Text::Action);
+	favouriteAction->SetHoverColor(Tokens::Text::ActionHover);
 	favouriteAction->SetLeftCallback(OnFavouriteClicked, this);
 	favouriteAction->SetActive(false);
 
 	forgetAction = new Texthook(tab, 0, 0, "");
-	forgetAction->SetColor(Gold);
-	forgetAction->SetHoverColor(Tan);
+	forgetAction->SetColor(Tokens::Text::Action);
+	forgetAction->SetHoverColor(Tokens::Text::ActionHover);
 	forgetAction->SetLeftCallback(OnForgetClicked, this);
 	forgetAction->SetActive(false);
 
 	hintLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "Right click an account to edit");
-	hintLabel->SetColor(Grey);
+	hintLabel->SetColor(Tokens::Text::Muted);
 	hintLabel->SetActive(false);
 
 	captureLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	captureLabel->SetColor(Grey);
+	captureLabel->SetColor(Tokens::Text::Muted);
 	captureLabel->SetActive(false);
 
 	keepAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	keepAction->SetColor(Gold);
-	keepAction->SetHoverColor(Tan);
+	keepAction->SetColor(Tokens::Text::Action);
+	keepAction->SetHoverColor(Tokens::Text::ActionHover);
 	keepAction->SetLeftCallback(OnKeepClicked, this);
 	keepAction->SetActive(false);
 
@@ -163,8 +163,9 @@ void AccountPanel::ApplyColumns() {
 	// The panel spends four colours and each means one thing: gold is something
 	// to click, white is the mouse, silver is an account name at rest, and grey
 	// is text there is nothing to do with.
-	columns.push_back(ListColumn("", 0, 1, 0, Silver, White));
-	columns.push_back(ListColumn("", 0, 0, AP_IN_USE_GAP, Grey, Silver, true));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Value, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, 0, AP_IN_USE_GAP, Tokens::Text::Muted,
+		Tokens::Text::Value, true));
 	list->SetColumns(columns);
 }
 
@@ -371,7 +372,7 @@ void AccountPanel::UpdateBand() {
 		inHandLabel->SetText("%s", held->name.c_str());
 		favouriteAction->SetText(favourite ? "Unfavourite" : "Favourite");
 		forgetAction->SetText(forgetAsked ? "Forget?" : "Forget");
-		forgetAction->SetColor(forgetAsked ? Red : Gold);
+		forgetAction->SetColor(forgetAsked ? Tokens::Text::Danger : Tokens::Text::Action);
 		// Placed against what the favourite line says, which changes with it.
 		forgetAction->SetBaseX(UI_CONTENT_MARGIN + favouriteAction->GetXSize() +
 			AP_ACTION_GAP);
@@ -382,7 +383,7 @@ void AccountPanel::UpdateBand() {
 	// what can be done with it. A password is shown as one star per character:
 	// enough to see that it is being read, and nothing more than that.
 	if (typed.empty()) {
-		captureLabel->SetColor(Grey);
+		captureLabel->SetColor(Tokens::Text::Muted);
 		captureLabel->SetText("Type an account and password below");
 		return;
 	}
@@ -394,14 +395,14 @@ void AccountPanel::UpdateBand() {
 	keepAction->SetEnabled(passwordLength > 0);
 
 	if (passwordLength == 0) {
-		captureLabel->SetColor(Grey);
+		captureLabel->SetColor(Tokens::Text::Muted);
 		captureLabel->SetText("%s", typed.c_str());
 		keepAction->SetText("Enter a password to save");
 		return;
 	}
 
 	std::string stars(passwordLength, '*');
-	captureLabel->SetColor(Silver);
+	captureLabel->SetColor(Tokens::Text::Value);
 	captureLabel->SetText("%s  %s", typed.c_str(), stars.c_str());
 	const Account* known = actions->Accounts().Find(typed);
 	keepAction->SetText(known ? "Save new password" : "Save this account");

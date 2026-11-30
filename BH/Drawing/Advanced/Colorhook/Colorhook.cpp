@@ -4,6 +4,7 @@
 #include "../../Basic/Boxhook/Boxhook.h"
 #include "../../Basic/Framehook/Framehook.h"
 #include "../../Basic/Texthook/Texthook.h"
+#include "../../Basic/Texthook/TextMetrics.h"
 
 using namespace Drawing;
 
@@ -30,7 +31,7 @@ using namespace Drawing;
 
 // The filled square's rim, in the grey every other control's edge is drawn in, so a
 // dark colour still reads as a square against the panel.
-#define COLOR_SWATCH_EDGE			0xD0
+#define COLOR_SWATCH_EDGE			Tokens::Fill::Edge
 
 // A swatch whose colour is not in use: a square shown through, so the colour is
 // still there to see but plainly not live, and a shape in the rim's grey, since a
@@ -39,7 +40,7 @@ using namespace Drawing;
 
 // No colour, wherever it is shown: a slash, in red, as a "no" is drawn the world
 // over, from the bottom left corner to the top right.
-#define COLOR_NONE_SLASH			0x0A	// red
+#define COLOR_NONE_SLASH			Tokens::Fill::Danger
 
 // The picker: a frame centred on the screen holding the palette as a grid, the
 // colour a click would choose in a bar under it, and what a click does under
@@ -59,15 +60,15 @@ using namespace Drawing;
 #define PICKER_PREVIEW_TOP		186
 #define PICKER_PREVIEW_HEIGHT	14
 #define PICKER_NONE_SIZE		PICKER_PREVIEW_HEIGHT
-#define PICKER_NONE_GAP			4
+#define PICKER_NONE_GAP			Tokens::Space::XS
 #define PICKER_TEXT_LEFT		10
 #define PICKER_SELECT_TOP		206
 #define PICKER_CLOSE_TOP		222
 #define PICKER_NONE_TEXT		"No color"
 
 // What the hovered entry and the one already chosen are outlined in.
-#define PICKER_HOVER_EDGE		0x20	// white
-#define PICKER_CHOSEN_EDGE		0xD0	// grey
+#define PICKER_HOVER_EDGE		Tokens::Fill::Lit
+#define PICKER_CHOSEN_EDGE		Tokens::Fill::Edge
 
 Colorhook* Colorhook::current;
 
@@ -115,8 +116,8 @@ static void DrawPreview(MapIcon::Icon swatch, int x, int y, int width, unsigned 
 	int height = PICKER_PREVIEW_HEIGHT;
 	DrawEdges(x, y, width, height, COLOR_SWATCH_EDGE);
 	if (color == MapIcon::NoColor)
-		Texthook::Draw(x + width / 2, y + (height - 10) / 2, Center, 0, Grey,
-			PICKER_NONE_TEXT);
+		Texthook::Draw(x + width / 2, y + (height - BodyTextHeight) / 2, Center,
+			Tokens::Type::Body, Tokens::Text::Muted, PICKER_NONE_TEXT);
 	else if (swatch == MapIcon::Square)
 		D2GFX_DrawRectangle(x + 1, y + 1, x + width - 1, y + height - 1, color, BTNormal);
 	else
@@ -146,9 +147,9 @@ Colorhook::Colorhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 Hook(visibility, x, y) {
 	//Correctly format the string from the given arguments.
 	currentColor = color;
-	textColor = Gold;
-	hoverColor = Tan;
-	disabledColor = DISABLED_TEXT_COLOR;
+	textColor = Tokens::Text::Action;
+	hoverColor = Tokens::Text::ActionHover;
+	disabledColor = Tokens::Text::Disabled;
 	swatch = MapIcon::Square;
 	allowNone = false;
 	char buffer[4096];
@@ -166,9 +167,9 @@ Colorhook::Colorhook(HookGroup *group, unsigned int x, unsigned int y, unsigned 
 Hook(group, x, y) {
 	//Correctly format the string from the given arguments.
 	currentColor = color;
-	textColor = Gold;
-	hoverColor = Tan;
-	disabledColor = DISABLED_TEXT_COLOR;
+	textColor = Tokens::Text::Action;
+	hoverColor = Tokens::Text::ActionHover;
+	disabledColor = Tokens::Text::Disabled;
 	swatch = MapIcon::Square;
 	allowNone = false;
 	char buffer[4096];
@@ -327,8 +328,9 @@ void Colorhook::OnDraw() {
 		int top = PickerTop();
 		//Draw the shaded background
 		Boxhook::Draw(0, 0, Hook::GetScreenWidth(), Hook::GetScreenHeight(), 0, BTOneHalf);
-		Framehook::Draw(left, top, PICKER_WIDTH, PICKER_HEIGHT, 0, BTNormal);
-		Texthook::Draw(left + PICKER_WIDTH / 2, top + 6, Center, 0, White, "Choose color");
+		Framehook::Draw(left, top, PICKER_WIDTH, PICKER_HEIGHT, Tokens::Fill::Base, BTNormal);
+		Texthook::Draw(left + PICKER_WIDTH / 2, top + 6, Center, Tokens::Type::Body,
+			Tokens::Text::Title, "Choose color");
 		for (unsigned int n = 0; n < PICKER_ENTRIES; n++) {
 			int x = left + PICKER_GRID_LEFT + (int)(n % PICKER_COLUMNS) * PICKER_CELL;
 			int y = top + PICKER_GRID_TOP + (int)(n / PICKER_COLUMNS) * PICKER_CELL;
@@ -349,10 +351,10 @@ void Colorhook::OnDraw() {
 		DrawPreview(swatch, previewLeft, top + PICKER_PREVIEW_TOP,
 			left + PICKER_GRID_LEFT + PICKER_GRID_WIDTH - previewLeft,
 			hovered >= 0 ? (unsigned int)hovered : chosen);
-		Texthook::Draw(left + PICKER_TEXT_LEFT, top + PICKER_SELECT_TOP, None, 0,
-			White, "Left click - Select");
-		Texthook::Draw(left + PICKER_TEXT_LEFT, top + PICKER_CLOSE_TOP, None, 0,
-			White, "Right click / Esc - Close");
+		Texthook::Draw(left + PICKER_TEXT_LEFT, top + PICKER_SELECT_TOP, None, Tokens::Type::Body,
+			Tokens::Text::Body, "Left click - Select");
+		Texthook::Draw(left + PICKER_TEXT_LEFT, top + PICKER_CLOSE_TOP, None, Tokens::Type::Body,
+			Tokens::Text::Body, "Right click / Esc - Close");
 	} else {
 		DWORD size = D2WIN_SetTextSize(0);
 		wchar_t* wText = AnsiToUnicode(GetText().c_str());

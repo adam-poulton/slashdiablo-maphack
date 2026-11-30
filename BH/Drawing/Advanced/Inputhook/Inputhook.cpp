@@ -26,9 +26,9 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
  Hook(visibility, x, y) {
 	SetXSize(xSize);
 	SetCompact(false);
-	SetFont(0);
-	SetColor(Grey);
-	SetFocusedColor(White);
+	SetFont(Tokens::Type::Body);
+	SetColor(Tokens::Text::Muted);
+	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
 	submitted = false;
 	clearOnFocus = false;
@@ -53,9 +53,9 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
  Hook(group, x, y) {
 	SetXSize(xSize);
 	SetCompact(false);
-	SetFont(0);
-	SetColor(Grey);
-	SetFocusedColor(White);
+	SetFont(Tokens::Type::Body);
+	SetColor(Tokens::Text::Muted);
+	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
 	submitted = false;
 	clearOnFocus = false;
@@ -288,7 +288,7 @@ void Inputhook::DragTo(int x) {
 	 //glance whether typing will go into the box.
 	 bool focused = IsFocused();
 	 unsigned int boxHeight = GetYSize();
-	 TextColor textColor = !IsEnabled() ? (TextColor)DISABLED_TEXT_COLOR :
+	 TextColor textColor = !IsEnabled() ? Tokens::Text::Disabled :
 		 (focused ? GetFocusedColor() : GetColor());
 
 	 //Every offset below is measured against the run on screen and clamped into
@@ -307,7 +307,8 @@ void Inputhook::DragTo(int x) {
 
 	 //Draw the outline box!
 	 BoxTrans boxTrans = focused ? BTFull : BTOneHalf;
-	 D2GFX_DrawRectangle(GetX(), GetY(), GetX() + GetXSize(), GetY() + boxHeight, 0, boxTrans);
+	 D2GFX_DrawRectangle(GetX(), GetY(), GetX() + GetXSize(), GetY() + boxHeight,
+		 Tokens::Fill::Base, boxTrans);
 	 Framehook::DrawBorder(GetX(), GetY(), GetXSize(), boxHeight, boxTrans);
 	 //An empty box shows its hint instead, always dimmed so it doesn't read as
 	 //text that is really in the box.
@@ -316,7 +317,7 @@ void Inputhook::DragTo(int x) {
 		 wchar_t* wHint = AnsiToUnicode(FitToWidth(placeholder, GetFont(),
 			 GetXSize() - (2 * INPUT_PADDING_X)).c_str());
 		 D2WIN_DrawText(wHint, GetX() + INPUT_PADDING_X,
-			 GetY() + paddingTop + baseline, Grey, 0);
+			 GetY() + paddingTop + baseline, Tokens::Text::Muted, 0);
 		 delete[] wHint;
 		 D2WIN_SetTextSize(placeholderFont);
 	 }

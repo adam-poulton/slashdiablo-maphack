@@ -24,15 +24,15 @@ namespace Drawing {
 	// The inset kept down either side of a window's contents, and the spacing of
 	// the search and footer bands the window draws around whichever panel is in
 	// front. The window owns the bands, so every panel is laid out to these.
-	#define UI_CONTENT_MARGIN	6
+	#define UI_CONTENT_MARGIN	::Drawing::Tokens::Space::S
 	#define SEARCH_BAND_TOP		3	// tab row to search box
 	#define SEARCH_BAND_GAP		7	// search box to contents
-	#define SEARCH_BUTTON_GAP	4	// search box to the button beside it
-	#define FOOTER_BAND_GAP		6	// contents to footer line
+	#define SEARCH_BUTTON_GAP	::Drawing::Tokens::Space::XS	// search box to the button beside it
+	#define FOOTER_BAND_GAP		::Drawing::Tokens::Space::S	// contents to footer line
 	#define FOOTER_BAND_HEIGHT	8	// the footer line itself
-	#define FOOTER_RULE_CLEARANCE	6	// a scrollbar or divider run down a panel, to the footer's rule
+	#define FOOTER_RULE_CLEARANCE	::Drawing::Tokens::Space::S	// a scrollbar or divider run down a panel, to the footer's rule
 	#define FOOTER_ACTION_GAP	10	// between what the window says and what it offers
-	#define TITLE_SUBTITLE_GAP	6	// title bar name to the subtitle beside it
+	#define TITLE_SUBTITLE_GAP	::Drawing::Tokens::Space::S	// title bar name to the subtitle beside it
 
 	// A window that has never been sized takes a share of the canvas rather than
 	// a fixed number of pixels. What the game reports is its own render

@@ -233,7 +233,7 @@ void ItemPanel::BuildControls() {
 	form = new ConditionForm(tab);
 
 	problemText = FieldLabel(tab, "");
-	problemText->SetColor(Red);
+	problemText->SetColor(Tokens::Text::Danger);
 
 	tierLabel = FieldLabel(tab, "Tier");
 	std::vector<std::string> none;
@@ -318,30 +318,30 @@ void ItemPanel::BuildControls() {
 	nodeRemoveAction = Link(tab, "Take out", OnNodeRemoveClicked, this);
 
 	testHint = FieldLabel(tab, IP_TEST_HINT);
-	testHint->SetColor(Grey);
+	testHint->SetColor(Tokens::Text::Muted);
 	for (int i = 0; i < TestLineCount; i++) {
 		testLabels[i] = FieldLabel(tab, TestLineLabels[i]);
 		testValues[i] = FieldLabel(tab, "");
-		testValues[i]->SetColor(White);
+		testValues[i]->SetColor(Tokens::Text::Body);
 	}
 	testGoAction = Link(tab, "Go to the rule", OnGoToRuleClicked, this);
 
 	importHint = FieldLabel(tab, IP_IMPORT_HINT);
-	importHint->SetColor(Grey);
+	importHint->SetColor(Tokens::Text::Muted);
 	importBox = Box(tab, IP_INPUT_MIN, "ItemDisplay[...]: ...");
 	importResult = FieldLabel(tab, "");
-	importResult->SetColor(Red);
+	importResult->SetColor(Tokens::Text::Danger);
 	importAdvice = FieldLabel(tab, "");
-	importAdvice->SetColor(Red);
+	importAdvice->SetColor(Tokens::Text::Danger);
 	emptyHint = FieldLabel(tab, "");
-	emptyHint->SetColor(Grey);
+	emptyHint->SetColor(Tokens::Text::Muted);
 
 	previewLabel = FieldLabel(tab, "In game");
-	previewLabel->SetColor(Grey);
+	previewLabel->SetColor(Tokens::Text::Muted);
 	previewText = FieldLabel(tab, "");
-	previewText->SetColor(White);
+	previewText->SetColor(Tokens::Text::Body);
 	previewDescription = FieldLabel(tab, "");
-	previewDescription->SetColor(White);
+	previewDescription->SetColor(Tokens::Text::Body);
 
 	addRuleAction = Link(tab, "+ Rule", OnAddRuleClicked, this);
 	addGroupAction = Link(tab, "+ Group", OnAddGroupClicked, this);
@@ -1192,7 +1192,7 @@ void ItemPanel::UpdateActions() {
 	const char* remove = removeAsked ? "Remove?" : "Remove";
 	if (removeAction->GetText().compare(remove) != 0) {
 		removeAction->SetText("%s", remove);
-		removeAction->SetColor(removeAsked ? Red : LabelColor);
+		removeAction->SetColor(removeAsked ? Tokens::Text::Danger : Tokens::Text::Action);
 	}
 
 	viewTabs->SetSelected(view);

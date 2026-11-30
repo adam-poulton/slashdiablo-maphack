@@ -44,7 +44,7 @@ namespace Drawing {
 		TextColor hoverColor;
 		bool flow;
 
-		ListColumn() : minWidth(0), weight(0), gap(0), color(White),
+		ListColumn() : minWidth(0), weight(0), gap(0), color(Tokens::Text::Body),
 			hoverColor(Disabled), flow(false) {};
 		ListColumn(std::string header, unsigned int minWidth, unsigned int weight,
 				unsigned int gap, TextColor color, TextColor hoverColor = Disabled,

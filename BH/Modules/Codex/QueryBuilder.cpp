@@ -94,7 +94,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 		// grey says nothing about whether it holds a condition or is empty. The
 		// row is read at a glance far more often than it is typed into, so what
 		// the player put there is the part that has to stand out.
-		row->stat->SetColor(Silver);
+		row->stat->SetColor(Tokens::Text::Value);
 
 		row->comparator = new Combohook(chrome, 0, 0, QB_COMPARATOR_WIDTH,
 			&row->comparatorIndex, comparators);
@@ -107,7 +107,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 		// An empty box means any amount, so a hint reading "0" would name a
 		// comparison the row is not making.
 		row->value->SetPlaceholder("Any");
-		row->value->SetColor(Silver);
+		row->value->SetColor(Tokens::Text::Value);
 
 		row->remove = new Buttonhook(chrome, 0, 0, row->stat->GetYSize(), IconClose);
 		row->remove->SetLeftCallback(RemoveClicked, this);
@@ -116,14 +116,15 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 	}
 
 	addLine = new Texthook(chrome, 0, 0, "+ Add condition");
-	addLine->SetColor(Gold);
-	addLine->SetHoverColor(Tan);
+	addLine->SetColor(Tokens::Text::Action);
+	addLine->SetHoverColor(Tokens::Text::ActionHover);
 	addLine->SetLeftCallback(AddClicked, this);
 
 	// Last, so it is drawn over every row and over whichever panel is behind it.
 	picker = new Listhook(chrome, 0, 0, 0, 0);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, QB_PICKER_LABEL_WEIGHT, 0, White, Gold));
+	columns.push_back(ListColumn("", 0, QB_PICKER_LABEL_WEIGHT, 0, Tokens::Text::Body,
+		Tokens::Text::Action));
 	picker->SetColumns(columns);
 	// It hangs over whichever panel is behind it, so it brings its own panel
 	// rather than leaving its rows on whatever they happen to cover.

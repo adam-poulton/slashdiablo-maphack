@@ -12,7 +12,7 @@ using namespace Drawing;
 // The chip draws in the default font throughout: it sits on a row beside labels
 // and boxes that all draw in that font, and text on a row that did not match them
 // would sit off the line they share.
-#define KEY_FONT		0
+#define KEY_FONT		Tokens::Type::Body
 
 /* Basic Hook Initializer
  *		Used for just drawing basics.
@@ -99,7 +99,7 @@ void Keyhook::OnDraw() {
 	BoxTrans trans = listening ? BTFull : BTOneHalf;
 	unsigned int width = GetXSize();
 	unsigned int height = GetYSize();
-	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height, 0, trans);
+	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height, Tokens::Fill::Base, trans);
 	Framehook::DrawBorder(GetX(), GetY(), width, height, trans);
 
 	// A binding nobody has set is dimmed rather than drawn as a value, so an empty
@@ -107,15 +107,15 @@ void Keyhook::OnDraw() {
 	// called "Not Set".
 	TextColor color;
 	if (!enabled)
-		color = DISABLED_TEXT_COLOR;
+		color = Tokens::Text::Disabled;
 	else if (listening)
-		color = White;
+		color = Tokens::Text::Selected;
 	else if (hovered)
-		color = Tan;
+		color = Tokens::Text::ActionHover;
 	else if (GetKey() == 0)
-		color = Grey;
+		color = Tokens::Text::Muted;
 	else
-		color = Gold;
+		color = Tokens::Text::Action;
 
 	// Centred in the column rather than started at its left edge: the column is as
 	// wide as the longest binding in the panel, and every shorter one left against

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include "../../../Constants.h"
+#include "../../Tokens/Tokens.h"
 
 /*
  * Kept apart from Tooltiphook.h so that code which only describes something in
@@ -14,8 +14,8 @@ namespace Drawing {
 		std::string text;
 		TextColor color;
 
-		TooltipLine() : color(White) {};
-		TooltipLine(std::string text, TextColor color = White) :
+		TooltipLine() : color(Tokens::Text::Body) {};
+		TooltipLine(std::string text, TextColor color = Tokens::Text::Body) :
 			text(text), color(color) {};
 	};
 };

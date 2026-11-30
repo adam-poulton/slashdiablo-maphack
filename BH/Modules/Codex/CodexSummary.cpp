@@ -19,11 +19,11 @@ using namespace Drawing;
 
 // The pitch a floating description's lines are drawn at, so the two read alike.
 #define SUMMARY_LINE_HEIGHT		12
-#define SUMMARY_FONT			0
+#define SUMMARY_FONT			Tokens::Type::Body
 
 #define SUMMARY_HINT_TEXT		"Select an item to view"
 #define SUMMARY_HINT_TOP		12
-#define SUMMARY_HINT_COLOR		Grey
+#define SUMMARY_HINT_COLOR		Tokens::Text::Muted
 
 CodexSummaryHint::CodexSummaryHint(HookGroup* group) : Hook(group, 0, 0), xSize(0) {
 }
@@ -51,7 +51,7 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), docked(false), shown(false) {
 	floating->SetActive(false);
 
 	rule = new Boxhook(tab, 0, 0, 1, 0);
-	rule->SetColor(UI_SURFACE_RULE);
+	rule->SetColor(Tokens::Fill::Rule);
 	rule->SetTransparency(BTNormal);
 	rule->SetActive(false);
 

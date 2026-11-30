@@ -32,7 +32,7 @@ namespace Drawing {
 	// above the top of the line of text and below the bottom of it, where the
 	// descenders end. It stops short of the border wherever that is nearer, as it
 	// is all round a compact box.
-	#define INPUT_SELECTION_COLOR	0x8C	// navy
+	#define INPUT_SELECTION_COLOR	::Drawing::Tokens::Fill::Selection
 	#define INPUT_SELECTION_ABOVE	3
 	#define INPUT_SELECTION_BELOW	1
 	#define INPUT_BORDER			1

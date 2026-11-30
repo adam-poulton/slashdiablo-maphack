@@ -2,17 +2,18 @@
 #include <string>
 #include <vector>
 #include "../../Drawing/Hook.h"
+#include "../../Drawing/Basic/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
 // Above a tab's first row and below whatever is lowest in it, clear of the
 // footer's rule.
 #define MM_TOP				8
 #define MM_BOTTOM			8
-#define MM_TEXT_HEIGHT		10		// font 0
+#define MM_TEXT_HEIGHT		::Drawing::BodyTextHeight
 
 // Tall enough for the game's sprite with room above and below it, so a marker
 // drawn as it stays clear of the rows on either side. The name is centred on it.
-#define MM_ROW_HEIGHT		28
+#define MM_ROW_HEIGHT		::Drawing::Tokens::Size::RowIcon
 
 // A caption over the rows that follow it, which only names them: shorter than a
 // row, with its text low in it so it sits with what it names.

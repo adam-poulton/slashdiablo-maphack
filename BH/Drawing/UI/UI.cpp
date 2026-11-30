@@ -367,9 +367,9 @@ void UI::EnableFooter() {
 	Lock();
 	if (!footerLeft) {
 		footerLeft = new Texthook(chrome, 0, 0, "");
-		footerLeft->SetColor(Grey);
+		footerLeft->SetColor(Tokens::Text::Muted);
 		footerRight = new Texthook(chrome, 0, 0, "");
-		footerRight->SetColor(Grey);
+		footerRight->SetColor(Tokens::Text::Muted);
 		// Laid out from the far end of the content box, which the corrected
 		// grouped Right alignment puts on the margin rather than on the frame.
 		footerRight->SetAlignment(Right);
@@ -398,8 +398,8 @@ void UI::SetFooterAction(std::string text, std::function<void()> onClick) {
 	onFooterAction = onClick;
 	if (!footerAction) {
 		footerAction = new Texthook(chrome, 0, 0, "");
-		footerAction->SetColor(Gold);
-		footerAction->SetHoverColor(Tan);
+		footerAction->SetColor(Tokens::Text::Action);
+		footerAction->SetHoverColor(Tokens::Text::ActionHover);
 		footerAction->SetLeftCallback(FooterActionClicked, this);
 		chromeWidth = 0;	// so the next draw places it
 	}
@@ -491,7 +491,7 @@ void UI::DrawFooterRule() {
 	if (!footerLeft)
 		return;
 	unsigned int ruleY = GetY() + GetYSize() - GetFooterBandHeight();
-	Boxhook::Draw(chrome->GetX(), ruleY, chrome->GetXSize(), 1, UI_SURFACE_RULE, BTNormal);
+	Boxhook::Draw(chrome->GetX(), ruleY, chrome->GetXSize(), 1, Tokens::Fill::Rule, BTNormal);
 }
 
 void UI::SetResizing(bool state, bool write_file) {
@@ -545,7 +545,7 @@ void UI::DrawResizeGrip() {
 	for (unsigned int row = 0; row < 3; row++) {
 		for (unsigned int col = 0; col + row < 3; col++) {
 			Boxhook::Draw(right - 4 - (col * 3), bottom - 4 - (row * 3), 2, 2,
-				lit ? 0x20 : 0xD0, BTNormal);
+				lit ? Tokens::Fill::Lit : Tokens::Fill::Edge, BTNormal);
 		}
 	}
 }
@@ -553,9 +553,9 @@ void UI::DrawResizeGrip() {
 // What the collapsed title bar reads: the name, and the subtitle after it when
 // there is one.
 unsigned int UI::TitleTextWidth() {
-	unsigned int width = Texthook::GetTextSize(GetName(), 0).x;
+	unsigned int width = Texthook::GetTextSize(GetName(), Tokens::Type::Body).x;
 	if (subtitle.length() > 0)
-		width += TITLE_SUBTITLE_GAP + Texthook::GetTextSize(subtitle, 0).x;
+		width += TITLE_SUBTITLE_GAP + Texthook::GetTextSize(subtitle, Tokens::Type::Body).x;
 	return width;
 }
 
@@ -564,12 +564,13 @@ unsigned int UI::TitleTextWidth() {
 // Only the collapsed bar draws it - an open window has a footer to say the same
 // thing in more detail, and saying it twice on one window reads as clutter.
 void UI::DrawTitleText(unsigned int x, unsigned int y, bool hovered) {
-	Texthook::Draw(x, y, false, 0, hovered ? Silver : White, GetName());
+	Texthook::Draw(x, y, false, Tokens::Type::Body,
+		hovered ? Tokens::Text::TitleHover : Tokens::Text::Title, GetName());
 	if (subtitle.length() > 0) {
 		// The text is passed as an argument rather than as the format string,
 		// since a subtitle carries whatever the window has to say about itself.
-		Texthook::Draw(x + Texthook::GetTextSize(GetName(), 0).x + TITLE_SUBTITLE_GAP,
-			y, false, 0, Grey, "%s", subtitle.c_str());
+		Texthook::Draw(x + Texthook::GetTextSize(GetName(), Tokens::Type::Body).x + TITLE_SUBTITLE_GAP,
+			y, false, Tokens::Type::Body, Tokens::Text::Muted, "%s", subtitle.c_str());
 	}
 }
 
@@ -595,7 +596,7 @@ void UI::OnDraw() {
 		}
 		int yPos = GetMinimizedY();
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
-		Framehook::Draw(GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT, 0, BTOneHalf);
+		Framehook::Draw(GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTOneHalf);
 		DrawTitleText(GetMinimizedX() + 4, yPos + 3, inPos != 0);
 	} else {
 		if (IsDragged()) {
@@ -618,15 +619,15 @@ void UI::OnDraw() {
 			DragResizeTo(Hook::GetMouseX(), Hook::GetMouseY());
 
 		LayoutChrome();
-		Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), 0,
+		Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base,
 			(IsActive() || !fadeWithoutFocus) ? BTNormal : BTOneHalf);
-		Framehook::Draw(GetX(), GetY(), GetXSize(), TITLE_BAR_HEIGHT, 0, BTNormal);
+		Framehook::Draw(GetX(), GetY(), GetXSize(), TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTNormal);
 		// The panel is solid whether or not the window has focus unless it is
 		// set to fade, so the title is what says which window the keyboard is
 		// in: white on the one that has it.
-		TextColor titleColor = InTitle(Hook::GetMouseX(), Hook::GetMouseY()) ? Silver :
-			(IsActive() ? White : Grey);
-		Texthook::Draw(GetX() + 4, GetY() + 3, false, 0, titleColor, GetName());
+		TextColor titleColor = InTitle(Hook::GetMouseX(), Hook::GetMouseY()) ? Tokens::Text::TitleHover :
+			(IsActive() ? Tokens::Text::Title : Tokens::Text::Muted);
+		Texthook::Draw(GetX() + 4, GetY() + 3, false, Tokens::Type::Body, titleColor, GetName());
 		for (list<UITab*>::iterator it = Tabs.begin(); it != Tabs.end(); it++)
 			(*it)->OnDraw();
 		DrawChrome();

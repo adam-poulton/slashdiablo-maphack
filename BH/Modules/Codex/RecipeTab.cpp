@@ -28,10 +28,11 @@ RecipeTab::RecipeTab(UI* ui) : UIPanel("Recipes", ui),
 	// comes from the row rather than from the column. Items that would render
 	// white are made silver to allow for white on hover.
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, 1, 0, Silver, White));
-	columns.push_back(ListColumn("", 0, 0, RC_COL_GAP, Grey, White, true));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Value, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, 0, RC_COL_GAP, Tokens::Text::Muted,
+		Tokens::Text::Selected, true));
 	list->SetColumns(columns);
-	list->SetGroupColor(Gold);
+	list->SetGroupColor(Tokens::Text::Heading);
 
 	summary = new CodexSummary(tab);
 

@@ -21,7 +21,7 @@ namespace {
 		for (const ListRows::Row& row : rows) {
 			ListRow one(row.cells, row.heading);
 			if (row.summary)
-				one.colors.assign(row.cells.size(), Grey);
+				one.colors.assign(row.cells.size(), Tokens::Text::Muted);
 			// Disabled is the list's word for a cell that takes its column's.
 			for (int color : row.colors)
 				one.colors.push_back(color < 0 ? Disabled : (TextColor)color);

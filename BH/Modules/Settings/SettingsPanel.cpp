@@ -33,8 +33,8 @@ using namespace Drawing;
 // A label beside a control is drawn as a checkbox draws its own: the reading
 // order down the panel is the labels, and half of them being a different colour
 // from the other half made two lists out of one.
-#define SETTINGS_LABEL_COLOR	Gold
-#define SETTINGS_LABEL_HOVER	Tan
+#define SETTINGS_LABEL_COLOR	Tokens::Text::Action
+#define SETTINGS_LABEL_HOVER	Tokens::Text::ActionHover
 
 // The row the keyboard is on, which is its name drawn brighter than the rest and
 // left that way until focus moves. A colour of its own rather than the hover
@@ -46,7 +46,7 @@ using namespace Drawing;
 // A heading is the exception, being lit the same way whether it is focused or
 // hovered: the band its bar draws is what tells the two apart, as it does behind
 // a list's selected row.
-#define SETTINGS_FOCUS_COLOR	White
+#define SETTINGS_FOCUS_COLOR	Tokens::Text::Selected
 
 // Focus on a setting that its parent has switched off. Still grey, because it
 // still does nothing, but lighter than the rest: focus that disappeared as it
@@ -88,7 +88,7 @@ using namespace Drawing;
 // the colour the old tabs used for the same kind of text. The cap on lines bounds
 // how many Texthooks a note is built from; a note longer than that is cut rather
 // than allowed to grow without limit.
-#define SETTINGS_NOTE_COLOR		Gold
+#define SETTINGS_NOTE_COLOR		Tokens::Text::Label
 #define SETTINGS_NOTE_LINE		11
 #define SETTINGS_NOTE_MAX_LINES	8
 
@@ -196,7 +196,7 @@ static std::vector<const Settings::Descriptor*> InSectionOrder(
 SettingsHeadingBar::SettingsHeadingBar(HookGroup* group, SettingsPanel* panel,
 		unsigned int row) :
 	Boxhook(group, 0, 0, 0, 0), panel(panel), row(row) {
-	SetColor(UI_GROUP_FOCUS_BAND);
+	SetColor(Tokens::Fill::Band);
 	SetTransparency(BTNormal);
 }
 
@@ -228,7 +228,7 @@ void SettingsFocusBand::OnDraw() {
 	unsigned int x, y, width, height;
 	if (!IsActive() || !panel->GetFocusBand(&x, &y, &width, &height))
 		return;
-	Boxhook::Draw(x, y, width, height, UI_GROUP_FOCUS_BAND, BTNormal);
+	Boxhook::Draw(x, y, width, height, Tokens::Fill::Band, BTNormal);
 }
 
 // Wide enough for the largest value the setting will take, so a ceiling in the
@@ -239,7 +239,7 @@ static unsigned int NumberBoxWidth(unsigned int max) {
 	unsigned int digits = 1;
 	for (unsigned int at = max; at >= 10; at /= 10)
 		digits++;
-	unsigned int width = (digits * (unsigned int)Texthook::GetTextSize("A", 0).x) +
+	unsigned int width = (digits * (unsigned int)Texthook::GetTextSize("A", Tokens::Type::Body).x) +
 		(2 * INPUT_PADDING_X);
 	return (width > SETTINGS_NUMBER_WIDTH) ? width : SETTINGS_NUMBER_WIDTH;
 }
@@ -347,15 +347,15 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& categor
 	if (setting) {
 		row.bar = new SettingsHeadingBar(content, this, (unsigned int)rows.size());
 		row.marker = new Texthook(content, 0, 0, "");
-		row.marker->SetColor(UI_GROUP_DIM_COLOR);
+		row.marker->SetColor(Tokens::Text::Muted);
 		row.count = new Texthook(content, 0, 0, "");
-		row.count->SetColor(UI_GROUP_DIM_COLOR);
+		row.count->SetColor(Tokens::Text::Muted);
 	}
 
 	// Set as it is laid out, since what a heading reads as depends on whether a
 	// search is running.
 	row.label = new Texthook(content, 0, 0, "");
-	row.label->SetColor(UI_GROUP_COLOR);
+	row.label->SetColor(Tokens::Text::Heading);
 
 	rows.push_back(row);
 }
@@ -642,7 +642,7 @@ static RowMetrics MeasureRow(Hook* const* hooks, unsigned int count) {
 	RowMetrics metrics;
 	// Every control in the panel draws in the default font; a row measured off one
 	// hook's text would be wrong for the others if that stopped being true.
-	metrics.text = (unsigned int)Texthook::GetTextSize("A", 0).y;
+	metrics.text = (unsigned int)Texthook::GetTextSize("A", Tokens::Type::Body).y;
 
 	for (unsigned int i = 0; i < count; i++) {
 		if (!hooks[i])
@@ -754,7 +754,7 @@ void SettingsPanel::Relayout() {
 		if (note) {
 			unsigned int room = (contentWidth > left) ?
 				(contentWidth - left) : 0;
-			lines = Texthook::Wrap(row.setting->label, room, 0);
+			lines = Texthook::Wrap(row.setting->label, room, Tokens::Type::Body);
 			if (lines.size() > row.noteLines.size())
 				lines.resize(row.noteLines.size());
 			row.height = (unsigned int)lines.size() * SETTINGS_NOTE_LINE;
@@ -1010,10 +1010,10 @@ void SettingsPanel::ApplyFocusColors() {
 		TextColor hover = SETTINGS_LABEL_HOVER;
 		if (heading) {
 			resting = (row.bar && Over(row.bar)) ?
-				UI_GROUP_HOVER_COLOR : UI_GROUP_COLOR;
+				Tokens::Text::HeadingHover : Tokens::Text::Heading;
 			hover = resting;
 		}
-		TextColor off = DISABLED_TEXT_COLOR;
+		TextColor off = Tokens::Text::Disabled;
 
 		if ((int)i == focusRow && HasFocus()) {
 			resting = hover = SETTINGS_FOCUS_COLOR;
@@ -1056,7 +1056,7 @@ void SettingsPanel::UpdateHelp() {
 		// The help alone: the row it is under names the setting already, and
 		// repeating that name in the panel made a two line tip of a one line one.
 		std::vector<TooltipLine> lines;
-		lines.push_back(TooltipLine(rows[over].setting->help, Grey));
+		lines.push_back(TooltipLine(rows[over].setting->help, Tokens::Text::Muted));
 		helpTip->SetLines(lines);
 		shownHelp = over;
 	}

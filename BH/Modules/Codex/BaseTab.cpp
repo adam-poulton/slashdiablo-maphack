@@ -24,10 +24,12 @@ BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 	std::vector<ListColumn> columns;
 	// A base is a plain item, which the game draws white; the list keeps white
 	// for the row the mouse is on and draws the name silver below it.
-	columns.push_back(ListColumn("", 0, BT_COL_NAME_WEIGHT, 0, Silver, White));
-	columns.push_back(ListColumn("", 0, BT_COL_TIER_WEIGHT, BT_COL_GAP, Grey, White));
+	columns.push_back(ListColumn("", 0, BT_COL_NAME_WEIGHT, 0, Tokens::Text::Value,
+		Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, BT_COL_TIER_WEIGHT, BT_COL_GAP, Tokens::Text::Muted,
+		Tokens::Text::Selected));
 	list->SetColumns(columns);
-	list->SetGroupColor(Gold);
+	list->SetGroupColor(Tokens::Text::Heading);
 
 	summary = new CodexSummary(tab);
 

@@ -19,17 +19,17 @@ namespace Drawing {
 	#define SLIDER_RAIL_HEIGHT		5
 	#define SLIDER_THUMB_WIDTH		7
 	#define SLIDER_THUMB_HEIGHT		11
-	#define SLIDER_RAIL_COLOR		UI_SURFACE_WELL
-	#define SLIDER_FILL_COLOR		0xD0	// grey, as the thumb
-	#define SLIDER_THUMB_COLOR		0xD0	// grey
-	#define SLIDER_THUMB_LIT		0x20	// white
+	#define SLIDER_RAIL_COLOR		::Drawing::Tokens::Fill::Well
+	#define SLIDER_FILL_COLOR		::Drawing::Tokens::Fill::Edge	// as the thumb
+	#define SLIDER_THUMB_COLOR		::Drawing::Tokens::Fill::Edge
+	#define SLIDER_THUMB_LIT		::Drawing::Tokens::Fill::Lit
 
 	// Room above and below the line of text, as the other boxed controls keep it.
 	#define SLIDER_PADDING_TOP		3
 	#define SLIDER_PADDING_BOTTOM	1
 
 	// Between the end of the rail and the value written after it.
-	#define SLIDER_READOUT_GAP		6
+	#define SLIDER_READOUT_GAP		::Drawing::Tokens::Space::S
 
 	// What the readout says in place of a number while the slider is switched off,
 	// which is the only thing on the row that can say so: a greyed number still

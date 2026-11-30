@@ -6,14 +6,14 @@ using namespace Drawing;
 
 #define TIP_PADDING		7
 #define TIP_LINE_HEIGHT	12
-#define TIP_GAP			6	// between the panel and whatever it describes
-#define TIP_SCREEN_EDGE	4	// how close to the screen edge it may sit
+#define TIP_GAP			Tokens::Space::S	// between the panel and whatever it describes
+#define TIP_SCREEN_EDGE	Tokens::Space::XS	// how close to the screen edge it may sit
 
 // Wide enough for a full stat line without running the panel across the screen.
 #define TIP_DEFAULT_MAX_WIDTH	360
 
 Tooltiphook::Tooltiphook(HookVisibility visibility, unsigned int x, unsigned int y) :
-Hook(visibility, x, y), xSize(0), ySize(0), font(0), maxWidth(TIP_DEFAULT_MAX_WIDTH) {
+Hook(visibility, x, y), xSize(0), ySize(0), font(Tokens::Type::Body), maxWidth(TIP_DEFAULT_MAX_WIDTH) {
 }
 
 void Tooltiphook::SetFont(unsigned int newFont) {
@@ -161,7 +161,7 @@ void Tooltiphook::OnDraw() {
 		return;
 
 	Lock();
-	Framehook::Draw(GetX(), GetY(), xSize, ySize, 0, BTFull);
+	Framehook::Draw(GetX(), GetY(), xSize, ySize, Tokens::Fill::Base, BTFull);
 
 	unsigned int y = GetY() + TIP_PADDING;
 	for (unsigned int i = 0; i < wrapped.size(); i++, y += TIP_LINE_HEIGHT) {

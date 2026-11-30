@@ -14,7 +14,7 @@ namespace {
 
 	// Each part's top line is as tall as the buttons, and its list starts
 	// level under it.
-	const unsigned int kButtonHeight = 18;
+	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
 	const unsigned int kButtonGap = 6;		// one button to the next
 	const unsigned int kNameGap = 10;		// the route's name to the buttons after it
 	const unsigned int kTitleGap = 4;		// the top line of a part to what is under it
@@ -46,26 +46,27 @@ namespace {
 	}
 
 	unsigned int WidthOf(const std::string& text) {
-		return (unsigned int)Texthook::GetTextSize(text, 0).x;
+		return (unsigned int)Texthook::GetTextSize(text, Tokens::Type::Body).x;
 	}
 
 	// Gold is what can be clicked, and white on a band is the one picked, as in
 	// the Forge.
 	std::vector<ListColumn> RouteListColumns() {
 		std::vector<ListColumn> columns(RaceRows::RouteColumns);
-		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Gold, White);
-		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Grey, Disabled, true);
+		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Tokens::Text::Action,
+		Tokens::Text::Selected);
+		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Tokens::Text::Muted, Disabled, true);
 		return columns;
 	}
 
 	std::vector<ListColumn> TableColumns() {
 		std::vector<ListColumn> columns(RaceRows::SplitColumns);
-		columns[RaceRows::SplitName] = ListColumn("", 110, 1, 0, White);
-		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 0, kColumnGap, White);
-		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitLevel] = ListColumn("Level", 34, 0, kColumnGap, Grey);
+		columns[RaceRows::SplitName] = ListColumn("", 110, 1, 0, Tokens::Text::Body);
+		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 0, kColumnGap, Tokens::Text::Body);
+		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitLevel] = ListColumn("Level", 34, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
 }
@@ -91,10 +92,10 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	AddAction(group, ActRestore, "Restore presets");
 
 	rule = new Boxhook(group, 0, 0, 1, 1);
-	rule->SetColor(UI_SURFACE_RULE);
+	rule->SetColor(Tokens::Fill::Rule);
 	rule->SetTransparency(BTNormal);
 
-	routeName = AddText(group, White, "");
+	routeName = AddText(group, Tokens::Text::Body, "");
 	start = new Buttonhook(group, 0, 0, kButtonHeight, "Start");
 	start->SetLeftCallback(OnStart, this);
 	stop = new Buttonhook(group, 0, 0, kButtonHeight, "Stop");
@@ -111,8 +112,8 @@ Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) 
 }
 
 void RunPage::AddAction(HookGroup* group, Action action, const char* text) {
-	Texthook* hook = AddText(group, Gold, text);
-	hook->SetHoverColor(Tan);
+	Texthook* hook = AddText(group, Tokens::Text::Action, text);
+	hook->SetHoverColor(Tokens::Text::ActionHover);
 	asks[action] = { this, action };
 	hook->SetLeftCallback(OnAction, &asks[action]);
 	actions[action] = hook;
@@ -427,11 +428,11 @@ void RunPage::UpdateTexts() {
 	actions[ActEdit]->SetEnabled(editable && hasRoute);
 	actions[ActDelete]->SetEnabled(editable && hasRoute && routeCount > 1);
 	actions[ActDelete]->SetText(deleting ? "Delete?" : "Delete");
-	actions[ActDelete]->SetColor(deleting ? Red : Gold);
+	actions[ActDelete]->SetColor(deleting ? Tokens::Text::Danger : Tokens::Text::Action);
 	actions[ActRestore]->SetActive(shown && presetsMissing);
 	actions[ActRestore]->SetEnabled(editable);
 
-	routeName->SetText("%s", Texthook::Fit(route.name, nameWidth, 0).c_str());
+	routeName->SetText("%s", Texthook::Fit(route.name, nameWidth, Tokens::Type::Body).c_str());
 }
 
 // Giving a list rows lets go of what was selected in it, and so does a click

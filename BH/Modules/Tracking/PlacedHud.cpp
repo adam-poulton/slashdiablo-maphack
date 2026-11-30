@@ -11,7 +11,7 @@ using namespace HudBlock;
 namespace {
 	// The small font, and the spacing that makes one line of it as tall as a
 	// collapsed window's title bar.
-	const unsigned int kFont = 6;
+	const unsigned int kFont = Tokens::Type::Caption;
 	const int kRowGap = 4;
 	const int kLabelGap = 5;
 	const int kGroupGap = 14;
@@ -29,7 +29,7 @@ namespace {
 	}
 
 	// The outline of a HUD being placed, and the gap to what is written by it.
-	const unsigned int kOutlineColor = 0x0D;
+	const unsigned int kOutlineColor = Tokens::Fill::Accent;
 	const int kHintGap = 5;
 	const char* const kHint = "Drag to move, wheel to change view, Escape when done";
 
@@ -165,9 +165,9 @@ void PlacedHud::Draw(const std::vector<Section>& sections, unsigned int backgrou
 		return;
 
 	if (background == BackgroundTranslucent)
-		Framehook::Draw(at.x, at.y, size.width, size.height, 0, BTOneHalf);
+		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTOneHalf);
 	else if (background == BackgroundSolid)
-		Framehook::Draw(at.x, at.y, size.width, size.height, 0, BTNormal);
+		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTNormal);
 
 	for (const Placed& cell : block.cells) {
 		Texthook::Draw(at.x + cell.at.x, at.y + cell.at.y, None, kFont, ColorOf(cell.tone),

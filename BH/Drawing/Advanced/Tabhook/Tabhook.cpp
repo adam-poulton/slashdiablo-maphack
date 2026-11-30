@@ -4,8 +4,8 @@
 
 namespace Drawing {
 
-#define TAB_FONT			0
-#define TAB_MARK_COLOR		0x0D	// gold
+#define TAB_FONT			Tokens::Type::Body
+#define TAB_MARK_COLOR		Tokens::Fill::Accent
 
 Tabhook::Tabhook(HookGroup* group, unsigned int x, unsigned int y,
 		const std::vector<std::string>& labels) :
@@ -51,7 +51,7 @@ void Tabhook::OnDraw() {
 	std::vector<TabSpan> spans = Spans();
 
 	Boxhook::Draw(x, y + TAB_STRIP_HEIGHT - TAB_RULE_HEIGHT, GetXSize(), TAB_RULE_HEIGHT,
-		UI_SURFACE_BAND, BTNormal);
+		Tokens::Fill::Band, BTNormal);
 
 	unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
 	int hovered = IsEnabled() && InRange(mouseX, mouseY) && !IsCoveredAt(mouseX, mouseY) ?
@@ -61,18 +61,18 @@ void Tabhook::OnDraw() {
 		if (spans[i].width == 0)
 			continue;
 		const unsigned int left = x + spans[i].x;
-		TextColor tone = Gold;
+		TextColor tone = Tokens::Text::Action;
 		if (i == selected) {
-			Boxhook::Draw(left, y, spans[i].width, body, UI_SURFACE_BAND, BTNormal);
+			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Band, BTNormal);
 			Boxhook::Draw(left, y + body, spans[i].width, TAB_MARK_HEIGHT, TAB_MARK_COLOR,
 				BTNormal);
-			tone = White;
+			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
-			Boxhook::Draw(left, y, spans[i].width, body, UI_SURFACE_WELL, BTNormal);
-			tone = Tan;
+			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Well, BTNormal);
+			tone = Tokens::Text::ActionHover;
 		}
 		if (!IsEnabled())
-			tone = DISABLED_TEXT_COLOR;
+			tone = Tokens::Text::Disabled;
 		Texthook::Draw(left + spans[i].width / 2, y + TAB_LABEL_TOP, Center, TAB_FONT, tone,
 			"%s", labels[i].c_str());
 	}

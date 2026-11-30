@@ -85,7 +85,7 @@ ConditionForm::Bounds ConditionForm::MakeBounds(const char* label, unsigned int 
 	bounds.min = Box(content, width, "Any");
 	bounds.min->SetSelectOnFocus(true);
 	bounds.to = FieldLabel(content, "to");
-	bounds.to->SetColor(Grey);
+	bounds.to->SetColor(Tokens::Text::Muted);
 	bounds.max = Box(content, width, "Any");
 	bounds.max->SetSelectOnFocus(true);
 	bounds.digits = digits;
@@ -168,14 +168,14 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	moreLabel = (Texthook*)Own(FieldLabel(content, "And"));
 	moreBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "Anything else, as BH.cfg writes it"));
 	problemText = (Texthook*)Own(FieldLabel(content, ""));
-	problemText->SetColor(Red);
+	problemText->SetColor(Tokens::Text::Danger);
 }
 
 void ConditionForm::BuildPicker() {
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, White));
-	columns.push_back(ListColumn("", 0, 1, 0, Gold, White));
+	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
 	picker->SetColumns(columns);
 	picker->SetRowPadding(CF_PICKER_PADDING);
 	// It hangs over the rest of the editor, so it brings its own panel, and is
@@ -648,7 +648,7 @@ void ConditionForm::FillPicker() {
 	if (listed.empty()) {
 		bool reading = target == SkillTarget ? skills.empty() : (!entries || entries->empty());
 		ListRow none({ "", reading ? "Reading the game's tables" : "Nothing by that name" });
-		none.colors = { Grey, Grey };
+		none.colors = { Tokens::Text::Muted, Tokens::Text::Muted };
 		listed.push_back(none);
 		pickerWords.push_back(std::string());
 		pickerSkills.push_back(-1);

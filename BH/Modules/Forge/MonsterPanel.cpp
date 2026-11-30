@@ -50,10 +50,6 @@ using namespace MonsterMarks;
 #define MP_PICKER_DROP		5
 #define MP_PICKER_PADDING	6
 
-#define MP_LABEL_COLOR		Gold
-#define MP_LABEL_HOVER		Tan
-#define MP_VALUE_COLOR		Silver
-
 #define MP_MARKERS_CAPTION		"By rank"
 #define MP_RULES_CAPTION	"Rules"
 #define MP_RULES_HELP \
@@ -70,14 +66,14 @@ static_assert((int)MapIconOverride::LineUnchanged == (int)LineUnchanged &&
 
 static Texthook* Label(HookGroup* group, const char* text) {
 	Texthook* label = new Texthook(group, 0, 0, text);
-	label->SetColor(MP_LABEL_COLOR);
+	label->SetColor(Tokens::Text::Label);
 	return label;
 }
 
 static Texthook* Action(HookGroup* group, const char* text, OnClick clicked, void* self) {
 	Texthook* action = new Texthook(group, 0, 0, text);
-	action->SetColor(MP_LABEL_COLOR);
-	action->SetHoverColor(MP_LABEL_HOVER);
+	action->SetColor(Tokens::Text::Action);
+	action->SetHoverColor(Tokens::Text::ActionHover);
 	action->SetLeftCallback(clicked, self);
 	action->SetActive(false);
 	return action;
@@ -89,7 +85,7 @@ static Inputhook* Box(HookGroup* group, unsigned int width, const char* placehol
 	box->SetPlaceholder(placeholder);
 	// Grey is what a box's hint is drawn in, so what is in the box is drawn
 	// brighter than that whether or not it is being typed in.
-	box->SetColor(MP_VALUE_COLOR);
+	box->SetColor(Tokens::Text::Value);
 	box->SetActive(false);
 	return box;
 }
@@ -158,8 +154,8 @@ void MonsterPanel::BuildControls() {
 	rankWidth = 0;
 	for (int i = 0; i < RankCount; i++) {
 		rankChecks[i] = new Checkhook(tab, 0, 0, &rank[i], RankLabel((Rank)i));
-		rankChecks[i]->SetTextColor(MP_LABEL_COLOR);
-		rankChecks[i]->SetHoverColor(MP_LABEL_HOVER);
+		rankChecks[i]->SetTextColor(Tokens::Text::Action);
+		rankChecks[i]->SetHoverColor(Tokens::Text::ActionHover);
 		rankWidth += rankChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
@@ -168,8 +164,8 @@ void MonsterPanel::BuildControls() {
 	for (int i = 0; i < DifficultyCount; i++) {
 		difficultyChecks[i] = new Checkhook(tab, 0, 0, &difficulty[i],
 			DifficultyLabel((Difficulty)i));
-		difficultyChecks[i]->SetTextColor(MP_LABEL_COLOR);
-		difficultyChecks[i]->SetHoverColor(MP_LABEL_HOVER);
+		difficultyChecks[i]->SetTextColor(Tokens::Text::Action);
+		difficultyChecks[i]->SetHoverColor(Tokens::Text::ActionHover);
 		difficultyWidth += difficultyChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
@@ -181,21 +177,22 @@ void MonsterPanel::BuildControls() {
 	for (const ModifierName& modifier : Modifiers()) {
 		modifiers.push_back(modifier.label);
 		modifierValues.push_back({ (unsigned int)modifier.kind, modifier.id });
-		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(modifier.label, 0).x);
+		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(modifier.label,
+			Tokens::Type::Body).x);
 	}
 	modifierWidth = 2 * COMBO_PADDING_X + widest + MP_ARROW_ROOM +
-		(unsigned int)Texthook::GetTextSize("v", 0).x;
+		(unsigned int)Texthook::GetTextSize("v", Tokens::Type::Body).x;
 	modifierBox = new Combohook(tab, 0, 0, modifierWidth, &modifierIndex, modifiers);
 	modifierBox->SetMaxVisible(MP_PICKER_ROWS);
 
 	levelLabel = Label(tab, "Level");
 	unsigned int boxWidth = 2 * INPUT_PADDING_X + 4 + (std::max)(
-		(unsigned int)Texthook::GetTextSize("999", 0).x,
-		(unsigned int)Texthook::GetTextSize("Any", 0).x);
+		(unsigned int)Texthook::GetTextSize("999", Tokens::Type::Body).x,
+		(unsigned int)Texthook::GetTextSize("Any", Tokens::Type::Body).x);
 	minBox = Box(tab, boxWidth, "Any");
 	minBox->SetSelectOnFocus(true);
 	toLabel = new Texthook(tab, 0, 0, "to");
-	toLabel->SetColor(Grey);
+	toLabel->SetColor(Tokens::Text::Muted);
 	maxBox = Box(tab, boxWidth, "Any");
 	maxBox->SetSelectOnFocus(true);
 	levelWidth = 2 * boxWidth + 2 * MP_LEVEL_GAP + toLabel->GetXSize();
@@ -213,8 +210,8 @@ void MonsterPanel::BuildControls() {
 
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, White));
-	columns.push_back(ListColumn("", 0, 1, 0, Gold, White));
+	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
 	picker->SetColumns(columns);
 	picker->SetRowPadding(MP_PICKER_PADDING);
 	// It hangs over the rest of the editor, so it brings its own panel, and is
@@ -403,7 +400,7 @@ void MonsterPanel::UpdateActions() {
 	const char* remove = removeAsked ? "Remove?" : "Remove";
 	if (removeAction->GetText().compare(remove) != 0) {
 		removeAction->SetText("%s", remove);
-		removeAction->SetColor(removeAsked ? Red : MP_LABEL_COLOR);
+		removeAction->SetColor(removeAsked ? Tokens::Text::Danger : Tokens::Text::Action);
 	}
 
 	// With no name of its own the rule goes by what it matches, which is
@@ -478,7 +475,7 @@ void MonsterPanel::FillPicker() {
 	if (rows.empty()) {
 		ListRow none({ "", entries.empty() ? "Reading the game's tables" :
 			"No monster by that name" });
-		none.colors = { Grey, Grey };
+		none.colors = { Tokens::Text::Muted, Tokens::Text::Muted };
 		rows.push_back(none);
 		pickerEntries.push_back(-1);
 	}

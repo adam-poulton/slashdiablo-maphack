@@ -40,33 +40,33 @@ namespace {
 
 	std::vector<ListColumn> HistoryColumns() {
 		std::vector<ListColumn> columns(SessionRows::HistoryColumns);
-		columns[SessionRows::HistoryStarted] = ListColumn("Started", 92, 0, 0, White);
-		columns[SessionRows::HistoryCharacter] = ListColumn("Character", 90, 1, kColumnGap, White);
-		columns[SessionRows::HistoryLevel] = ListColumn("Level", 32, 0, kColumnGap, Grey);
-		columns[SessionRows::HistoryPlayed] = ListColumn("Played", 48, 0, kColumnGap, White);
-		columns[SessionRows::HistoryGames] = ListColumn("Games", 38, 0, kColumnGap, White);
-		columns[SessionRows::HistoryExperience] = ListColumn("Experience", 66, 0, kColumnGap, White);
-		columns[SessionRows::HistoryRate] = ListColumn("Per second", 66, 0, kColumnGap, White);
-		columns[SessionRows::HistoryKills] = ListColumn("Kills", 40, 0, kColumnGap, Grey);
-		columns[SessionRows::HistoryDrops] = ListColumn("Drops", 36, 0, kColumnGap, Grey);
+		columns[SessionRows::HistoryStarted] = ListColumn("Started", 92, 0, 0, Tokens::Text::Body);
+		columns[SessionRows::HistoryCharacter] = ListColumn("Character", 90, 1, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::HistoryLevel] = ListColumn("Level", 32, 0, kColumnGap, Tokens::Text::Muted);
+		columns[SessionRows::HistoryPlayed] = ListColumn("Played", 48, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::HistoryGames] = ListColumn("Games", 38, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::HistoryExperience] = ListColumn("Experience", 66, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::HistoryRate] = ListColumn("Per second", 66, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::HistoryKills] = ListColumn("Kills", 40, 0, kColumnGap, Tokens::Text::Muted);
+		columns[SessionRows::HistoryDrops] = ListColumn("Drops", 36, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
 
 	std::vector<ListColumn> OverviewColumns() {
 		return {
-			ListColumn("", 170, 0, 0, Grey),
-			ListColumn("", 0, 1, kColumnGap, White),
+			ListColumn("", 170, 0, 0, Tokens::Text::Muted),
+			ListColumn("", 0, 1, kColumnGap, Tokens::Text::Body),
 		};
 	}
 
 	std::vector<ListColumn> GamesColumns() {
 		std::vector<ListColumn> columns(SessionRows::GameColumns);
-		columns[SessionRows::GameNumber] = ListColumn("#", 22, 0, 0, Grey);
-		columns[SessionRows::GameName] = ListColumn("Game", 90, 2, kColumnGap, White);
-		columns[SessionRows::GameLength] = ListColumn("Length", 50, 0, kColumnGap, White);
-		columns[SessionRows::GameExperience] = ListColumn("Experience", 80, 1, kColumnGap, White);
-		columns[SessionRows::GameRate] = ListColumn("Per second", 70, 0, kColumnGap, White);
-		columns[SessionRows::GameLevel] = ListColumn("Level", 58, 0, kColumnGap, White);
+		columns[SessionRows::GameNumber] = ListColumn("#", 22, 0, 0, Tokens::Text::Muted);
+		columns[SessionRows::GameName] = ListColumn("Game", 90, 2, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::GameLength] = ListColumn("Length", 50, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::GameExperience] = ListColumn("Experience", 80, 1, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::GameRate] = ListColumn("Per second", 70, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::GameLevel] = ListColumn("Level", 58, 0, kColumnGap, Tokens::Text::Body);
 		return columns;
 	}
 
@@ -74,22 +74,22 @@ namespace {
 		std::vector<ListColumn> columns(SessionRows::KillColumns);
 		// The two columns of names share what the figures leave: an area's name
 		// in the first, and in the last the area a unique monster died in.
-		columns[SessionRows::KillName] = ListColumn("", 180, 1, 0, White);
-		columns[SessionRows::KillTotal] = ListColumn("Kills", 36, 0, kColumnGap, White);
-		columns[SessionRows::KillChampions] = ListColumn("Champion", 60, 0, kColumnGap, White);
-		columns[SessionRows::KillUniques] = ListColumn("Unique", 46, 0, kColumnGap, White);
-		columns[SessionRows::KillTime] = ListColumn("Time", 40, 0, kColumnGap, White);
-		columns[SessionRows::KillDetail] = ListColumn("", 150, 1, kColumnGap, Grey);
+		columns[SessionRows::KillName] = ListColumn("", 180, 1, 0, Tokens::Text::Body);
+		columns[SessionRows::KillTotal] = ListColumn("Kills", 36, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::KillChampions] = ListColumn("Champion", 60, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::KillUniques] = ListColumn("Unique", 46, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::KillTime] = ListColumn("Time", 40, 0, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::KillDetail] = ListColumn("", 150, 1, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
 
 	std::vector<ListColumn> DropsColumns() {
 		std::vector<ListColumn> columns(SessionRows::DropColumns);
-		columns[SessionRows::DropTime] = ListColumn("Time", 44, 0, 0, Grey);
-		columns[SessionRows::DropItem] = ListColumn("Item", 140, 2, kColumnGap, White);
-		columns[SessionRows::DropArea] = ListColumn("Area", 110, 1, kColumnGap, Grey);
-		columns[SessionRows::DropGame] = ListColumn("Game", 34, 0, kColumnGap, Grey);
-		columns[SessionRows::DropPing] = ListColumn("Tier", 26, 0, kColumnGap, Grey);
+		columns[SessionRows::DropTime] = ListColumn("Time", 44, 0, 0, Tokens::Text::Muted);
+		columns[SessionRows::DropItem] = ListColumn("Item", 140, 2, kColumnGap, Tokens::Text::Body);
+		columns[SessionRows::DropArea] = ListColumn("Area", 110, 1, kColumnGap, Tokens::Text::Muted);
+		columns[SessionRows::DropGame] = ListColumn("Game", 34, 0, kColumnGap, Tokens::Text::Muted);
+		columns[SessionRows::DropPing] = ListColumn("Tier", 26, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
 }

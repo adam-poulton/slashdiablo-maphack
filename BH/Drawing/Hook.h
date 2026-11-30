@@ -2,6 +2,7 @@
 #include <list>
 #include <Windows.h>
 #include <string>
+#include "Tokens/Tokens.h"
 
 namespace Drawing {
 	// HookGroups allow use of the basic hooks(Line,Text,Box,Frame)
@@ -31,25 +32,6 @@ namespace Drawing {
 			// drawn in front of has nothing to say.
 			virtual bool IsCoveredAt(unsigned int x, unsigned int y) { return false; };
 	};
-
-	// What a control draws itself in while it is switched off. One value, so that
-	// a panel full of controls disabled together looks disabled together.
-	#define DISABLED_TEXT_COLOR	Grey
-
-	// A window's panel is solid black, so anything that has to read against it is
-	// filled in a tone of its own rather than shaded. The well and the band are
-	// palette indices from the grey ramp that ends at 0xD0, the grey the thumbs
-	// and edges are drawn in. The rule is the palette's dark red.
-	#define UI_SURFACE_WELL		0xB1	// a groove: slider rails, scrollbar tracks
-	#define UI_SURFACE_BAND		0xB5	// behind the row in hand
-	#define UI_SURFACE_RULE		0x05	// a line between two parts of a window
-
-	// What says that something is on, and that it is off: the fill of a switch
-	// and the mark on a row that reports the same thing. Whatever says so asks
-	// for these rather than for a green or a grey of its own, so that all of it
-	// reads alike and changes together.
-	#define UI_SUCCESS			0x7D	// a mid green
-	#define UI_INACTIVE			0xD0	// the grey of an unlit thumb
 
 	enum BoxTrans {BTThreeFourths, BTOneHalf, BTOneFourth, BTWhite, BTBlack, BTNormal, BTScreen, BTHighlight, BTFull};
 	enum {None=0, Center=1, Right=2, Top=4};

@@ -24,7 +24,7 @@ using namespace Drawing;
 // Either side of the rule between the list and the editor, which is drawn as the
 // footer's is.
 #define MM_DIVIDER_GAP		8
-#define MM_DIVIDER_COLOR	UI_SURFACE_RULE
+#define MM_DIVIDER_COLOR	Tokens::Fill::Rule
 
 // The widest the editor is laid out. Past it the preview only gets emptier.
 #define MM_DETAIL_MAX		360
@@ -34,9 +34,9 @@ using namespace Drawing;
 
 // The tip over a name, in the colour the settings window's are drawn in.
 #define MM_TIP_WIDTH		240
-#define MM_TIP_COLOR		Grey
+#define MM_TIP_COLOR		Tokens::Text::Muted
 
-#define MM_LABEL_COLOR		Gold
+#define MM_LABEL_COLOR		Tokens::Text::Label
 
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), divider(NULL),

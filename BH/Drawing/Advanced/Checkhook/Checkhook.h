@@ -8,7 +8,7 @@ namespace Drawing {
 	// both plus the label, so that what it reports is what it draws and a click
 	// anywhere along it lands.
 	#define CHECK_BOX_SIZE		12
-	#define CHECK_LABEL_GAP		6
+	#define CHECK_LABEL_GAP		::Drawing::Tokens::Space::S
 
 	// The label sits a little below the top of the box, so the two read as one line
 	// rather than the text sitting on the box's rim.

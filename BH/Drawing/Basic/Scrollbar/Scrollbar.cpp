@@ -10,8 +10,8 @@ using namespace Drawing;
 #define SCROLLBAR_WIDTH			5
 #define SCROLLBAR_GAP			3
 #define SCROLLBAR_WHEEL_ROWS	3
-#define SCROLLBAR_THUMB			0xD0	// grey
-#define SCROLLBAR_THUMB_LIT		0x20	// white
+#define SCROLLBAR_THUMB			Tokens::Fill::Edge
+#define SCROLLBAR_THUMB_LIT		Tokens::Fill::Lit
 #define SCROLLBAR_THUMB_INSET	1
 
 unsigned int Scrollbar::Width() {
@@ -62,7 +62,7 @@ unsigned int Scrollbar::ScrollForThumbTop(int thumbTop, unsigned int travel,
 void Scrollbar::Draw(unsigned int barLeft, unsigned int trackTop,
 		unsigned int trackHeight, unsigned int thumbTop, unsigned int thumbHeight,
 		bool lit) {
-	Boxhook::Draw(barLeft, trackTop, SCROLLBAR_WIDTH, trackHeight, UI_SURFACE_WELL, BTNormal);
+	Boxhook::Draw(barLeft, trackTop, SCROLLBAR_WIDTH, trackHeight, Tokens::Fill::Well, BTNormal);
 	Boxhook::Draw(barLeft + SCROLLBAR_THUMB_INSET, thumbTop,
 		SCROLLBAR_WIDTH - (2 * SCROLLBAR_THUMB_INSET), thumbHeight,
 		lit ? SCROLLBAR_THUMB_LIT : SCROLLBAR_THUMB, BTNormal);

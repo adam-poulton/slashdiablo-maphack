@@ -18,7 +18,7 @@ void Combohook::Init(unsigned int width, unsigned int* index, std::vector<std::s
 	SetXSize(width);
 	currentIndex = index;
 	options = opts;
-	SetFont(0);
+	SetFont(Tokens::Type::Body);
 	arrow = true;
 	maxVisible = 0;
 	scroll = 0;
@@ -197,14 +197,15 @@ void Combohook::OnDraw() {
 	if (!IsActive() || options.empty())
 		return;
 
-	TextColor valueColor = IsEnabled() ? Gold : DISABLED_TEXT_COLOR;
-	Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), 0, BTNormal);
+	TextColor valueColor = IsEnabled() ? Tokens::Text::Action : Tokens::Text::Disabled;
+	Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base, BTNormal);
 	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(), valueColor);
 	if (arrow) {
 		// As far in from the right of the frame as the value is from the left.
 		Texthook::Draw(GetX() + GetXSize() - COMBO_PADDING_X, GetY() + GetTextInset(), Right, GetFont(),
-			IsEnabled() ? (InHook(Hook::GetMouseX(), Hook::GetMouseY())||active?Tan:Gold)
-				: DISABLED_TEXT_COLOR, "v");
+			IsEnabled() ? (InHook(Hook::GetMouseX(), Hook::GetMouseY()) || active ?
+				Tokens::Text::ActionHover : Tokens::Text::Action)
+				: Tokens::Text::Disabled, "v");
 	}
 	// The open list is not drawn here; see DrawOpenList().
 }
@@ -228,7 +229,7 @@ void Combohook::DrawOpenList() {
 			MaxScroll());
 	}
 
-	Framehook::Draw(GetX(), top, GetXSize(), height, 0, BTNormal);
+	Framehook::Draw(GetX(), top, GetXSize(), height, Tokens::Fill::Base, BTNormal);
 	int hovered = dragging ? -1 : OptionAt(mouseX, mouseY);
 	unsigned int rows = VisibleRows();
 	for (unsigned int n = scroll; n < scroll + rows && n < options.size(); n++) {
@@ -241,10 +242,10 @@ void Combohook::DrawOpenList() {
 		if (hovered == (int)n) {
 			unsigned int bandRight = Scrolls() ? BarLeft() : GetX() + GetXSize();
 			Boxhook::Draw(GetX() + 1, GetOptionY(n), bandRight - GetX() - 1,
-				GetRowHeight(), UI_SURFACE_BAND, BTNormal);
+				GetRowHeight(), Tokens::Fill::Band, BTNormal);
 		}
-		TextColor color = (n == GetSelectedIndex()) ? White :
-			(hovered == (int)n ? Tan : Gold);
+		TextColor color = (n == GetSelectedIndex()) ? Tokens::Text::Selected :
+			(hovered == (int)n ? Tokens::Text::ActionHover : Tokens::Text::Action);
 		DrawOption(n, GetX(), GetOptionY(n), GetXSize(), color);
 	}
 	if (Scrolls()) {

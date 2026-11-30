@@ -5,6 +5,7 @@
 #include "../../Basic/Framehook/Framehook.h"
 #include "../../Basic/Linehook/Linehook.h"
 #include "../../Basic/Texthook/Texthook.h"
+#include "../../Basic/Texthook/TextMetrics.h"
 #include "../Checkhook/Checkhook.h"
 #include "../Colorhook/Colorhook.h"
 #include "../Sliderhook/Sliderhook.h"
@@ -19,7 +20,7 @@ using namespace Drawing;
 #define MIH_CELL				27
 #define MIH_CELL_ICON_SIZE		4
 #define MIH_ICON_ROW_HEIGHT		(MIH_CELL + 2)
-#define MIH_TEXT_HEIGHT			10		// font 0
+#define MIH_TEXT_HEIGHT			BodyTextHeight
 #define MIH_CELL_TEXT_INSET		((MIH_CELL - MIH_TEXT_HEIGHT) / 2)
 static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 	"a cell holds the game's sprite clear of the frame");
@@ -32,11 +33,11 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 
 // What an option for no icon shows instead of one: a short rule, in grey.
 #define MIH_NONE_HALF_WIDTH		4
-#define MIH_NONE_COLOR			0xD0
+#define MIH_NONE_COLOR			Tokens::Fill::Edge
 
 // What the options are drawn in when the style itself draws nothing at the
 // marker, so there is still something to choose between: a grey outline.
-#define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, 0xD0, 1)
+#define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, Tokens::Fill::Edge, 1)
 
 // The preview across the top, under its name, and the gap under it.
 #define MIH_PREVIEW_LABEL_TEXT	"Preview"
@@ -54,27 +55,24 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 #define MIH_PREVIEW_MAGNIFY_MOST	6
 #define MIH_PREVIEW_PAD				4
 #define MIH_PREVIEW_CAPTION_INSET	4
-#define MIH_PREVIEW_CAPTION_COLOR	Grey
+#define MIH_PREVIEW_CAPTION_COLOR	Tokens::Text::Muted
 
 // Where the line in the preview starts: in from the bottom, and no further to
 // the left of the icon than this, so it keeps one slope however wide the preview.
 #define MIH_PREVIEW_LINE_INSET	8
 #define MIH_PREVIEW_LINE_RUN	64
 #define MIH_PREVIEW_EMPTY_TEXT	"Not drawn on the map"
-#define MIH_PREVIEW_EMPTY_COLOR	Grey
+#define MIH_PREVIEW_EMPTY_COLOR	Tokens::Text::Muted
 
 // How far a setting that depends on another sits in from it, as the settings
 // window has them.
-#define MIH_INDENT				12
+#define MIH_INDENT				Tokens::Space::L
 
 // The sliders' rail, which both share so their thumbs line up; and the least it
 // is drawn at once the editor is narrower than it would like.
 #define MIH_RAIL_WIDTH			96
 #define MIH_RAIL_MIN			40
 #define MIH_BORDER_UNIT			" px"
-
-#define MIH_LABEL_COLOR			Gold
-#define MIH_LABEL_HOVER			Tan
 
 // What a style laid over another says of a part it leaves alone, and what it can
 // do to the line, in MapIconOverride::Line order.
@@ -97,11 +95,11 @@ unsigned int MapIconCombohook::Width(const std::vector<MapIcon::Icon>& icons,
 		bool unchanged) {
 	unsigned int widest = 0;
 	for (const std::string& label : Labels(icons, unchanged)) {
-		unsigned int width = (unsigned int)Texthook::GetTextSize(label, 0).x;
+		unsigned int width = (unsigned int)Texthook::GetTextSize(label, Tokens::Type::Body).x;
 		if (width > widest)
 			widest = width;
 	}
-	unsigned int arrow = (unsigned int)Texthook::GetTextSize("v", 0).x;
+	unsigned int arrow = (unsigned int)Texthook::GetTextSize("v", Tokens::Type::Body).x;
 	return MIH_OPTION_LABEL_LEFT + widest + MIH_OPTION_ARROW_ROOM + arrow + COMBO_PADDING_X;
 }
 
@@ -165,7 +163,7 @@ void MapIconCombohook::DrawOption(unsigned int option, unsigned int x, unsigned 
 		DrawIcon(shown, style->Look(), cx, cy);
 		label = MapIcon::Label(shown);
 	}
-	Texthook::Draw(x + MIH_OPTION_LABEL_LEFT, y + GetTextInset(), None, 0, color, "%s",
+	Texthook::Draw(x + MIH_OPTION_LABEL_LEFT, y + GetTextInset(), None, Tokens::Type::Body, color, "%s",
 		label);
 }
 
@@ -203,9 +201,9 @@ void MapIconPreviewhook::OnDraw() {
 	int left = (int)GetX();
 	int top = (int)GetY();
 	if (!style->Draws()) {
-		Framehook::Draw(left, top, xSize, ySize, 0, BTNormal);
+		Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
 		Texthook::Draw(left + (int)xSize / 2, top + ((int)ySize - MIH_TEXT_HEIGHT) / 2,
-			Center, 0, MIH_PREVIEW_EMPTY_COLOR, MIH_PREVIEW_EMPTY_TEXT);
+			Center, Tokens::Type::Body, MIH_PREVIEW_EMPTY_COLOR, MIH_PREVIEW_EMPTY_TEXT);
 		Unlock();
 		return;
 	}
@@ -215,7 +213,7 @@ void MapIconPreviewhook::OnDraw() {
 	bool magnified = MapIcon::IsShape(style->Icon()) && style->Look().Draws() &&
 		xSize >= 2 * MIH_PREVIEW_BOX_MIN;
 	if (!magnified) {
-		Framehook::Draw(left, top, xSize, ySize, 0, BTNormal);
+		Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
 		DrawPane(left, top, (int)xSize, (int)ySize, 1);
 		Unlock();
 		return;
@@ -245,9 +243,9 @@ void MapIconPreviewhook::OnDraw() {
 // and the caption.
 void MapIconPreviewhook::DrawBox(int left, int top, int width, unsigned int scale) {
 	int captionTop = top + (int)ySize - MIH_PREVIEW_CAPTION_INSET - MIH_TEXT_HEIGHT;
-	Framehook::Draw(left, top, width, ySize, 0, BTNormal);
+	Framehook::Draw(left, top, width, ySize, Tokens::Fill::Base, BTNormal);
 	DrawPane(left, top, width, captionTop - top, scale);
-	Texthook::Draw(left + MIH_PREVIEW_CAPTION_INSET, captionTop, None, 0,
+	Texthook::Draw(left + MIH_PREVIEW_CAPTION_INSET, captionTop, None, Tokens::Type::Body,
 		MIH_PREVIEW_CAPTION_COLOR, "%ux", scale);
 }
 
@@ -313,7 +311,7 @@ bool MapIconContent::IsCoveredAt(unsigned int x, unsigned int y) {
  */
 static Texthook* Label(HookGroup* group, unsigned int x, const char* text) {
 	Texthook* label = new Texthook(group, x, 0, text);
-	label->SetColor(MIH_LABEL_COLOR);
+	label->SetColor(Tokens::Text::Label);
 	return label;
 }
 
@@ -365,16 +363,17 @@ void MapIconhook::Build() {
 			std::vector<std::string> changes(LineChanges, LineChanges + 3);
 			unsigned int widest = 0;
 			for (const std::string& change : changes)
-				widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(change, 0).x);
+				widest = (std::max)(widest,
+			(unsigned int)Texthook::GetTextSize(change, Tokens::Type::Body).x);
 			lineLabel = Label(content, 0, "Line");
 			lineChange = new Combohook(content, 0, 0,
 				COMBO_PADDING_X + widest + MIH_OPTION_ARROW_ROOM +
-					(unsigned int)Texthook::GetTextSize("v", 0).x + COMBO_PADDING_X,
+					(unsigned int)Texthook::GetTextSize("v", Tokens::Type::Body).x + COMBO_PADDING_X,
 				partial.line, changes);
 		} else {
 			line = new Checkhook(content, 0, 0, &style->line, "Draw line");
-			line->SetTextColor(MIH_LABEL_COLOR);
-			line->SetHoverColor(MIH_LABEL_HOVER);
+			line->SetTextColor(Tokens::Text::Action);
+			line->SetHoverColor(Tokens::Text::ActionHover);
 		}
 		lineColor = new Colorhook(content, MIH_INDENT, 0, &style->lineColor, "Line color");
 	}

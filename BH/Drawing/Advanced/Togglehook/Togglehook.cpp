@@ -5,7 +5,7 @@
 
 namespace Drawing {
 
-#define TOGGLE_FONT			0
+#define TOGGLE_FONT			Tokens::Type::Body
 #define TOGGLE_ON_TEXT		"On"
 #define TOGGLE_OFF_TEXT		"Off"
 
@@ -16,8 +16,8 @@ namespace Drawing {
 // The edge is one grey whichever way the switch is set, and the knob is that
 // grey while off. On the fill it is a light grey from the top of the palette's
 // ramp, short of white: the edge's grey does not stand clear of the fill.
-#define TOGGLE_EDGE_COLOR	UI_INACTIVE
-#define TOGGLE_KNOB_ON		0xDD
+#define TOGGLE_EDGE_COLOR	Tokens::Fill::Inactive
+#define TOGGLE_KNOB_ON		Tokens::Fill::OnSuccess
 
 Togglehook::Togglehook(HookGroup* group, unsigned int x, unsigned int y, bool* on) :
 	Hook(group, x, y), state(on) {}
@@ -49,7 +49,7 @@ void Togglehook::DrawSwitch(unsigned int x, unsigned int y, unsigned int width,
 	Boxhook::Draw(x + width - TOGGLE_EDGE, y, TOGGLE_EDGE, height, TOGGLE_EDGE_COLOR, BTNormal);
 	if (on && width > 2 * TOGGLE_EDGE && height > 2 * TOGGLE_EDGE)
 		Boxhook::Draw(x + TOGGLE_EDGE, y + TOGGLE_EDGE, width - 2 * TOGGLE_EDGE,
-			height - 2 * TOGGLE_EDGE, UI_SUCCESS, BTNormal);
+			height - 2 * TOGGLE_EDGE, Tokens::Fill::Success, BTNormal);
 	if (height <= 2 * TOGGLE_KNOB_INSET)
 		return;
 	unsigned int knob = height - 2 * TOGGLE_KNOB_INSET;
@@ -66,7 +66,8 @@ void Togglehook::OnDraw() {
 	const bool hovered = IsEnabled() &&
 		InRange((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
 	DrawSwitch(GetX(), GetY(), TOGGLE_WIDTH, TOGGLE_HEIGHT, on && IsEnabled());
-	TextColor tone = !IsEnabled() ? DISABLED_TEXT_COLOR : (hovered ? Tan : (on ? White : Grey));
+	TextColor tone = !IsEnabled() ? Tokens::Text::Disabled :
+		(hovered ? Tokens::Text::ActionHover : (on ? Tokens::Text::Selected : Tokens::Text::Muted));
 	Texthook::Draw(GetX() + TOGGLE_WIDTH + TOGGLE_LABEL_GAP, GetY() + TOGGLE_LABEL_TOP, None,
 		TOGGLE_FONT, tone, "%s", on ? TOGGLE_ON_TEXT : TOGGLE_OFF_TEXT);
 	Unlock();

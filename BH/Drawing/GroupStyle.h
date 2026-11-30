@@ -16,18 +16,10 @@ namespace Drawing {
 	#define UI_GROUP_FOLDED			"+"
 	#define UI_GROUP_UNFOLDED		"-"
 	#define UI_GROUP_MARKER_GAP		3	// marker column to label
-	#define UI_GROUP_COUNT_GAP		4	// label to the count after it
-	#define UI_GROUP_COLOR			Gold
-	#define UI_GROUP_HOVER_COLOR	White
-	#define UI_GROUP_DIM_COLOR		Grey
+	#define UI_GROUP_COUNT_GAP		::Drawing::Tokens::Space::XS	// label to the count after it
 
 	// How far what is under a heading sits in from the heading's own text.
-	#define UI_GROUP_INDENT			8
-
-	// The band drawn behind the heading the keyboard is on, which is what tells it
-	// apart from whichever heading happens to be under the mouse: both are lit the
-	// same way, so the band is the difference.
-	#define UI_GROUP_FOCUS_BAND		UI_SURFACE_BAND
+	#define UI_GROUP_INDENT			::Drawing::Tokens::Space::M
 
 	// The marker gets a column of its own rather than being pasted onto the front
 	// of the label: the two markers are not the same width in the game's fonts, so

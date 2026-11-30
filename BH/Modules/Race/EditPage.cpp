@@ -16,7 +16,7 @@ namespace {
 
 	// Each part's top line is as tall as the button on it, and its list starts
 	// level under it, where the run page's lists start.
-	const unsigned int kButtonHeight = 18;
+	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
 	const unsigned int kTitleGap = 4;		// the top line of a part to what is under it
 	const unsigned int kFootGap = 5;		// a list to the actions under it
 	const unsigned int kBottomPad = 5;		// the last line to the foot of the window
@@ -44,15 +44,17 @@ namespace {
 
 	std::vector<ListColumn> SplitListColumns() {
 		std::vector<ListColumn> columns(RaceRows::RouteSplitColumns);
-		columns[RaceRows::RouteSplitPlace] = ListColumn("", kPlaceWidth, 0, 0, Grey);
-		columns[RaceRows::RouteSplitName] = ListColumn("", 0, 1, kPlaceGap, Gold, White);
+		columns[RaceRows::RouteSplitPlace] = ListColumn("", kPlaceWidth, 0, 0, Tokens::Text::Muted);
+		columns[RaceRows::RouteSplitName] = ListColumn("", 0, 1, kPlaceGap, Tokens::Text::Action,
+		Tokens::Text::Selected);
 		return columns;
 	}
 
 	std::vector<ListColumn> ChoiceListColumns() {
 		std::vector<ListColumn> columns(RaceRows::ChoiceColumns);
-		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Gold, White);
-		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Grey);
+		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Tokens::Text::Action,
+		Tokens::Text::Selected);
+		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Tokens::Text::Muted);
 		return columns;
 	}
 
@@ -79,18 +81,18 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 	nameBox = AddBox(group, "Route name");
 	nameBox->SetSelectOnFocus(true);
 	// What is in the box is the route's name, with the caret in it or not.
-	nameBox->SetColor(White);
+	nameBox->SetColor(Tokens::Text::Body);
 	splitList = new Listhook(group, 0, 0, 0, 0);
 	AddAction(group, ActUp, "Move up");
 	AddAction(group, ActDown, "Move down");
 	AddAction(group, ActRemove, "Remove");
 
 	rule = new Boxhook(group, 0, 0, 1, 1);
-	rule->SetColor(UI_SURFACE_RULE);
+	rule->SetColor(Tokens::Fill::Rule);
 	rule->SetTransparency(BTNormal);
 
 	addTitle = new Texthook(group, 0, 0, "");
-	addTitle->SetColor(Silver);
+	addTitle->SetColor(Tokens::Text::Value);
 	doneButton = new Buttonhook(group, 0, 0, kButtonHeight, "Done");
 	doneButton->SetLeftCallback(OnDone, this);
 	findBox = AddBox(group, "Find a split, or type level 24");
@@ -99,8 +101,8 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 
 void EditPage::AddAction(HookGroup* group, Action action, const char* text) {
 	Texthook* hook = new Texthook(group, 0, 0, "%s", text);
-	hook->SetColor(Gold);
-	hook->SetHoverColor(Tan);
+	hook->SetColor(Tokens::Text::Action);
+	hook->SetHoverColor(Tokens::Text::ActionHover);
 	asks[action] = { this, action };
 	hook->SetLeftCallback(OnAction, &asks[action]);
 	actions[action] = hook;
@@ -466,7 +468,7 @@ void EditPage::UpdateTexts() {
 		adding += " after " + route.splits[split].name;
 	else if (splits > 0)
 		adding += " at the end";
-	addTitle->SetText("%s", Texthook::Fit(adding, titleWidth, 0).c_str());
+	addTitle->SetText("%s", Texthook::Fit(adding, titleWidth, Tokens::Type::Body).c_str());
 
 	if (!editable) {
 		status = "BH_routes.json could not be read, so routes cannot be changed here";

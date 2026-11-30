@@ -10,8 +10,8 @@
 using namespace std;
 using namespace Drawing;
 
-#define LIST_ROW_PADDING	2
-#define LIST_HEADER_GAP		4
+#define LIST_ROW_PADDING	Tokens::Space::XXS
+#define LIST_HEADER_GAP		Tokens::Space::XS
 
 // How far a floating list's panel is drawn outside its rows, so the border does
 // not sit against the text.
@@ -27,9 +27,9 @@ using namespace Drawing;
 
 
 Listhook::Listhook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize) :
-Hook(visibility, x, y), xSize(xSize), ySize(ySize), font(0), rowPadding(LIST_ROW_PADDING),
-scrollTop(0), headerColor(Gold),
-groupColor(UI_GROUP_COLOR), groupHoverColor(UI_GROUP_HOVER_COLOR),
+Hook(visibility, x, y), xSize(xSize), ySize(ySize), font(Tokens::Type::Body), rowPadding(LIST_ROW_PADDING),
+scrollTop(0), headerColor(Tokens::Text::Label),
+groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 unfoldWidth(0), foldWidth(0), markerWidth(0),
@@ -39,9 +39,9 @@ draggingThumb(false), thumbGrabOffset(0) {
 }
 
 Listhook::Listhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize) :
-Hook(group, x, y), xSize(xSize), ySize(ySize), font(0), rowPadding(LIST_ROW_PADDING),
-scrollTop(0), headerColor(Gold),
-groupColor(UI_GROUP_COLOR), groupHoverColor(UI_GROUP_HOVER_COLOR),
+Hook(group, x, y), xSize(xSize), ySize(ySize), font(Tokens::Type::Body), rowPadding(LIST_ROW_PADDING),
+scrollTop(0), headerColor(Tokens::Text::Label),
+groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 unfoldWidth(0), foldWidth(0), markerWidth(0),
@@ -778,7 +778,7 @@ void Listhook::OnDraw() {
 			(GetY() - LIST_FLOAT_PADDING) : 0;
 		unsigned int panelW = xSize + (2 * LIST_FLOAT_PADDING);
 		unsigned int panelH = ySize + (2 * LIST_FLOAT_PADDING);
-		D2GFX_DrawRectangle(panelX, panelY, panelX + panelW, panelY + panelH, 0, BTFull);
+		D2GFX_DrawRectangle(panelX, panelY, panelX + panelW, panelY + panelH, Tokens::Fill::Base, BTFull);
 		Framehook::DrawBorder(panelX, panelY, panelW, panelH, BTFull);
 	}
 
@@ -813,7 +813,7 @@ void Listhook::OnDraw() {
 		if (rows[r].group) {
 			bool selected = ((int)r == selectedRow);
 			if (selected)
-				Boxhook::Draw(GetX() - 2, y, contentWidth, rowHeight, UI_SURFACE_BAND, BTNormal);
+				Boxhook::Draw(GetX() - 2, y, contentWidth, rowHeight, Tokens::Fill::Band, BTNormal);
 
 			TextColor color = ((selected || (int)r == hovered) &&
 				groupHoverColor != Disabled) ? groupHoverColor : groupColor;
@@ -821,7 +821,7 @@ void Listhook::OnDraw() {
 			std::string marker = GroupMarker(r);
 			if (marker.length() > 0) {
 				Texthook::Draw(GetX() + GroupMarkerX(r), textY, None, font,
-					UI_GROUP_DIM_COLOR, "%s", marker.c_str());
+					Tokens::Text::Muted, "%s", marker.c_str());
 			}
 			if (fitted[r].size() > 0 && fitted[r][0].length() > 0) {
 				Texthook::Draw(GetX() + GroupLabelX(), textY, None, font, color, "%s",
@@ -829,7 +829,7 @@ void Listhook::OnDraw() {
 			}
 			if (fitted[r].size() > 1 && fitted[r][1].length() > 0) {
 				Texthook::Draw(GetX() + groupCountX[r], textY, None, font,
-					UI_GROUP_DIM_COLOR, "%s", fitted[r][1].c_str());
+					Tokens::Text::Muted, "%s", fitted[r][1].c_str());
 			}
 			continue;
 		}
@@ -838,12 +838,12 @@ void Listhook::OnDraw() {
 		// A band behind the selected row, which is what tells it apart from
 		// whichever row happens to be under the mouse.
 		if (selected)
-			Boxhook::Draw(GetX() - 2, y, contentWidth, rowHeight, UI_SURFACE_BAND, BTNormal);
+			Boxhook::Draw(GetX() - 2, y, contentWidth, rowHeight, Tokens::Fill::Band, BTNormal);
 		if (rows[r].check >= 0 && !cellX[r].empty()) {
 			unsigned int boxY = y + (rowHeight > CHECK_BOX_SIZE ?
 				(rowHeight - CHECK_BOX_SIZE) / 2 : 0);
 			Checkhook::DrawBox(GetX() + cellX[r][0], boxY, rows[r].check > 0,
-				(selected || (int)r == hovered) ? White : Gold);
+				(selected || (int)r == hovered) ? Tokens::Text::Selected : Tokens::Text::Action);
 		}
 		for (unsigned int c = 0; c < fitted[r].size(); c++) {
 			if (fitted[r][c].length() == 0)

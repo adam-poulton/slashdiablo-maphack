@@ -9,7 +9,7 @@ namespace Drawing {
 	// A tab is as tall as a row of controls, and its label is as far down it as
 	// a row's text is, so a strip takes a row whole with its rule along the
 	// row's foot.
-	#define TAB_STRIP_HEIGHT	22
+	#define TAB_STRIP_HEIGHT	::Drawing::Tokens::Size::RowForm
 	#define TAB_LABEL_TOP		6
 	#define TAB_RULE_HEIGHT		1
 	#define TAB_MARK_HEIGHT		2

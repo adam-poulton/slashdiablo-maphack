@@ -29,10 +29,10 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	// Both columns name the same piece, so they share its colour.
 	TextColor set = RarityColor(RaritySet);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, ST_COL_ITEM_WEIGHT, 0, set, White));
-	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, White));
+	columns.push_back(ListColumn("", 0, ST_COL_ITEM_WEIGHT, 0, set, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, Tokens::Text::Selected));
 	list->SetColumns(columns);
-	list->SetGroupColor(Gold);
+	list->SetGroupColor(Tokens::Text::Heading);
 
 	summary = new CodexSummary(tab);
 

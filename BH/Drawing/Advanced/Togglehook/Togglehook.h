@@ -6,7 +6,7 @@ namespace Drawing {
 	// The switch, and the clear space between it and the word after it.
 	#define TOGGLE_WIDTH		26
 	#define TOGGLE_HEIGHT		12
-	#define TOGGLE_LABEL_GAP	6
+	#define TOGGLE_LABEL_GAP	::Drawing::Tokens::Space::S
 
 	// The word sits a little below the top of the switch, as a tick's label
 	// does below the top of its box, so a switch and a tick line up on a row.

@@ -27,8 +27,8 @@ UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	// Both columns name the same item, so they share its colour.
 	TextColor unique = RarityColor(RarityUnique);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, White));
-	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, White));
+	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, Tokens::Text::Selected));
 	list->SetColumns(columns);
 
 	summary = new CodexSummary(tab);

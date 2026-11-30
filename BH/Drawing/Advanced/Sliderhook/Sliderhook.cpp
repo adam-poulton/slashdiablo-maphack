@@ -16,7 +16,7 @@ void Sliderhook::Init(unsigned int width, unsigned int* target,
 	onOff = NULL;
 	unit = suffix;
 	dragging = false;
-	SetFont(0);
+	SetFont(Tokens::Type::Body);
 	Snap();
 }
 
@@ -223,7 +223,7 @@ void Sliderhook::OnDraw() {
 	// Against the right edge of the hook, so the number stays in its column
 	// whatever it says and however wide the row is.
 	Texthook::Draw(GetX() + xSize, GetY() + SLIDER_PADDING_TOP, Right, GetFont(),
-		live ? Gold : DISABLED_TEXT_COLOR,
+		live ? Tokens::Text::Action : Tokens::Text::Disabled,
 		IsOn() ? Readout(GetValue()) : SLIDER_OFF_TEXT);
 	Unlock();
 }

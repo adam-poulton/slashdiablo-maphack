@@ -29,7 +29,7 @@ RunewordTab::RunewordTab(UI* ui, QueryBuilder* conditions) : UIPanel("Runewords"
 	// The name as the item it makes, the runes in the colour a rune is given.
 	std::vector<ListColumn> columns;
 	columns.push_back(ListColumn("", RW_COL_NAME_W, 0, 0,
-		RarityColor(RarityRuneword), White));
+		RarityColor(RarityRuneword), Tokens::Text::Selected));
 	columns.push_back(ListColumn("", 0, 1, RW_COL_GAP, RarityColor(RarityRune)));
 	list->SetColumns(columns);
 

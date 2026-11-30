@@ -10,10 +10,10 @@ using namespace Drawing;
  */
 void Checkhook::DrawBox(unsigned int x, unsigned int y, bool checked,
 		TextColor color) {
-	Framehook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE, 0, BTFull);
+	Framehook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE, Tokens::Fill::Base, BTFull);
 	if (checked)
 		// The mark is as wide as the box inside its frame, exactly.
-		Texthook::Draw(x + 2, y + CHECK_LABEL_TOP, false, 0, color, "X");
+		Texthook::Draw(x + 2, y + CHECK_LABEL_TOP, false, Tokens::Type::Body, color, "X");
 }
 
 /* Basic Hook Initializer
@@ -22,10 +22,10 @@ void Checkhook::DrawBox(unsigned int x, unsigned int y, bool checked,
 Checkhook::Checkhook(HookVisibility visibility, unsigned int x, unsigned int y, bool* checked, std::string formatString, ...) :
 Hook(visibility, x, y) {
 	//Correctly format the string from the given arguments.
-	SetTextColor(White);
+	SetTextColor(Tokens::Text::Body);
 	state = checked;
 	SetHoverColor(Disabled);
-	SetDisabledColor(DISABLED_TEXT_COLOR);
+	SetDisabledColor(Tokens::Text::Disabled);
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);
@@ -40,10 +40,10 @@ Hook(visibility, x, y) {
 Checkhook::Checkhook(HookGroup* group, unsigned int x, unsigned int y, bool* checked, std::string formatString, ...) :
 Hook(group, x, y) {
 	//Correctly format the string from the given arguments.
-	SetTextColor(Gold);
+	SetTextColor(Tokens::Text::Action);
 	state = checked;
-	SetHoverColor(Tan);
-	SetDisabledColor(DISABLED_TEXT_COLOR);
+	SetHoverColor(Tokens::Text::ActionHover);
+	SetDisabledColor(Tokens::Text::Disabled);
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);
@@ -174,7 +174,7 @@ void Checkhook::OnDraw() {
 	Lock();
 
 	unsigned int drawColor = color;
-	unsigned int checkColor = White;
+	unsigned int checkColor = Tokens::Text::Body;
 	if (!IsEnabled()) {
 		drawColor = checkColor = disabledColor;
 	} else if (InRange(Hook::GetMouseX(), Hook::GetMouseY()) && GetHoverColor() != Disabled) {
@@ -185,7 +185,7 @@ void Checkhook::OnDraw() {
 	DrawBox(GetX(), GetY(), IsChecked(), (TextColor)checkColor);
 
 	Texthook::Draw(GetX() + CHECK_BOX_SIZE + CHECK_LABEL_GAP,
-		GetY() + CHECK_LABEL_TOP, false, 0, (TextColor)drawColor, text);
+		GetY() + CHECK_LABEL_TOP, false, Tokens::Type::Body, (TextColor)drawColor, text);
 	Unlock();
 }
 

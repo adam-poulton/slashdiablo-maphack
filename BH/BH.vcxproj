@@ -365,6 +365,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Basic\Texthook\Texthook.h" />
     <ClInclude Include="Drawing\Basic\Texthook\TextMetrics.h" />
     <ClInclude Include="Drawing\GroupStyle.h" />
+    <ClInclude Include="Drawing\Tokens\Tokens.h" />
     <ClInclude Include="Drawing\Hook.h" />
     <ClInclude Include="Drawing\Stats\StatsDisplay.h" />
     <ClInclude Include="Drawing\UI\UI.h" />

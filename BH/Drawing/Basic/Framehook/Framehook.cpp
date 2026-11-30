@@ -18,7 +18,7 @@ bool GameBorderAvailable() {
 // window on the login screen still reads as a window, without the flourish.
 void DrawPlainEdges(unsigned int x, unsigned int y, unsigned int xSize,
 		unsigned int ySize, BoxTrans trans) {
-	const unsigned int edge = 0xD0;
+	const unsigned int edge = Tokens::Fill::Edge;
 	D2GFX_DrawRectangle(x, y, x + xSize, y + 1, edge, trans);
 	D2GFX_DrawRectangle(x, y + ySize - 1, x + xSize, y + ySize, edge, trans);
 	D2GFX_DrawRectangle(x, y, x + 1, y + ySize, edge, trans);

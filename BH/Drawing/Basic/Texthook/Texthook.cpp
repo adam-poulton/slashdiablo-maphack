@@ -12,10 +12,10 @@ using namespace Drawing;
 Texthook::Texthook(HookVisibility visibility, unsigned int x, unsigned int y, std::string formatString, ...) :
 Hook(visibility, x, y) {
 	//Correctly format the string from the given arguments.
-	SetFont(0);
-	SetColor(White);
+	SetFont(Tokens::Type::Body);
+	SetColor(Tokens::Text::Body);
 	SetHoverColor(Disabled);
-	SetDisabledColor(DISABLED_TEXT_COLOR);
+	SetDisabledColor(Tokens::Text::Disabled);
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);
@@ -30,10 +30,10 @@ Hook(visibility, x, y) {
 Texthook::Texthook(HookGroup *group, unsigned int x, unsigned int y, std::string formatString, ...) :
 Hook(group, x, y) {
 	//Correctly format the string from the given arguments.
-	SetFont(0);
-	SetColor(White);
+	SetFont(Tokens::Type::Body);
+	SetColor(Tokens::Text::Body);
 	SetHoverColor(Disabled);
-	SetDisabledColor(DISABLED_TEXT_COLOR);
+	SetDisabledColor(Tokens::Text::Disabled);
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);

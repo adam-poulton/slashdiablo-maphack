@@ -14,7 +14,7 @@ namespace Drawing {
 	// down a row its text sits, and the space between a label and the control it
 	// names. Public so that whoever shows the editor can lay rows of its own under
 	// it to the same rhythm.
-	#define MAP_ICON_ROW_HEIGHT		22
+	#define MAP_ICON_ROW_HEIGHT		::Drawing::Tokens::Size::RowForm
 	#define MAP_ICON_ROW_TEXT_TOP	6
 	#define MAP_ICON_LABEL_GAP		10
 
