@@ -20,6 +20,18 @@
     {"check": "and back",
      "drawn": {"text": "Does", "inside": [210, 100, 100, 24]}},
 
+    {"do": ["click:320,311", "wait:0.6", "move:900,620"]},
+    {"check": "+ Stat adds a row that asks a number of a stat, named in the labels' column",
+     "drawn": {"text": "Has", "inside": [210, 300, 80, 24]}},
+    {"check": "with how many of it on the row under",
+     "drawn": {"text": "at least", "inside": [295, 322, 100, 24]}},
+    {"check": "and what takes the row out at the end of its line",
+     "drawn": {"text": "Remove", "inside": [480, 300, 70, 24]}},
+    {"shot": "stat", "crop": [0, 0, 760, 600]},
+    {"do": ["click:514,311", "wait:0.6", "move:900,620"]},
+    {"check": "which it does",
+     "drawn": {"text": "Has"}, "count": 0},
+
     {"do": ["click:420,135", "wait:0.6", "text:ring", "wait:0.8", "move:900,620"]},
     {"check": "typing in the Items box hangs the items it matches under the box",
      "drawn": {"text": "Ring Mail", "inside": [295, 140, 260, 90]}},

@@ -109,8 +109,10 @@ constructor without asking the game how wide anything is, and do whatever
 measures (a list's columns, a width worked out from labels) on the first draw.
 
 Inside a `Scrollhook` a row is the unit of scrolling, so each row is a
-container of its own, handed to the box with `AddToRow`. The Settings panel is
-the worked example.
+container of its own, handed to the box with `AddToRow`. The Settings panel
+and the Forge's `ConditionForm` are the worked examples. A scrolling box that
+is one part of a tab is given its room by an empty container: the tab is laid
+out with `LayOut()`, and the box is told where that container came to.
 
 ## Buttons and actions
 
@@ -218,10 +220,6 @@ what every window draws with a saved copy: a change you meant is recorded with
 
 ## Not on containers yet
 
-- The rows a condition is asked in (`ConditionForm`, in the Forge's Items tab)
-  are laid by the form itself, in a scrolling box it is given the room for.
-  The tab round it is containers: `ItemPanel` leaves the form an empty one,
-  lays the tab out, and tells the form where that came to.
 - `MapIconhook` and `Colorhook` lay their own insides out.
 - The HUDs (`PlacedHud`, `StatsDisplay`) are drawn directly, not built from
   hooks.

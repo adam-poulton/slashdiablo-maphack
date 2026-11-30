@@ -4,6 +4,7 @@
 #include "../Item/ConditionStats.h"
 #include "../../StatDescriptions.h"
 #include "../../StringUtil.h"
+#include "../../Drawing/Layout/Flexhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Organisms/Scrollhook/Scrollhook.h"
@@ -15,8 +16,8 @@ using namespace ForgeControls;
 // beside one reads to the same rhythm.
 #define CF_ROW_HEIGHT		MAP_ICON_ROW_HEIGHT
 
-#define CF_GAP				6
-#define CF_CHECK_GAP		10
+#define CF_GAP				Tokens::Space::S
+#define CF_CHECK_GAP		Tokens::Space::M
 #define CF_INPUT_MIN		150
 
 // How many names a list under a box shows before it scrolls, how far under the
@@ -73,26 +74,50 @@ namespace {
 	}
 }
 
+// The factories make a control put away. A control of the form is always
+// there, and the row it is on is what comes and goes.
 Hook* ConditionForm::Own(Hook* hook) {
+	hook->SetActive(true);
 	all.push_back(hook);
 	return hook;
 }
 
+Flexhook* ConditionForm::MakeRow() {
+	Flexhook* row = new Flexhook(content, Flexhook::Row);
+	row->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	row->SetActive(false);
+	rows.push_back(row);
+	return row;
+}
+
+Flexhook* ConditionForm::MakeLabelled(const char* label, Texthook** made) {
+	Flexhook* row = MakeRow();
+	*made = row->Add((Texthook*)Own(FieldLabel(row->GetContent(), label)));
+	labelled.push_back(std::make_pair(row, (Hook*)*made));
+	return row;
+}
+
+Flexhook* ConditionForm::MakeIndented() {
+	Flexhook* row = MakeRow();
+	indented.push_back(row);
+	return row;
+}
+
 ConditionForm::Bounds ConditionForm::MakeBounds(const char* label, unsigned int digits) {
+	typedef Flexhook::Rule Rule;
 	Bounds bounds;
 	unsigned int width = NumberWidth(digits, "Any");
-	bounds.label = FieldLabel(content, label);
-	bounds.min = Box(content, width, "Any");
+	bounds.row = MakeLabelled(label, &bounds.label);
+	HookGroup* on = bounds.row->GetContent();
+	bounds.min = bounds.row->Add((Inputhook*)Own(Box(on, width, "Any")), Rule::Kept());
 	bounds.min->SetSelectOnFocus(true);
-	bounds.to = FieldLabel(content, "to");
+	bounds.row->AddSpace(CF_GAP);
+	bounds.to = bounds.row->Add((Texthook*)Own(FieldLabel(on, "to")));
 	bounds.to->SetColor(Tokens::Text::Muted);
-	bounds.max = Box(content, width, "Any");
+	bounds.row->AddSpace(CF_GAP);
+	bounds.max = bounds.row->Add((Inputhook*)Own(Box(on, width, "Any")), Rule::Kept());
 	bounds.max->SetSelectOnFocus(true);
 	bounds.digits = digits;
-	Own(bounds.label);
-	Own(bounds.min);
-	Own(bounds.to);
-	Own(bounds.max);
 	return bounds;
 }
 
@@ -101,6 +126,7 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 		difficultyIndex(0), laidOutSections(0), statCount(0), wantAddStat(false), wantRemoveStat(-1),
 		wantJoinStat(-1), entries(NULL), picker(NULL), pickerOpen(false), target(NoTarget),
 		targetStat(0), targetBox(NULL) {
+	typedef Flexhook::Rule Rule;
 	for (bool& each : grade)
 		each = false;
 
@@ -108,10 +134,20 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	box->SetActive(false);
 	content = box->GetContent();
 
-	itemsLabel = (Texthook*)Own(FieldLabel(content, "Items"));
-	itemsBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "Any item"));
-	notItemsLabel = (Texthook*)Own(FieldLabel(content, "But not"));
-	notItemsBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "No item left out"));
+	// A box that names things takes what its row has past the labels' column,
+	// and a dropdown is as wide as its options.
+	auto named = [&](Flexhook* row, const char* hint) {
+		return row->Add((Inputhook*)Own(Box(row->GetContent(), CF_INPUT_MIN, hint)), Rule::Grow());
+	};
+	auto choice = [&](Flexhook* row, unsigned int* index, const std::vector<std::string>& options) {
+		return row->Add((Combohook*)Own(Combo(row->GetContent(), ComboWidth(options), index, options)),
+			Rule::Kept());
+	};
+
+	itemsRow = MakeLabelled("Items", &itemsLabel);
+	itemsBox = named(itemsRow, "Any item");
+	notItemsRow = MakeLabelled("But not", &notItemsLabel);
+	notItemsBox = named(notItemsRow, "No item left out");
 	// What they show at rest is what was picked, not something to search for.
 	itemsBox->SetClearOnFocus(true);
 	notItemsBox->SetClearOnFocus(true);
@@ -130,44 +166,46 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	for (unsigned int i = 0; i <= ConditionRows::Difficulties; i++)
 		difficulties.push_back(ConditionRows::DifficultyLabel(i));
 
-	qualityLabel = (Texthook*)Own(FieldLabel(content, "Quality"));
-	qualityBox = (Combohook*)Own(Combo(content, ComboWidth(qualities), &qualityIndex, qualities));
-	gradeLabel = (Texthook*)Own(FieldLabel(content, "Grade"));
-	for (int i = 0; i < 3; i++)
-		gradeChecks[i] = (Checkhook*)Own(Check(content, &grade[i], GradeLabels[i]));
-	etherealLabel = (Texthook*)Own(FieldLabel(content, "Ethereal"));
-	etherealBox = (Combohook*)Own(Combo(content, ComboWidth(ethereals), &etherealIndex, ethereals));
-	std::vector<std::string> identifieds = Labels(IdentifiedLabels, 3);
-	identifiedLabel = (Texthook*)Own(FieldLabel(content, "Identified"));
-	identifiedBox = (Combohook*)Own(Combo(content, ComboWidth(identifieds), &identifiedIndex,
-		identifieds));
-	std::vector<std::string> runewords = Labels(RunewordLabels, 3);
-	runewordLabel = (Texthook*)Own(FieldLabel(content, "Runeword"));
-	runewordBox = (Combohook*)Own(Combo(content, ComboWidth(runewords), &runewordIndex,
-		runewords));
-	makeLabel = (Texthook*)Own(FieldLabel(content, "Make"));
-	makeBox = (Combohook*)Own(Combo(content, ComboWidth(makes), &makeIndex, makes));
+	qualityRow = MakeLabelled("Quality", &qualityLabel);
+	qualityBox = choice(qualityRow, &qualityIndex, qualities);
+	gradeRow = MakeLabelled("Grade", &gradeLabel);
+	for (int i = 0; i < 3; i++) {
+		if (i > 0)
+			gradeRow->AddSpace(CF_CHECK_GAP);
+		gradeChecks[i] = gradeRow->Add((Checkhook*)Own(Check(gradeRow->GetContent(), &grade[i],
+			GradeLabels[i])));
+	}
+	etherealRow = MakeLabelled("Ethereal", &etherealLabel);
+	etherealBox = choice(etherealRow, &etherealIndex, ethereals);
+	identifiedRow = MakeLabelled("Identified", &identifiedLabel);
+	identifiedBox = choice(identifiedRow, &identifiedIndex, Labels(IdentifiedLabels, 3));
+	runewordRow = MakeLabelled("Runeword", &runewordLabel);
+	runewordBox = choice(runewordRow, &runewordIndex, Labels(RunewordLabels, 3));
+	makeRow = MakeLabelled("Make", &makeLabel);
+	makeBox = choice(makeRow, &makeIndex, makes);
 
 	sockets = MakeBounds("Sockets", 1);
 	level = MakeBounds("Item level", 2);
 	rune = MakeBounds("Rune", 2);
 	gem = MakeBounds("Gem grade", 1);
-	gemTypeLabel = (Texthook*)Own(FieldLabel(content, "Gem type"));
-	gemTypeBox = (Combohook*)Own(Combo(content, ComboWidth(gems), &gemTypeIndex, gems));
+	gemTypeRow = MakeLabelled("Gem type", &gemTypeLabel);
+	gemTypeBox = choice(gemTypeRow, &gemTypeIndex, gems);
 
-	addStat = (Texthook*)Own(Link(content, "+ Stat", [this]() { wantAddStat = true; }));
+	addStatRow = MakeIndented();
+	addStat = addStatRow->Add((Texthook*)Own(Link(addStatRow->GetContent(), "+ Stat",
+		[this]() { wantAddStat = true; })));
 
-	gameLabel = (Texthook*)Own(FieldLabel(content, "Game"));
-	gameBox = (Combohook*)Own(Combo(content, ComboWidth(games), &gameIndex, games));
+	gameRow = MakeLabelled("Game", &gameLabel);
+	gameBox = choice(gameRow, &gameIndex, games);
 	filter = MakeBounds("Filter level", 1);
 	character = MakeBounds("Char level", 2);
-	difficultyLabel = (Texthook*)Own(FieldLabel(content, "Difficulty"));
-	difficultyBox = (Combohook*)Own(Combo(content, ComboWidth(difficulties), &difficultyIndex,
-		difficulties));
+	difficultyRow = MakeLabelled("Difficulty", &difficultyLabel);
+	difficultyBox = choice(difficultyRow, &difficultyIndex, difficulties);
 
-	moreLabel = (Texthook*)Own(FieldLabel(content, "And"));
-	moreBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "Anything else, as BH.cfg writes it"));
-	problemText = (Texthook*)Own(FieldLabel(content, ""));
+	moreRow = MakeLabelled("And", &moreLabel);
+	moreBox = named(moreRow, "Anything else, as BH.cfg writes it");
+	problemRow = MakeIndented();
+	problemText = problemRow->Add((Texthook*)Own(FieldLabel(problemRow->GetContent(), "")));
 	problemText->SetColor(Tokens::Text::Danger);
 }
 
@@ -214,26 +252,48 @@ ConditionForm::StatWidget* ConditionForm::MakeStat(unsigned int index) {
 	for (const ConditionStats::Choice& choice : ConditionStats::Classes())
 		classes.push_back(choice.label);
 
-	widget->join = (Texthook*)Own(Link(content, "Has",
-		[widget]() { widget->form->wantJoinStat = (int)widget->index; }));
-	widget->kind = (Combohook*)Own(Combo(content, CF_INPUT_MIN, &widget->kindIndex, kinds));
-	widget->remove = (Texthook*)Own(Link(content, "Remove",
-		[widget]() { widget->form->wantRemoveStat = (int)widget->index; }));
-	widget->tab = (Combohook*)Own(Combo(content, ComboWidth(tabs), &widget->tabIndex, tabs));
-	widget->classes = (Combohook*)Own(Combo(content, ComboWidth(classes), &widget->classIndex,
-		classes));
-	widget->skillBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "Which skill"));
+	typedef Flexhook::Rule Rule;
+
+	// The stat, with what takes the row out at the end of its line.
+	widget->head = MakeRow();
+	HookGroup* on = widget->head->GetContent();
+	widget->join = widget->head->Add((Texthook*)Own(Link(on, "Has",
+		[widget]() { widget->form->wantJoinStat = (int)widget->index; })));
+	labelled.push_back(std::make_pair(widget->head, (Hook*)widget->join));
+	widget->kind = widget->head->Add((Combohook*)Own(Combo(on, CF_INPUT_MIN, &widget->kindIndex,
+		kinds)), Rule::Grow());
+	widget->head->AddSpace(CF_GAP);
+	widget->remove = widget->head->Add((Texthook*)Own(Link(on, "Remove",
+		[widget]() { widget->form->wantRemoveStat = (int)widget->index; })));
+
+	// Which of them, for a stat there are several of: whichever of these the
+	// stat picked asks for, the rest being put away.
+	widget->param = MakeIndented();
+	on = widget->param->GetContent();
+	widget->tab = widget->param->Add((Combohook*)Own(Combo(on, ComboWidth(tabs), &widget->tabIndex,
+		tabs)), Rule::Kept());
+	widget->classes = widget->param->Add((Combohook*)Own(Combo(on, ComboWidth(classes),
+		&widget->classIndex, classes)), Rule::Kept());
+	widget->skillBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "Which skill")),
+		Rule::Grow());
 	widget->skillBox->SetClearOnFocus(true);
-	widget->numberBox = (Inputhook*)Own(Box(content, NumberWidth(CF_NUMBER_DIGITS, "Number"),
-		"Number"));
+	widget->numberBox = widget->param->Add((Inputhook*)Own(Box(on,
+		NumberWidth(CF_NUMBER_DIGITS, "Number"), "Number")), Rule::Kept());
 	widget->numberBox->SetSelectOnFocus(true);
-	widget->sumBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "Which stats"));
+	widget->sumBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "Which stats")),
+		Rule::Grow());
 	widget->sumBox->SetClearOnFocus(true);
-	widget->rawBox = (Inputhook*)Own(Box(content, CF_INPUT_MIN, "As BH.cfg names it"));
-	widget->op = (Combohook*)Own(Combo(content, ComboWidth(Labels(OpLabels, 3)),
-		&widget->opIndex, Labels(OpLabels, 3)));
-	widget->value = (Inputhook*)Own(Box(content, NumberWidth(CF_VALUE_DIGITS, "How many"),
-		"How many"));
+	widget->rawBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "As BH.cfg names it")),
+		Rule::Grow());
+
+	// And how much of it.
+	widget->amount = MakeIndented();
+	on = widget->amount->GetContent();
+	widget->op = widget->amount->Add((Combohook*)Own(Combo(on, ComboWidth(Labels(OpLabels, 3)),
+		&widget->opIndex, Labels(OpLabels, 3))), Rule::Kept());
+	widget->amount->AddSpace(CF_GAP);
+	widget->value = widget->amount->Add((Inputhook*)Own(Box(on,
+		NumberWidth(CF_VALUE_DIGITS, "How many"), "How many")), Rule::Kept());
 	widget->value->SetSelectOnFocus(true);
 	return widget;
 }
@@ -860,135 +920,79 @@ void ConditionForm::Layout(bool shown, unsigned int x, unsigned int y, unsigned 
 	if (wanted != laidOut) {
 		laidOut = wanted;
 
+		// Every row is put away, and the box brings back the ones it is given.
+		// What stands in the labels' column is given that column, and a row with
+		// nothing there starts past it.
 		unsigned int contentWidth = box->GetContentWidth();
-		unsigned int controlWidth = contentWidth > labelWidth ? contentWidth - labelWidth : 0;
-		std::set<Hook*> placed;
-		unsigned int row = 0, rowY = 0;
 		box->ClearRows();
+		for (Flexhook* row : rows)
+			row->SetActive(false);
+		for (const std::pair<Flexhook*, Hook*>& each : labelled)
+			each.first->SetRule(each.second, Flexhook::Rule::Fixed((int)labelWidth));
+		for (Flexhook* row : indented)
+			row->SetPadding((int)labelWidth, 0, 0, 0);
 
-		auto next = [&]() {
-			row = box->AddRow(CF_ROW_HEIGHT);
-			rowY = box->GetRowY(row);
-		};
-		auto put = [&](Hook* hook, unsigned int at) {
-			hook->SetBaseX(at);
-			hook->SetBaseY(MapIconhook::RowY(rowY, hook));
-			box->AddToRow(row, hook);
-			placed.insert(hook);
-		};
-		auto labelled = [&](Texthook* label, Hook* control) {
-			next();
-			put(label, 0);
-			put(control, labelWidth);
-		};
-		auto boxed = [&](Texthook* label, Inputhook* input) {
-			input->SetXSize(controlWidth);
-			labelled(label, input);
-		};
-		auto bounded = [&](Bounds& bounds) {
-			labelled(bounds.label, bounds.min);
-			unsigned int at = labelWidth + bounds.min->GetXSize() + CF_GAP;
-			put(bounds.to, at);
-			put(bounds.max, at + bounds.to->GetXSize() + CF_GAP);
+		auto show = [&](Flexhook* row) {
+			unsigned int index = box->AddRow(CF_ROW_HEIGHT);
+			row->SetBaseX(0);
+			row->SetBaseY(box->GetRowY(index));
+			row->Resize(contentWidth, CF_ROW_HEIGHT);
+			box->AddToRow(index, row);
 		};
 
 		if (sections & ItemRows) {
-			boxed(itemsLabel, itemsBox);
-			boxed(notItemsLabel, notItemsBox);
-			labelled(qualityLabel, qualityBox);
-			next();
-			put(gradeLabel, 0);
-			unsigned int at = labelWidth;
-			for (Checkhook* check : gradeChecks) {
-				put(check, at);
-				at += check->GetXSize() + CF_CHECK_GAP;
-			}
-			labelled(etherealLabel, etherealBox);
-			labelled(identifiedLabel, identifiedBox);
-			bounded(sockets);
-			bounded(level);
+			show(itemsRow);
+			show(notItemsRow);
+			show(qualityRow);
+			show(gradeRow);
+			show(etherealRow);
+			show(identifiedRow);
+			show(sockets.row);
+			show(level.row);
 		}
 
 		if (sections & StatRows) {
 			for (unsigned int i = 0; i < statCount; i++) {
 				StatWidget& widget = *stats[i];
-				// The stat, with what takes the row out at the end of its line.
-				unsigned int removeWidth = widget.remove->GetXSize();
-				next();
-				put(widget.join, 0);
-				widget.kind->SetXSize(controlWidth > removeWidth + CF_GAP ?
-					controlWidth - removeWidth - CF_GAP : 0);
-				put(widget.kind, labelWidth);
-				put(widget.remove, contentWidth > removeWidth ? contentWidth - removeWidth : 0);
+				show(widget.head);
 
-				// Which of them, for a stat there are several of.
-				switch (ParamOf(widget)) {
-				case ConditionStats::TabParam:
-					next();
-					put(widget.tab, labelWidth);
-					break;
-				case ConditionStats::ClassParam:
-					next();
-					put(widget.classes, labelWidth);
-					break;
-				case ConditionStats::SkillParam:
-					next();
-					widget.skillBox->SetXSize(controlWidth);
-					put(widget.skillBox, labelWidth);
-					break;
-				case ConditionStats::NumberParam:
-					next();
-					put(widget.numberBox, labelWidth);
-					break;
-				case ConditionStats::NoParam:
-					break;
-				default:
-					next();
-					if (ParamOf(widget) == SumParam) {
-						widget.sumBox->SetXSize(controlWidth);
-						put(widget.sumBox, labelWidth);
-					} else {
-						widget.rawBox->SetXSize(controlWidth);
-						put(widget.rawBox, labelWidth);
-					}
-					break;
-				}
+				unsigned int param = ParamOf(widget);
+				bool written = param != ConditionStats::NoParam && param != ConditionStats::TabParam &&
+					param != ConditionStats::ClassParam && param != ConditionStats::SkillParam &&
+					param != ConditionStats::NumberParam && param != SumParam;
+				widget.tab->SetActive(param == ConditionStats::TabParam);
+				widget.classes->SetActive(param == ConditionStats::ClassParam);
+				widget.skillBox->SetActive(param == ConditionStats::SkillParam);
+				widget.numberBox->SetActive(param == ConditionStats::NumberParam);
+				widget.sumBox->SetActive(param == SumParam);
+				widget.rawBox->SetActive(written);
+				if (param != ConditionStats::NoParam)
+					show(widget.param);
 
-				// And how much of it.
-				next();
-				put(widget.op, labelWidth);
-				put(widget.value, labelWidth + widget.op->GetXSize() + CF_GAP);
+				show(widget.amount);
 			}
-			next();
-			put(addStat, labelWidth);
+			show(addStatRow);
 		}
 
 		if (sections & ItemRows) {
-			labelled(runewordLabel, runewordBox);
-			labelled(makeLabel, makeBox);
-			bounded(rune);
-			bounded(gem);
-			labelled(gemTypeLabel, gemTypeBox);
+			show(runewordRow);
+			show(makeRow);
+			show(rune.row);
+			show(gem.row);
+			show(gemTypeRow);
 		}
 
 		if (sections & GameRows) {
-			labelled(gameLabel, gameBox);
-			bounded(filter);
-			bounded(character);
-			labelled(difficultyLabel, difficultyBox);
+			show(gameRow);
+			show(filter.row);
+			show(character.row);
+			show(difficultyRow);
 		}
 
 		if (sections & MoreRow) {
-			boxed(moreLabel, moreBox);
-			next();
-			put(problemText, labelWidth);
+			show(moreRow);
+			show(problemRow);
 		}
-
-		// Whatever has no row now is put away: the box only sees to what is in
-		// one of its rows.
-		for (Hook* hook : all)
-			if (!placed.count(hook))
-				hook->SetActive(false);
 
 		// Shown for something else than it was, it starts from its top.
 		if (sections != laidOutSections) {

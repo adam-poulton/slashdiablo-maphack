@@ -25,8 +25,8 @@ things in the same place, where it used to place both and switch one off.
 
 A panel that has to read where something went before the frame is drawn asks
 the tree to lay itself out there and then. The Forge's Items tab does: the
-rows a condition is asked in are a scrolling form that lays itself out, and
-the tab tells it where the room left for it came to.
+rows a condition is asked in are in a scrolling box of their own, and the tab
+tells the box where the room left for it came to.
 
 A grid was considered and is not there: every panel so far is rows in columns,
 and a label column shared down a form is a fixed width given to each row.
@@ -70,7 +70,6 @@ slightly differently, by each thing that hung over a window.
 
 ## What is not finished
 
-- The form a condition is asked in lays its own rows out, inside the room a
-  container leaves it.
+- The map icon editor and the colour picker lay their own insides out.
 - A panel whose draw has to act on a click at a set point still keeps a flag
   for it, set by the handler. The controls themselves have nothing to ask.
