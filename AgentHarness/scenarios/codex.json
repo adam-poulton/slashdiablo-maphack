@@ -2,7 +2,7 @@
   "title": "The codex lists, describes and narrows by conditions",
   "start": "game",
   "steps": [
-    {"do": ["key:enter", "text:.uni", "key:enter", "wait:1.5", "move:1000,600"]},
+    {"do": ["key:enter", "wait:0.3", "text:.uni", "key:enter", "wait:1.5", "move:1000,600"]},
     {"check": "the uniques are listed down the left",
      "drawn": {"text": "Alma Negra", "inside": [0, 54, 230, 16]}},
     {"check": "and the pane beside them says what would fill it",

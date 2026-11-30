@@ -22,7 +22,7 @@
      "baseline": "settings-lobby", "inside": [0, 0, 470, 410]},
     {"do": ["key:numpad8", "wait:0.6"]},
 
-    {"do": ["key:enter", "text:.uni", "key:enter", "wait:1.5", "move:900,620"]},
+    {"do": ["key:enter", "wait:0.3", "text:.uni", "key:enter", "wait:1.5", "move:900,620"]},
     {"check": "the Codex's Uniques tab is as it was",
      "baseline": "codex-uniques", "inside": [0, 0, 730, 430]},
     {"do": ["key:esc", "wait:0.6"]},
@@ -38,7 +38,7 @@
      "baseline": "forge-items", "inside": [0, 0, 560, 590]},
     {"do": ["key:f9", "wait:0.6"]},
 
-    {"do": ["key:enter", "text:.gallery", "key:enter", "wait:0.8", "move:900,620"]},
+    {"do": ["key:enter", "wait:0.3", "text:.gallery", "key:enter", "wait:0.8", "move:900,620"]},
     {"check": "the gallery's controls are as they were",
      "baseline": "gallery-controls", "inside": [0, 0, 670, 410]},
     {"do": ["click:198,22", "wait:0.6", "move:900,620"]},
@@ -55,7 +55,7 @@
      "baseline": "gallery-more", "inside": [0, 0, 670, 410]},
     {"do": ["key:esc", "wait:0.6"]},
 
-    {"do": ["key:enter", "text:.accountspreview", "key:enter", "wait:0.8", "move:900,620"]},
+    {"do": ["key:enter", "wait:0.3", "text:.accountspreview", "key:enter", "wait:0.8", "move:900,620"]},
     {"check": "the accounts panel is as it was",
      "baseline": "accounts", "inside": [0, 0, 220, 290]}
   ]

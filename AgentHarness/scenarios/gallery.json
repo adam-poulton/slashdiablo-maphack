@@ -5,7 +5,7 @@
     {"check": "the gallery is away until it is asked for",
      "drawn": {"text": "Gallery"}, "count": 0},
 
-    {"do": ["key:enter", "text:.gallery", "key:enter", "wait:0.8", "move:900,560"]},
+    {"do": ["key:enter", "wait:0.3", "text:.gallery", "key:enter", "wait:0.8", "move:900,560"]},
     {"check": "typing .gallery opens it on its controls",
      "drawn": {"text": "Enabled", "inside": [0, 28, 660, 20]}},
     {"check": "each control is named down the left",

@@ -15,7 +15,7 @@
     {"check": "and the run carries on, still on its split",
      "drawn": {"text": "Andariel", "font": 6, "color": 0, "inside": [1150, 280, 194, 140]}},
 
-    {"do": ["key:enter", "text:.race", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.race", "key:enter", "move:700,450"]},
     {"check": "the Race window opens on the run's route",
      "drawn": {"text": "Act 1 (Andariel)", "color": 0, "inside": [205, 14, 340, 22]}},
     {"check": "with the run in hand",
@@ -25,7 +25,7 @@
     {"check": "and has no best to beat yet",
      "drawn": {"text": "Best run", "color": 5}, "count": 0},
 
-    {"do": ["key:enter", "text:.run split", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.run split", "key:enter", "move:700,450"]},
     {"check": "a split marked by hand, the route's last, finishes the run",
      "drawn": {"text": "Earlier runs", "inside": [205, 48, 455, 320]}},
     {"check": "which is counted as finished",
@@ -39,7 +39,7 @@
     {"do": ["click:578,25", "move:700,450"]},
     {"check": "Start begins another run on the route",
      "drawn": {"text": "> Andariel", "inside": [205, 48, 455, 320]}},
-    {"do": ["key:enter", "text:.run split", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.run split", "key:enter", "move:700,450"]},
     {"check": "and finished, both are counted",
      "drawn": {"text": "2 of 2", "inside": [205, 48, 455, 320]}},
     {"shot": "second-run", "crop": [0, 0, 680, 420]},

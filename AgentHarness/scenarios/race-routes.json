@@ -5,7 +5,7 @@
     {"check": "a new character starts no run by itself, and the race HUD says nothing",
      "drawn": {"text": "Andariel", "font": 6}, "count": 0},
 
-    {"do": ["key:enter", "text:.race", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.race", "key:enter", "move:700,450"]},
     {"check": "the Race window lists the routes on the left, a band behind the one picked",
      "drawn": {"kind": "box", "color": 185, "inside": [0, 34, 205, 16]}},
     {"check": "and names that route on the right",

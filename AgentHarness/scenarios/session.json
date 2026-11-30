@@ -18,14 +18,14 @@
     {"check": "and still one line",
      "drawn": {"text": "Session XP"}, "count": 0},
 
-    {"do": ["key:enter", "text:.hud compact", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.hud compact", "key:enter", "move:700,450"]},
     {"check": "the compact view names its figures, three rows of them",
      "drawn": {"text": "Session XP", "font": 6, "inside": [472, 0, 400, 44]}},
     {"check": "with the recent rate beside the session's",
      "drawn": {"text": "+73.5K/s", "font": 6, "inside": [472, 0, 400, 44]}},
     {"shot": "hud-compact", "crop": [472, 0, 400, 60]},
 
-    {"do": ["key:enter", "text:.hud move", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.hud move", "key:enter", "move:700,450"]},
     {"check": "a HUD being placed says how to place it",
      "drawn": {"text": "Drag to move, wheel to change view, Escape when done"}},
     {"do": ["press:600,12", "move:900,200", "move:1340,300", "release:1340,300", "move:700,450"]},
@@ -52,7 +52,7 @@
     {"check": "the HUD is back when the inventory shuts",
      "drawn": {"text": "+51.9K/s", "font": 6, "inside": [1244, 270, 100, 60]}},
 
-    {"do": ["key:enter", "text:.session", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.session", "key:enter", "move:700,450"]},
     {"check": "the session window opens on its overview",
      "drawn": {"text": "Sorc_One, level 81 Sorceress"}},
     {"check": "with what the session gained",

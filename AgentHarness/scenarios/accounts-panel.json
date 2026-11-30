@@ -2,7 +2,7 @@
   "title": "The accounts panel, previewed in a game over made up accounts",
   "start": "game",
   "steps": [
-    {"do": ["key:enter", "text:.accountspreview", "key:enter", "wait:0.8", "move:900,560"]},
+    {"do": ["key:enter", "wait:0.3", "text:.accountspreview", "key:enter", "wait:0.8", "move:900,560"]},
     {"check": "the favourites are listed open",
      "drawn": {"text": "Hammerdin", "inside": [0, 28, 210, 20]}},
     {"check": "the band says how to do more to an account",
@@ -62,10 +62,10 @@
     {"check": "and lets the account go",
      "drawn": {"text": "Done"}, "count": 0},
 
-    {"do": ["key:enter", "text:.accountspreview NewAcct", "key:enter", "wait:0.6", "move:900,560"]},
+    {"do": ["key:enter", "wait:0.3", "text:.accountspreview NewAcct", "key:enter", "wait:0.6", "move:900,560"]},
     {"check": "an account typed with no password cannot be saved yet",
      "drawn": {"text": "Enter a password to save", "inside": [0, 235, 210, 30]}},
-    {"do": ["key:enter", "text:.accountspreview NewAcct secret", "key:enter", "wait:0.6", "move:900,560"]},
+    {"do": ["key:enter", "wait:0.3", "text:.accountspreview NewAcct secret", "key:enter", "wait:0.6", "move:900,560"]},
     {"check": "with a password it is offered",
      "drawn": {"text": "Save this account", "inside": [0, 235, 210, 30]}},
     {"shot": "typed", "crop": [0, 0, 330, 290]},
