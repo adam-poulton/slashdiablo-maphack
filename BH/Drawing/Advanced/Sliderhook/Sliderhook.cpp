@@ -224,6 +224,6 @@ void Sliderhook::OnDraw() {
 	// whatever it says and however wide the row is.
 	Texthook::Draw(GetX() + xSize, GetY() + SLIDER_PADDING_TOP, Right, GetFont(),
 		live ? Tokens::Text::Action : Tokens::Text::Disabled,
-		IsOn() ? Readout(GetValue()) : SLIDER_OFF_TEXT);
+		"%s", (IsOn() ? Readout(GetValue()) : std::string(SLIDER_OFF_TEXT)).c_str());
 	Unlock();
 }

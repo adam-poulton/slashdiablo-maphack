@@ -565,7 +565,7 @@ unsigned int UI::TitleTextWidth() {
 // thing in more detail, and saying it twice on one window reads as clutter.
 void UI::DrawTitleText(unsigned int x, unsigned int y, bool hovered) {
 	Texthook::Draw(x, y, false, Tokens::Type::Body,
-		hovered ? Tokens::Text::TitleHover : Tokens::Text::Title, GetName());
+		hovered ? Tokens::Text::TitleHover : Tokens::Text::Title, "%s", GetName().c_str());
 	if (subtitle.length() > 0) {
 		// The text is passed as an argument rather than as the format string,
 		// since a subtitle carries whatever the window has to say about itself.
@@ -627,7 +627,7 @@ void UI::OnDraw() {
 		// in: white on the one that has it.
 		TextColor titleColor = InTitle(Hook::GetMouseX(), Hook::GetMouseY()) ? Tokens::Text::TitleHover :
 			(IsActive() ? Tokens::Text::Title : Tokens::Text::Muted);
-		Texthook::Draw(GetX() + 4, GetY() + 3, false, Tokens::Type::Body, titleColor, GetName());
+		Texthook::Draw(GetX() + 4, GetY() + 3, false, Tokens::Type::Body, titleColor, "%s", GetName().c_str());
 		for (list<UITab*>::iterator it = Tabs.begin(); it != Tabs.end(); it++)
 			(*it)->OnDraw();
 		DrawChrome();

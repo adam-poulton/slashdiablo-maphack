@@ -185,7 +185,7 @@ void Checkhook::OnDraw() {
 	DrawBox(GetX(), GetY(), IsChecked(), (TextColor)checkColor);
 
 	Texthook::Draw(GetX() + CHECK_BOX_SIZE + CHECK_LABEL_GAP,
-		GetY() + CHECK_LABEL_TOP, false, Tokens::Type::Body, (TextColor)drawColor, text);
+		GetY() + CHECK_LABEL_TOP, false, Tokens::Type::Body, (TextColor)drawColor, "%s", text.c_str());
 	Unlock();
 }
 

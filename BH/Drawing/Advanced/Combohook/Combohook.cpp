@@ -188,7 +188,8 @@ bool Combohook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
 void Combohook::DrawOption(unsigned int index, unsigned int x, unsigned int y,
 		unsigned int width, TextColor color) {
 	Texthook::Draw(ValueX(x, width), y + COMBO_PADDING_TOP, ValueAlignment(), GetFont(),
-		color, options.at(index));
+		color, "%s",
+		options.at(index).c_str());
 }
 
 void Combohook::OnDraw() {

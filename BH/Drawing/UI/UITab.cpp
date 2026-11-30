@@ -44,5 +44,6 @@ void UITab::OnDraw() {
 		Framehook::Draw(GetTabX(), GetTabY(), GetTabSize(), TAB_HEIGHT, Tokens::Fill::Base, BTNormal);
 	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + 2, Center, Tokens::Type::Body,
 		IsActive() ? Tokens::Text::Muted :
-		isHovering ? Tokens::Text::ActionHover : Tokens::Text::Action, name);
+		isHovering ? Tokens::Text::ActionHover : Tokens::Text::Action,
+		"%s", name.c_str());
 }
