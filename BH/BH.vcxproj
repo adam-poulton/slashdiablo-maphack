@@ -381,6 +381,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Overlay.h" />
     <ClInclude Include="Drawing\Atoms\Badgehook.h" />
     <ClInclude Include="Drawing\Atoms\Dividerhook.h" />
+    <ClInclude Include="Drawing\Atoms\Iconhook.h" />
     <ClInclude Include="Drawing\Molecules\Choicehook.h" />
     <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
     <ClInclude Include="Drawing\Molecules\Noticehook.h" />

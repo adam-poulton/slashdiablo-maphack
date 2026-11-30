@@ -38,7 +38,6 @@ scrollTop(0), headerColor(Tokens::Text::Label),
 groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
-unfoldWidth(0), foldWidth(0), markerWidth(0),
 foldingSuspended(false),
 selectedRow(-1), clickedRow(-1), rightClickedRow(-1),
 draggingThumb(false), thumbGrabOffset(0) {
@@ -50,7 +49,6 @@ scrollTop(0), headerColor(Tokens::Text::Label),
 groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
-unfoldWidth(0), foldWidth(0), markerWidth(0),
 foldingSuspended(false),
 selectedRow(-1), clickedRow(-1), rightClickedRow(-1),
 draggingThumb(false), thumbGrabOffset(0) {
@@ -139,24 +137,9 @@ void Listhook::SetGroupIndent(unsigned int newIndent) {
 	Unlock();
 }
 
-// Measured on layout rather than on draw, so drawing costs no measurement.
-void Listhook::MeasureMarkers() {
-	if (!hasGroups) {
-		unfoldWidth = foldWidth = markerWidth = 0;
-		return;
-	}
-	unfoldWidth = (unsigned int)Texthook::GetTextSize(UI_GROUP_UNFOLDED, font).x;
-	foldWidth = (unsigned int)Texthook::GetTextSize(UI_GROUP_FOLDED, font).x;
-	markerWidth = (unfoldWidth > foldWidth) ? unfoldWidth : foldWidth;
-}
-
 // Zero without headings, so nothing is indented for a marker never drawn.
 unsigned int Listhook::GroupLabelX() {
-	return hasGroups ? GroupLabelOffset(markerWidth) : 0;
-}
-
-unsigned int Listhook::GroupMarkerX(unsigned int row) {
-	return GroupMarkerOffset(IsFolded(row) ? foldWidth : unfoldWidth, markerWidth);
+	return hasGroups ? GroupLabelOffset() : 0;
 }
 
 // An unlabelled heading cannot have been folded: there is nothing to key it on.
@@ -175,10 +158,8 @@ unsigned int Listhook::GroupRowCount(unsigned int row) {
 
 // No marker while folding is suspended: a list that cannot be folded should not
 // offer to be. The label still starts past the empty column, so nothing moves.
-std::string Listhook::GroupMarker(unsigned int row) {
-	if (foldingSuspended || !rows[row].group || rows[row].cells.empty())
-		return "";
-	return IsFolded(row) ? UI_GROUP_FOLDED : UI_GROUP_UNFOLDED;
+bool Listhook::HasGroupMarker(unsigned int row) {
+	return !foldingSuspended && rows[row].group && !rows[row].cells.empty();
 }
 
 std::string Listhook::GroupLabel(unsigned int row) {
@@ -313,7 +294,6 @@ void Listhook::ClampScroll() {
 // resize does not leave a ragged edge or a gap.
 void Listhook::Layout() {
 	layout.assign(columns.size(), ColumnLayout());
-	MeasureMarkers();
 
 	// Headings ignore all of this and run the full width from the edge.
 	unsigned int indent = hasGroups ? (GroupLabelX() + groupIndent) : 0;
@@ -826,11 +806,8 @@ void Listhook::Paint() {
 			TextColor color = ((selected || (int)r == hovered) &&
 				groupHoverColor != Disabled) ? groupHoverColor : groupColor;
 
-			std::string marker = GroupMarker(r);
-			if (marker.length() > 0) {
-				Texthook::Draw(GetX() + GroupMarkerX(r), textY, None, font,
-					Tokens::Text::Muted, "%s", marker.c_str());
-			}
+			if (HasGroupMarker(r))
+				DrawGroupMarker(GetX(), textY, BaselineOffset(font), IsFolded(r));
 			if (fitted[r].size() > 0 && fitted[r][0].length() > 0) {
 				Texthook::Draw(GetX() + GroupLabelX(), textY, None, font, color, "%s",
 					fitted[r][0].c_str());

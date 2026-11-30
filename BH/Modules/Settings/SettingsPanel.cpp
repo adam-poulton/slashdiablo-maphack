@@ -10,12 +10,12 @@ using namespace Drawing;
 
 // One line per setting. The controls are shorter than this and are centred in it,
 // rather than each being nudged into place by hand the way the old tabs did it.
-#define SETTINGS_ROW_HEIGHT		15
+#define SETTINGS_ROW_HEIGHT		Tokens::Space::XL
 
 // A heading gets a little more room, most of it above, so it reads as the start
 // of something rather than as another row.
-#define SETTINGS_HEADING_HEIGHT	20
-#define SETTINGS_HEADING_TOP	8
+#define SETTINGS_HEADING_HEIGHT	(Tokens::Space::XL + Tokens::Space::XS)
+#define SETTINGS_HEADING_LEAD	Tokens::Space::S
 
 // Between the tab and the section on a heading, while a search is crossing the
 // tabs. A result says where it lives by what is written above it, which is also
@@ -28,7 +28,7 @@ using namespace Drawing;
 // headings in the info and accounts windows do.
 
 // How far a setting that depends on another sits in from it.
-#define SETTINGS_INDENT			12
+#define SETTINGS_INDENT			Tokens::Space::L
 
 // A label beside a control is drawn as a checkbox draws its own: the reading
 // order down the panel is the labels, and half of them being a different colour
@@ -78,18 +78,18 @@ using namespace Drawing;
 // reads is the game's to decide, and capped so that one long one cannot take the
 // width the settings themselves need.
 #define SETTINGS_HOTKEY_MAX		90
-#define SETTINGS_HOTKEY_GAP		8
+#define SETTINGS_HOTKEY_GAP		Tokens::Space::M
 
 // Between a label and the control that belongs to it, which is what a control
 // keeps clear when it gives up width rather than crowding the label.
-#define SETTINGS_CONTROL_GAP	8
+#define SETTINGS_CONTROL_GAP	Tokens::Space::M
 
 // A note is something to read rather than something to change, so it is drawn in
 // the colour the old tabs used for the same kind of text. The cap on lines bounds
 // how many Texthooks a note is built from; a note longer than that is cut rather
 // than allowed to grow without limit.
 #define SETTINGS_NOTE_COLOR		Tokens::Text::Label
-#define SETTINGS_NOTE_LINE		11
+#define SETTINGS_NOTE_GAP		Tokens::Space::XXS	// between a note's lines
 #define SETTINGS_NOTE_MAX_LINES	8
 
 // The sections of a tab, in the order they are shown. A section is a heading and
@@ -196,16 +196,6 @@ static std::vector<const Settings::Descriptor*> InSectionOrder(
 SettingsHeadingBar::SettingsHeadingBar(HookGroup* group, SettingsPanel* panel,
 		unsigned int row) :
 	Boxhook(group, 0, 0, 0, 0), panel(panel), row(row) {
-	SetColor(Tokens::Fill::Band);
-	SetTransparency(BTNormal);
-}
-
-// The band, and only under the heading the keyboard is on. Every other frame the
-// bar is nothing but the target a click lands on.
-void SettingsHeadingBar::OnDraw() {
-	if (!panel->HasFocus() || !panel->IsRowFocused(row))
-		return;
-	Boxhook::OnDraw();
 }
 
 // On the release, as every other control in the panel acts. Folding relays the
@@ -218,17 +208,6 @@ bool SettingsHeadingBar::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	if (up)
 		panel->ToggleHeading(row);
 	return true;
-}
-
-SettingsFocusBand::SettingsFocusBand(HookGroup* group, SettingsPanel* panel) :
-	Boxhook(group, 0, 0, 0, 0), panel(panel) {
-}
-
-void SettingsFocusBand::OnDraw() {
-	unsigned int x, y, width, height;
-	if (!IsActive() || !panel->GetFocusBand(&x, &y, &width, &height))
-		return;
-	Boxhook::Draw(x, y, width, height, Tokens::Fill::Band, BTNormal);
 }
 
 // Wide enough for the largest value the setting will take, so a ceiling in the
@@ -252,15 +231,11 @@ SettingsPanel::SettingsPanel(std::string category,
 	shownHelp(-1),
 	focusRow(-1),
 	scrollToRow(-1),
-	markerWidth(0),
 	builtVersion(0),
 	laidOutWidth(0),
 	laidOutHeight(0),
 	needsLayout(true) {
 
-	// Ahead of the box, so the tab draws it under the rows. The tab takes it down
-	// with the rest of its hooks.
-	new SettingsFocusBand(tab, this);
 	box = new Scrollhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
 
 	// Placed and switched on by UpdateHelp().
@@ -340,22 +315,34 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& categor
 	row.setting = setting;
 	row.category = category;
 	row.heading = true;
+	row.line = new Flexhook(content, Flexhook::Row);
+	row.line->SetAlign(Flex::AlignCenter);
+	HookGroup* on = row.line->GetContent();
+
 	// The bar is what a click lands on and the marker is what says which way the
 	// heading is folded. Neither is built for the heading a category's unheaded
 	// settings are gathered under: that one is never on screen except during a
 	// search, where every heading is a label and nothing more.
+	//
+	// The bar is placed by hand, across the whole of the row, and built first so
+	// that it lies under the rest. The marker is given the column the label
+	// starts past.
 	if (setting) {
-		row.bar = new SettingsHeadingBar(content, this, (unsigned int)rows.size());
-		row.marker = new Texthook(content, 0, 0, "");
-		row.marker->SetColor(Tokens::Text::Muted);
-		row.count = new Texthook(content, 0, 0, "");
-		row.count->SetColor(Tokens::Text::Muted);
+		row.bar = new SettingsHeadingBar(on, this, (unsigned int)rows.size());
+		row.marker = row.line->Add(new Iconhook(on, GroupMarkerIcon(true), UI_GROUP_MARKER_SIZE),
+			Flexhook::Rule::Fixed((int)GroupLabelOffset()));
 	}
 
 	// Set as it is laid out, since what a heading reads as depends on whether a
 	// search is running.
-	row.label = new Texthook(content, 0, 0, "");
+	row.label = row.line->Add(new Texthook(on, 0, 0, ""));
 	row.label->SetColor(Tokens::Text::Heading);
+
+	if (setting) {
+		row.line->AddSpace(UI_GROUP_COUNT_GAP);
+		row.count = row.line->Add(new Texthook(on, 0, 0, ""));
+		row.count->SetColor(Tokens::Text::Muted);
+	}
 
 	rows.push_back(row);
 }
@@ -420,78 +407,97 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 			continue;
 		}
 
+		typedef Flexhook::Rule Rule;
+		const bool note = (setting->kind == Settings::KindNote);
+
 		Row row;
 		row.setting = setting;
 		row.category = category;
 		row.headingRow = heading;
 		row.searchKey = ToLower(setting->label + " " + setting->key);
 		row.indent = setting->parent.length() > 0 ? SETTINGS_INDENT : 0;
+		row.line = new Flexhook(content, note ? Flexhook::Column : Flexhook::Row);
+		HookGroup* on = row.line->GetContent();
+
+		// How the control shares the row, where it has a width that is not its
+		// text's.
+		Rule controlRule;
 
 		switch (setting->kind) {
 			case Settings::KindBool:
-				row.control = new Checkhook(content, 0, 0, setting->boolValue,
+				row.control = new Checkhook(on, 0, 0, setting->boolValue,
 					"%s", setting->label.c_str());
 				break;
 
 			case Settings::KindToggle:
-				row.control = new Checkhook(content, 0, 0,
+				row.control = new Checkhook(on, 0, 0,
 					&setting->toggleValue->state, "%s", setting->label.c_str());
-				row.hotkey = new Keyhook(content, 0, 0,
+				row.hotkey = new Keyhook(on, 0, 0,
 					&setting->toggleValue->toggle, "");
 				break;
 
 			case Settings::KindKey:
-				row.hotkey = new Keyhook(content, 0, 0, setting->intValue, "");
-				row.label = new Texthook(content, 0, 0, "%s", setting->label.c_str());
+				row.hotkey = new Keyhook(on, 0, 0, setting->intValue, "");
+				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
 				break;
 
 			case Settings::KindEnum:
-				row.label = new Texthook(content, 0, 0, "%s", setting->label.c_str());
-				row.control = new Combohook(content, 0, 0, SETTINGS_ENUM_WIDTH,
+				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
+				row.control = new Combohook(on, 0, 0, SETTINGS_ENUM_WIDTH,
 					setting->intValue, setting->options);
+				controlRule = Rule::Fixed(SETTINGS_ENUM_WIDTH);
 				break;
 
 			case Settings::KindColor:
-				row.control = new Colorhook(content, 0, 0, setting->intValue,
+				row.control = new Colorhook(on, 0, 0, setting->intValue,
 					"%s", setting->label.c_str());
 				((Colorhook*)row.control)->SetSwatch(setting->swatch);
 				break;
 
-			case Settings::KindNumber:
-				row.label = new Texthook(content, 0, 0, "%s", setting->label.c_str());
-				row.control = new Inputhook(content, 0, 0,
-					NumberBoxWidth(setting->numberMax),
+			case Settings::KindNumber: {
+				const unsigned int width = NumberBoxWidth(setting->numberMax);
+				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
+				row.control = new Inputhook(on, 0, 0, width,
 					"%u", setting->intValue ? *setting->intValue : 0);
 				((Inputhook*)row.control)->SetCompact(true);
+				controlRule = Rule::Fixed((int)width);
 				break;
+			}
 
 			case Settings::KindSlider:
 				// A setting with a switch as well as a value is named by the
 				// switch, so its box is in the column every other checkbox is in.
 				// One without is named by a label like every other valued setting.
 				if (setting->boolValue)
-					row.nameSwitch = new Checkhook(content, 0, 0, setting->boolValue,
+					row.nameSwitch = new Checkhook(on, 0, 0, setting->boolValue,
 						"%s", setting->label.c_str());
 				else
-					row.label = new Texthook(content, 0, 0, "%s",
+					row.label = new Texthook(on, 0, 0, "%s",
 						setting->label.c_str());
-				row.control = new Sliderhook(content, 0, 0, SETTINGS_SLIDER_WIDTH,
+				row.control = new Sliderhook(on, 0, 0, SETTINGS_SLIDER_WIDTH,
 					setting->intValue, setting->numberMin, setting->numberMax,
 					setting->numberStep, setting->unit);
 				// The rail is told which bool the switch holds so that it can go
 				// inert and say Off while it is unset.
 				if (setting->boolValue)
 					((Sliderhook*)row.control)->SetSwitch(setting->boolValue);
+				// A rail gives up width where the row runs short of it: it is the
+				// widest control in the panel, so it is the one that runs out of
+				// room first as the window is dragged in.
+				controlRule = Rule::Fixed(SETTINGS_SLIDER_WIDTH);
+				controlRule.shrink = 1;
+				controlRule.least = SETTINGS_SLIDER_MIN;
 				break;
 
 			case Settings::KindText:
-				row.label = new Texthook(content, 0, 0, "%s", setting->label.c_str());
-				row.control = new Inputhook(content, 0, 0, SETTINGS_TEXT_WIDTH, "%s",
+				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
+				row.control = new Inputhook(on, 0, 0, SETTINGS_TEXT_WIDTH, "%s",
 					setting->textValue ? setting->textValue->c_str() : "");
 				// Selected rather than cleared: a name worth keeping stays readable
 				// until it is typed over, and backspace still edits it.
 				((Inputhook*)row.control)->SetSelectOnFocus(true);
 				((Inputhook*)row.control)->SetCompact(true);
+				controlRule = Rule::Fixed(SETTINGS_TEXT_WIDTH);
 				break;
 
 			case Settings::KindHeading:
@@ -500,12 +506,27 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 			case Settings::KindNote:
 				// A line at a time, up to the cap. Which of them carry text is
 				// decided as it is laid out, since that depends on the width.
+				row.line->SetGap(SETTINGS_NOTE_GAP);
 				for (unsigned int line = 0; line < SETTINGS_NOTE_MAX_LINES; line++) {
-					Texthook* text = new Texthook(content, 0, 0, "");
+					Texthook* text = row.line->Add(new Texthook(on, 0, 0, ""));
 					text->SetColor(SETTINGS_NOTE_COLOR);
 					row.noteLines.push_back(text);
 				}
 				break;
+		}
+
+		// The name at the start of the row, and what changes it against the far
+		// end, so a control tracks the window rather than sitting at a column
+		// somebody once measured. A binding is last, in the column kept for them.
+		if (!note) {
+			Hook* named = NamedHook(row);
+			if (named)
+				row.line->AddChild(named, Rule());
+			row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
+			if (row.control && row.control != named)
+				row.line->AddChild(row.control, controlRule);
+			if (row.hotkey)
+				row.line->AddChild(row.hotkey, Rule());
 		}
 
 		if (setting->key.length() > 0)
@@ -622,50 +643,6 @@ void SettingsPanel::ApplyFilter() {
 	needsLayout = true;
 }
 
-// What a row needs to put every hook on it on one line of text.
-//
-// The hooks on a row are different heights and each draws its text at its own
-// inset from its top - a label at nothing, a checkbox two pixels down, a text box
-// five - so centring the hooks against each other steps their text. What is
-// centred is the line of text: the room above it is whatever the deepest inset
-// needs, the room below it whatever hangs under the text of the tallest hook, and
-// each hook is then placed so its own text lands on that line.
-struct RowMetrics {
-	unsigned int above;		// hook top to the line of text
-	unsigned int text;		// the line itself
-	unsigned int below;		// the line to the bottom of the deepest hook
-	unsigned int Height() const { return above + text + below; };
-	RowMetrics() : above(0), text(0), below(0) {};
-};
-
-static RowMetrics MeasureRow(Hook* const* hooks, unsigned int count) {
-	RowMetrics metrics;
-	// Every control in the panel draws in the default font; a row measured off one
-	// hook's text would be wrong for the others if that stopped being true.
-	metrics.text = (unsigned int)Texthook::GetTextSize("A", Tokens::Type::Body).y;
-
-	for (unsigned int i = 0; i < count; i++) {
-		if (!hooks[i])
-			continue;
-		unsigned int inset = hooks[i]->GetTextInset();
-		unsigned int height = hooks[i]->GetYSize();
-		unsigned int under = (height > inset + metrics.text) ?
-			(height - inset - metrics.text) : 0;
-		if (inset > metrics.above)
-			metrics.above = inset;
-		if (under > metrics.below)
-			metrics.below = under;
-	}
-	return metrics;
-}
-
-// The column both markers share, at the font every control in the panel draws in.
-// Measured as the panel is laid out rather than once, since the font is not the
-// panel's to fix.
-void SettingsPanel::MeasureMarkers() {
-	markerWidth = GroupMarkerColumn(0);
-}
-
 unsigned int SettingsPanel::MeasureHotkeyColumn() {
 	unsigned int column = 0;
 	for (unsigned int i = 0; i < rows.size(); i++) {
@@ -695,22 +672,12 @@ void SettingsPanel::Relayout() {
 
 	// A row that the filter has dropped is not drawn, but it would still be
 	// clicked where it used to be, so it is switched off rather than just left out
-	// of the layout.
-	for (unsigned int i = 0; i < rows.size(); i++) {
-		Row& row = rows[i];
-		if (row.bar) row.bar->SetActive(false);
-		if (row.marker) row.marker->SetActive(false);
-		if (row.count) row.count->SetActive(false);
-		if (row.label) row.label->SetActive(false);
-		if (row.control) row.control->SetActive(false);
-		if (row.hotkey) row.hotkey->SetActive(false);
-		for (unsigned int line = 0; line < row.noteLines.size(); line++)
-			row.noteLines[line]->SetActive(false);
-	}
+	// of the layout. The box switches the ones it is given back on.
+	for (unsigned int i = 0; i < rows.size(); i++)
+		rows[i].line->SetActive(false);
 
 	box->ClearRows();
 	unsigned int contentWidth = box->GetContentWidth();
-	MeasureMarkers();
 
 	// The column bindings are drawn in, and how far in from the right edge
 	// everything else therefore sits. Nothing where no binding is on offer, so a
@@ -721,7 +688,7 @@ void SettingsPanel::Relayout() {
 
 	// What is under a heading sits in from the heading's own text, as the rows
 	// under a list's heading do.
-	unsigned int under = GroupLabelOffset(markerWidth) + UI_GROUP_INDENT;
+	unsigned int under = GroupLabelOffset() + UI_GROUP_INDENT;
 	int openHeading = -1;	// the heading the rows now being laid out are under
 
 	for (unsigned int position = 0; position < shown.size(); position++) {
@@ -738,135 +705,70 @@ void SettingsPanel::Relayout() {
 		unsigned int left = row.indent +
 			((!heading && row.headingRow == openHeading) ? under : 0);
 
-		// Before it is measured: what a heading reads as decides how wide it is,
-		// and the count that follows a folded one is placed against that width.
-		if (heading)
+		if (heading) {
+			// A heading carries its own furniture, and only while it folds: during
+			// a search it is a plain label, since a marker beside a heading that
+			// will not answer a click would be saying something untrue. The label
+			// still starts past the empty column, so nothing moves as a search
+			// comes and goes.
+			bool folds = row.bar && FoldingActive();
+			bool shut = folds && IsHeadingFolded(row);
 			row.label->SetText("%s", HeadingText(row).c_str());
+			if (row.bar) {
+				row.bar->SetActive(folds);
+				row.bar->SetXSize(contentWidth);
+				row.bar->SetYSize(SETTINGS_HEADING_HEIGHT);
+				row.marker->SetActive(folds);
+				row.marker->SetIcon(GroupMarkerIcon(shut));
 
-		Hook* named = NamedHook(row);
-		Hook* onRow[] = { named, (row.control != named) ? row.control : NULL,
-			row.hotkey };
-		RowMetrics metrics = MeasureRow(onRow, 3);
-
-		// A note is as tall as its text needs, which depends on the width, so its
-		// lines are worked out here rather than when it was built.
-		std::vector<std::string> lines;
-		if (note) {
-			unsigned int room = (contentWidth > left) ?
-				(contentWidth - left) : 0;
-			lines = Texthook::Wrap(row.setting->label, room, Tokens::Type::Body);
-			if (lines.size() > row.noteLines.size())
-				lines.resize(row.noteLines.size());
-			row.height = (unsigned int)lines.size() * SETTINGS_NOTE_LINE;
-		} else if (heading) {
+				// Only where it is folded, and only where there is something to
+				// count: a heading over nothing but notes would otherwise read [0].
+				std::string hidden = shut ?
+					GroupCountText(SettingsUnder((int)shown[position])) : std::string();
+				row.count->SetText("%s", hidden.c_str());
+				row.count->SetActive(!hidden.empty());
+			}
 			row.height = SETTINGS_HEADING_HEIGHT;
+			row.line->SetPadding(left + (folds ? 0 : GroupLabelOffset()),
+				SETTINGS_HEADING_LEAD, 0, 0);
+		} else if (note) {
+			// A note is as tall as its text needs, which depends on the width, so
+			// its lines are worked out here rather than when it was built. A line
+			// with nothing to say is put away, so a shorter note leaves nothing
+			// of the longer one it replaced behind.
+			unsigned int room = (contentWidth > left) ? (contentWidth - left) : 0;
+			std::vector<std::string> lines =
+				Texthook::Wrap(row.setting->label, room, Tokens::Type::Body);
+			for (unsigned int line = 0; line < row.noteLines.size(); line++) {
+				bool said = line < lines.size();
+				row.noteLines[line]->SetText("%s", said ? lines[line].c_str() : "");
+				row.noteLines[line]->SetActive(said);
+			}
+			row.line->SetPadding(left, 0, 0, 0);
+			row.height = row.line->GetNaturalYSize() + SETTINGS_NOTE_GAP;
 		} else {
+			// A binding is drawn at the column's full width rather than at its
+			// own, so a tab of them reads as one column of keys rather than as a
+			// ragged edge. Every other row keeps that column clear.
+			if (row.hotkey)
+				row.line->SetRule(row.hotkey, Flexhook::Rule::Fixed((int)hotkeyColumn));
+			unsigned int right = row.hotkey ? 0 : controlInset;
+
 			// Never less than the standard line, and more where what is on the row
 			// needs it: a control that reached past the row would be drawn over its
-			// neighbour below and take the clicks meant for it.
-			row.height = (metrics.Height() > SETTINGS_ROW_HEIGHT) ?
-				metrics.Height() : SETTINGS_ROW_HEIGHT;
+			// neighbour below and take the clicks meant for it. What a row has
+			// past what it needs is shared above and below what is on it.
+			row.line->SetPadding(left, 0, right, 0);
+			unsigned int needed = row.line->GetNaturalYSize();
+			row.height = (needed > SETTINGS_ROW_HEIGHT) ? needed : SETTINGS_ROW_HEIGHT;
+			row.line->SetPadding(left, (row.height - needed) / 2, right, 0);
 		}
 
 		unsigned int index = box->AddRow(row.height);
-		unsigned int rowY = box->GetRowY(index);
-
-		// The line every hook on the row puts its text on, with the slack left over
-		// shared above and below it. A row can be taller than what is on it - the
-		// standard line, or a note - so the slack is taken rather than assumed.
-		unsigned int slack = (row.height > metrics.Height()) ?
-			(row.height - metrics.Height()) : 0;
-		unsigned int textY = rowY + metrics.above + (slack / 2);
-
-		if (note) {
-			for (unsigned int line = 0; line < lines.size(); line++) {
-				Texthook* text = row.noteLines[line];
-				text->SetText("%s", lines[line].c_str());
-				text->SetBaseX(left);
-				text->SetBaseY(rowY + (line * SETTINGS_NOTE_LINE));
-				box->AddToRow(index, text);
-			}
-			// The rest keep an empty string, so a shorter note leaves nothing of
-			// the longer one it replaced behind.
-			for (unsigned int line = (unsigned int)lines.size();
-					line < row.noteLines.size(); line++)
-				row.noteLines[line]->SetText("");
-			continue;
-		}
-
-		// A heading carries its own furniture, and only while it folds: during a
-		// search it is a plain label, since a marker beside a heading that will not
-		// answer a click would be saying something untrue. The label still starts
-		// past the empty column, so nothing moves as a search comes and goes.
-		unsigned int headingX = left + GroupLabelOffset(markerWidth);
-		if (heading && row.bar && FoldingActive()) {
-			row.bar->SetBaseX(0);
-			row.bar->SetBaseY(rowY);
-			row.bar->SetXSize(contentWidth);
-			row.bar->SetYSize(row.height);
-			box->AddToRow(index, row.bar);
-
-			row.marker->SetText("%s", IsHeadingFolded(row) ?
-				UI_GROUP_FOLDED : UI_GROUP_UNFOLDED);
-			// Centred in the column the two markers share, so neither sits off to
-			// one side of the other.
-			row.marker->SetBaseX(left +
-				GroupMarkerOffset(row.marker->GetXSize(), markerWidth));
-			row.marker->SetBaseY(rowY + SETTINGS_HEADING_TOP);
-			box->AddToRow(index, row.marker);
-		}
-
-		if (named) {
-			named->SetBaseX(heading ? headingX : left);
-			named->SetBaseY(heading ? (rowY + SETTINGS_HEADING_TOP) :
-				(textY - named->GetTextInset()));
-			box->AddToRow(index, named);
-		}
-
-		// Only where it is folded, and only where there is something to count: a
-		// heading over nothing but notes would otherwise read [0].
-		if (heading && row.count && FoldingActive() && IsHeadingFolded(row)) {
-			std::string hidden = GroupCountText(SettingsUnder((int)shown[position]));
-			if (!hidden.empty()) {
-				row.count->SetText("%s", hidden.c_str());
-				row.count->SetBaseX(headingX + named->GetXSize() + UI_GROUP_COUNT_GAP);
-				row.count->SetBaseY(rowY + SETTINGS_HEADING_TOP);
-				box->AddToRow(index, row.count);
-			}
-		}
-
-		// The control, against the right edge so it tracks the window rather than
-		// sitting at a column somebody once measured, and in from that edge by
-		// whatever the binding column is holding.
-		if (row.control && row.control != named) {
-			// A rail takes what the row has left rather than the width it was built
-			// at: it is the widest control in the panel, so it is the one that runs
-			// out of room first as the window is dragged in.
-			if (row.setting && row.setting->kind == Settings::KindSlider) {
-				unsigned int taken = left + (named ? named->GetXSize() : 0) +
-					SETTINGS_CONTROL_GAP + controlInset;
-				unsigned int room = (contentWidth > taken) ? (contentWidth - taken) : 0;
-				unsigned int rail = (room < SETTINGS_SLIDER_WIDTH) ?
-					room : SETTINGS_SLIDER_WIDTH;
-				((Sliderhook*)row.control)->SetXSize(
-					(rail < SETTINGS_SLIDER_MIN) ? SETTINGS_SLIDER_MIN : rail);
-			}
-			row.control->SetAlignment(Right);
-			row.control->SetBaseX(controlInset);
-			row.control->SetBaseY(textY - row.control->GetTextInset());
-			box->AddToRow(index, row.control);
-		}
-
-		// The binding, in the column kept clear for it. Every chip is drawn at the
-		// column's full width rather than at its own, so a tab of them reads as one
-		// column of keys rather than as a ragged edge.
-		if (row.hotkey) {
-			row.hotkey->SetXSize(hotkeyColumn);
-			row.hotkey->SetAlignment(Right);
-			row.hotkey->SetBaseX(0);
-			row.hotkey->SetBaseY(textY - row.hotkey->GetTextInset());
-			box->AddToRow(index, row.hotkey);
-		}
+		row.line->SetBaseX(0);
+		row.line->SetBaseY(box->GetRowY(index));
+		row.line->Resize(contentWidth, row.height);
+		box->AddToRow(index, row.line);
 	}
 
 	// A heading that was just folded or unfolded holds its place, so the section
@@ -994,6 +896,9 @@ static void ColorName(Hook* named, Settings::Kind kind, TextColor resting,
 void SettingsPanel::ApplyFocusColors() {
 	for (unsigned int i = 0; i < rows.size(); i++) {
 		Row& row = rows[i];
+		// The band behind the row the keyboard is on, a heading included: the
+		// same band a list draws behind its selected row.
+		row.line->SetSurface(((int)i == focusRow && HasFocus()) ? Tokens::Fill::Band : -1);
 		if (!row.setting || row.setting->kind == Settings::KindNote)
 			continue;
 		Hook* named = NamedHook(row);
@@ -1207,24 +1112,6 @@ int SettingsPanel::FocusPosition() {
 			return (int)i;
 	}
 	return -1;
-}
-
-// A row of the box to each setting shown, so where the box has scrolled a
-// position to is where the setting is.
-bool SettingsPanel::GetFocusBand(unsigned int* x, unsigned int* y,
-		unsigned int* width, unsigned int* height) {
-	int position = FocusPosition();
-	if (!HasFocus() || position < 0 || rows[focusRow].heading)
-		return false;
-	unsigned int first = box->GetFirstVisibleRow();
-	if ((unsigned int)position < first ||
-			(unsigned int)position >= first + box->GetVisibleRowCount())
-		return false;
-	*x = box->GetX();
-	*y = box->GetY() + box->GetRowY((unsigned int)position) - box->GetRowY(first);
-	*width = box->GetContentWidth();
-	*height = box->GetRowHeight((unsigned int)position);
-	return true;
 }
 
 // Headings and notes are stepped over rather than landed on: there is nothing to

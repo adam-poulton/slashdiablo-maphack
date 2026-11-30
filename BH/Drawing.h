@@ -24,6 +24,7 @@
 
 #include "Drawing\Atoms\Badgehook.h"
 #include "Drawing\Atoms\Dividerhook.h"
+#include "Drawing\Atoms\Iconhook.h"
 #include "Drawing\Molecules\Choicehook.h"
 #include "Drawing\Molecules\Fieldhook.h"
 #include "Drawing\Molecules\Noticehook.h"

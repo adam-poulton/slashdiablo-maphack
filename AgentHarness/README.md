@@ -241,7 +241,8 @@ and off, the lists and the design tokens, on one window, and `accounts-panel.jso
 for the accounts panel, which is drawn on the login screen where no scenario
 can go: `.accountspreview` opens the same panel in a game over made up accounts,
 and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
-game's own boxes. One written to check a single change can stay
+game's own boxes, and `settings.json` for the Settings window's rows, sections
+and search. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

@@ -1,0 +1,34 @@
+{
+  "title": "The settings window lays out, folds and searches its rows",
+  "start": "game",
+  "steps": [
+    {"do": ["key:numpad8", "wait:0.8", "move:900,560"]},
+    {"check": "a setting is named at the left of its row",
+     "drawn": {"text": "Draw paths", "inside": [0, 56, 200, 16]}},
+    {"check": "and its binding is in the column at the right",
+     "drawn": {"text": "Not Set", "inside": [380, 56, 80, 16]}},
+    {"check": "a setting under another is set in from it",
+     "drawn": {"text": "Enchantments", "inside": [30, 120, 200, 16]}},
+    {"check": "a folded section says how many settings it holds",
+     "drawn": {"text": "[6]", "inside": [80, 334, 60, 16]}},
+    {"shot": "map", "crop": [0, 0, 480, 420]},
+
+    {"do": ["click:60,341", "wait:0.5", "move:900,560"]},
+    {"check": "a click on a section opens it",
+     "drawn": {"text": "Path", "inside": [30, 348, 200, 16]}},
+    {"check": "and it stops counting what it no longer hides",
+     "drawn": {"text": "[6]", "inside": [80, 334, 60, 16]}, "count": 0},
+
+    {"do": ["key:down", "wait:0.4", "move:900,560"]},
+    {"check": "the down arrow puts the keyboard on a row, on a band across the panel",
+     "drawn": {"kind": "box", "color": 185, "inside": [0, 56, 460, 18]}},
+    {"shot": "map-keyboard", "crop": [0, 0, 480, 420]},
+
+    {"do": ["click:200,41", "wait:0.3", "text:color", "wait:0.6", "move:900,560"]},
+    {"check": "a search finds settings on every tab, under the tab and section they are in",
+     "drawn": {"text": "Map / Path colors"}},
+    {"check": "and counts them in the footer",
+     "drawn": {"contains": "of 127 settings"}},
+    {"shot": "search", "crop": [0, 0, 480, 420]}
+  ]
+}

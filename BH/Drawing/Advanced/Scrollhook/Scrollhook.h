@@ -110,10 +110,11 @@ namespace Drawing {
 			// again against the same hooks.
 			void ClearRows();
 
-			// Destroys everything the box has been given, not just the rows it is
-			// in. For contents that are not merely being laid out again but
-			// replaced: a hook left over from the last set would be drawn by
-			// nothing and still be clicked where it used to be.
+			// Destroys everything the box has been given and everything built
+			// into its content, whether or not it was ever put in a row. For
+			// contents that are not merely being laid out again but replaced: a
+			// hook left over from the last set would be drawn by nothing and
+			// still be clicked where it used to be.
 			void ClearContents();
 			unsigned int AddRow(unsigned int height);
 			void AddToRow(unsigned int row, Hook* hook);

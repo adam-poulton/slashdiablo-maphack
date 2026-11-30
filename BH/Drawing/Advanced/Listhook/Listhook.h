@@ -155,11 +155,6 @@ namespace Drawing {
 			// was already there.
 			bool floating;
 
-			// The fold markers as measured at the current font: each of them, and
-			// the column they share, which is as wide as the wider one.
-			unsigned int unfoldWidth;
-			unsigned int foldWidth;
-			unsigned int markerWidth;
 			int selectedRow;	// -1 when nothing is selected
 
 			// The row a click landed on, kept until whoever cares takes it. Rows
@@ -188,12 +183,10 @@ namespace Drawing {
 
 			// The three parts a heading is drawn from, and where they go. Assume
 			// the lock is held.
-			std::string GroupMarker(unsigned int row);
+			bool HasGroupMarker(unsigned int row);
 			std::string GroupLabel(unsigned int row);
 			std::string GroupCount(unsigned int row);
-			void MeasureMarkers();
 			unsigned int GroupLabelX();
-			unsigned int GroupMarkerX(unsigned int row);
 			unsigned int GroupRowCount(unsigned int row);
 			bool IsFolded(unsigned int row);
 

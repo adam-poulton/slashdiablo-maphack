@@ -10,12 +10,7 @@ class SettingsPanel;
 
 // The bar across a heading, and the whole of what a click on the heading lands
 // on. The full width of the panel, so the target is one predictable line rather
-// than however wide the label happened to be.
-//
-// Draws nothing but the band behind the heading the keyboard is on, which is what
-// tells that heading apart from whichever one is under the mouse: both are lit
-// the same way, so the band is the difference. The same band a list draws behind
-// its selected row.
+// than however wide the label happened to be. It draws nothing.
 class SettingsHeadingBar : public Drawing::Boxhook {
 	private:
 		SettingsPanel* panel;
@@ -24,21 +19,8 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 		SettingsHeadingBar(Drawing::HookGroup* group, SettingsPanel* panel,
 			unsigned int row);
 
-		void OnDraw();
+		void OnDraw() {};
 		bool OnLeftClick(bool up, unsigned int x, unsigned int y);
-};
-
-// The band behind the setting the keyboard is on, as a heading's bar draws one
-// behind the heading it is on. One hook for the whole panel, drawn by the tab
-// ahead of the box the rows are in so that it lies under the row, and placed
-// each frame from wherever the row in hand has been scrolled to.
-class SettingsFocusBand : public Drawing::Boxhook {
-	private:
-		SettingsPanel* panel;
-	public:
-		SettingsFocusBand(Drawing::HookGroup* group, SettingsPanel* panel);
-
-		void OnDraw();
 };
 
 // One tab of the settings window, laid out from the registry.
@@ -49,6 +31,10 @@ class SettingsFocusBand : public Drawing::Boxhook {
 // tracks the window, a setting that depends on another indented under it and
 // greyed out while it is off, help on hover, and what happens when the window is
 // resized or the settings are filtered.
+//
+// A row is a container: what is on it says how it shares the row's width and
+// the container puts each thing there, every hook's text on one line. The panel
+// only says how far in a row starts, how tall it is and which rows are shown.
 //
 // Rows are built once and laid out again as needed. Filtering and resizing both
 // only lay out again, so neither destroys a control the user might be part way
@@ -73,6 +59,11 @@ class SettingsPanel : public UIPanel {
 			// What the row stands for, or NULL for the heading a category's
 			// unheaded settings are gathered under, which nothing registered.
 			const Settings::Descriptor* setting;
+
+			// The container everything on the row is built into, which is what
+			// the scrolling box is given: a row across, or for a note its lines
+			// one under another.
+			Drawing::Flexhook* line;
 			Drawing::Texthook* label;	// NULL where the control labels itself
 			Drawing::Hook* control;		// what you change, or NULL
 
@@ -86,7 +77,7 @@ class SettingsPanel : public UIPanel {
 			// A heading's own three parts: what takes the click, the fold marker,
 			// and how many settings are hidden. All NULL on every other kind.
 			SettingsHeadingBar* bar;
-			Drawing::Texthook* marker;
+			Drawing::Iconhook* marker;
 			Drawing::Texthook* count;
 
 			// A note is wrapped to the width of the window, and a Texthook is one
@@ -119,7 +110,7 @@ class SettingsPanel : public UIPanel {
 			// under, so that a search has something to name them by.
 			int headingRow;
 
-			Row() : setting(NULL), label(NULL), control(NULL), hotkey(NULL),
+			Row() : setting(NULL), line(NULL), label(NULL), control(NULL), hotkey(NULL),
 				nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
 				heading(false), indent(0),
 				height(0), enabled(true), headingRow(-1) {};
@@ -160,11 +151,6 @@ class SettingsPanel : public UIPanel {
 		// walk off the screen as the rows under it appeared.
 		int scrollToRow;
 
-		// Both fold markers as measured at the current font, and the column they
-		// share, which is as wide as the wider of them: a label that moved when its
-		// marker changed would jump every time it was folded.
-		unsigned int markerWidth;
-
 		unsigned int builtVersion;	// registry version the rows were built for
 		unsigned int laidOutWidth, laidOutHeight;
 		bool needsLayout;
@@ -203,7 +189,6 @@ class SettingsPanel : public UIPanel {
 		bool IsFolded(const Row& row);
 		bool IsHeadingFolded(const Row& row);
 		unsigned int SettingsUnder(int headingRow);
-		void MeasureMarkers();
 
 		// How wide the column bindings are drawn in has to be, or zero where
 		// nothing the panel could show binds a key and the column is given back to
@@ -236,10 +221,8 @@ class SettingsPanel : public UIPanel {
 		// for a note.
 		Drawing::Hook* NamedHook(const Row& row);
 
-		// Draws every row's name in the colour that says what it is. The focused
-		// row is marked by its name rather than by a band behind it, because the
-		// panel's background is whatever the window's transparency makes it and
-		// anything drawn behind the text is only as visible as that allows.
+		// Draws every row's name in the colour that says what it is, and the band
+		// behind the row the keyboard is on.
 		//
 		// Called every frame, since focus and the dependencies that grey a row out
 		// both move without the rows being laid out again.
@@ -277,16 +260,6 @@ class SettingsPanel : public UIPanel {
 
 		// Called by the bar across a heading, which is the hook the click lands on.
 		void ToggleHeading(unsigned int row);
-
-		// Whether the keyboard is on the row, which is what the bar across a
-		// heading draws its band for.
-		bool IsRowFocused(unsigned int row) { return focusRow == (int)row; };
-
-		// Where on screen the setting the keyboard is on is drawn, for the band
-		// behind it. False where there is none on screen to draw one behind, and
-		// for a heading, whose bar draws its own.
-		bool GetFocusBand(unsigned int* x, unsigned int* y, unsigned int* width,
-			unsigned int* height);
 
 		std::string GetSearchPlaceholder();
 		std::string GetStatus();

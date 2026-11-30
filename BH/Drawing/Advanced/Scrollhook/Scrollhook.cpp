@@ -99,6 +99,10 @@ void Scrollhook::ClearContents() {
 	for (unsigned int i = 0; i < owned.size(); i++)
 		delete owned[i];
 	owned.clear();
+	// And whatever was built into the box without ever being put in a row. Each
+	// hook takes itself out of the group's list as it goes.
+	while (!content->Hooks.empty())
+		delete content->Hooks.front();
 	rows.clear();
 	scrollRow = 0;
 	Unlock();
