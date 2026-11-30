@@ -164,8 +164,9 @@ void AccountPanel::ApplyColumns() {
 	// to click, white is the mouse, silver is an account name at rest, and grey
 	// is text there is nothing to do with.
 	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Value, Tokens::Text::Selected));
-	columns.push_back(ListColumn("", 0, 0, AP_IN_USE_GAP, Tokens::Text::Muted,
-		Tokens::Text::Value, true));
+	ListColumn inUse("", 0, 0, AP_IN_USE_GAP, Tokens::Text::Muted, Tokens::Text::Value, true);
+	inUse.badge = true;
+	columns.push_back(inUse);
 	list->SetColumns(columns);
 }
 
@@ -239,7 +240,7 @@ void AccountPanel::PushRows() {
 		cells.push_back(rows[i].label);
 		// A claim is advice rather than a refusal, so it is said after the name
 		// rather than drawn as though the row were switched off.
-		cells.push_back(rows[i].inUse ? "(in use)" : "");
+		cells.push_back(rows[i].inUse ? "in use" : "");
 		listRows.push_back(ListRow(cells, rows[i].heading));
 	}
 	list->SetRows(listRows);

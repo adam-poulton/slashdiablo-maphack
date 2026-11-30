@@ -56,7 +56,7 @@
     {"check": "Ctrl with Tab turns to the next panel",
      "drawn": {"text": "Area", "inside": [0, 28, 400, 24]}},
 
-    {"do": ["click:247,22", "wait:0.6", "move:900,560"]},
+    {"do": ["click:198,22", "wait:0.6", "move:900,560"]},
     {"check": "the Lists tab heads its columns",
      "drawn": {"text": "Area", "inside": [0, 28, 400, 24]}},
     {"check": "a folded heading says how many rows it hides",
@@ -66,7 +66,7 @@
     {"shot": "lists"},
     {"drawlog": "lists"},
 
-    {"do": ["click:412,22", "wait:0.6", "move:900,560"]},
+    {"do": ["click:330,22", "wait:0.6", "move:900,560"]},
     {"check": "the Tokens tab names each fill beside its swatch",
      "drawn": {"text": "OnSuccess", "inside": [0, 28, 220, 300]}},
     {"check": "and draws each text role in its own colour",
@@ -76,7 +76,7 @@
     {"shot": "tokens"},
     {"drawlog": "tokens"},
 
-    {"do": ["click:577,22", "wait:0.6", "move:900,560"]},
+    {"do": ["click:462,22", "wait:0.6", "move:900,560"]},
     {"check": "the Layout tab ends its first row with a button at the right edge",
      "drawn": {"text": "Save", "inside": [600, 28, 60, 26]}},
     {"check": "space that grows pushes a link to the end of its row",
@@ -95,6 +95,30 @@
      "drawn": {"text": "Save", "inside": [700, 28, 60, 26]}},
     {"check": "and the foot of the tab down with it",
      "drawn": {"text": "Apply", "inside": [690, 400, 70, 50]}},
-    {"shot": "layout-wider"}
+    {"shot": "layout-wider"},
+
+    {"do": ["click:684,22", "wait:0.6", "move:900,560"]},
+    {"check": "the More tab shows badges in the small face",
+     "drawn": {"text": "new", "font": 6}},
+    {"check": "and a field with something wrong says what in red",
+     "drawn": {"text": "A level is from 1 to 99.", "color": 1}},
+    {"shot": "more"},
+    {"drawlog": "more"},
+
+    {"do": ["click:610,285", "wait:0.5", "move:900,600"]},
+    {"check": "a button opens a menu under itself, what destroys in red",
+     "drawn": {"text": "Forget", "color": 1}},
+    {"shot": "more-menu", "crop": [0, 0, 780, 470]},
+    {"do": ["key:esc", "wait:0.3"]},
+    {"check": "which Escape sends away",
+     "drawn": {"text": "Forget"}, "count": 0},
+    {"do": ["click:670,285", "wait:0.5", "move:900,600"]},
+    {"check": "another asks a question in a dialog over everything",
+     "drawn": {"contains": "Delete Act bosses?"}},
+    {"shot": "more-dialog"},
+    {"do": ["key:enter", "wait:0.4"]},
+    {"check": "Enter answers it, and a toast says what was done",
+     "drawn": {"text": "Route deleted"}},
+    {"shot": "more-toast"}
   ]
 }

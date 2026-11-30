@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* Deleting a route in the Race window asks in a dialog that names the route, with `Delete` and `Cancel`, in place of a second click on `Delete?`. `Enter` deletes and `Escape` backs out.
+* An account in use by another client is marked `in use` on a small badge after its name.
 * A switch's knob and the gold mark under a tab slide into place. `Animate interface` on the Display tab, on by default, turns that off.
 * BH's windows and everything in them are drawn flat, the same in a game and on the login screen: a black panel edged in grey in place of the game's ornate frame, a title bar a shade lighter, and controls that light up under the mouse and darken while pressed. A ticked box is filled in gold with the tick in it, a dropdown carries an arrow, a slider is filled in gold up to its thumb, and the row chosen in a list has a gold edge. A text box is edged in gold while you type in it. Text that only names something is silver, and gold is kept for what can be clicked.
 * A window has a close button at the end of its title bar, which collapses it as a right click on the title bar still does. A collapsed window says how to open and move it in a tooltip under the mouse, in place of lines in chat.

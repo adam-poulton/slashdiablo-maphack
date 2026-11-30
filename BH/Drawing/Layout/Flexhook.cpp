@@ -1,5 +1,7 @@
 #include "Flexhook.h"
 #include <algorithm>
+#include "../Atoms/Dividerhook.h"
+#include "../Basic/Framehook/Framehook.h"
 
 using namespace Drawing;
 
@@ -39,7 +41,7 @@ Flexhook::Flexhook(HookGroup* group, Direction direction) :
 	Hook(group, 0, 0), direction(direction), xSize(0), ySize(0), sized(false), gap(0),
 	padLeft(0), padTop(0), padRight(0), padBottom(0),
 	align(direction == Row ? Flex::AlignText : Flex::AlignStretch),
-	justify(Flex::JustifyStart) {
+	justify(Flex::JustifyStart), surfaceFill(-1), surfaceEdge(-1) {
 	content = new FlexContent(this);
 }
 
@@ -69,6 +71,10 @@ void Flexhook::AddSpace(int size, int grow) {
 	Rule rule = Rule::Fixed(size);
 	rule.grow = grow;
 	AddChild(NULL, rule);
+}
+
+void Flexhook::AddDivider() {
+	AddChild(new Dividerhook(content, direction == Row), Rule().Aligned(Flex::AlignStretch));
 }
 
 void Flexhook::SetPadding(int left, int top, int right, int bottom) {
@@ -224,6 +230,10 @@ void Flexhook::OnDraw() {
 		return;
 	Lock();
 	Arrange();
+	if (surfaceFill >= 0)
+		Boxhook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), surfaceFill, BTNormal);
+	if (surfaceEdge >= 0)
+		Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize(), surfaceEdge);
 	// Every hook built into the content, laid by a rule or placed by hand.
 	for (std::list<Hook*>::iterator it = content->Hooks.begin(); it != content->Hooks.end(); ++it)
 		(*it)->OnDraw();

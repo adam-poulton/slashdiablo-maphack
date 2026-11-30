@@ -97,6 +97,12 @@ namespace Drawing {
 			unsigned int GetHoverColor() { return hoverColor; };
 			void SetHoverColor(unsigned int newColor) { Lock(); hoverColor = newColor; Unlock(); };
 
+			// A button with a label drawn at a place, for something that is not
+			// made of hooks to offer one: a dialog's buttons are its own to place
+			// and to hit test.
+			static void Paint(unsigned int x, unsigned int y, unsigned int width, unsigned int height,
+				const std::string& label, Variant variant, bool hovered, bool down);
+
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool IsFocusable() { return true; };
 			bool MarksOwnFocus() { return true; };

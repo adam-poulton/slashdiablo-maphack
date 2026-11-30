@@ -78,6 +78,8 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 		routesWidth(kRoutesMin), nameWidth(0) {
 	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
+	// On the screen rather than in the window, which it is drawn over.
+	confirm = new Dialoghook(InGame);
 
 	// Nothing is measured here: the columns and the layout wait for the first
 	// draw, which is on the thread allowed to ask the game how wide text is.
@@ -102,6 +104,10 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	autoBox = new Checkhook(group, 0, 0, &autoTicked, "Start a run when a new character joins its first game");
 	// The box has already turned itself over by the time it says it was clicked.
 	autoBox->SetOnClick([this]() { autoClicked = true; });
+}
+
+RunPage::~RunPage() {
+	delete confirm;
 }
 
 Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) {
@@ -186,12 +192,13 @@ void RunPage::TakeAction() {
 	if (action == ActNone)
 		return;
 
-	// Deleting is asked for twice, and anything else done in between is not the
-	// second asking.
+	// Deleting is asked about in a dialog, and its answer comes back here as
+	// the same action with the asking done.
 	const bool confirming = deleting;
 	Changed();
 	if (action == ActDelete && !confirming) {
-		deleting = true;
+		confirm->Ask("Delete route", "Delete " + route.name + "? This cannot be undone.", "Delete",
+			true, [this]() { deleting = true; asked = ActDelete; });
 		return;
 	}
 	if (action == ActEdit) {
@@ -392,8 +399,6 @@ void RunPage::UpdateTexts() {
 	actions[ActCopy]->SetEnabled(editable && hasRoute);
 	actions[ActEdit]->SetEnabled(editable && hasRoute);
 	actions[ActDelete]->SetEnabled(editable && hasRoute && routeCount > 1);
-	actions[ActDelete]->SetText(deleting ? "Delete?" : "Delete");
-	actions[ActDelete]->SetColor(deleting ? Tokens::Text::Danger : Tokens::Text::Action);
 	actions[ActRestore]->SetActive(shown && presetsMissing);
 	actions[ActRestore]->SetEnabled(editable);
 

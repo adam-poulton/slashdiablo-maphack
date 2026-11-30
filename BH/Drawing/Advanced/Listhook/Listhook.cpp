@@ -1,4 +1,5 @@
 #include "Listhook.h"
+#include "../../Atoms/Badgehook.h"
 #include "../../Basic/Scrollbar/Scrollbar.h"
 #include "../../Basic/Boxhook/Boxhook.h"
 #include "../../Basic/Framehook/Framehook.h"
@@ -851,6 +852,10 @@ void Listhook::Paint() {
 		for (unsigned int c = 0; c < fitted[r].size(); c++) {
 			if (fitted[r][c].length() == 0)
 				continue;
+			if (columns[c].badge) {
+				Badgehook::Paint(GetX() + cellX[r][c], textY, fitted[r][c], Badgehook::Neutral);
+				continue;
+			}
 			// The selected row is lit the same way as a hovered one, so the
 			// columns keep their own colours instead of the whole row going flat.
 			TextColor color = columns[c].color;

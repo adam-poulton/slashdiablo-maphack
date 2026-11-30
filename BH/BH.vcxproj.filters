@@ -33,6 +33,11 @@
     <ClCompile Include="Drawing\Basic\Texthook\Texthook.cpp" />
     <ClCompile Include="Drawing\Hook.cpp" />
     <ClCompile Include="Drawing\Overlay.cpp" />
+    <ClCompile Include="Drawing\Atoms\Badgehook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Choicehook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Fieldhook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Noticehook.cpp" />
+    <ClCompile Include="Drawing\Organisms\Popups.cpp" />
     <ClCompile Include="Drawing\Motion\Motion.cpp" />
     <ClCompile Include="Drawing\Basic\Icons\Icons.cpp" />
     <ClCompile Include="Drawing\Layout\Flexhook.cpp" />
@@ -207,6 +212,12 @@
     <ClInclude Include="Drawing\Basic\Texthook\TextMetrics.h" />
     <ClInclude Include="Drawing\Hook.h" />
     <ClInclude Include="Drawing\Overlay.h" />
+    <ClInclude Include="Drawing\Atoms\Badgehook.h" />
+    <ClInclude Include="Drawing\Atoms\Dividerhook.h" />
+    <ClInclude Include="Drawing\Molecules\Choicehook.h" />
+    <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
+    <ClInclude Include="Drawing\Molecules\Noticehook.h" />
+    <ClInclude Include="Drawing\Organisms\Popups.h" />
     <ClInclude Include="Drawing\Motion\Motion.h" />
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />
     <ClInclude Include="Drawing\Basic\Icons\Icons.h" />

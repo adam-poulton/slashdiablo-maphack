@@ -1,0 +1,137 @@
+#pragma once
+#include <functional>
+#include <string>
+#include <vector>
+#include "../Overlay.h"
+#include "../Advanced/Buttonhook/Buttonhook.h"
+#include "../Motion/Motion.h"
+
+namespace Drawing {
+	// A menu's rows, the space round them, and the least a menu is wide.
+	#define MENU_ROW_HEIGHT		16
+	#define MENU_PADDING		2
+	#define MENU_MIN_WIDTH		90
+
+	// A dialog's width, the space inside it, and the gap between its buttons.
+	#define DIALOG_WIDTH		280
+	#define DIALOG_PADDING		::Drawing::Tokens::Space::L
+	#define DIALOG_LINE_HEIGHT	12
+	#define DIALOG_BUTTON_GAP	::Drawing::Tokens::Space::S
+
+	// How long a toast stays, in milliseconds, and how far above the foot of the
+	// screen it is drawn: clear of the game's own panel there.
+	#define TOAST_MS			2500
+	#define TOAST_FROM_FOOT		130
+	#define TOAST_PADDING		::Drawing::Tokens::Space::M
+
+	// One thing a menu offers. One that destroys something is written in red.
+	struct MenuItem {
+		std::string label;
+		bool enabled;
+		bool danger;
+
+		MenuItem(std::string label, bool enabled = true, bool danger = false) :
+			label(label), enabled(enabled), danger(danger) {};
+	};
+
+	// A short list of things to do, opened at a point: where the mouse was
+	// right clicked, or under a button. Up only until one is picked, and sent
+	// away by a press anywhere else or by Escape.
+	//
+	// It belongs to a screen rather than to a window, since it opens wherever
+	// it is asked to and may hang past its window's edge. Whoever opens it says
+	// what picking each row does, which is run with the other queued events.
+	class Menuhook : public Hook, public Overlay {
+		private:
+			std::vector<MenuItem> items;
+			std::function<void(unsigned int)> onPick;
+			bool open;
+			int pressed;
+
+			int RowAt(unsigned int x, unsigned int y);
+
+		public:
+			Menuhook(HookVisibility screen);
+
+			// Opens with its corner at a point, pulled back where it would run
+			// off the screen. Measures text, so from the draw thread.
+			void Open(unsigned int x, unsigned int y, const std::vector<MenuItem>& choices,
+				std::function<void(unsigned int)> picked);
+			void Close();
+			bool IsOpen() { return open; };
+
+			unsigned int GetXSize();
+			unsigned int GetYSize();
+			void OnDraw() {};
+			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+
+			Hook* OverlayHook() { return this; };
+			bool OverlayContains(unsigned int x, unsigned int y);
+			void DrawOverlay();
+			void DismissOverlay() { Close(); };
+	};
+
+	// A question that has to be answered before anything else is done: a title,
+	// what is being asked, and two buttons, in a panel in the middle of the
+	// screen with everything behind it dimmed. For what cannot be undone, where
+	// asking twice in the same place is too easy to answer without reading.
+	//
+	// The button that goes ahead is the primary, or in red for something that
+	// destroys. Enter goes ahead, and Escape or the other button backs out.
+	class Dialoghook : public Hook, public Overlay {
+		private:
+			std::string title, message, confirmLabel, cancelLabel;
+			bool danger, open;
+			std::function<void()> onConfirm;
+			int pressed;	// 0 the button that backs out, 1 the one that goes ahead, -1 neither
+			std::vector<std::string> lines;
+
+			unsigned int ButtonWidth(const std::string& label);
+			unsigned int ButtonX(int button);
+			unsigned int ButtonY();
+			int ButtonAt(unsigned int x, unsigned int y);
+			void Confirm();
+
+		public:
+			Dialoghook(HookVisibility screen);
+
+			// Measures text, so from the draw thread.
+			void Ask(std::string heading, std::string question, std::string confirm, bool destroys,
+				std::function<void()> confirmed);
+			void Close();
+			bool IsOpen() { return open; };
+
+			unsigned int GetXSize() { return DIALOG_WIDTH; };
+			unsigned int GetYSize();
+			void OnDraw() {};
+			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool OnKey(bool up, BYTE key, LPARAM lParam);
+
+			Hook* OverlayHook() { return this; };
+			bool OverlayContains(unsigned int x, unsigned int y) { return true; };
+			bool OverlayIsModal() { return true; };
+			void DrawOverlay();
+			void DismissOverlay() { Close(); };
+	};
+
+	// A line that says something was done, shown for a moment near the foot of
+	// the screen and gone by itself: nothing to click, and nothing it stops.
+	// One at a time, the latest replacing whatever was showing.
+	class Toasthook : public Hook {
+		private:
+			static Toasthook* shared;
+
+			std::string text;
+			DWORD shownAt;
+			Tween rise;
+
+			Toasthook();
+
+		public:
+			static void Show(const std::string& said);
+
+			unsigned int GetXSize();
+			unsigned int GetYSize();
+			void OnDraw();
+	};
+};

@@ -16,6 +16,7 @@
 class RunPage {
 	public:
 		explicit RunPage(Drawing::HookGroup* group);
+		~RunPage();
 
 		void SetShown(bool show);
 
@@ -61,7 +62,8 @@ class RunPage {
 		Drawing::Checkhook* autoBox;
 
 		bool shown;
-		bool deleting;			// deleting the route has been asked for once
+		bool deleting;			// deleting the route has been asked about and agreed to
+		Drawing::Dialoghook* confirm;
 		std::string notice;		// why what was last asked for was not done
 
 		// The routes as they were last read.

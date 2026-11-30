@@ -60,6 +60,7 @@ namespace {
 	const int kLayoutBoxMin = 100;		// the least a box that grows is drawn at
 	const int kLayoutPaneMin = 120;
 	const int kLayoutSplitMin = 80;		// the least the list and its details are tall
+	const int kMoreEmptyHeight = 44;	// the card an empty panel's words stand in
 
 	Texthook* Line(HookGroup* group, unsigned int x, unsigned int y, TextColor color,
 			const std::string& text) {
@@ -508,6 +509,120 @@ unsigned int GalleryLayoutPanel::GetMinWidth() {
 }
 
 unsigned int GalleryLayoutPanel::GetMinHeight() {
+	return root->GetMinYSize();
+}
+
+GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock(0),
+		wantMenu(false), wantDialog(false), wantToast(false) {
+	typedef Flexhook::Rule Rule;
+
+	// On the screen rather than in the window, which they are drawn over.
+	menu = new Menuhook(InGame);
+	dialog = new Dialoghook(InGame);
+
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
+	root->SetGap(Tokens::Space::M);
+	HookGroup* in = root->GetContent();
+
+	Flexhook* badges = root->Add(new Flexhook(in, Flexhook::Row));
+	badges->SetGap(Tokens::Space::S);
+	badges->Add(Line(badges->GetContent(), 0, 0, Tokens::Text::Label, "Badges"), Rule::Fixed(kLayoutLabel));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "12"));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "new", Badgehook::Accent));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "on", Badgehook::Success));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "failed", Badgehook::Danger));
+
+	Flexhook* choice = root->Add(new Flexhook(in, Flexhook::Row));
+	choice->SetGap(Tokens::Space::S);
+	choice->Add(Line(choice->GetContent(), 0, 0, Tokens::Text::Label, "HUD view"), Rule::Fixed(kLayoutLabel));
+	choice->Add(new Segmentedhook(choice->GetContent(), 0, 0, &view,
+		std::vector<std::string>({ "Line", "Compact", "Full" })));
+	choice->AddSpace(Tokens::Space::L);
+	choice->Add(new Radiohook(choice->GetContent(), 0, 0, &clock,
+		std::vector<std::string>({ "Game time", "Real time" })));
+	choice->AddSpace(Tokens::Space::L);
+	Progresshook* progress = choice->Add(new Progresshook(choice->GetContent(), 0, 0, 0), Rule::Grow(1, 40));
+	progress->SetProgress(2, 5);
+
+	Fieldhook* name = root->Add(new Fieldhook(in, "Name", kLayoutLabel));
+	Inputhook* nameBox = name->SetControl(new Inputhook(name->GetControlGroup(), 0, 0, 0, "Act bosses"));
+	nameBox->SetCompact(true);
+	name->SetHint("What the route is listed as.");
+
+	Fieldhook* level = root->Add(new Fieldhook(in, "Level", kLayoutLabel));
+	Inputhook* levelBox = level->SetControl(new Inputhook(level->GetControlGroup(), 0, 0, 0, "140"),
+		Rule::Fixed(60));
+	levelBox->SetCompact(true);
+	level->SetError("A level is from 1 to 99.");
+
+	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in BH_forge.json."));
+	root->Add(new Bannerhook(in, 0, 0,
+		"BH_forge.json could not be written, so your changes are not saved.", Bannerhook::Danger));
+
+	Flexhook* card = root->Add(new Flexhook(in, Flexhook::Stack), Rule::Fixed(kMoreEmptyHeight));
+	card->SetSurface(Tokens::Fill::Raised, Tokens::Fill::Edge);
+	card->SetPadding(Tokens::Space::S);
+	card->Add(new Emptyhook(card->GetContent(), 0, 0, "No runs yet. Start one and it is timed here."));
+
+	Flexhook* buttons = root->Add(new Flexhook(in, Flexhook::Row));
+	buttons->SetGap(Tokens::Space::S);
+	Buttonhook* primary = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Primary")));
+	primary->SetVariant(Buttonhook::Primary);
+	buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Secondary")));
+	Buttonhook* tertiary = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Tertiary")));
+	tertiary->SetVariant(Buttonhook::Tertiary);
+	Buttonhook* danger = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Danger")));
+	danger->SetVariant(Buttonhook::Danger);
+	buttons->AddSpace(0, 1);
+	// Each is noted here and done as the panel next draws, which is where text
+	// may be measured.
+	menuButton = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Menu")));
+	menuButton->SetOnClick([this]() { wantMenu = true; });
+	Buttonhook* ask = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Dialog")));
+	ask->SetOnClick([this]() { wantDialog = true; });
+	Buttonhook* toast = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Toast")));
+	toast->SetOnClick([this]() { wantToast = true; });
+}
+
+GalleryMorePanel::~GalleryMorePanel() {
+	delete menu;
+	delete dialog;
+}
+
+void GalleryMorePanel::OnDraw() {
+	if (!IsActive())
+		return;
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+
+	if (wantMenu) {
+		std::vector<MenuItem> items;
+		items.push_back(MenuItem("Favourite"));
+		items.push_back(MenuItem("Label"));
+		items.push_back(MenuItem("Sign in", false));
+		items.push_back(MenuItem("Forget", true, true));
+		menu->Open(menuButton->GetX(), menuButton->GetY() + menuButton->GetYSize(), items,
+			[](unsigned int picked) { Toasthook::Show(picked == 3 ? "Forgotten" : "Picked"); });
+	}
+	if (wantDialog)
+		dialog->Ask("Delete route", "Delete Act bosses? This cannot be undone.", "Delete", true,
+			[]() { Toasthook::Show("Route deleted"); });
+	if (wantToast)
+		Toasthook::Show("Settings saved");
+	wantMenu = wantDialog = wantToast = false;
+}
+
+unsigned int GalleryMorePanel::GetMinWidth() {
+	return root->GetMinXSize();
+}
+
+unsigned int GalleryMorePanel::GetMinHeight() {
 	return root->GetMinYSize();
 }
 

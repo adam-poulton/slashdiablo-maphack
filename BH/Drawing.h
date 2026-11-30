@@ -22,6 +22,13 @@
 #include "Drawing\Layout\Flexhook.h"
 #include "Drawing\Motion\Motion.h"
 
+#include "Drawing\Atoms\Badgehook.h"
+#include "Drawing\Atoms\Dividerhook.h"
+#include "Drawing\Molecules\Choicehook.h"
+#include "Drawing\Molecules\Fieldhook.h"
+#include "Drawing\Molecules\Noticehook.h"
+#include "Drawing\Organisms\Popups.h"
+
 #include "Drawing\Overlay.h"
 #include "Drawing\UI\UI.h"
 #include "Drawing\UI\UITab.h"

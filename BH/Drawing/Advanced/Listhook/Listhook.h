@@ -44,13 +44,17 @@ namespace Drawing {
 		TextColor hoverColor;
 		bool flow;
 
+		// Draws what the column's cells say as badges: a word on a fill of its
+		// own, small, for something said about the row rather than read off it.
+		bool badge;
+
 		ListColumn() : minWidth(0), weight(0), gap(0), color(Tokens::Text::Body),
-			hoverColor(Disabled), flow(false) {};
+			hoverColor(Disabled), flow(false), badge(false) {};
 		ListColumn(std::string header, unsigned int minWidth, unsigned int weight,
 				unsigned int gap, TextColor color, TextColor hoverColor = Disabled,
 				bool flow = false) :
 			header(header), minWidth(minWidth), weight(weight), gap(gap),
-			color(color), hoverColor(hoverColor), flow(flow) {};
+			color(color), hoverColor(hoverColor), flow(flow), badge(false) {};
 	};
 
 	// One row of a Listhook. A group row is a heading over the rows that follow:

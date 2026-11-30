@@ -86,4 +86,26 @@ class GalleryLayoutPanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
+// The rest of what a panel is built from: badges, a choice laid out two ways,
+// a bar of progress, a form's fields with a hint and with an error, banners,
+// what an empty panel says, and buttons of each kind, three of which open a
+// menu, a dialog and a toast.
+class GalleryMorePanel : public UIPanel {
+	private:
+		Drawing::Flexhook* root;
+		Drawing::Menuhook* menu;
+		Drawing::Dialoghook* dialog;
+		Drawing::Buttonhook* menuButton;
+		unsigned int view, clock;
+		bool wantMenu, wantDialog, wantToast;
+
+	public:
+		GalleryMorePanel(Drawing::UI* ui);
+		~GalleryMorePanel();
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
 #endif

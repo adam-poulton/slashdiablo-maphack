@@ -35,62 +35,93 @@ unsigned int Buttonhook::GetXSize() {
 	return Texthook::GetTextSize(label, BUTTON_LABEL_FONT).x + 2 * BUTTON_LABEL_PADDING;
 }
 
-void Buttonhook::OnDraw() {
-	if (!IsActive())
-		return;
-	Lock();
+namespace {
 
-	const bool enabled = IsEnabled();
-	const bool hovered = IsHovered();
-	const bool down = pressed || IsPressed();
-	const unsigned int width = GetXSize();
+// What a button is drawn in: its fill and its edge, either of which may be
+// nothing, the colour of its label and the colour of its mark.
+struct Look {
+	int fill, edge;
+	TextColor tone;
+	unsigned int shade;
+};
 
-	// The fill, the edge and what is written or drawn on them, by what the
-	// button is for and what is being done to it.
-	int fill = down ? Tokens::Fill::Band : (hovered ? Tokens::Fill::Hover : Tokens::Fill::Base);
-	int edge = Tokens::Fill::Edge;
-	TextColor tone = hovered ? Tokens::Text::ActionHover : Tokens::Text::Action;
-	unsigned int shade = hovered ? hoverColor : color;
+// By what the button is for and what is being done to it.
+Look LookOf(Buttonhook::Variant variant, bool enabled, bool hovered, bool down, bool focused,
+		unsigned int color, unsigned int hoverColor) {
+	Look look = {
+		down ? Tokens::Fill::Band : (hovered ? Tokens::Fill::Hover : Tokens::Fill::Base),
+		Tokens::Fill::Edge,
+		hovered ? Tokens::Text::ActionHover : Tokens::Text::Action,
+		hovered ? hoverColor : color
+	};
 	switch (variant) {
-		case Primary:
-			fill = down ? Tokens::Fill::AccentDim :
+		case Buttonhook::Primary:
+			look.fill = down ? Tokens::Fill::AccentDim :
 				(hovered ? Tokens::Fill::AccentLit : Tokens::Fill::Accent);
-			edge = BUTTON_NONE;
-			tone = Tokens::Text::OnAccent;
-			shade = Tokens::Fill::Base;
+			look.edge = BUTTON_NONE;
+			look.tone = Tokens::Text::OnAccent;
+			look.shade = Tokens::Fill::Base;
 			break;
-		case Tertiary:
+		case Buttonhook::Tertiary:
 			if (!down && !hovered)
-				fill = BUTTON_NONE;
-			edge = BUTTON_NONE;
+				look.fill = BUTTON_NONE;
+			look.edge = BUTTON_NONE;
 			break;
-		case Danger:
-			edge = Tokens::Fill::Danger;
-			tone = Tokens::Text::Danger;
-			shade = Tokens::Fill::Danger;
+		case Buttonhook::Danger:
+			look.edge = Tokens::Fill::Danger;
+			look.tone = Tokens::Text::Danger;
+			look.shade = Tokens::Fill::Danger;
 			break;
 		default:
 			break;
 	}
 	if (!enabled) {
-		fill = variant == Tertiary ? BUTTON_NONE : Tokens::Fill::Base;
-		edge = variant == Tertiary ? BUTTON_NONE : Tokens::Fill::Rule;
-		tone = Tokens::Text::Disabled;
-		shade = Tokens::Fill::Edge;
+		look.fill = variant == Buttonhook::Tertiary ? BUTTON_NONE : Tokens::Fill::Base;
+		look.edge = variant == Buttonhook::Tertiary ? BUTTON_NONE : Tokens::Fill::Rule;
+		look.tone = Tokens::Text::Disabled;
+		look.shade = Tokens::Fill::Edge;
 	}
-	if (IsFocusMarked())
-		edge = variant == Primary ? Tokens::Fill::Lit : Tokens::Fill::Accent;
+	if (focused)
+		look.edge = variant == Buttonhook::Primary ? Tokens::Fill::Lit : Tokens::Fill::Accent;
+	return look;
+}
 
-	if (fill != BUTTON_NONE)
-		Boxhook::Draw(GetX(), GetY(), width, size, fill, BTNormal);
-	if (edge != BUTTON_NONE)
-		Framehook::DrawEdge(GetX(), GetY(), width, size, edge);
+void PaintBack(unsigned int x, unsigned int y, unsigned int width, unsigned int height,
+		const Look& look) {
+	if (look.fill != BUTTON_NONE)
+		Boxhook::Draw(x, y, width, height, look.fill, BTNormal);
+	if (look.edge != BUTTON_NONE)
+		Framehook::DrawEdge(x, y, width, height, look.edge);
+}
+
+void PaintLabel(unsigned int x, unsigned int y, unsigned int height, const std::string& label,
+		TextColor tone) {
+	const unsigned int textHeight = BaselineOffset(BUTTON_LABEL_FONT);
+	Texthook::Draw(x + BUTTON_LABEL_PADDING, y + (height > textHeight ? (height - textHeight) / 2 : 0),
+		None, BUTTON_LABEL_FONT, tone, "%s", label.c_str());
+}
+
+}	// namespace
+
+void Buttonhook::Paint(unsigned int x, unsigned int y, unsigned int width, unsigned int height,
+		const std::string& label, Variant variant, bool hovered, bool down) {
+	const Look look = LookOf(variant, true, hovered, down, false, Tokens::Fill::Mark, Tokens::Fill::Lit);
+	PaintBack(x, y, width, height, look);
+	PaintLabel(x, y, height, label, look.tone);
+}
+
+void Buttonhook::OnDraw() {
+	if (!IsActive())
+		return;
+	Lock();
+
+	const unsigned int width = GetXSize();
+	const Look look = LookOf(variant, IsEnabled(), IsHovered(), pressed || IsPressed(),
+		IsFocusMarked(), color, hoverColor);
+	PaintBack(GetX(), GetY(), width, size, look);
 
 	if (!label.empty()) {
-		const unsigned int textHeight = BaselineOffset(BUTTON_LABEL_FONT);
-		Texthook::Draw(GetX() + BUTTON_LABEL_PADDING,
-			GetY() + (size > textHeight ? (size - textHeight) / 2 : 0), None,
-			BUTTON_LABEL_FONT, tone, "%s", label.c_str());
+		PaintLabel(GetX(), GetY(), size, label, look.tone);
 		Unlock();
 		return;
 	}
@@ -103,7 +134,7 @@ void Buttonhook::OnDraw() {
 	if (inset < BUTTON_ICON_MIN_INSET)
 		inset = BUTTON_ICON_MIN_INSET;
 	if (size > 2 * inset)
-		Icons::Draw(icon, GetX() + inset, GetY() + inset, size - (2 * inset), (int)shade);
+		Icons::Draw(icon, GetX() + inset, GetY() + inset, size - (2 * inset), (int)look.shade);
 
 	Unlock();
 }

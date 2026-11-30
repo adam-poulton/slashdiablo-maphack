@@ -92,6 +92,7 @@ namespace Drawing {
 			int padLeft, padTop, padRight, padBottom;
 			Flex::Align align;
 			Flex::Justify justify;
+			int surfaceFill, surfaceEdge;	// palette colours, or -1 for none
 
 			bool Lays(const Child& child) const;
 			Flex::Item ItemFor(const Child& child, bool wide) const;
@@ -125,6 +126,16 @@ namespace Drawing {
 			// Clear space: so many pixels, and a share of whatever is left over.
 			// With a share it pushes what follows it to the far end.
 			void AddSpace(int size, int grow = 0);
+
+			// A line between what was laid before it and what is laid after:
+			// down a row, or across a column, as long as the container is across.
+			// Two panes with one between them are a split.
+			void AddDivider();
+
+			// Draws the container as a surface of its own behind its children: a
+			// fill, and an edge round it where one is given. A card is a
+			// container on the raised tone with padding.
+			void SetSurface(int fill, int edge = -1) { Lock(); surfaceFill = fill; surfaceEdge = edge; Unlock(); };
 
 			// Destroys every child.
 			void Clear();
