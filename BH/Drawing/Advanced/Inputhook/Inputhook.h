@@ -28,6 +28,19 @@ namespace Drawing {
 	// pulled back to sit where a character would actually start.
 	#define INPUT_CARET_NUDGE		2
 
+	// The block behind selected text: its palette colour, and how far it reaches
+	// above the top of the line of text and below the bottom of it, where the
+	// descenders end. It stops short of the border wherever that is nearer, as it
+	// is all round a compact box.
+	#define INPUT_SELECTION_COLOR	0x8C	// navy
+	#define INPUT_SELECTION_ABOVE	3
+	#define INPUT_SELECTION_BELOW	1
+	#define INPUT_BORDER			1
+
+	// How long a drag held past the end of the box waits between bringing one
+	// more character into view and the next, in milliseconds.
+	#define INPUT_DRAG_SCROLL_MS	40
+
 	class Inputhook : public Hook {
 		private:
 			std::string text; //Text that is actually in the input box
@@ -44,6 +57,33 @@ namespace Drawing {
 			unsigned int font; //What type of font to use in the input hook.
 			unsigned int paddingTop, paddingBottom; //Space above/below the text.
 			TextColor color, focusedColor; //Text color when idle / when focused.
+
+			//The run of the text on screen: the first character drawn, and how
+			//many are drawn from there.
+			void GetShownRun(unsigned int& from, unsigned int& length);
+
+			//How wide a run of the text is drawn, in pixels.
+			unsigned int ShownWidth(unsigned int from, unsigned int length);
+
+			//The character boundary on screen nearest a screen x, as a position
+			//in the whole text.
+			unsigned int CursorStopAt(int x);
+
+			//Moves the cursor, and shows it if that moved it.
+			void MoveCursorTo(unsigned int stop);
+
+			//Drops the selection and leaves the cursor at a position in the
+			//text, scrolled into view.
+			void CollapseSelection(unsigned int stop);
+
+			//A press puts the cursor under the mouse and anchors a selection
+			//there. While the button is held, the selection runs from the
+			//anchor to wherever the mouse is.
+			bool dragging;
+			unsigned int dragAnchor; //Position in the text the drag started at
+			unsigned int dragScrollTick; //When a drag last scrolled the text, in ticks
+			void BeginDrag(int x);
+			void DragTo(int x);
 		public:
 			Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize, std::string formatString, ...);
 			Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, std::string formatString, ...);
