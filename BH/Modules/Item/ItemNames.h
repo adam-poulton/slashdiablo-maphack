@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 #include "ConditionRows.h"
+#include "ConditionStats.h"
 
 /*
  * What the items a condition can name are called.
@@ -44,8 +45,9 @@ namespace ItemNames {
 
 	// What a condition asks, in a few words, for something that has no name of
 	// its own to go by: "Unique Thresher, Ring, ethereal, 4 sockets". most is
-	// the room its items' names are given. Whatever the rows cannot hold is
-	// said as it is written, and no condition at all is every item.
+	// the room its items' names are given, and skillName what the game calls a
+	// skill. Whatever the rows cannot hold is said as it is written, and no
+	// condition at all is every item.
 	std::string Describe(const std::vector<Entry>& entries, const ConditionRows::Rows& rows,
-		size_t most);
+		size_t most, const ConditionStats::SkillNamer& skillName = nullptr);
 }

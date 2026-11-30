@@ -1,4 +1,5 @@
 #include "ItemPanel.h"
+#include "ForgeControls.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -17,6 +18,7 @@
 #include "../../Drawing/Advanced/Listhook/Listhook.h"
 
 using namespace Drawing;
+using namespace ForgeControls;
 using namespace ItemForge;
 
 // The list is held at one width whatever its rows come to be called: a name is
@@ -41,21 +43,7 @@ using namespace ItemForge;
 #define IP_ACTION_GAP		14
 #define IP_PAGE_GAP			16
 #define IP_OWN_GAP			8
-#define IP_BOUND_GAP		6
 #define IP_INPUT_MIN		150
-#define IP_ARROW_ROOM		6
-#define IP_COMBO_ROWS		9
-
-// How many items the list under their box shows before it scrolls, how far
-// under the box it hangs, clear of the panel it draws itself on, and how much
-// taller than its text a row is, so one tick box does not sit against the next.
-#define IP_PICKER_ROWS		9
-#define IP_PICKER_DROP		5
-#define IP_PICKER_PADDING	6
-
-// A bound is a count of sockets or an item's level, neither of which has more
-// digits than this.
-#define IP_BOUND_DIGITS		2
 
 // The lines the preview takes: what it is of, the label and the description.
 #define IP_PREVIEW_LINE		(MM_TEXT_HEIGHT + 4)
@@ -69,9 +57,6 @@ using namespace ItemForge;
 #define IP_RULE_LOOK_ROWS	8
 #define IP_PART_ROWS		(5 + IP_CONDITION_ROWS)
 
-#define IP_LABEL_COLOR		Gold
-#define IP_LABEL_HOVER		Tan
-#define IP_VALUE_COLOR		Silver
 
 // A rule's row is numbered clear of every group's.
 #define IP_RULE_ID_OFFSET	100000
@@ -87,7 +72,10 @@ using namespace ItemForge;
 #define IP_TREE_INDENT		"    "
 
 // The most of a line the tester writes before it cuts it short.
-#define IP_TEST_CHARS		38
+// The rows of the form shown for describing a made-up item before it scrolls.
+#define IP_TEST_FORM_ROWS	6
+
+#define IP_TEST_CHARS		32
 
 #define IP_TEST_HINT		"Point at an item in your inventory, stash or a shop."
 
@@ -127,86 +115,6 @@ namespace {
 		"Replaces the name",
 	};
 
-	Texthook* FieldLabel(HookGroup* group, const char* text) {
-		Texthook* label = new Texthook(group, 0, 0, text);
-		label->SetColor(IP_LABEL_COLOR);
-		label->SetActive(false);
-		return label;
-	}
-
-	Texthook* Link(HookGroup* group, const char* text, OnClick clicked, void* self) {
-		Texthook* link = new Texthook(group, 0, 0, text);
-		link->SetColor(IP_LABEL_COLOR);
-		link->SetHoverColor(IP_LABEL_HOVER);
-		link->SetLeftCallback(clicked, self);
-		link->SetActive(false);
-		return link;
-	}
-
-	Inputhook* Box(HookGroup* group, unsigned int width, const char* placeholder) {
-		Inputhook* box = new Inputhook(group, 0, 0, width, "");
-		box->SetCompact(true);
-		box->SetPlaceholder(placeholder);
-		box->SetColor(IP_VALUE_COLOR);
-		box->SetActive(false);
-		return box;
-	}
-
-	Checkhook* Check(HookGroup* group, bool* value, const char* text) {
-		Checkhook* check = new Checkhook(group, 0, 0, value, text);
-		check->SetTextColor(IP_LABEL_COLOR);
-		check->SetHoverColor(IP_LABEL_HOVER);
-		check->SetActive(false);
-		return check;
-	}
-
-	unsigned int ComboWidth(const std::vector<std::string>& options) {
-		unsigned int widest = 0;
-		for (const std::string& option : options)
-			widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(option, 0).x);
-		return 2 * COMBO_PADDING_X + widest + IP_ARROW_ROOM +
-			(unsigned int)Texthook::GetTextSize("v", 0).x;
-	}
-
-	Combohook* Combo(HookGroup* group, unsigned int width, unsigned int* index,
-			const std::vector<std::string>& options) {
-		Combohook* combo = new Combohook(group, 0, 0, width, index, options);
-		combo->SetMaxVisible(IP_COMBO_ROWS);
-		combo->SetActive(false);
-		return combo;
-	}
-
-	// A bound as typed: digits, and no more of them than a bound has. Whatever
-	// else was typed is taken back out of the box. An empty box is no bound.
-	int ReadBound(Inputhook* box) {
-		std::string text = box->GetText(), digits;
-		for (char c : text)
-			if (std::isdigit((unsigned char)c) && digits.size() < IP_BOUND_DIGITS)
-				digits += c;
-		if (digits != text)
-			box->SetText("%s", digits.c_str());
-		return digits.empty() ? ConditionRows::NoBound : std::atoi(digits.c_str());
-	}
-
-	void WriteBound(Inputhook* box, int bound) {
-		if (bound == ConditionRows::NoBound)
-			box->Clear();
-		else
-			box->SetText("%d", bound);
-	}
-
-	void FillBox(Inputhook* box, const std::string& text) {
-		box->SetText("%s", text.c_str());
-		box->SetTextPos(0);
-	}
-
-	// Puts text in a box that is not being typed in, where it holds other text.
-	void ShowText(Inputhook* box, const std::string& text) {
-		if (box->IsFocused() || box->GetText() == text)
-			return;
-		FillBox(box, text);
-	}
-
 	std::string Switched(bool enabled, const std::string& label) {
 		return enabled ? label : "(off) " + label;
 	}
@@ -219,7 +127,8 @@ namespace {
 	std::string RuleLabel(const ItemForge::Rule& rule,
 			const std::vector<ItemNames::Entry>& entries) {
 		std::string label = !rule.name.empty() ? rule.name :
-			ItemNames::Describe(entries, ConditionRows::Read(rule.condition), SaidItems);
+			ItemNames::Describe(entries, ConditionRows::Read(rule.condition), SaidItems,
+				ConditionForm::SkillName);
 		if (rule.hide)
 			label += " - hidden";
 		return Switched(rule.enabled, label);
@@ -280,8 +189,8 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
 		ownSound(false), soundIndex(0), wantPlay(false), soundWidth(0),
 		ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged), pingIndex(0),
-		notifyIndex(0), tierIndex(0), doesIndex(0), qualityIndex(0), etherealIndex(0),
-		itemEntriesFrom(0), summaryLimit(0), itemPicker(NULL), pickerOpen(false),
+		notifyIndex(0), tierIndex(0), doesIndex(0),
+		itemEntriesFrom(0), form(NULL),
 		treeRead(true), leafShown(-1), nodeGroupIndex(0),
 		changeIndex(Prefix), colorIndex(0), tracked(true), enabled(true), testForge(false),
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
@@ -291,8 +200,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		wantNodeNot(false), wantNodeRemove(false), wantGoToRule(false), wantMove(0),
 		wantPage(-1), wantView(-1),
 		removeAsked(false), labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
-		doesWidth(0), qualityWidth(0), etherealWidth(0), changeWidth(0), colorWidth(0),
-		boundWidth(0), ownWidth(0) {
+		doesWidth(0), changeWidth(0), colorWidth(0), ownWidth(0) {
 	static_assert(ExtraIdBase == 1000, "the rows are numbered from where a panel's own start");
 	for (int& each : picked)
 		each = -1;
@@ -328,42 +236,8 @@ void ItemPanel::BuildControls() {
 	doesWidth = ComboWidth(does);
 	doesBox = Combo(tab, doesWidth, &doesIndex, does);
 
-	itemsLabel = FieldLabel(tab, "Items");
-	itemsBox = Box(tab, IP_INPUT_MIN, "Any item");
-	// What it shows at rest is what was picked, not something to search for.
-	itemsBox->SetClearOnFocus(true);
+	form = new ConditionForm(tab);
 
-	std::vector<std::string> qualities, ethereals;
-	for (unsigned int i = 0; i < ConditionRows::QualityCount; i++)
-		qualities.push_back(ConditionRows::QualityLabel(i));
-	for (unsigned int i = 0; i < ConditionRows::EtherealCount; i++)
-		ethereals.push_back(ConditionRows::EtherealLabel(i));
-	qualityLabel = FieldLabel(tab, "Quality");
-	qualityWidth = ComboWidth(qualities);
-	qualityBox = Combo(tab, qualityWidth, &qualityIndex, qualities);
-	etherealLabel = FieldLabel(tab, "Ethereal");
-	etherealWidth = ComboWidth(ethereals);
-	etherealBox = Combo(tab, etherealWidth, &etherealIndex, ethereals);
-
-	boundWidth = 2 * INPUT_PADDING_X + 4 + (std::max)(
-		(unsigned int)Texthook::GetTextSize("99", 0).x,
-		(unsigned int)Texthook::GetTextSize("Any", 0).x);
-	socketsLabel = FieldLabel(tab, "Sockets");
-	socketsMinBox = Box(tab, boundWidth, "Any");
-	socketsTo = FieldLabel(tab, "to");
-	socketsTo->SetColor(Grey);
-	socketsMaxBox = Box(tab, boundWidth, "Any");
-	levelLabel = FieldLabel(tab, "Item level");
-	levelMinBox = Box(tab, boundWidth, "Any");
-	levelTo = FieldLabel(tab, "to");
-	levelTo->SetColor(Grey);
-	levelMaxBox = Box(tab, boundWidth, "Any");
-	Inputhook* bounds[] = { socketsMinBox, socketsMaxBox, levelMinBox, levelMaxBox };
-	for (Inputhook* bound : bounds)
-		bound->SetSelectOnFocus(true);
-
-	moreLabel = FieldLabel(tab, "And");
-	moreBox = Box(tab, IP_INPUT_MIN, "Anything else, as BH.cfg writes it");
 	problemText = FieldLabel(tab, "");
 	problemText->SetColor(Red);
 
@@ -484,18 +358,8 @@ void ItemPanel::BuildControls() {
 	downAction = Link(tab, "Move down", OnDownClicked, this);
 	removeAction = Link(tab, "Remove", OnRemoveClicked, this);
 
-	// Last, so it is drawn over everything else in the tab.
-	itemPicker = new Listhook(tab, 0, 0, 0, 0);
-	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, White));
-	columns.push_back(ListColumn("", 0, 1, 0, Gold, White));
-	itemPicker->SetColumns(columns);
-	itemPicker->SetRowPadding(IP_PICKER_PADDING);
-	// It hangs over the rest of the editor, so it brings its own panel, and is
-	// offered a press ahead of what it covers.
-	itemPicker->SetFloating(true);
-	itemPicker->SetZOrder(-1);
-	itemPicker->SetActive(false);
+	// Last, so its lists are drawn over everything else in the tab.
+	form->BuildPicker();
 
 	Measure();
 }
@@ -652,11 +516,11 @@ void ItemPanel::Pick(int id) {
 }
 
 void ItemPanel::DropFocus() {
-	Inputhook* boxes[] = { nameBox, labelBox, itemsBox, socketsMinBox, socketsMaxBox,
-		levelMinBox, levelMaxBox, moreBox, descriptionBox, textBox, importBox, rawBox,
+	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, textBox, importBox, rawBox,
 		leafBox };
 	for (Inputhook* box : boxes)
 		box->SetFocused(false);
+	form->Close();
 }
 
 void ItemPanel::LoadNothing() {
@@ -666,7 +530,6 @@ void ItemPanel::LoadNothing() {
 	removeAsked = false;
 	previewStamp = 0;
 	conditionProblem.clear();
-	ClosePicker();
 	// Whatever is taken up next has its tree read afresh.
 	treeCondition = "\n";
 }
@@ -674,27 +537,11 @@ void ItemPanel::LoadNothing() {
 // Fills the rows that say what something matches from its condition.
 void ItemPanel::LoadCondition(const std::string& condition) {
 	rows = loadedRows = ConditionRows::Read(condition);
-	qualityIndex = rows.quality;
-	etherealIndex = rows.ethereal;
-	itemWords = ItemNames::Words(rows.items);
-	ClosePicker();
-	UpdateItemsSummary(true);
-	FillBox(moreBox, rows.more);
-	WriteBound(socketsMinBox, rows.minSockets);
-	WriteBound(socketsMaxBox, rows.maxSockets);
-	WriteBound(levelMinBox, rows.minLevel);
-	WriteBound(levelMaxBox, rows.maxLevel);
+	form->Load(rows);
 }
 
 void ItemPanel::ReadRows(ConditionRows::Rows& into) {
-	into.items = ItemNames::Joined(itemWords);
-	into.quality = qualityIndex;
-	into.ethereal = etherealIndex;
-	into.minSockets = ReadBound(socketsMinBox);
-	into.maxSockets = ReadBound(socketsMaxBox);
-	into.minLevel = ReadBound(levelMinBox);
-	into.maxLevel = ReadBound(levelMaxBox);
-	into.more = Trim(moreBox->GetText());
+	form->Read(into);
 }
 
 // Every item the game has and every kind of item, by name. Listed again when
@@ -708,172 +555,6 @@ void ItemPanel::EnsureItemEntries() {
 		if (item.second)
 			items.push_back({ item.first, item.second->name });
 	itemEntries = ItemNames::Build(items);
-	summaryWords.clear();
-	summaryLimit = 0;
-}
-
-// What the box says of the items picked while it is not being searched in:
-// their names, or as many of them as the box has room for and a count of the
-// rest.
-void ItemPanel::UpdateItemsSummary(bool force) {
-	EnsureItemEntries();
-	unsigned int limit = itemsBox->GetCharacterLimit();
-	if (!force && limit == summaryLimit && itemWords == summaryWords)
-		return;
-	summaryLimit = limit;
-	summaryWords = itemWords;
-	itemsSummary = ItemNames::Summary(itemEntries, itemWords, limit);
-	if (!pickerOpen)
-		FillBox(itemsBox, itemsSummary);
-}
-
-void ItemPanel::OpenPicker() {
-	pickerOpen = true;
-	FillPicker();
-}
-
-// Filled from what is typed in the box, so the list narrows as the box does:
-// what is already picked, then the kinds of item, then the items. The rows keep
-// their places as they are ticked, and are put in order again only when the
-// list is next filled.
-void ItemPanel::FillPicker() {
-	EnsureItemEntries();
-	pickerText = itemsBox->GetText();
-	std::string needle = ToLower(Trim(pickerText));
-	auto picked = [this](const std::string& word) {
-		return std::find(itemWords.begin(), itemWords.end(), word) != itemWords.end();
-	};
-
-	std::vector<ListRow> listed;
-	pickerWords.clear();
-	auto heading = [&](const char* text) {
-		listed.push_back(ListRow({ text }, true));
-		pickerWords.push_back(std::string());
-	};
-	auto add = [&](const std::string& word, const std::string& name, bool ticked) {
-		ListRow row({ "", name });
-		row.check = ticked ? 1 : 0;
-		listed.push_back(row);
-		pickerWords.push_back(word);
-	};
-
-	// What is picked, in the order it was picked, whether or not it is anything
-	// the game has: a word that names nothing can still be taken back out.
-	bool any = false;
-	for (const std::string& word : itemWords) {
-		std::string name = ItemNames::NameOf(itemEntries, word);
-		if (!needle.empty() && ToLower(name + " " + word).find(needle) == std::string::npos)
-			continue;
-		if (!any)
-			heading("Picked");
-		any = true;
-		add(word, name, true);
-	}
-	static const char* const Headings[] = { "Kinds of item", "Items" };
-	for (int group = 0; group < 2; group++) {
-		any = false;
-		for (const ItemNames::Entry& entry : itemEntries) {
-			if (entry.kind != (group == 0) || picked(entry.word))
-				continue;
-			if (!needle.empty() && entry.search.find(needle) == std::string::npos)
-				continue;
-			if (!any)
-				heading(Headings[group]);
-			any = true;
-			add(entry.word, entry.name, false);
-		}
-	}
-	if (listed.empty()) {
-		ListRow none({ "", ItemAttributeMap.empty() ? "Reading the game's tables" :
-			"No item by that name" });
-		none.colors = { Grey, Grey };
-		listed.push_back(none);
-		pickerWords.push_back(std::string());
-	}
-	itemPicker->SetRows(listed);
-	itemPicker->SetScrollTop(0);
-}
-
-void ItemPanel::TogglePick(int row) {
-	if (row < 0 || row >= (int)pickerWords.size() || pickerWords[row].empty())
-		return;
-	const std::string& word = pickerWords[row];
-	std::vector<std::string>::iterator held = std::find(itemWords.begin(), itemWords.end(), word);
-	bool chosen = held != itemWords.end();
-	if (chosen)
-		itemWords.erase(held);
-	else
-		itemWords.push_back(word);
-	itemPicker->SetRowCheck(row, !chosen);
-}
-
-void ItemPanel::ClosePicker() {
-	if (!pickerOpen)
-		return;
-	pickerOpen = false;
-	itemPicker->SetActive(false);
-	// Left holding a search, the box would read as though that were what is
-	// asked for.
-	FillBox(itemsBox, itemsSummary);
-}
-
-// A press inside the list takes the caret out of the box, so an unfocused box is
-// not by itself a reason to shut the list: the press may be the one ticking an
-// item in it. Held while the mouse is on it, and while its scrollbar is being
-// dragged, which carries the mouse off it.
-bool ItemPanel::PickerHasMouse() {
-	if (!itemPicker->IsActive())
-		return false;
-	if (itemPicker->IsScrolling())
-		return true;
-	return itemPicker->InRange((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
-}
-
-void ItemPanel::UpdatePicker() {
-	if (!itemsBox->IsActive()) {
-		ClosePicker();
-		return;
-	}
-	// A tick arrives on the release, by which time the press has taken the caret
-	// out of the box. It is given back, so the next item can be searched for
-	// without clicking into the box again.
-	int clicked = itemPicker->TakeClickedRow();
-	if (clicked >= 0 && pickerOpen) {
-		itemPicker->ClearSelection();
-		TogglePick(clicked);
-		itemsBox->SetFocused(true);
-		// What was searched for stays, for ticking another of the same, and is
-		// typed over by whatever is searched for next.
-		itemsBox->SelectAll();
-	} else if (itemsBox->IsFocused()) {
-		if (!pickerOpen)
-			OpenPicker();
-		else if (pickerText != itemsBox->GetText())
-			FillPicker();
-	} else if (pickerOpen && !PickerHasMouse()) {
-		ClosePicker();
-	}
-	UpdateItemsSummary(false);
-}
-
-// Under the box it is filled from, or over it where the screen has no room
-// under.
-void ItemPanel::PlacePicker() {
-	itemPicker->SetActive(pickerOpen && itemsBox->IsActive());
-	if (!pickerOpen)
-		return;
-	unsigned int rowCount = (std::min)((unsigned int)pickerWords.size(),
-		(unsigned int)IP_PICKER_ROWS);
-	unsigned int height = (std::max)(rowCount, 1u) * itemPicker->GetRowHeight();
-	unsigned int below = itemsBox->GetBaseY() + itemsBox->GetYSize() + IP_PICKER_DROP;
-	unsigned int screenBelow = itemsBox->GetY() + itemsBox->GetYSize() + IP_PICKER_DROP;
-	itemPicker->SetBaseX(itemsBox->GetBaseX());
-	if (screenBelow + height + IP_PICKER_DROP > Hook::GetScreenHeight() &&
-			itemsBox->GetBaseY() >= height + IP_PICKER_DROP)
-		itemPicker->SetBaseY(itemsBox->GetBaseY() - IP_PICKER_DROP - height);
-	else
-		itemPicker->SetBaseY(below);
-	itemPicker->SetSize(itemsBox->GetXSize(), height);
 }
 
 // Reads back what the one in hand matches, from whichever page is showing it.
@@ -1518,17 +1199,17 @@ void ItemPanel::UpdateActions() {
 	const char* remove = removeAsked ? "Remove?" : "Remove";
 	if (removeAction->GetText().compare(remove) != 0) {
 		removeAction->SetText("%s", remove);
-		removeAction->SetColor(removeAsked ? Red : IP_LABEL_COLOR);
+		removeAction->SetColor(removeAsked ? Red : LabelColor);
 	}
 
 	for (unsigned int i = 0; i < ViewCount; i++)
-		viewLinks[i]->SetColor(i == view ? White : IP_LABEL_COLOR);
+		viewLinks[i]->SetColor(i == view ? White : LabelColor);
 	// Only a rule has a look, so anything else on that page is on the first.
 	if (page == LookPage && editingKind != RuleKind)
 		page = MatchesPage;
-	matchesTab->SetColor(page == MatchesPage ? White : IP_LABEL_COLOR);
-	treeTab->SetColor(page == TreePage ? White : IP_LABEL_COLOR);
-	lookTab->SetColor(page == LookPage ? White : IP_LABEL_COLOR);
+	matchesTab->SetColor(page == MatchesPage ? White : LabelColor);
+	treeTab->SetColor(page == TreePage ? White : LabelColor);
+	lookTab->SetColor(page == LookPage ? White : LabelColor);
 
 	// The tree's rows, each set in under what it belongs to.
 	std::vector<MarkerListRow> nodes;
@@ -1544,6 +1225,7 @@ void ItemPanel::UpdateActions() {
 
 	if (problemText->GetText() != conditionProblem)
 		problemText->SetText("%s", conditionProblem.c_str());
+	form->SetProblem(conditionProblem);
 	// What is wrong on one line and what to do about it on the next, which is
 	// how the reason is worded: the two either side of a colon.
 	size_t colon = importSaid.find(": ");
@@ -1561,7 +1243,8 @@ void ItemPanel::UpdateActions() {
 	// is what the box says in the place of one.
 	std::string said;
 	if (editingKind == RuleKind && rule.name.empty())
-		said = ItemNames::Describe(itemEntries, ConditionRows::Read(rule.condition), SaidItems);
+		said = ItemNames::Describe(itemEntries, ConditionRows::Read(rule.condition),
+			SaidItems, ConditionForm::SkillName);
 	else if (editingKind == PartKind && part.name.empty())
 		said = PartLabel(part);
 	if (nameBox->GetPlaceholder() != said)
@@ -1742,7 +1425,7 @@ void ItemPanel::Sync() {
 		default: break;
 		}
 	}
-	UpdatePicker();
+	form->Sync(itemEntries);
 	if (view == TesterView)
 		UpdateTester();
 	UpdatePreview();
@@ -1793,10 +1476,11 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 		return;
 
 	Texthook* labels[] = { nameLabel, usedLabel, labelLabel, pingLabel, notifyLabel,
-		trackingLabel, soundLabel, doesLabel, itemsLabel, qualityLabel, etherealLabel, socketsLabel,
-		levelLabel, moreLabel, tierLabel, descriptionLabel, changeLabel, textLabel };
+		trackingLabel, soundLabel, doesLabel, tierLabel, descriptionLabel, changeLabel,
+		textLabel };
 	for (Texthook* label : labels)
 		labelWidth = (std::max)(labelWidth, label->GetXSize() + MAP_ICON_LABEL_GAP);
+	labelWidth = (std::max)(labelWidth, form->NaturalLabelWidth());
 
 	MapIconhook* editors[] = { tierEditor, ruleEditor, loneEditor };
 	unsigned int editorWidth = 0, editorHeight = 0;
@@ -1845,7 +1529,6 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		unsigned int detailWidth, unsigned int labelWidth) {
 	if (!built)
 		return;
-	PlacePicker();
 
 	// Over the list, which part of the filter it shows; under it, what adds to
 	// that part.
@@ -1899,22 +1582,14 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 	doesBox->SetActive(matches);
 	usedLabel->SetActive(onGroup || onPart);
 	enabledCheck->SetActive(matches || onGroup || onPart);
-	Hook* asking[] = { itemsLabel, itemsBox, qualityLabel, qualityBox, etherealLabel,
-		etherealBox, socketsLabel, socketsMinBox, socketsTo, socketsMaxBox, levelLabel,
-		levelMinBox, levelTo, levelMaxBox, moreLabel, moreBox, problemText };
-	for (Hook* control : asking)
-		control->SetActive(asks);
-	// A made-up item is described by the rows alone.
-	if (madeUp) {
-		moreLabel->SetActive(false);
-		moreBox->SetActive(false);
-		problemText->SetActive(false);
-	}
+	// The form is shown by whichever of the ways through here has a use for
+	// it, and put away by the rest.
+	auto noForm = [&]() { form->Layout(false, 0, 0, 0, 0, 0, 0); };
 	Hook* treeControls[] = { rawLabel, rawBox, treeList, nodeLabel, nodeInsideAction,
 		nodeAfterAction, nodeNotAction, nodeRemoveAction };
 	for (Hook* control : treeControls)
 		control->SetActive(tree);
-	problemText->SetActive(problemText->IsActive() || tree);
+	problemText->SetActive(tree);
 	int nodeRow = treeList->GetSelected();
 	ConditionTree::Node::Kind nodeKind = nodeRow >= 0 && nodeRow < (int)treeRows.size() ?
 		treeRows[nodeRow].kind : ConditionTree::Node::And;
@@ -1985,6 +1660,7 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		y += MAP_ICON_ROW_HEIGHT;
 		importAdvice->SetBaseX(detailX);
 		importAdvice->SetBaseY(MapIconhook::RowY(y, importAdvice));
+		noForm();
 		return;
 	}
 	// A label in its column and what it names beside it, on one row.
@@ -1999,24 +1675,18 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		box->SetXSize(controlWidth);
 		place(label, box, controlX);
 	};
-	auto placeBounds = [&](Texthook* label, Inputhook* min, Texthook* to, Inputhook* max) {
-		to->SetBaseX(controlX + min->GetXSize() + IP_BOUND_GAP);
-		to->SetBaseY(MapIconhook::RowY(y, to));
-		max->SetBaseX(to->GetBaseX() + to->GetXSize() + IP_BOUND_GAP);
-		max->SetBaseY(MapIconhook::RowY(y, max));
-		place(label, min, controlX);
-	};
 
 	// The tester: what to point at or the rows a made-up item is described by,
 	// then what was decided about it, a line for each thing there is to say.
 	if (testing) {
+		// A made-up item is described by the rows that say what an item is.
 		if (madeUp) {
-			placeBox(itemsLabel, itemsBox);
-			place(qualityLabel, qualityBox, controlX);
-			place(etherealLabel, etherealBox, controlX);
-			placeBounds(socketsLabel, socketsMinBox, socketsTo, socketsMaxBox);
-			placeBounds(levelLabel, levelMinBox, levelTo, levelMaxBox);
-			y += IP_SECTION_GAP;
+			unsigned int height = IP_TEST_FORM_ROWS * MAP_ICON_ROW_HEIGHT;
+			form->Layout(true, detailX, y, detailWidth, height, labelWidth,
+				ConditionForm::ItemRows);
+			y += height + IP_SECTION_GAP;
+		} else {
+			noForm();
 		}
 		testHint->SetBaseX(detailX);
 		testHint->SetBaseY(MapIconhook::RowY(y, testHint));
@@ -2029,8 +1699,10 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		testGoAction->SetBaseY(MapIconhook::RowY(y, testGoAction));
 		return;
 	}
-	if (!editing)
+	if (!editing) {
+		noForm();
 		return;
+	}
 
 	// A tier's controls can always be set; a rule's are greyed where they
 	// follow its tier, which CollectRule() sees to.
@@ -2118,18 +1790,21 @@ void ItemPanel::LayoutExtra(int selectedId, unsigned int listX, unsigned int lis
 		y += MAP_ICON_ROW_HEIGHT;
 	}
 
+	// The rows take what room there is down to the preview, or to the foot of
+	// the column where there is none, less a row for a rule's description.
 	if (asks) {
-		placeBox(itemsLabel, itemsBox);
-		place(qualityLabel, qualityBox, controlX);
-		place(etherealLabel, etherealBox, controlX);
-		placeBounds(socketsLabel, socketsMinBox, socketsTo, socketsMaxBox);
-		placeBounds(levelLabel, levelMinBox, levelTo, levelMaxBox);
-		placeBox(moreLabel, moreBox);
-		problemText->SetBaseX(controlX);
-		problemText->SetBaseY(MapIconhook::RowY(y, problemText));
-		y += MAP_ICON_ROW_HEIGHT;
+		unsigned int foot = footerY > IP_SECTION_GAP ? footerY - IP_SECTION_GAP : 0;
+		if (previewed && foot > IP_PREVIEW_HEIGHT + IP_SECTION_GAP)
+			foot -= IP_PREVIEW_HEIGHT + IP_SECTION_GAP;
+		if (onRule && foot > MAP_ICON_ROW_HEIGHT)
+			foot -= MAP_ICON_ROW_HEIGHT;
+		unsigned int height = foot > y ? foot - y : 0;
+		form->Layout(true, detailX, y, detailWidth, height, labelWidth, ConditionForm::AllRows);
+		y += height;
 		if (onRule)
 			placeBox(descriptionLabel, descriptionBox);
+	} else {
+		noForm();
 	}
 
 	if (look) {
@@ -2181,7 +1856,6 @@ void ItemPanel::OnClose() {
 		return;
 	removeAsked = false;
 	importing = false;
-	ClosePicker();
 	DropFocus();
 }
 

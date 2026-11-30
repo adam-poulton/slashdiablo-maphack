@@ -108,9 +108,14 @@ TEST_CASE("A condition is said in a few words, its items by name") {
 		"Polearms, not ethereal, 2-4 sockets, level 85+");
 	CHECK(Describe(entries, ConditionRows::Read("SOCK=0 ILVL<10"), 40) ==
 		"No sockets, level up to 9");
+	CHECK(Describe(entries, ConditionRows::Read("amu !CLASSIC FILTLVL<2"), 40) ==
+		"Amulet, expansion, filter level up to 1");
+	CHECK(Describe(entries, ConditionRows::Read("RUNE>28"), 40) == "Rune 29+");
+	CHECK(Describe(entries, ConditionRows::Read("MAG ID !rin ELT !SUP FCR=20 (LIFE>40 OR RES>19)"), 40) ==
+		"Magic items, not Ring, elite, not superior, identified, Faster cast rate 20, "
+		"Life 41+ or All resistances 20+");
 	// What the rows cannot hold is said as it is written.
-	CHECK(Describe(entries, ConditionRows::Read("amu !CLASSIC"), 40) == "Amulet, !CLASSIC");
-	CHECK(Describe(entries, ConditionRows::Read("RUNE>28"), 40) == "RUNE>28");
+	CHECK(Describe(entries, ConditionRows::Read("amu FOOLS"), 40) == "Amulet, FOOLS");
 	// A long row of items ends in a count.
 	CHECK(Describe(entries, ConditionRows::Read("MAG (7s8 OR rin OR amu OR r30)"), 17) ==
 		"Magic Thresher, Ring +2");

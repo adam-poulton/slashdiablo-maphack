@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "ConditionForm.h"
 #include "MarkerPanel.h"
 #include "../Item/ConditionRows.h"
 #include "../Item/ConditionTreeEdit.h"
@@ -81,19 +82,13 @@ class ItemPanel : public MarkerPanel {
 		ConditionRows::Rows rows, loadedRows;
 		std::string conditionProblem;
 
-		// The items its row names, as a condition writes them, which the row
-		// shows by name. They are picked from a list of every item and kind of
-		// item, hanging under the row's box while it is typed in.
-		std::vector<std::string> itemWords;
+		// Every item and kind of item there is to name, for the form to offer and
+		// for saying what a rule with no name asks.
 		std::vector<ItemNames::Entry> itemEntries;
 		size_t itemEntriesFrom;				// how many items the game had when they were listed
-		std::string itemsSummary;			// what the box says while the list is shut
-		std::vector<std::string> summaryWords;
-		unsigned int summaryLimit;			// the characters the box had room for
-		Drawing::Listhook* itemPicker;
-		bool pickerOpen;
-		std::string pickerText;				// what the list was last filled for
-		std::vector<std::string> pickerWords;	// the word each of its rows stands for, empty for none
+
+		// The rows what is in hand matches by, in a box that scrolls.
+		ConditionForm* form;
 
 		// The same condition as a tree, while its page is showing. treeCondition
 		// is the condition the tree was last read from or written as, which is
@@ -113,8 +108,7 @@ class ItemPanel : public MarkerPanel {
 		MapIconStyle ruleStyle, ruleBase;
 
 		// What the dropdowns hold, as places in their lists.
-		unsigned int pingIndex, notifyIndex, tierIndex, doesIndex, qualityIndex,
-			etherealIndex, changeIndex, colorIndex;
+		unsigned int pingIndex, notifyIndex, tierIndex, doesIndex, changeIndex, colorIndex;
 		std::vector<int> notifyValues;	// the notification each option stands for
 		unsigned int soundIndex;
 		std::vector<unsigned int> soundValues;	// the sound each option stands for
@@ -134,22 +128,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* doesLabel;
 		Drawing::Combohook* doesBox;
 
-		Drawing::Texthook* itemsLabel;
-		Drawing::Inputhook* itemsBox;
-		Drawing::Texthook* qualityLabel;
-		Drawing::Combohook* qualityBox;
-		Drawing::Texthook* etherealLabel;
-		Drawing::Combohook* etherealBox;
-		Drawing::Texthook* socketsLabel;
-		Drawing::Inputhook* socketsMinBox;
-		Drawing::Texthook* socketsTo;
-		Drawing::Inputhook* socketsMaxBox;
-		Drawing::Texthook* levelLabel;
-		Drawing::Inputhook* levelMinBox;
-		Drawing::Texthook* levelTo;
-		Drawing::Inputhook* levelMaxBox;
-		Drawing::Texthook* moreLabel;
-		Drawing::Inputhook* moreBox;
 		Drawing::Texthook* problemText;
 
 		Drawing::Texthook* tierLabel;
@@ -241,8 +219,8 @@ class ItemPanel : public MarkerPanel {
 		unsigned int labelsStamp;
 		size_t labelsFrom;			// the items there were to name them by
 
-		unsigned int pingWidth, notifyWidth, tierWidth, doesWidth, qualityWidth,
-			etherealWidth, changeWidth, colorWidth, soundWidth, boundWidth, ownWidth;
+		unsigned int pingWidth, notifyWidth, tierWidth, doesWidth, changeWidth, colorWidth,
+			soundWidth, ownWidth;
 
 		void BuildControls();
 		void TakeModel();
@@ -262,14 +240,6 @@ class ItemPanel : public MarkerPanel {
 		bool CollectCondition(std::string& condition);
 		void ReadRows(ConditionRows::Rows& into);
 		void EnsureItemEntries();
-		void UpdateItemsSummary(bool force);
-		void OpenPicker();
-		void FillPicker();
-		void TogglePick(int row);
-		void ClosePicker();
-		bool PickerHasMouse();
-		void UpdatePicker();
-		void PlacePicker();
 		bool CollectTree(std::string& condition);
 		void PickNode(const ConditionTree::Path& path);
 		void UpdateTester();
@@ -319,7 +289,7 @@ class ItemPanel : public MarkerPanel {
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight);
 		unsigned int ListHeaderHeight();
-		bool OverlayOpen() { return pickerOpen; };
+		bool OverlayOpen() { return form && form->OverlayOpen(); };
 		unsigned int ListFooterHeight();
 		void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
 			unsigned int footerY, unsigned int detailX, unsigned int detailY,

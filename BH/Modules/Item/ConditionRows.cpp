@@ -1,4 +1,5 @@
 #include "ConditionRows.h"
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <sstream>
@@ -9,12 +10,12 @@ using ConditionTree::Node;
 
 namespace ConditionRows {
 	namespace {
-		struct QualityName {
-			const char* word;		// as the filter writes it, empty for any
+		struct Named {
+			const char* word;		// as the filter writes it, empty for not asked
 			const char* label;
 		};
 
-		const QualityName Qualities[QualityCount] = {
+		const Named Qualities[QualityCount] = {
 			{ "", "Any" },
 			{ "NMAG", "Not magical" },
 			{ "MAG", "Magic" },
@@ -28,9 +29,36 @@ namespace ConditionRows {
 			"Either", "Ethereal", "Not ethereal"
 		};
 
+		// A word and its opposite, which is the word with a ! ahead of it.
+		const Named Makes[MakeCount] = {
+			{ "", "Any" },
+			{ "SUP", "Superior" },
+			{ "!SUP", "Not superior" },
+			{ "INF", "Inferior" },
+			{ "!INF", "Not inferior" },
+		};
+
+		const char* const GameTypeLabels[GameTypeCount] = { "Either", "Expansion", "Classic" };
+		const char* const GemTypeLabels[GemTypes + 1] = { "Any", "Amethyst", "Diamond",
+			"Emerald", "Ruby", "Sapphire", "Topaz", "Skull" };
+		const char* const DifficultyLabels[Difficulties + 1] = { "Any", "Normal", "Nightmare",
+			"Hell" };
+
+		const char* const GradeWords[] = { "NORM", "EXC", "ELT" };
+
 		const char* const EtherealWord = "ETH";
+		const char* const IdentifiedWord = "ID";
+		const char* const RunewordWord = "RW";
+		const char* const ClassicWord = "CLASSIC";
+		const char* const ExpansionWord = "XP";
 		const char* const SocketsWord = "SOCK";
 		const char* const LevelWord = "ILVL";
+		const char* const RuneWord = "RUNE";
+		const char* const GemWord = "GEM";
+		const char* const GemTypeWord = "GEMTYPE";
+		const char* const FilterWord = "FILTLVL";
+		const char* const CharWord = "CLVL";
+		const char* const DifficultyWord = "DIFF";
 
 		// The filter's words for a kind of item. The numbered ones, such as EQ1
 		// and WP10, are told by how they start.
@@ -79,38 +107,36 @@ namespace ConditionRows {
 			return node.kind == Node::Leaf && node.text == word;
 		}
 
-		// A comparison of the word against a number, as a bound on a range. False
-		// where the node is not one, or the bound it gives is already taken.
-		bool TakeBound(const Node& node, const char* word, int& min, int& max) {
-			if (node.kind != Node::Leaf)
-				return false;
-			size_t length = std::string(word).length();
-			if (node.text.compare(0, length, word) != 0 || node.text.length() < length + 2)
-				return false;
-			char op = node.text[length];
-			std::string digits = node.text.substr(length + 1);
-			if (!AllDigits(digits) || digits.length() > 6)
-				return false;
-			int value = std::atoi(digits.c_str());
+		// The word a node is the opposite of, where it is the opposite of one.
+		bool IsNot(const Node& node, const char* word) {
+			return node.kind == Node::Not && node.children.size() == 1 &&
+				IsLeaf(node.children[0], word);
+		}
 
-			switch (op) {
+		// A word asked, or its opposite: yes, no, or neither of them.
+		unsigned int Asked(const Node& node, const char* word) {
+			return IsLeaf(node, word) ? Yes : IsNot(node, word) ? No : Either;
+		}
+
+		// A number asked of something, as a bound on a range. False where the
+		// bound it gives is already taken.
+		bool TakeBound(const StatRow& asked, int& min, int& max) {
+			switch (asked.op) {
 			case '>':
 				if (min != NoBound)
 					return false;
-				min = value + 1;
+				min = asked.value + 1;
 				return true;
 			case '<':
-				if (max != NoBound || value == 0)
+				if (max != NoBound || asked.value == 0)
 					return false;
-				max = value - 1;
-				return true;
-			case '=':
-				if (min != NoBound || max != NoBound)
-					return false;
-				min = max = value;
+				max = asked.value - 1;
 				return true;
 			default:
-				return false;
+				if (min != NoBound || max != NoBound)
+					return false;
+				min = max = asked.value;
+				return true;
 			}
 		}
 
@@ -134,6 +160,45 @@ namespace ConditionRows {
 			return true;
 		}
 
+		// One grade, or several any of which will do.
+		bool TakeGrades(const Node& node, unsigned int& grades) {
+			std::vector<Node> asked;
+			if (node.kind == Node::Leaf)
+				asked.push_back(node);
+			else if (node.kind == Node::Or)
+				asked = node.children;
+			unsigned int taken = 0;
+			for (const Node& each : asked) {
+				unsigned int grade = 0;
+				for (int i = 0; i < 3; i++)
+					if (IsLeaf(each, GradeWords[i]))
+						grade = 1u << i;
+				if (grade == 0 || (taken & grade))
+					return false;
+				taken |= grade;
+			}
+			if (taken == 0)
+				return false;
+			grades = taken;
+			return true;
+		}
+
+		// Numbers asked of things, any of which will do.
+		bool TakeAlternatives(const Node& node, std::vector<StatRow>& stats) {
+			if (node.kind != Node::Or || node.children.size() < 2)
+				return false;
+			std::vector<StatRow> rows;
+			for (const Node& child : node.children) {
+				StatRow asked;
+				if (child.kind != Node::Leaf || !IsComparison(child.text, asked))
+					return false;
+				asked.orPrevious = !rows.empty();
+				rows.push_back(asked);
+			}
+			stats.insert(stats.end(), rows.begin(), rows.end());
+			return true;
+		}
+
 		void WriteBounds(const char* word, int min, int max, std::vector<std::string>& parts) {
 			if (min != NoBound && min == max) {
 				parts.push_back(std::string(word) + "=" + std::to_string(min));
@@ -144,6 +209,47 @@ namespace ConditionRows {
 			if (max != NoBound)
 				parts.push_back(std::string(word) + "<" + std::to_string(max + 1));
 		}
+
+		void WriteYesNo(const char* word, unsigned int asked, std::vector<std::string>& parts) {
+			if (asked == Yes)
+				parts.push_back(word);
+			else if (asked == No)
+				parts.push_back(std::string("!") + word);
+		}
+
+		std::vector<std::string> WordsOf(const std::string& text) {
+			std::vector<std::string> words;
+			std::stringstream stream(text);
+			std::string word;
+			while (stream >> word)
+				words.push_back(word);
+			return words;
+		}
+
+		std::string Written(const StatRow& row) {
+			return row.what + row.op + std::to_string(row.value);
+		}
+	}
+
+	Rows::Rows() : quality(AnyQuality), grades(0), make(AnyMake), ethereal(EitherWay),
+		identified(Either), runeword(Either), minSockets(NoBound), maxSockets(NoBound),
+		minLevel(NoBound), maxLevel(NoBound), minRune(NoBound), maxRune(NoBound),
+		minGem(NoBound), maxGem(NoBound), gemType(0), gameType(EitherGame),
+		minFilter(NoBound), maxFilter(NoBound), minChar(NoBound), maxChar(NoBound),
+		difficulty(0) {}
+
+	bool Rows::operator==(const Rows& other) const {
+		return items == other.items && notItems == other.notItems &&
+			quality == other.quality && grades == other.grades && make == other.make &&
+			ethereal == other.ethereal && identified == other.identified &&
+			runeword == other.runeword && minSockets == other.minSockets &&
+			maxSockets == other.maxSockets && minLevel == other.minLevel &&
+			maxLevel == other.maxLevel && minRune == other.minRune &&
+			maxRune == other.maxRune && minGem == other.minGem && maxGem == other.maxGem &&
+			gemType == other.gemType && stats == other.stats && gameType == other.gameType &&
+			minFilter == other.minFilter && maxFilter == other.maxFilter &&
+			minChar == other.minChar && maxChar == other.maxChar &&
+			difficulty == other.difficulty && more == other.more;
 	}
 
 	const std::vector<ItemKind>& ItemKinds() {
@@ -172,6 +278,27 @@ namespace ConditionRows {
 		return false;
 	}
 
+	bool IsComparison(const std::string& text, StatRow& asked) {
+		size_t at = text.find_first_of("<=>");
+		if (at == std::string::npos || at == 0)
+			return false;
+		std::string what = text.substr(0, at);
+		std::string digits = text.substr(at + 1);
+		if (!AllDigits(digits) || digits.length() > 9)
+			return false;
+		// A name the filter gives a number, a sum of them, or the two numbers a
+		// stat with a second one is named by. A count of conditions is none of
+		// these: what it counts is conditions of its own.
+		if (!std::isupper((unsigned char)what[0]) || what.compare(0, 5, "COUNT") == 0)
+			return false;
+		for (char c : what)
+			if (!std::isupper((unsigned char)c) && !std::isdigit((unsigned char)c) &&
+					c != '+' && c != ',')
+				return false;
+		asked = StatRow(what, text[at], std::atoi(digits.c_str()));
+		return true;
+	}
+
 	Rows Read(const std::string& condition) {
 		Rows rows;
 		Node root;
@@ -188,37 +315,96 @@ namespace ConditionRows {
 			asked.push_back(root);
 
 		std::vector<Node> rest;
-		bool haveQuality = false, haveEthereal = false, haveItems = false;
+		bool haveItems = false;
 		for (const Node& node : asked) {
-			if (!haveQuality && node.kind == Node::Leaf) {
+			if (rows.quality == AnyQuality && node.kind == Node::Leaf) {
 				bool taken = false;
 				for (unsigned int quality = NonMagic; quality < QualityCount; quality++) {
 					if (node.text == Qualities[quality].word) {
 						rows.quality = quality;
-						haveQuality = taken = true;
+						taken = true;
 						break;
 					}
 				}
 				if (taken)
 					continue;
 			}
-			if (!haveEthereal && IsLeaf(node, EtherealWord)) {
-				rows.ethereal = IsEthereal;
-				haveEthereal = true;
+
+			// The things an item is or is not.
+			unsigned int said = Asked(node, EtherealWord);
+			if (said != Either && rows.ethereal == EitherWay) {
+				rows.ethereal = said == Yes ? IsEthereal : NotEthereal;
 				continue;
 			}
-			if (!haveEthereal && node.kind == Node::Not && node.children.size() == 1 &&
-					IsLeaf(node.children[0], EtherealWord)) {
-				rows.ethereal = NotEthereal;
-				haveEthereal = true;
+			said = Asked(node, IdentifiedWord);
+			if (said != Either && rows.identified == Either) {
+				rows.identified = said;
 				continue;
 			}
-			if (TakeBound(node, SocketsWord, rows.minSockets, rows.maxSockets))
+			said = Asked(node, RunewordWord);
+			if (said != Either && rows.runeword == Either) {
+				rows.runeword = said;
 				continue;
-			if (TakeBound(node, LevelWord, rows.minLevel, rows.maxLevel))
+			}
+			if (rows.make == AnyMake) {
+				unsigned int make = Asked(node, "SUP") == Yes ? Superior :
+					Asked(node, "SUP") == No ? NotSuperior :
+					Asked(node, "INF") == Yes ? Inferior :
+					Asked(node, "INF") == No ? NotInferior : AnyMake;
+				if (make != AnyMake) {
+					rows.make = make;
+					continue;
+				}
+			}
+			if (rows.gameType == EitherGame) {
+				unsigned int classic = Asked(node, ClassicWord);
+				unsigned int expansion = Asked(node, ExpansionWord);
+				if (classic != Either || expansion != Either) {
+					rows.gameType = (classic == Yes || expansion == No) ? Classic : Expansion;
+					continue;
+				}
+			}
+			if (rows.grades == 0 && TakeGrades(node, rows.grades))
 				continue;
+
+			// A number asked of something: of one of the things that has a row
+			// of its own, or else of anything, as a stat row.
+			StatRow number;
+			if (node.kind == Node::Leaf && IsComparison(node.text, number)) {
+				bool taken =
+					(number.what == SocketsWord && TakeBound(number, rows.minSockets, rows.maxSockets)) ||
+					(number.what == LevelWord && TakeBound(number, rows.minLevel, rows.maxLevel)) ||
+					(number.what == RuneWord && TakeBound(number, rows.minRune, rows.maxRune)) ||
+					(number.what == GemWord && TakeBound(number, rows.minGem, rows.maxGem)) ||
+					(number.what == FilterWord && TakeBound(number, rows.minFilter, rows.maxFilter)) ||
+					(number.what == CharWord && TakeBound(number, rows.minChar, rows.maxChar));
+				if (!taken && number.what == GemTypeWord && number.op == '=' &&
+						rows.gemType == 0 && number.value >= 1 && number.value <= (int)GemTypes) {
+					rows.gemType = (unsigned int)number.value;
+					taken = true;
+				}
+				if (!taken && number.what == DifficultyWord && number.op == '=' &&
+						rows.difficulty == 0 && number.value >= 0 &&
+						number.value < (int)Difficulties) {
+					rows.difficulty = (unsigned int)number.value + 1;
+					taken = true;
+				}
+				if (!taken)
+					rows.stats.push_back(number);
+				continue;
+			}
+			if (TakeAlternatives(node, rows.stats))
+				continue;
+
 			if (!haveItems && TakeItems(node, rows.items)) {
 				haveItems = true;
+				continue;
+			}
+			// An item it must not be. There can be any number of these.
+			if (node.kind == Node::Not && node.children.size() == 1 &&
+					node.children[0].kind == Node::Leaf &&
+					IsItemWord(node.children[0].text)) {
+				rows.notItems += (rows.notItems.empty() ? "" : " ") + node.children[0].text;
 				continue;
 			}
 			rest.push_back(node);
@@ -234,11 +420,7 @@ namespace ConditionRows {
 	std::string Write(const Rows& rows) {
 		std::vector<std::string> parts;
 
-		std::vector<std::string> items;
-		std::stringstream words(rows.items);
-		std::string word;
-		while (words >> word)
-			items.push_back(word);
+		std::vector<std::string> items = WordsOf(rows.items);
 		if (items.size() == 1) {
 			parts.push_back(items[0]);
 		} else if (!items.empty()) {
@@ -247,15 +429,70 @@ namespace ConditionRows {
 				any += (i ? " OR " : "") + items[i];
 			parts.push_back(any + ")");
 		}
+		for (const std::string& item : WordsOf(rows.notItems))
+			parts.push_back("!" + item);
 
 		if (rows.quality > AnyQuality && rows.quality < QualityCount)
 			parts.push_back(Qualities[rows.quality].word);
+
+		std::vector<std::string> grades;
+		for (int i = 0; i < 3; i++)
+			if (rows.grades & (1u << i))
+				grades.push_back(GradeWords[i]);
+		if (grades.size() == 1) {
+			parts.push_back(grades[0]);
+		} else if (!grades.empty()) {
+			std::string any = "(";
+			for (size_t i = 0; i < grades.size(); i++)
+				any += (i ? " OR " : "") + grades[i];
+			parts.push_back(any + ")");
+		}
+
+		if (rows.make > AnyMake && rows.make < MakeCount)
+			parts.push_back(Makes[rows.make].word);
 		if (rows.ethereal == IsEthereal)
 			parts.push_back(EtherealWord);
 		else if (rows.ethereal == NotEthereal)
 			parts.push_back(std::string("!") + EtherealWord);
+		WriteYesNo(IdentifiedWord, rows.identified, parts);
+		WriteYesNo(RunewordWord, rows.runeword, parts);
 		WriteBounds(SocketsWord, rows.minSockets, rows.maxSockets, parts);
 		WriteBounds(LevelWord, rows.minLevel, rows.maxLevel, parts);
+		WriteBounds(RuneWord, rows.minRune, rows.maxRune, parts);
+		WriteBounds(GemWord, rows.minGem, rows.maxGem, parts);
+		if (rows.gemType >= 1 && rows.gemType <= GemTypes)
+			parts.push_back(std::string(GemTypeWord) + "=" + std::to_string(rows.gemType));
+
+		// An expansion game is written as not a classic one, as the shipped
+		// filter writes it.
+		if (rows.gameType == Expansion)
+			parts.push_back(std::string("!") + ClassicWord);
+		else if (rows.gameType == Classic)
+			parts.push_back(ClassicWord);
+		WriteBounds(FilterWord, rows.minFilter, rows.maxFilter, parts);
+		WriteBounds(CharWord, rows.minChar, rows.maxChar, parts);
+		if (rows.difficulty >= 1 && rows.difficulty <= Difficulties)
+			parts.push_back(std::string(DifficultyWord) + "=" +
+				std::to_string(rows.difficulty - 1));
+
+		// After every row of its own, so that a number asked twice of one thing is
+		// read back into the same two places: the row first, then here.
+		// A run of rows each asked as an alternative to the one before is one
+		// bracketed group, any of which will do.
+		for (size_t i = 0; i < rows.stats.size(); ) {
+			size_t end = i + 1;
+			while (end < rows.stats.size() && rows.stats[end].orPrevious)
+				end++;
+			if (end - i == 1) {
+				parts.push_back(Written(rows.stats[i]));
+			} else {
+				std::string any = "(";
+				for (size_t each = i; each < end; each++)
+					any += (each > i ? " OR " : "") + Written(rows.stats[each]);
+				parts.push_back(any + ")");
+			}
+			i = end;
+		}
 
 		// What else is asked is asked as well, so anything in it that would take
 		// in what is written ahead of it is bracketed off.
@@ -281,5 +518,21 @@ namespace ConditionRows {
 
 	const char* EtherealLabel(unsigned int ethereal) {
 		return ethereal < EtherealCount ? EtherealLabels[ethereal] : "";
+	}
+
+	const char* MakeLabel(unsigned int make) {
+		return make < MakeCount ? Makes[make].label : "";
+	}
+
+	const char* GameTypeLabel(unsigned int gameType) {
+		return gameType < GameTypeCount ? GameTypeLabels[gameType] : "";
+	}
+
+	const char* GemTypeLabel(unsigned int gemType) {
+		return gemType <= GemTypes ? GemTypeLabels[gemType] : "";
+	}
+
+	const char* DifficultyLabel(unsigned int difficulty) {
+		return difficulty <= Difficulties ? DifficultyLabels[difficulty] : "";
 	}
 }

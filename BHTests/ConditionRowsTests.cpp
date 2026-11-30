@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include "ConditionRows.h"
+#include "ConditionStats.h"
 #include "ConditionTree.h"
 #include "ItemFilter.h"
 #include "ItemForge.h"
@@ -80,24 +81,118 @@ TEST_CASE("Each row takes what it can hold") {
 }
 
 TEST_CASE("What no row can hold is left as it was written") {
-	Rows rows = Read("!CLASSIC MAG cm3 ILVL>90 (LIFE>40 OR FHR>11)");
+	Rows rows = Read("MAG cm3 ILVL>90 FOOLS (ETH OR REPAIR>0)");
 	CHECK(rows.quality == Magic);
 	CHECK(rows.items == "cm3");
 	CHECK(rows.minLevel == 91);
-	CHECK(rows.more == "!CLASSIC (LIFE>40 OR FHR>11)");
+	CHECK(rows.more == "FOOLS (ETH OR REPAIR>0)");
 
-	// A row is filled once. The second thing it could have held is left.
+	// A row is filled once. The second thing it could have held is left, or
+	// where it is a number asked of something, is a stat row.
 	rows = Read("UNI SET rin amu SOCK>1 SOCK>2");
 	CHECK(rows.quality == Unique);
 	CHECK(rows.items == "rin");
 	CHECK(rows.minSockets == 2);
-	CHECK(rows.more == "SET amu SOCK>2");
+	REQUIRE(rows.stats.size() == 1);
+	CHECK(rows.stats[0] == StatRow("SOCK", '>', 2));
+	CHECK(rows.more == "SET amu");
 
 	// Asked at the top or not at all: a quality inside brackets is not the
 	// item's quality.
 	rows = Read("(UNI OR SET) rin");
 	CHECK(rows.quality == AnyQuality);
 	CHECK(rows.more == "UNI OR SET");
+}
+
+TEST_CASE("What an item is or is not has a row each") {
+	Rows rows = Read("!CLASSIC UNI ETH 7pa !ID !RW !SUP ELT");
+	CHECK(rows.gameType == Expansion);
+	CHECK(rows.identified == No);
+	CHECK(rows.runeword == No);
+	CHECK(rows.make == NotSuperior);
+	CHECK(rows.grades == GradeElite);
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "7pa UNI ELT !SUP ETH !ID !RW !CLASSIC");
+
+	rows = Read("CLASSIC ID RW INF (NORM OR EXC)");
+	CHECK(rows.gameType == Classic);
+	CHECK(rows.identified == Yes);
+	CHECK(rows.runeword == Yes);
+	CHECK(rows.make == Inferior);
+	CHECK(rows.grades == (GradeNormal | GradeExceptional));
+	CHECK(Write(rows) == "(NORM OR EXC) INF ID RW CLASSIC");
+
+	// An expansion game is said either way round.
+	CHECK(Read("XP").gameType == Expansion);
+	CHECK(Read("!XP").gameType == Classic);
+}
+
+TEST_CASE("Items it must not be are kept apart from items it must be") {
+	Rows rows = Read("HELM !urn !uhm !xhm MAG");
+	CHECK(rows.items == "HELM");
+	CHECK(rows.notItems == "urn uhm xhm");
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "HELM !urn !uhm !xhm MAG");
+	CHECK(Read(Write(rows)) == rows);
+}
+
+TEST_CASE("The game and the things only some items have are rows of their own") {
+	Rows rows = Read("GEM>3 GEMTYPE=4 FILTLVL<2 CLVL<20 DIFF=2");
+	CHECK(rows.minGem == 4);
+	CHECK(rows.gemType == 4);
+	CHECK(rows.maxFilter == 1);
+	CHECK(rows.maxChar == 19);
+	CHECK(rows.difficulty == 3);
+	CHECK(rows.stats.empty());
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "GEM>3 GEMTYPE=4 FILTLVL<2 CLVL<20 DIFF=2");
+
+	rows = Read("RUNE>25 RUNE<29");
+	CHECK(rows.minRune == 26);
+	CHECK(rows.maxRune == 28);
+	CHECK(Write(rows) == "RUNE>25 RUNE<29");
+}
+
+TEST_CASE("A number asked of anything else is a stat row") {
+	Rows rows = Read("MAG TABSK48>2 SK271>2 FCR=20 LRES+FRES>14 STAT144=20 MULTI107,36>2");
+	REQUIRE(rows.stats.size() == 6);
+	CHECK(rows.stats[0] == StatRow("TABSK48", '>', 2));
+	CHECK(rows.stats[2] == StatRow("FCR", '=', 20));
+	CHECK(rows.stats[3] == StatRow("LRES+FRES", '>', 14));
+	CHECK(rows.stats[5] == StatRow("MULTI107,36", '>', 2));
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "MAG TABSK48>2 SK271>2 FCR=20 LRES+FRES>14 STAT144=20 MULTI107,36>2");
+
+	// What is not a number asked of one thing is not one.
+	StatRow asked;
+	CHECK_FALSE(IsComparison("UNI", asked));
+	CHECK_FALSE(IsComparison("rin", asked));
+	CHECK_FALSE(IsComparison("FCR>", asked));
+	CHECK_FALSE(IsComparison("FCR>x", asked));
+	CHECK_FALSE(IsComparison("COUNT>1,FRES>30,LRES>30", asked));
+	CHECK(Read("COUNT>1,FRES>30,LRES>30").more == "COUNT>1,FRES>30,LRES>30");
+}
+
+TEST_CASE("Stats any of which will do are rows joined by or") {
+	Rows rows = Read("RARE FCR=20 (STR+DEX>14 OR LIFE>28) (RES>14 OR (FRES+LRES>24))");
+	REQUIRE(rows.stats.size() == 5);
+	CHECK(rows.stats[0] == StatRow("FCR", '=', 20));
+	CHECK(rows.stats[1] == StatRow("STR+DEX", '>', 14));
+	CHECK(rows.stats[2] == StatRow("LIFE", '>', 28, true));
+	CHECK(rows.stats[3] == StatRow("RES", '>', 14));
+	CHECK(rows.stats[4] == StatRow("FRES+LRES", '>', 24, true));
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "RARE FCR=20 (STR+DEX>14 OR LIFE>28) (RES>14 OR FRES+LRES>24)");
+	CHECK(Read(Write(rows)) == rows);
+
+	// Even of something with a row of its own, which a row cannot say.
+	rows = Read("(SOCK=0 OR SOCK=4)");
+	CHECK(rows.minSockets == NoBound);
+	REQUIRE(rows.stats.size() == 2);
+	CHECK(rows.stats[1] == StatRow("SOCK", '=', 4, true));
+
+	// One that holds anything else is left as it was written.
+	CHECK(Read("(RES>14 OR ETH)").more == "RES>14 OR ETH");
 }
 
 TEST_CASE("A condition that cannot be read is all left as text") {
@@ -111,8 +206,8 @@ TEST_CASE("The rows are written as a condition that fills them again") {
 	Rows rows = RowsOf("7s8 7pa", NonMagic, IsEthereal);
 	rows.minSockets = rows.maxSockets = 4;
 	rows.minLevel = 85;
-	rows.more = "!CLASSIC";
-	CHECK(Write(rows) == "(7s8 OR 7pa) NMAG ETH SOCK=4 ILVL>84 !CLASSIC");
+	rows.more = "FOOLS";
+	CHECK(Write(rows) == "(7s8 OR 7pa) NMAG ETH SOCK=4 ILVL>84 FOOLS");
 	CHECK(Read(Write(rows)) == rows);
 
 	rows = RowsOf("rin", Unique, NotEthereal);
@@ -129,13 +224,13 @@ TEST_CASE("The rows are written as a condition that fills them again") {
 
 TEST_CASE("What else is asked is asked as well, not instead") {
 	Rows rows = RowsOf("", Unique, EitherWay);
-	rows.more = "LIFE>40 OR FHR>11";
-	// Unbracketed, the filter would read this as unique with life, or else
-	// anything with recovery.
-	CHECK(Write(rows) == "UNI (LIFE>40 OR FHR>11)");
+	rows.more = "FOOLS OR ETH";
+	// Unbracketed, the filter would read this as a unique fool's item, or else
+	// anything ethereal.
+	CHECK(Write(rows) == "UNI (FOOLS OR ETH)");
 
 	rows.quality = AnyQuality;
-	CHECK(Write(rows) == "LIFE>40 OR FHR>11");
+	CHECK(Write(rows) == "FOOLS OR ETH");
 }
 
 TEST_CASE("An item word is a code or one of the filter's words for a kind") {
@@ -155,7 +250,7 @@ TEST_CASE("Every shipped condition goes into rows and comes back readable") {
 	REQUIRE(file.is_open());
 
 	const std::string opens = "ItemDisplay[";
-	unsigned int read = 0;
+	unsigned int read = 0, whole = 0;
 	std::string line;
 	while (std::getline(file, line)) {
 		if (line.compare(0, opens.length(), opens) != 0)
@@ -172,14 +267,19 @@ TEST_CASE("Every shipped condition goes into rows and comes back readable") {
 		ConditionTree::Node before, after;
 		REQUIRE(ConditionTree::Parse(condition, before));
 		REQUIRE(ConditionTree::Parse(written, after));
-		// Nothing asked is lost or made up, bar two bounds on one thing that
-		// meet, which are written as the one number they leave.
-		if (rows.minSockets != rows.maxSockets && rows.minLevel != rows.maxLevel)
-			CHECK(ConditionTree::Leaves(after).size() == ConditionTree::Leaves(before).size());
+		// Nothing asked is lost or made up. Two bounds on one thing that meet are
+		// written as the one number they leave, so there can be fewer leaves, and
+		// never more.
+		CHECK(ConditionTree::Leaves(after).size() <= ConditionTree::Leaves(before).size());
 		CHECK(Read(written) == rows);
 		read++;
+		if (rows.more.empty())
+			whole++;
 	}
 	CHECK(read > 3000);
+	// Nearly every shipped rule is said by the rows alone, with nothing left to
+	// write out by hand.
+	CHECK(whole * 100 >= read * 98);
 }
 
 TEST_CASE("A sample is the first item the rows name, as they ask for it") {
@@ -247,4 +347,84 @@ TEST_CASE("A rune is shown by its number and its name") {
 
 	ItemSample::Sample sample(RowsOf("r30", AnyQuality, EitherWay), LookUp);
 	CHECK(ItemSample::Show(filter, rule, sample, Settings()).label == "Ber (30)");
+}
+
+TEST_CASE("A stat's word is taken apart and put back together") {
+	unsigned int kind = 0;
+	int param = 0;
+	REQUIRE(ConditionStats::Split("FCR", kind, param));
+	CHECK(std::string(ConditionStats::Kinds()[kind].label) == "Faster cast rate");
+	CHECK(ConditionStats::Join(kind, param) == "FCR");
+
+	REQUIRE(ConditionStats::Split("TABSK48", kind, param));
+	CHECK(ConditionStats::Kinds()[kind].param == ConditionStats::TabParam);
+	CHECK(param == 48);
+	CHECK(ConditionStats::Join(kind, param) == "TABSK48");
+
+	// The longest word that fits: a character's stat is not a stat with CHAR
+	// ahead of it, nor skill charges a skill.
+	REQUIRE(ConditionStats::Split("CHARSTAT12", kind, param));
+	CHECK(std::string(ConditionStats::Kinds()[kind].word) == "CHARSTAT");
+	REQUIRE(ConditionStats::Split("CHSK236", kind, param));
+	CHECK(std::string(ConditionStats::Kinds()[kind].word) == "CHSK");
+	CHECK(param == 236);
+
+	CHECK_FALSE(ConditionStats::Split("LRES+FRES", kind, param));
+	CHECK_FALSE(ConditionStats::Split("SK", kind, param));
+	CHECK_FALSE(ConditionStats::Split("NOTASTAT", kind, param));
+}
+
+TEST_CASE("A stat is shown by what it is called") {
+	ConditionStats::SkillNamer names = [](int skill) {
+		return skill == 271 ? std::string("Lightning Sentry") : std::string();
+	};
+	CHECK(ConditionStats::Label("FCR", names) == "Faster cast rate");
+	CHECK(ConditionStats::Label("TABSK48", names) == "Assassin traps skills");
+	CHECK(ConditionStats::Label("CLSK6", names) == "Assassin skills");
+	CHECK(ConditionStats::Label("SK271", names) == "Lightning Sentry");
+	CHECK(ConditionStats::Label("SK9", names) == "Skill 9");
+	CHECK(ConditionStats::Label("CHSK271", names) == "Lightning Sentry charges");
+	CHECK(ConditionStats::Label("LRES+FRES", names) ==
+		"Lightning resistance + Fire resistance");
+	CHECK(ConditionStats::Label("STAT144", names) == "Stat by number 144");
+	CHECK(ConditionStats::Label("MULTI107,36", names) == "MULTI107,36");
+
+	CHECK(ConditionStats::Describe(StatRow("FCR", '>', 19), names) == "Faster cast rate 20+");
+	CHECK(ConditionStats::Describe(StatRow("LIFE", '=', 40), names) == "Life 40");
+	CHECK(ConditionStats::Describe(StatRow("SOCK", '<', 3), names) == "Sockets under 3");
+}
+
+TEST_CASE("Every stat a shipped rule asks about has a name") {
+	std::ifstream file("Packaging/BH.cfg");
+	REQUIRE(file.is_open());
+	unsigned int asked = 0, named = 0;
+	std::string line;
+	while (std::getline(file, line)) {
+		if (line.compare(0, 12, "ItemDisplay[") != 0)
+			continue;
+		size_t closes = line.find("]:");
+		if (closes == std::string::npos)
+			continue;
+		for (const StatRow& row : Read(line.substr(12, closes - 12)).stats) {
+			asked++;
+			if (ConditionStats::Label(row.what, nullptr) != row.what)
+				named++;
+		}
+	}
+	CHECK(asked > 2000);
+	CHECK(named == asked);
+}
+
+TEST_CASE("A sum is taken apart into the stats it adds") {
+	std::vector<std::string> parts;
+	REQUIRE(ConditionStats::SplitSum("LRES+FRES+CRES", parts));
+	CHECK(parts == std::vector<std::string>({ "LRES", "FRES", "CRES" }));
+
+	CHECK_FALSE(ConditionStats::SplitSum("LRES", parts));
+	CHECK_FALSE(ConditionStats::SplitSum("LRES+", parts));
+	CHECK_FALSE(ConditionStats::SplitSum("LRES+FCR", parts));
+	CHECK_FALSE(ConditionStats::SplitSum("", parts));
+	// Every stat that can be added has a name to be picked by.
+	for (const std::string& word : ConditionStats::SumWords())
+		CHECK(ConditionStats::Label(word, nullptr) != word);
 }

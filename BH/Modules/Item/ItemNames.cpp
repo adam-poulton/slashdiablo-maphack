@@ -108,29 +108,74 @@ namespace ItemNames {
 				return "up to " + std::to_string(max);
 			return std::string();
 		}
+
+		void Say(std::vector<std::string>& also, const char* what, int min, int max) {
+			std::string between = Between(min, max);
+			if (!between.empty())
+				also.push_back(std::string(what) + " " + between);
+		}
 	}
 
 	std::string Describe(const std::vector<Entry>& entries, const ConditionRows::Rows& rows,
-			size_t most) {
-		std::vector<std::string> words = Words(rows.items);
-		std::string said = Summary(entries, words, most);
-		if (rows.quality != ConditionRows::AnyQuality) {
-			std::string quality = ConditionRows::QualityLabel(rows.quality);
+			size_t most, const ConditionStats::SkillNamer& skillName) {
+		using namespace ConditionRows;
+
+		std::string said = Summary(entries, Words(rows.items), most);
+		if (rows.quality != AnyQuality) {
+			std::string quality = QualityLabel(rows.quality);
 			said = said.empty() ? quality + " items" : quality + " " + said;
 		}
 
 		std::vector<std::string> also;
-		if (rows.ethereal == ConditionRows::IsEthereal)
+		std::vector<std::string> excluded = Words(rows.notItems);
+		if (!excluded.empty())
+			also.push_back("not " + Summary(entries, excluded, most));
+
+		static const char* const GradeNames[] = { "normal", "exceptional", "elite" };
+		std::string grades;
+		for (int i = 0; i < 3; i++)
+			if (rows.grades & (1u << i))
+				grades += (grades.empty() ? "" : " or ") + std::string(GradeNames[i]);
+		if (!grades.empty())
+			also.push_back(grades);
+		if (rows.make != AnyMake)
+			also.push_back(Lower(MakeLabel(rows.make)));
+
+		if (rows.ethereal == IsEthereal)
 			also.push_back("ethereal");
-		else if (rows.ethereal == ConditionRows::NotEthereal)
+		else if (rows.ethereal == NotEthereal)
 			also.push_back("not ethereal");
+		if (rows.identified != Either)
+			also.push_back(rows.identified == Yes ? "identified" : "unidentified");
+		if (rows.runeword != Either)
+			also.push_back(rows.runeword == Yes ? "runeword" : "not a runeword");
+
 		std::string sockets = Between(rows.minSockets, rows.maxSockets);
 		if (!sockets.empty())
 			also.push_back(sockets == "0" ? "no sockets" : sockets == "1" ? "1 socket" :
 				sockets + " sockets");
-		std::string level = Between(rows.minLevel, rows.maxLevel);
-		if (!level.empty())
-			also.push_back("level " + level);
+		Say(also, "level", rows.minLevel, rows.maxLevel);
+		Say(also, "rune", rows.minRune, rows.maxRune);
+		Say(also, "gem grade", rows.minGem, rows.maxGem);
+		if (rows.gemType != 0)
+			also.push_back(GemTypeLabel(rows.gemType));
+
+		// A run of rows each an alternative to the one before reads as one thing
+		// asked, with "or" between them.
+		for (size_t i = 0; i < rows.stats.size(); i++) {
+			std::string asked = ConditionStats::Describe(rows.stats[i], skillName);
+			if (rows.stats[i].orPrevious && !also.empty())
+				also.back() += " or " + asked;
+			else
+				also.push_back(asked);
+		}
+
+		if (rows.gameType != EitherGame)
+			also.push_back(Lower(GameTypeLabel(rows.gameType)));
+		Say(also, "filter level", rows.minFilter, rows.maxFilter);
+		Say(also, "character level", rows.minChar, rows.maxChar);
+		if (rows.difficulty != 0)
+			also.push_back(DifficultyLabel(rows.difficulty));
 		if (!rows.more.empty())
 			also.push_back(rows.more);
 
