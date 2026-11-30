@@ -114,8 +114,7 @@ void WindowModule::ShowPanel(UIPanel* panel) {
 		ui->SetCurrentTab(panel->GetTab());
 }
 
-// Tab and shift tab walk the row of panels. The search box passes the key up
-// rather than typing it, so it is the window's to spend on this.
+// Ctrl with Tab walks the row of panels, and with Shift as well walks it back.
 void WindowModule::CyclePanel(int delta) {
 	if (panels.size() < 2)
 		return;
@@ -366,11 +365,16 @@ void WindowModule::OnKey(bool up, BYTE key, LPARAM lParam, bool* block) {
 		return;
 	}
 
+	// Tab moves the keyboard to the next control of the window, and with Ctrl
+	// held it turns to the next panel. Shift goes the other way in both.
 	if (key == VK_TAB) {
 		*block = true;
 		if (!up) {
 			bool shift = (GetKeyState(VK_LSHIFT) & 0x80) || (GetKeyState(VK_RSHIFT) & 0x80);
-			CyclePanel(shift ? -1 : 1);
+			if (ctrl)
+				CyclePanel(shift ? -1 : 1);
+			else
+				Hook::MoveFocus(ui, shift ? -1 : 1);
 		}
 		return;
 	}

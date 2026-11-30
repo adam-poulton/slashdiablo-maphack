@@ -553,6 +553,8 @@ void Inputhook::DragTo(int x) {
 		 focused = true;
 		 Unlock();
 		 Inputhook::current = this;
+		 if (!HasFocus())
+			 Hook::SetFocus(this, false);
 		 return;
 	 }
 
@@ -565,6 +567,8 @@ void Inputhook::DragTo(int x) {
 	 Unlock();
 	 if (Inputhook::current == this)
 		 Inputhook::current = NULL;
+	 if (HasFocus())
+		 Hook::SetFocus(NULL, false);
  }
 
  bool Inputhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {

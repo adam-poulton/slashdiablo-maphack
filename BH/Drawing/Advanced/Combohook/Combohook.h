@@ -137,6 +137,12 @@ namespace Drawing {
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
+
+			// With the keyboard on the box, Enter or the space bar opens and shuts
+			// the list, and the up and down arrows choose the option before or
+			// after the one in force, whether or not the list is open.
+			bool IsFocusable() { return true; };
+			bool OnFocusKey(bool up, BYTE key);
 			void OnDraw();
 
 			// The list an open combo box hangs below itself, which is an overlay:

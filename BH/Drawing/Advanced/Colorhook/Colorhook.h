@@ -59,6 +59,7 @@ namespace Drawing {
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnRightClick(bool up, unsigned int x, unsigned int y);
+			bool IsFocusable() { return true; };
 			void OnDraw();
 
 			// The picker, which takes the whole screen while it is up: every click

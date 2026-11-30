@@ -60,6 +60,9 @@ namespace Drawing {
 			//Determine the pixel height of the text.
 			unsigned int GetYSize();
 
+			//Text that is clicked takes the keyboard as a button does.
+			bool IsFocusable() { return HasOnClick(); };
+
 			//Draw the text.
 			void OnDraw();
 

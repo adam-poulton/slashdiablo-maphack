@@ -48,6 +48,7 @@ namespace Drawing {
 			void SetKey(unsigned int* newKey) { Lock(); key = newKey; Unlock(); };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool IsFocusable() { return true; };
 			void OnDraw();
 			bool OnKey(bool up, BYTE key, LPARAM lParam);
 

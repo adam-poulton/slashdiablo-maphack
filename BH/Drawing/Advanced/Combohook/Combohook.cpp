@@ -248,3 +248,20 @@ void Combohook::DrawOpenList() {
 		Scrollbar::Draw(BarLeft(), top, height, ThumbTop(), ThumbHeight(), lit);
 	}
 }
+
+bool Combohook::OnFocusKey(bool up, BYTE key) {
+	if (key != VK_UP && key != VK_DOWN)
+		return Hook::OnFocusKey(up, key);
+	if (up || options.empty())
+		return true;
+	const int chosen = (int)GetSelectedIndex() + (key == VK_UP ? -1 : 1);
+	if (chosen < 0 || chosen >= (int)options.size())
+		return true;
+	SetSelectedIndex((unsigned int)chosen);
+	if ((unsigned int)chosen < scroll)
+		ScrollTo(chosen);
+	else if ((unsigned int)chosen >= scroll + VisibleRows())
+		ScrollTo(chosen - (int)VisibleRows() + 1);
+	OnSelected((unsigned int)chosen);
+	return true;
+}

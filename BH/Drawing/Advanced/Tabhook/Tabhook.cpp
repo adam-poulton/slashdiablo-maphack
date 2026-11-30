@@ -98,4 +98,21 @@ bool Tabhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	return true;
 }
 
+bool Tabhook::OnFocusKey(bool up, BYTE key) {
+	if (key != VK_LEFT && key != VK_RIGHT)
+		return false;
+	if (up)
+		return true;
+	Lock();
+	const int step = key == VK_LEFT ? -1 : 1;
+	for (int tab = (int)selected + step; tab >= 0 && tab < (int)labels.size(); tab += step) {
+		if (shown[tab]) {
+			picked = tab;
+			break;
+		}
+	}
+	Unlock();
+	return true;
+}
+
 }

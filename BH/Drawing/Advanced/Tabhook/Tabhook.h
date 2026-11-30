@@ -61,6 +61,11 @@ namespace Drawing {
 			int TakePicked();
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+
+			// With the keyboard on the strip, the left and right arrows pick the
+			// tab before or after the one showing, as a click on it would.
+			bool IsFocusable() { return true; };
+			bool OnFocusKey(bool up, BYTE key);
 			void OnDraw();
 	};
 };

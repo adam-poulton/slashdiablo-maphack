@@ -182,6 +182,15 @@ namespace Drawing {
 		
 			bool OnKey(bool up, BYTE key, LPARAM lParam);
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+
+			//The keyboard being on a box and the box having the caret are one
+			//thing: Tab arriving gives it the caret, and taking the caret any other
+			//way moves the keyboard to it. The caret is the mark, and every key is
+			//the box's to type with, so none is taken as a click.
+			bool IsFocusable() { return true; };
+			bool MarksOwnFocus() { return true; };
+			void OnFocusChanged(bool nowFocused) { if (nowFocused != focused) SetFocused(nowFocused); };
+			bool OnFocusKey(bool up, BYTE key) { return false; };
 			bool OnRightClick(bool up, unsigned int x, unsigned int y);
 
 			unsigned int GetCharacterLimit();

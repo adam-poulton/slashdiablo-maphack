@@ -227,3 +227,11 @@ void Sliderhook::OnDraw() {
 		"%s", (IsOn() ? Readout(GetValue()) : std::string(SLIDER_OFF_TEXT)).c_str());
 	Unlock();
 }
+
+bool Sliderhook::OnFocusKey(bool up, BYTE key) {
+	if (key != VK_LEFT && key != VK_RIGHT)
+		return false;
+	if (!up)
+		Step(key == VK_LEFT ? -1 : 1);
+	return true;
+}

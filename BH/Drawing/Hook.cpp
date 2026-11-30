@@ -1,5 +1,7 @@
 #include "Hook.h"
 #include "Overlay.h"
+#include "Basic/Boxhook/Boxhook.h"
+#include <algorithm>
 #include "../D2Ptrs.h"
 #include <cmath>
 
@@ -16,6 +18,13 @@ std::vector<Hook::Event> Hook::events;
 std::mutex Hook::eventLock;
 Hook* Hook::pressedHook = NULL;
 bool Hook::overlayGesture = false;
+Hook* Hook::focus = NULL;
+bool Hook::focusShown = false;
+
+// How far outside a hook the mark that the keyboard is on it is drawn, and how
+// thick.
+#define FOCUS_MARK_OUTSET	Tokens::Space::XXS
+#define FOCUS_MARK_WIDTH	1
 int Hook::oogMouseX = 0;
 int Hook::oogMouseY = 0;
 
@@ -51,6 +60,8 @@ Hook::~Hook() {
 	//panel throws its rows away - and the release must not reach the dead hook.
 	if (pressedHook == this)
 		pressedHook = NULL;
+	if (focus == this)
+		focus = NULL;
 	//Nor may what it queued run once it is gone: a handler usually reaches back
 	//into whatever owned the hook.
 	{
@@ -339,6 +350,96 @@ bool Hook::IsPressed() {
 	return pressedHook == this && IsHovered();
 }
 
+bool Hook::OnFocusKey(bool up, BYTE key) {
+	if (key != VK_RETURN && key != VK_SPACE)
+		return false;
+	// A click on the hook's own corner, let go of: whatever the mouse does to
+	// it, the key does.
+	if (!up)
+		OnLeftClick(true, GetX(), GetY());
+	return true;
+}
+
+Hook* Hook::GetFocus() {
+	if (!focus)
+		return NULL;
+	if (!focus->IsActive() || !focus->IsEnabled()) {
+		SetFocus(NULL, false);
+		return NULL;
+	}
+	// Left where it is while its window is not the one in front, so that it is
+	// found again when the window is: a box keeps its caret meanwhile.
+	HookGroup* window = focus->group ? focus->group->GetWindow() : NULL;
+	return (window && !window->IsActive()) ? NULL : focus;
+}
+
+void Hook::SetFocus(Hook* hook, bool byKey) {
+	focusShown = byKey;
+	if (focus == hook)
+		return;
+	Hook* was = focus;
+	focus = hook;
+	if (was)
+		was->OnFocusChanged(false);
+	if (hook)
+		hook->OnFocusChanged(true);
+}
+
+bool Hook::MoveFocus(HookGroup* window, int direction) {
+	std::vector<Hook*> stops;
+	for (HookIterator it = Hooks.begin(); it != Hooks.end(); ++it) {
+		Hook* hook = *it;
+		if (!hook->IsFocusable() || !hook->IsActive() || !hook->IsEnabled())
+			continue;
+		if ((hook->group ? hook->group->GetWindow() : NULL) == window)
+			stops.push_back(hook);
+	}
+	if (stops.empty())
+		return false;
+
+	// Down the screen by where each hook's middle is, then gathered into rows:
+	// a hook whose top is above the middle of the row's first is on that row,
+	// however much taller or shorter than its neighbours it is. Each row is
+	// then read left to right.
+	std::stable_sort(stops.begin(), stops.end(), [](Hook* one, Hook* two) {
+		return 2 * one->GetY() + one->GetYSize() < 2 * two->GetY() + two->GetYSize();
+	});
+	std::vector<Hook*> ordered;
+	for (size_t from = 0; from < stops.size();) {
+		const unsigned int middle = stops[from]->GetY() + stops[from]->GetYSize() / 2;
+		size_t to = from + 1;
+		while (to < stops.size() && stops[to]->GetY() <= middle)
+			to++;
+		std::stable_sort(stops.begin() + from, stops.begin() + to, [](Hook* one, Hook* two) {
+			return one->GetX() < two->GetX();
+		});
+		ordered.insert(ordered.end(), stops.begin() + from, stops.begin() + to);
+		from = to;
+	}
+
+	const int count = (int)ordered.size();
+	const std::vector<Hook*>::iterator at = std::find(ordered.begin(), ordered.end(), GetFocus());
+	int next = direction >= 0 ? 0 : count - 1;
+	if (at != ordered.end())
+		next = (((int)(at - ordered.begin()) + (direction >= 0 ? 1 : -1)) % count + count) % count;
+	SetFocus(ordered[next], true);
+	return true;
+}
+
+void Hook::DrawFocusMark(HookGroup* window) {
+	Hook* hook = focusShown ? GetFocus() : NULL;
+	if (!hook || hook->MarksOwnFocus() || (hook->group ? hook->group->GetWindow() : NULL) != window)
+		return;
+	const unsigned int out = FOCUS_MARK_OUTSET, edge = FOCUS_MARK_WIDTH;
+	const unsigned int x = hook->GetX() > out ? hook->GetX() - out : 0;
+	const unsigned int y = hook->GetY() > out ? hook->GetY() - out : 0;
+	const unsigned int width = hook->GetXSize() + 2 * out, height = hook->GetYSize() + 2 * out;
+	Boxhook::Draw(x, y, width, edge, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x, y + height - edge, width, edge, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x, y, edge, height, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x + width - edge, y, edge, height, Tokens::Fill::Accent, BTNormal);
+}
+
 /* InRange(unsigned int x, unsigned int y)
  *	Returns if the x/y are within the draw's area. The far edges are exclusive, so
  *	two hooks that sit against each other do not both answer for the pixel where
@@ -471,6 +572,7 @@ void Hook::Draw(HookVisibility type) {
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->GetVisibility() == type || (*it)->GetVisibility() == Perm)
 			(*it)->OnDraw();
+	DrawFocusMark(NULL);
 }
 
 /* Hook::LeftClick(bool up, unsigned int x, unsigned int y)
@@ -561,6 +663,8 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 			block = true;
 		}
 	}
+	// The keyboard goes where the press went, or nowhere.
+	SetFocus(pressedHook && pressedHook->IsFocusable() ? pressedHook : NULL, false);
 	return block;
 }
 
@@ -620,6 +724,11 @@ bool Hook::KeyClick(HookVisibility screen, bool bUp, BYTE bKey, LPARAM lParam) {
 			top->DismissOverlay();
 		return true;
 	}
+	// The hook the keyboard was put on with a key hears the key before anything
+	// else of ours, and what it takes nothing else hears.
+	Hook* focused = focusShown ? GetFocus() : NULL;
+	if (focused && focused->AnswersOn(screen) && focused->OnFocusKey(bUp, bKey))
+		return true;
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen))
 			if ((*it)->OnKey(bUp, bKey, lParam))

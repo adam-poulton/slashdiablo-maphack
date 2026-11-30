@@ -859,6 +859,7 @@ void UI::Draw(HookVisibility screen) {
 			(*it)->Lock();
 			if ((*it)->GetVisibility() == screen) {
 				(*it)->OnDraw();
+				Hook::DrawFocusMark(*it);
 				// Before the next window, so one in front of this one is drawn
 				// over what hangs over this one too.
 				Overlays::DrawOver(*it);

@@ -125,6 +125,11 @@ namespace Drawing {
 			bool IsDragging() { return dragging; };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+
+			// With the keyboard on the slider, the left and right arrows move it
+			// a step. Nothing else is taken: a click has no one meaning on a rail.
+			bool IsFocusable() { return true; };
+			bool OnFocusKey(bool up, BYTE key);
 			void OnDraw();
 
 			// The rail's full height plus the thumb standing over it, so the whole

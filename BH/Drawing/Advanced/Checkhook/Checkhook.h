@@ -70,6 +70,8 @@ namespace Drawing {
 			unsigned int GetYSize();
 			unsigned int GetTextInset();
 
+			bool IsFocusable() { return true; };
+
 			//Draw the text.
 			void OnDraw();
 

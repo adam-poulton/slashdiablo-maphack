@@ -63,6 +63,13 @@ namespace Drawing {
 			//else: the open colour picker, or an open dropdown's list.
 			static bool overlayGesture;
 
+			//The hook the keyboard is on, and whether a key put it there. A click
+			//moves it too, so that Tab carries on from what was last clicked, but
+			//only a key marks it: someone using the mouse is shown nothing new, and
+			//Enter does not act on a control they merely clicked a while ago.
+			static Hook* focus;
+			static bool focusShown;
+
 			// The cursor, as the window procedure last reported it. Only read
 			// outside a game, where nothing else keeps it.
 			static int oogMouseX;
@@ -205,6 +212,37 @@ namespace Drawing {
 			//hook's: it is drawn, answering input, not covered at that point by
 			//anything in front of it, and no other hook is holding the button.
 			bool IsHovered();
+
+			//Whether Tab stops on the hook.
+			virtual bool IsFocusable() { return false; };
+
+			//Whether the hook says for itself that the keyboard is on it, as a text
+			//box does with its caret, so that no mark is drawn round it.
+			virtual bool MarksOwnFocus() { return false; };
+
+			//Told that the keyboard has come to the hook, or left it.
+			virtual void OnFocusChanged(bool focused) {};
+
+			//A key pressed while the keyboard is on the hook and marked there.
+			//Return true to take it. Enter and the space bar click the hook unless
+			//it says otherwise.
+			virtual bool OnFocusKey(bool up, BYTE key);
+
+			bool HasFocus() { return focus == this; };
+
+			//The hook the keyboard is on, or NULL: none, or one that has since been
+			//hidden or switched off, or whose window is not the one in front.
+			static Hook* GetFocus();
+			static void SetFocus(Hook* hook, bool byKey);
+
+			//Moves the keyboard to the next hook of a window that takes it, or the
+			//one before, in reading order: down the rows, and along each. Wraps at
+			//either end. False where the window has nothing to stop on.
+			static bool MoveFocus(HookGroup* window, int direction);
+
+			//Draws the mark round the hook the keyboard is on, where a key put it
+			//there and it is part of this window. NULL is for a hook in none.
+			static void DrawFocusMark(HookGroup* window);
 
 			//Whether the left button is held on the hook, having gone down on it,
 			//with the mouse still on it: letting go now would click it.

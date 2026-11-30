@@ -39,5 +39,6 @@ namespace Drawing {
 
 			void OnDraw();
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool IsFocusable() { return true; };
 	};
 };

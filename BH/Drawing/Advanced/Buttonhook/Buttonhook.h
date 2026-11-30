@@ -90,6 +90,7 @@ namespace Drawing {
 			void SetHoverColor(unsigned int newColor) { Lock(); hoverColor = newColor; Unlock(); };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool IsFocusable() { return true; };
 			void OnDraw();
 	};
 };
