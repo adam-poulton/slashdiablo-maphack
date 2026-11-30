@@ -26,6 +26,14 @@ unsigned int Tabhook::GetXSize() {
 	return spans.empty() ? 0 : spans.back().x + spans.back().width;
 }
 
+unsigned int Tabhook::GetNaturalXSize() {
+	std::vector<unsigned int> widths;
+	for (const std::string& label : labels)
+		widths.push_back((unsigned int)Texthook::GetTextSize(label, TAB_FONT).x);
+	std::vector<TabSpan> spans = LayTabs(widths, shown, TAB_LABEL_PADDING, 0);
+	return spans.empty() ? 0 : spans.back().x + spans.back().width;
+}
+
 void Tabhook::SetShown(unsigned int tab, bool show) {
 	Lock();
 	if (tab < shown.size())

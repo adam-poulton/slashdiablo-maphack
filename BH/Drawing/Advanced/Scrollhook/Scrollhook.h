@@ -97,6 +97,14 @@ namespace Drawing {
 			void SetYSize(unsigned int newYSize) { SetSize(xSize, newYSize); };
 			void SetSize(unsigned int newXSize, unsigned int newYSize);
 
+			// As big as the room it is given, with no size of its own to ask for.
+			unsigned int GetNaturalXSize() { return 0; };
+			unsigned int GetNaturalYSize() { return 0; };
+			void Resize(unsigned int width, unsigned int height) {
+				if (width != xSize || height != ySize)
+					SetSize(width, height);
+			};
+
 			// Describing the contents. ClearRows() forgets the rows without
 			// destroying what was in them, so contents can be laid out again and
 			// again against the same hooks.

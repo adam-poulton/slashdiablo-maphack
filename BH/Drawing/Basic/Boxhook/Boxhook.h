@@ -7,6 +7,13 @@ namespace Drawing {
 		private:
 			unsigned int color;//Color of the box hook 0-255.
 			unsigned int xSize, ySize;//Size of the box hook.
+
+			//The size whatever lays the box out has given it, which is what it is
+			//drawn at from then on. Kept apart from the size it was made, which is
+			//still what it asks for: a rule stretched down a tall row would
+			//otherwise ask to be that tall in every row after.
+			bool laid;
+			unsigned int laidX, laidY;
 			BoxTrans transparency;//Type of transparency.
 
 		public:
@@ -33,6 +40,10 @@ namespace Drawing {
 
 			//Set the height of the box hook.
 			void SetYSize(unsigned int newY);
+
+			unsigned int GetNaturalXSize() { return xSize; };
+			unsigned int GetNaturalYSize() { return ySize; };
+			void Resize(unsigned int width, unsigned int height);
 
 
 			//Returns the type of transparency used.

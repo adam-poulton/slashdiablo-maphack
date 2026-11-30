@@ -3,6 +3,7 @@
 #include <string>
 #include "../../../Constants.h"
 #include "../../Hook.h"
+#include "../../Basic/Texthook/TextMetrics.h"
 
 namespace Drawing {
 	// The mark a square button carries. Drawn from boxes and lines rather than
@@ -75,6 +76,13 @@ namespace Drawing {
 			// sits beside is what makes it look like part of that row.
 			unsigned int GetXSize();
 			unsigned int GetYSize() { return size; };
+
+			// A label is drawn in the middle of the button's height, and a mark
+			// about the same middle, so this is where a line of text beside the
+			// button has to be for the two to read as one line.
+			unsigned int GetTextInset() {
+				return size > (unsigned int)BodyTextHeight ? (size - BodyTextHeight) / 2 : 0;
+			};
 			void SetSize(unsigned int newSize) { Lock(); size = newSize; Unlock(); };
 
 			// Whether the button draws as held. Set by the owner rather than

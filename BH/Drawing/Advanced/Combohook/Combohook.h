@@ -12,6 +12,10 @@ namespace Drawing {
 	#define COMBO_PADDING_TOP		3
 	#define COMBO_PADDING_BOTTOM	1
 
+	// Kept between a box's longest option and its arrow, in a box as wide as
+	// its options ask.
+	#define COMBO_ARROW_ROOM		::Drawing::Tokens::Space::S
+
 	// Where the list's scrollbar sits, in from the list's right edge.
 	#define COMBO_SCROLLBAR_INSET	3
 
@@ -129,6 +133,10 @@ namespace Drawing {
 
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int size) { Lock(); xSize = size; Unlock(); };
+
+			// Wide enough for its longest option, and its arrow where it has one.
+			unsigned int GetNaturalXSize();
+			void Resize(unsigned int width, unsigned int height) { if (width != xSize) SetXSize(width); };
 
 			//The frame as drawn, not just the text in it.
 			unsigned int GetYSize() { return BaselineOffset(GetFont()) + COMBO_PADDING_TOP + COMBO_PADDING_BOTTOM; };

@@ -18,6 +18,7 @@ void GalleryWindow::OnLoad() {
 	AddPanel(new GalleryControlsPanel(GetUI()));
 	AddPanel(new GalleryListsPanel(GetUI()));
 	AddPanel(new GalleryTokensPanel(GetUI()));
+	AddPanel(new GalleryLayoutPanel(GetUI()));
 }
 
 std::vector<ChatCommand> GalleryWindow::GetOwnCommands() {

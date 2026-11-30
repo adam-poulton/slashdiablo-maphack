@@ -8,7 +8,7 @@ using namespace Drawing;
  *		Used for just drawing basic boxes on screen.
  */
 Boxhook::Boxhook(HookVisibility visiblity, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize) :
-Hook(visiblity, x, y) {
+Hook(visiblity, x, y), laid(false), laidX(0), laidY(0) {
 	//Set the extra variables
 	SetXSize(xSize);
 	SetYSize(ySize);
@@ -20,7 +20,7 @@ Hook(visiblity, x, y) {
  *		Used in conjuction with other basic hooks to create an advanced hook.
  */
 Boxhook::Boxhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize) :
-Hook(group, x, y) {
+Hook(group, x, y), laid(false), laidX(0), laidY(0) {
 	//Set the extra variables
 	SetXSize(xSize);
 	SetYSize(ySize);
@@ -50,7 +50,7 @@ void Boxhook::SetColor(unsigned int newColor) {
  *	Returns the width of the box hook.
  */
 unsigned int Boxhook::GetXSize() {
-	return xSize;
+	return laid ? laidX : xSize;
 }
 
 /* SetXSize(unsigned int newX)
@@ -66,7 +66,15 @@ void Boxhook::SetXSize(unsigned int newX) {
  *	Returns the height of the box hook.
  */
 unsigned int Boxhook::GetYSize() {
-	return ySize;
+	return laid ? laidY : ySize;
+}
+
+void Boxhook::Resize(unsigned int width, unsigned int height) {
+	Lock();
+	laid = true;
+	laidX = width;
+	laidY = height;
+	Unlock();
 }
 
 /* SetYSize(unsigned int ySize)

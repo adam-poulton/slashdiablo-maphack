@@ -122,6 +122,10 @@ namespace Drawing {
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int newXSize);
 
+			//A box is as wide as it is made, and has no width of its own to ask for.
+			unsigned int GetNaturalXSize() { return 0; };
+			void Resize(unsigned int width, unsigned int height) { if (width != xSize) SetXSize(width); };
+
 			unsigned int GetTextInset() { return paddingTop; };
 
 			//Whether the box is drawn tight around its text, for a box that has to

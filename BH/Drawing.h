@@ -17,6 +17,10 @@
 #include "Drawing\Advanced\Sliderhook\Sliderhook.h"
 #include "Drawing\Advanced\Tooltiphook\Tooltiphook.h"
 
+#include "Drawing\Advanced\Tabhook\Tabhook.h"
+#include "Drawing\Advanced\Togglehook\Togglehook.h"
+#include "Drawing\Layout\Flexhook.h"
+
 #include "Drawing\Overlay.h"
 #include "Drawing\UI\UI.h"
 #include "Drawing\UI\UITab.h"

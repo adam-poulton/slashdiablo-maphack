@@ -55,6 +55,12 @@ namespace {
 	const unsigned int kTokensMinWidth = 560;
 	const unsigned int kTokensMinHeight = 270;
 
+	// The layout tab.
+	const int kLayoutLabel = 80;		// the column the rows' labels share
+	const int kLayoutBoxMin = 100;		// the least a box that grows is drawn at
+	const int kLayoutPaneMin = 120;
+	const int kLayoutSplitMin = 80;		// the least the list and its details are tall
+
 	Texthook* Line(HookGroup* group, unsigned int x, unsigned int y, TextColor color,
 			const std::string& text) {
 		Texthook* line = new Texthook(group, x, y, "%s", text.c_str());
@@ -418,6 +424,91 @@ unsigned int GalleryTokensPanel::GetMinWidth() {
 
 unsigned int GalleryTokensPanel::GetMinHeight() {
 	return kTokensMinHeight;
+}
+
+GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(false),
+		difficulty(1), hellOnly(false) {
+	typedef Flexhook::Rule Rule;
+
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
+	root->SetGap(Tokens::Space::M);
+
+	// A label, a box that takes what is left, and a button at the far end.
+	Flexhook* name = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	name->SetGap(Tokens::Space::S);
+	name->Add(Line(name->GetContent(), 0, 0, Tokens::Text::Label, "Name"), Rule::Fixed(kLayoutLabel));
+	Inputhook* box = name->Add(new Inputhook(name->GetContent(), 0, 0, 0, ""),
+		Rule::Grow(1, kLayoutBoxMin));
+	box->SetCompact(true);
+	box->SetPlaceholder("Grows with the window");
+	name->Add(new Buttonhook(name->GetContent(), 0, 0, kIconButton, std::string("Save")));
+
+	// Controls at their own widths, then space that pushes a link to the end.
+	Flexhook* pick = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	pick->SetGap(Tokens::Space::S);
+	pick->Add(Line(pick->GetContent(), 0, 0, Tokens::Text::Label, "Difficulty"), Rule::Fixed(kLayoutLabel));
+	pick->Add(new Combohook(pick->GetContent(), 0, 0, 0, &difficulty,
+		std::vector<std::string>({ "Normal", "Nightmare", "Hell" })));
+	pick->Add(new Checkhook(pick->GetContent(), 0, 0, &hellOnly, "Hell only"));
+	pick->AddSpace(0, 1);
+	Texthook* reset = pick->Add(Line(pick->GetContent(), 0, 0, Tokens::Text::Action, "Reset"));
+	reset->SetHoverColor(Tokens::Text::ActionHover);
+	reset->SetOnClick([this]() { difficulty = 1; hellOnly = false; });
+
+	// Three things with the room between them shared out.
+	Flexhook* spread = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	spread->SetJustify(Flex::JustifyBetween);
+	for (const char* label : { "One", "Two", "Three" })
+		spread->Add(new Buttonhook(spread->GetContent(), 0, 0, kIconButton, std::string(label)));
+
+	// A list with two thirds of the width and what it describes with the rest,
+	// a rule between them, the row taking whatever height the others leave.
+	Flexhook* split = root->Add(new Flexhook(root->GetContent(), Flexhook::Row),
+		Rule::Grow(1, kLayoutSplitMin));
+	split->SetGap(Tokens::Space::M);
+	split->SetAlign(Flex::AlignStretch);
+	list = split->Add(new Listhook(split->GetContent(), 0, 0, 0, 0), Rule::Grow(2, kLayoutPaneMin));
+	split->Add(Block(split->GetContent(), 0, 0, 1, 1, Tokens::Fill::Rule), Rule::Fixed(1));
+	Flexhook* detail = split->Add(new Flexhook(split->GetContent(), Flexhook::Column),
+		Rule::Grow(1, kLayoutPaneMin));
+	detail->SetGap(Tokens::Space::XS);
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Label, "Detail"));
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Muted, "A third of the width"));
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Muted, "and all of the height"));
+
+	// The actions, at the end of their row.
+	Flexhook* actions = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	actions->SetGap(Tokens::Space::S);
+	actions->SetJustify(Flex::JustifyEnd);
+	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")));
+	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Apply")));
+}
+
+void GalleryLayoutPanel::OnDraw() {
+	if (!IsActive())
+		return;
+	if (!filled) {
+		std::vector<ListColumn> columns;
+		columns.push_back(ListColumn("Route", 0, 2, 0, Tokens::Text::Action, Tokens::Text::Selected));
+		columns.push_back(ListColumn("Splits", 40, 0, Tokens::Space::M, Tokens::Text::Muted));
+		list->SetColumns(columns);
+		std::vector<ListRow> rows;
+		rows.push_back(ListRow({ "Act bosses", "5" }));
+		rows.push_back(ListRow({ "All quests", "27" }));
+		rows.push_back(ListRow({ "One act", "3" }));
+		list->SetRows(rows);
+		filled = true;
+	}
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+}
+
+unsigned int GalleryLayoutPanel::GetMinWidth() {
+	return root->GetMinXSize();
+}
+
+unsigned int GalleryLayoutPanel::GetMinHeight() {
+	return root->GetMinYSize();
 }
 
 #endif

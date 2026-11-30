@@ -145,6 +145,22 @@ namespace Drawing {
 			virtual unsigned int GetYSize() = 0;
 
 
+			//The size the hook would be drawn at left to itself, which is where
+			//whatever lays it out starts from. The size it is at now, unless it is
+			//a hook drawn at whatever size it is given: that one has to say what it
+			//would like, its size now being only what it was last given.
+			virtual unsigned int GetNaturalXSize() { return GetXSize(); };
+			virtual unsigned int GetNaturalYSize() { return GetYSize(); };
+
+			//The least it can be drawn at.
+			virtual unsigned int GetMinXSize() { return GetNaturalXSize(); };
+			virtual unsigned int GetMinYSize() { return GetNaturalYSize(); };
+
+			//Told the room it has been given by whatever lays it out. A hook drawn
+			//at a size of its own takes no notice.
+			virtual void Resize(unsigned int width, unsigned int height) {};
+
+
 			//Returns when the hook will be drawn compared to other hooks.
 			int GetZOrder();
 
@@ -173,6 +189,10 @@ namespace Drawing {
 
 			//Sets if we should be drawing the hook.
 			void SetActive(bool newActive);
+
+			//Returns whether the hook is itself set to be drawn, whatever the group
+			//it is in is doing.
+			bool IsShown() { return active; };
 
 
 			//Returns whether the hook answers input. A disabled hook is still

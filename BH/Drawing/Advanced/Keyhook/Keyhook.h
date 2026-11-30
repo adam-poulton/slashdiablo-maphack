@@ -62,6 +62,8 @@ namespace Drawing {
 			// asked to say - its binding, and the countdown that replaces it.
 			// Public so that whoever lays it out can size a column to it.
 			unsigned int GetContentWidth();
+			unsigned int GetNaturalXSize() { return GetContentWidth(); };
+			void Resize(unsigned int width, unsigned int height) { SetXSize(width); };
 
 			unsigned int GetXSize();
 			unsigned int GetYSize();

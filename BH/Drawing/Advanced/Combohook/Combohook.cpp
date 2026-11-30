@@ -1,4 +1,5 @@
 #include "Combohook.h"
+#include <algorithm>
 #include "../../Basic/Boxhook/Boxhook.h"
 #include "../../Basic/Framehook/Framehook.h"
 #include "../../Basic/Scrollbar/Scrollbar.h"
@@ -264,4 +265,14 @@ bool Combohook::OnFocusKey(bool up, BYTE key) {
 		ScrollTo(chosen - (int)VisibleRows() + 1);
 	OnSelected((unsigned int)chosen);
 	return true;
+}
+
+unsigned int Combohook::GetNaturalXSize() {
+	unsigned int widest = 0;
+	for (const std::string& option : options)
+		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(option, GetFont()).x);
+	unsigned int width = widest + 2 * COMBO_PADDING_X;
+	if (arrow)
+		width += COMBO_ARROW_ROOM + (unsigned int)Texthook::GetTextSize("v", GetFont()).x;
+	return width;
 }

@@ -66,4 +66,24 @@ class GalleryTokensPanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
+// Containers laying a panel out: rows in a column, each sharing its width
+// between a label, something that grows and something at the far end, so
+// that dragging the window's corner shows what follows the window and what
+// keeps its size.
+class GalleryLayoutPanel : public UIPanel {
+	private:
+		Drawing::Flexhook* root;
+		Drawing::Listhook* list;
+		bool filled;
+		unsigned int difficulty;
+		bool hellOnly;
+
+	public:
+		GalleryLayoutPanel(Drawing::UI* ui);
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
 #endif

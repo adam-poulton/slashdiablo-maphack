@@ -143,6 +143,7 @@ set(MODULE_SOURCES "Modules/Module.cpp"
 
 set(DRAWING_SOURCES "Drawing/Hook.cpp"
                     "Drawing/Overlay.cpp"
+                    "Drawing/Layout/Flexhook.cpp"
                     "Drawing/Advanced/Checkhook/Checkhook.cpp"
                     "Drawing/Advanced/Colorhook/Colorhook.cpp"
                     "Drawing/Advanced/MapIconhook/MapIconhook.cpp"

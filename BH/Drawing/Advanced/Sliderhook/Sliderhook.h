@@ -108,6 +108,10 @@ namespace Drawing {
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int size) { Lock(); xSize = size; Unlock(); };
 
+			// A rail is as long as it is made.
+			unsigned int GetNaturalXSize() { return 0; };
+			void Resize(unsigned int width, unsigned int height) { if (width != xSize) SetXSize(width); };
+
 			unsigned int GetYSize();
 			unsigned int GetTextInset() { return SLIDER_PADDING_TOP; };
 

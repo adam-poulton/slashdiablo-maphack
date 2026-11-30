@@ -49,6 +49,10 @@ namespace Drawing {
 			void SetFill(bool newFill) { Lock(); fill = newFill; Unlock(); };
 			unsigned int GetXSize();
 			unsigned int GetYSize() { return TAB_STRIP_HEIGHT; };
+
+			// As wide as its tabs come to, each at its label and its padding.
+			unsigned int GetNaturalXSize();
+			void Resize(unsigned int newWidth, unsigned int height) { SetXSize(newWidth); };
 			unsigned int GetTextInset() { return TAB_LABEL_TOP; };
 
 			// A tab not shown takes no room, and the rest close up over it.
