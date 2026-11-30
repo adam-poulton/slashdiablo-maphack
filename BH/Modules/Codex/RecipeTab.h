@@ -33,13 +33,6 @@ class RecipeTab : public UIPanel {
 		bool catalogueLoaded;
 		bool needsRefresh;
 
-		// Tab size the contents were last fitted to, so a resize is noticed.
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
-
-		// The only place anything is sized or positioned.
-		void ApplyLayout();
-
 		void RunQuery();
 		void PushRows();
 

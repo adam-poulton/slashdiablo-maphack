@@ -14,7 +14,7 @@ using namespace Drawing;
 // ("Tal Rasha's Fine-Spun Cloth" against "Mesh Belt").
 #define ST_COL_ITEM_WEIGHT	3
 #define ST_COL_BASE_WEIGHT	2
-#define ST_COL_GAP			4
+#define ST_COL_GAP			Tokens::Space::XS
 
 SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	shownSets(0),
@@ -25,7 +25,8 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	catalogueLoaded(false),
 	needsRefresh(true) {
 
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	summary = new CodexSummary(tab);
+	list = summary->GetList();
 	// Both columns name the same piece, so they share its colour.
 	TextColor set = RarityColor(RaritySet);
 	std::vector<ListColumn> columns;
@@ -33,25 +34,6 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, Tokens::Text::Selected));
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
-
-	summary = new CodexSummary(tab);
-
-	ApplyLayout();
-}
-
-// The list takes whatever height the window leaves it, so a resize needs
-// nothing but this.
-void SetTab::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	// The window has already taken its search box and its footer out of the
-	// height, so the list has all of what is left.
-	list->SetBaseY(0);
-	list->SetSize(summary->Layout(contentWidth, laidOutHeight), laidOutHeight);
 }
 
 std::vector<ChatCommand> SetTab::GetCommands() {
@@ -214,8 +196,7 @@ void SetTab::OnSearchSubmitted() {
 }
 
 void SetTab::OnDraw() {
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
+	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.

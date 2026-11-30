@@ -83,8 +83,8 @@ class QueryBuilder {
 		// closes what is open before it closes the window.
 		bool ClosePicker();
 
-		// Places the rows and keeps them in step with what has been typed into
-		// them. Called once a frame, from the window's draw.
+		// Puts the rows under the search box and keeps them in step with what has
+		// been typed into them. Called once a frame, from the window's draw.
 		void OnDraw();
 
 	private:
@@ -92,6 +92,8 @@ class QueryBuilder {
 		// The controls are built once and switched on as rows are added, so that
 		// no control is ever created after the picker that has to draw over it.
 		struct Row {
+			// The row its controls are laid across.
+			Drawing::Flexhook* line;
 			Drawing::Inputhook* stat;
 			Drawing::Combohook* comparator;
 			Drawing::Inputhook* value;
@@ -106,12 +108,17 @@ class QueryBuilder {
 			// of these and not the thing itself.
 			std::string stat_;
 
-			Row() : stat(NULL), comparator(NULL), value(NULL), remove(NULL),
+			Row() : line(NULL), stat(NULL), comparator(NULL), value(NULL), remove(NULL),
 				comparatorIndex(0) {};
 		};
 
 		Drawing::UI* ui;
+
+		// The rows one under another, across the window under its search box,
+		// and under them the line that adds one.
+		Drawing::Flexhook* band;
 		std::vector<Row*> rows;
+		Drawing::Flexhook* addRow;
 		Drawing::Texthook* addLine;
 		Drawing::Listhook* picker;
 
@@ -138,15 +145,10 @@ class QueryBuilder {
 		// one.
 		std::string signature;
 
-		// Geometry the rows are laid out to, so a resize is noticed.
-		unsigned int laidOutWidth;
-		unsigned int laidOutY;
-
 		unsigned int RowHeight();
 		unsigned int RowPitch();
 		unsigned int AddLineHeight();
 
-		void ApplyLayout();
 		void ShowControls();
 		void AddRow();
 		void ClearRow(unsigned int index);

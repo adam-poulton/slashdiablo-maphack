@@ -1,0 +1,42 @@
+{
+  "title": "The codex lists, describes and narrows by conditions",
+  "start": "game",
+  "steps": [
+    {"do": ["key:enter", "text:.uni", "key:enter", "wait:1.5", "move:1000,600"]},
+    {"check": "the uniques are listed down the left",
+     "drawn": {"text": "Alma Negra", "inside": [0, 54, 230, 16]}},
+    {"check": "and the pane beside them says what would fill it",
+     "drawn": {"text": "Select an item to view", "inside": [400, 60, 320, 340]}},
+    {"shot": "open", "crop": [0, 0, 760, 460]},
+
+    {"do": ["move:100,120", "wait:0.6"]},
+    {"check": "the row under the mouse is described in the pane",
+     "drawn": {"text": "Hyperion Spear", "inside": [400, 54, 320, 40]}},
+    {"check": "in place of the hint",
+     "drawn": {"text": "Select an item to view"}, "count": 0},
+    {"shot": "described", "crop": [0, 0, 760, 460]},
+
+    {"do": ["click:705,41", "wait:0.6", "move:1000,600"]},
+    {"check": "the filter button brings a condition's row down under the search box",
+     "drawn": {"text": "Any", "inside": [640, 54, 70, 18]}},
+    {"check": "and the line that adds another under it",
+     "drawn": {"text": "+ Add condition", "inside": [0, 70, 200, 20]}},
+    {"check": "and the list gives up the room",
+     "drawn": {"text": "Alma Negra", "inside": [0, 92, 230, 16]}},
+
+    {"do": ["click:200,62", "wait:0.4", "text:all skills", "wait:0.8", "move:1000,600"]},
+    {"check": "typing in the stat box hangs the stats it matches under the box",
+     "drawn": {"text": "All Skills", "inside": [0, 70, 620, 18]}},
+    {"shot": "picker", "crop": [0, 0, 760, 460]},
+    {"do": ["click:100,78", "wait:0.8", "move:1000,600"]},
+    {"check": "picking one narrows the list to what grants it",
+     "drawn": {"contains": "1 condition", "inside": [300, 400, 420, 20]}},
+    {"shot": "narrowed", "crop": [0, 0, 760, 460]},
+
+    {"do": ["press:715,415", "move:600,415", "move:480,415", "release:480,415", "wait:0.6",
+            "move:100,124", "wait:0.8"]},
+    {"check": "in a window too narrow for the pane the description floats beside it",
+     "drawn": {"contains": "Required Level", "inside": [485, 40, 440, 400]}},
+    {"shot": "narrow", "crop": [0, 0, 900, 460]}
+  ]
+}

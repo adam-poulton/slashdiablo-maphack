@@ -10,13 +10,10 @@
 
 using namespace Drawing;
 
-// Margins and the gaps between the three bands. Widths and the list height are
-// measured from the tab by ApplyLayout().
-
 // The name column is fixed at the longest runeword name and the runes take the
 // rest, since "Jah + Mal + Jah + Sur + Jah + Ber" is what needs the room.
 #define RW_COL_NAME_W		136
-#define RW_COL_GAP			4
+#define RW_COL_GAP			Tokens::Space::XS
 
 RunewordTab::RunewordTab(UI* ui, QueryBuilder* conditions) : UIPanel("Runewords", ui),
 	conditions(conditions),
@@ -25,32 +22,14 @@ RunewordTab::RunewordTab(UI* ui, QueryBuilder* conditions) : UIPanel("Runewords"
 	catalogueLoaded(false),
 	needsRefresh(true) {
 
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	summary = new CodexSummary(tab);
+	list = summary->GetList();
 	// The name as the item it makes, the runes in the colour a rune is given.
 	std::vector<ListColumn> columns;
 	columns.push_back(ListColumn("", RW_COL_NAME_W, 0, 0,
 		RarityColor(RarityRuneword), Tokens::Text::Selected));
 	columns.push_back(ListColumn("", 0, 1, RW_COL_GAP, RarityColor(RarityRune)));
 	list->SetColumns(columns);
-
-	summary = new CodexSummary(tab);
-
-	ApplyLayout();
-}
-
-// The list takes whatever height the window leaves it, so a resize needs
-// nothing but this.
-void RunewordTab::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	// The window has already taken its search box and its footer out of the
-	// height, so the list has all of what is left.
-	list->SetBaseY(0);
-	list->SetSize(summary->Layout(contentWidth, laidOutHeight), laidOutHeight);
 }
 
 std::vector<ChatCommand> RunewordTab::GetCommands() {
@@ -180,8 +159,7 @@ void RunewordTab::OnSearchSubmitted() {
 }
 
 void RunewordTab::OnDraw() {
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
+	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.
