@@ -36,7 +36,8 @@ namespace Drawing {
 
 	// A short list of things to do, opened at a point: where the mouse was
 	// right clicked, or under a button. Up only until one is picked, and sent
-	// away by a press anywhere else or by Escape.
+	// away by a press anywhere else or by Escape. The arrows move down and up
+	// its rows, and Enter or Space picks the one they are on.
 	//
 	// It belongs to a screen rather than to a window, since it opens wherever
 	// it is asked to and may hang past its window's edge. Whoever opens it says
@@ -46,9 +47,11 @@ namespace Drawing {
 			std::vector<MenuItem> items;
 			std::function<void(unsigned int)> onPick;
 			bool open;
-			int pressed;
+			int pressed;	// the row the mouse went down on, or -1
+			int keyed;		// the row the arrows are on, or -1
 
 			int RowAt(unsigned int x, unsigned int y);
+			void Pick(int row);
 
 		public:
 			Menuhook(HookVisibility screen);
@@ -64,6 +67,7 @@ namespace Drawing {
 			unsigned int GetYSize();
 			void OnDraw() {};
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool OnKey(bool up, BYTE key, LPARAM lParam);
 
 			Hook* OverlayHook() { return this; };
 			bool OverlayContains(unsigned int x, unsigned int y);

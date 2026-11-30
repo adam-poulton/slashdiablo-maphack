@@ -237,7 +237,11 @@ buttons, and a route made and changed on the edit page, and `race-games.json` fo
 new character's run starting by itself, carrying on into the next game and
 becoming the best to beat, and `gallery.json` for the gallery of BH's controls,
 which the agent build opens when `.gallery` is typed: every control switched on
-and off, the lists and the design tokens, on one window. One written to check a single change can stay
+and off, the lists and the design tokens, on one window, and `accounts-panel.json`
+for the accounts panel, which is drawn on the login screen where no scenario
+can go: `.accountspreview` opens the same panel in a game over made up accounts,
+and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
+game's own boxes. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

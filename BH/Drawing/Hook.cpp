@@ -683,6 +683,9 @@ bool Hook::RightClick(HookVisibility screen, bool up, unsigned int x, unsigned i
 		top->OverlayHook()->OnRightClick(up, x, y);
 		return true;
 	}
+	// A press off the overlay in front sends it away, with either button.
+	if (top && !up && !top->OverlayContains(x, y))
+		top->DismissOverlay();
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
 				!(*it)->IsCoveredAt(x, y))
@@ -727,6 +730,14 @@ bool Hook::KeyClick(HookVisibility screen, bool bUp, BYTE bKey, LPARAM lParam) {
 		if (bUp)
 			top->DismissOverlay();
 		return true;
+	}
+	// The overlay in front hears a key before anything under it, and one that
+	// takes the whole screen leaves the key to nothing else of ours. A release
+	// it has no use for still reaches the game, which may have seen the press.
+	if (top) {
+		const bool taken = top->OverlayHook()->OnKey(bUp, bKey, lParam);
+		if (taken || top->OverlayIsModal())
+			return taken || !bUp;
 	}
 	// The hook the keyboard was put on with a key hears the key before anything
 	// else of ours, and what it takes nothing else hears.

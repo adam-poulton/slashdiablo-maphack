@@ -7,11 +7,6 @@
 
 using namespace Drawing;
 
-// The size the window is, always. It is not resizable, so this is not a starting
-// point to be grown from: it is what the panel is laid out to fit.
-#define ACCOUNTS_WINDOW_WIDTH	210
-#define ACCOUNTS_WINDOW_HEIGHT	280
-
 // The file the accounts are kept in, beside the settings.
 #define ACCOUNTS_FILE_NAME		"BH_accounts.json"
 

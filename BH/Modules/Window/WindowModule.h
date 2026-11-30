@@ -58,9 +58,11 @@ class WindowModule : public Module {
 		virtual void OnOpenStateChanged(bool open) {};
 
 		// Builds the window. Called from the subclass's OnLoad before any panel
-		// is added, since a panel measures itself against the window.
+		// is added, since a panel measures itself against the window. A window
+		// that is away until asked for is made unstacked, which keeps its
+		// collapsed bar out of the stack of the others.
 		void CreateUI(std::string title, std::string configKey,
-			unsigned int xSize, unsigned int ySize);
+			unsigned int xSize, unsigned int ySize, bool stacked = true);
 		void AddPanel(UIPanel* panel);
 
 		Drawing::UI* GetUI() { return ui; };

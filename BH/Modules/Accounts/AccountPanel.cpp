@@ -3,17 +3,7 @@
 
 using namespace Drawing;
 
-#define AP_LIST_TOP_GAP		5	// panel top to the first row
-
-// The band below the list. Its three rows are always the same height, whichever
-// of the two things the band is showing, so the list never moves under the
-// cursor as the panel changes what it offers.
-#define AP_RULE_GAP_ABOVE	6	// list to the line
-#define AP_RULE_GAP_BELOW	5	// the line to the first row
-#define AP_ROW_GAP			4	// between the band's own rows
-#define AP_BAND_BOTTOM_PAD	5	// last row to the foot of the panel
-#define AP_ACTION_GAP		14	// between two things to click on one row
-#define AP_IN_USE_GAP		4	// account name to what is said after it
+#define AP_IN_USE_GAP		Tokens::Space::XS	// account name to what is said after it
 
 // How often the claims other clients hold are asked about again, in
 // milliseconds. Slow enough that a panel left open costs nothing, and quick
@@ -21,12 +11,21 @@ using namespace Drawing;
 // is still reading the list.
 #define AP_CLAIM_POLL_MS	500
 
-// What the label box is built at, before there is a panel to ask how wide it is.
-// ApplyLayout gives it the real width. Wider than the padding it subtracts, so
-// GetCharacterLimit() cannot underflow if anything draws first.
+// What the label box is built at, before a container has said how wide it is.
+// Wider than the padding it subtracts, so GetCharacterLimit() cannot underflow
+// if anything asks first.
 #define AP_ROSTER_BOX_SEED	96
 
 namespace {
+
+// What a right click on an account offers, in the order the menu lists them.
+enum MenuChoice { ChoiceLabel, ChoiceFavourite, ChoiceForget };
+
+Texthook* AddText(HookGroup* group, TextColor color, const char* text) {
+	Texthook* hook = new Texthook(group, 0, 0, "%s", text);
+	hook->SetColor(color);
+	return hook;
+}
 
 // A hook that draws nothing and is here only to hear the keyboard.
 //
@@ -49,20 +48,21 @@ class EditKeyListener : public Hook {
 		unsigned int GetYSize() { return 0; };
 		void OnDraw() {};
 
+		// Enter finishes and keeps, escape finishes and does not. Enter is heard
+		// here as well as by the box, because the box only hears it while it
+		// holds the caret and an edit can be finished after clicking out of it.
+		// Either is done with the other queued events: finishing an edit rereads
+		// the file and lists the rows again.
 		bool OnKey(bool up, BYTE key, LPARAM lParam) {
 			if (up || !panel->IsEditing())
 				return false;
-
-			// Enter finishes and keeps, escape finishes and does not. Enter is
-			// heard here as well as by the box, because the box only hears it
-			// while it holds the caret and an edit can be finished without ever
-			// having clicked into it.
+			AccountPanel* editing = panel;
 			if (key == VK_RETURN) {
-				panel->RequestCommit();
+				Post([editing]() { editing->CommitAndClose(); });
 				return true;
 			}
 			if (key == VK_ESCAPE) {
-				panel->StopEditing();
+				Post([editing]() { editing->StopEditing(); });
 				return true;
 			}
 			return false;
@@ -74,79 +74,96 @@ class EditKeyListener : public Hook {
 AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 		UIPanel("Accounts", ui),
 		actions(actions),
-		forgetAsked(false),
-		laidOut(false),
+		columnsGiven(false),
 		needsRefresh(true),
 		foldOnPush(true),
-		lastClaimPoll(0),
-		commitRequested(false),
-		drawnForgetAsked(false),
-		drawnFavourite(false),
-		drawnPasswordLength(0),
-		drawnCount(0),
-		laidOutWidth(0),
-		laidOutHeight(0) {
+		lastClaimPoll(0) {
+	typedef Flexhook::Rule Rule;
+
+	// On the screen the window is drawn on, which for this one is the menus'.
+	menu = new Menuhook(ui->GetVisibility());
+	confirm = new Dialoghook(ui->GetVisibility());
 
 	// Built here and measured nowhere: every control is created without asking
-	// the game how wide anything is. The columns and the layout wait for the
-	// first draw, which is on the thread allowed to ask.
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	// the game how wide anything is. The columns wait for the first draw, which
+	// is on the thread allowed to ask.
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::S);
 
-	// The line between the list and the band. A hook rather than something the
-	// panel draws for itself, because a panel draws before its window paints its
-	// frame and anything drawn there is painted over.
-	rule = new Boxhook(tab, UI_CONTENT_MARGIN, 0, 0, 1);
-	rule->SetColor(Tokens::Fill::Rule);
-	rule->SetTransparency(BTNormal);
+	list = root->Add(new Listhook(root->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	list->SetOnRowClicked([this](int row) { OnRowClicked(row); });
+	list->SetOnRowRightClicked([this](int row) { OnRowRightClicked(row); });
 
-	// Not gold, which is for what can be clicked. This only names the account
-	// the actions below it act on.
-	inHandLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	inHandLabel->SetColor(Tokens::Text::Value);
-	inHandLabel->SetActive(false);
+	root->AddSpace(Tokens::Space::S);
+	root->AddDivider();
+	root->AddSpace(Tokens::Space::S);
 
-	doneAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "Done");
-	doneAction->SetAlignment(Right);
-	doneAction->SetColor(Tokens::Text::Action);
-	doneAction->SetHoverColor(Tokens::Text::ActionHover);
-	doneAction->SetOnClick([this]() { OnDoneClicked(); });
-	doneAction->SetActive(false);
+	// The band. Each of its three rows is as tall as the tallest thing either
+	// state of the band puts on it, whatever it is showing.
+	Flexhook* band = root->Add(new Flexhook(root->GetContent(), Flexhook::Column));
+	band->SetGap(Tokens::Space::XS);
 
-	rosterBox = new Inputhook(tab, UI_CONTENT_MARGIN, 0, AP_ROSTER_BOX_SEED, "");
+	// The box has this row to itself and takes all of it: the label cannot be
+	// scrolled, so width is the only thing deciding how much of it can be read.
+	// The text standing in its place with nothing in hand is centred on the
+	// box's line.
+	Flexhook* first = band->Add(new Flexhook(band->GetContent(), Flexhook::Row));
+	first->SetAlign(Flex::AlignCenter);
+	rosterBox = first->Add(new Inputhook(first->GetContent(), 0, 0, AP_ROSTER_BOX_SEED, ""),
+		Rule::Grow());
 	// Label, not roster, which is the word for it everywhere the player reads it.
 	rosterBox->SetPlaceholder("Label");
 	rosterBox->SetSelectOnFocus(true);
 	rosterBox->SetCompact(true);
+	rosterBox->SetOnSubmit([this]() { CommitAndClose(); });
 	rosterBox->SetActive(false);
-
-	favouriteAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	favouriteAction->SetColor(Tokens::Text::Action);
-	favouriteAction->SetHoverColor(Tokens::Text::ActionHover);
-	favouriteAction->SetOnClick([this]() { OnFavouriteClicked(); });
-	favouriteAction->SetActive(false);
-
-	forgetAction = new Texthook(tab, 0, 0, "");
-	forgetAction->SetColor(Tokens::Text::Action);
-	forgetAction->SetHoverColor(Tokens::Text::ActionHover);
-	forgetAction->SetOnClick([this]() { OnForgetClicked(); });
-	forgetAction->SetActive(false);
-
-	hintLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "Right click an account to edit");
-	hintLabel->SetColor(Tokens::Text::Muted);
+	band->SetRule(first, Rule::Fixed((int)rosterBox->GetYSize()));
+	hintLabel = first->Add(AddText(first->GetContent(), Tokens::Text::Muted,
+		"Right click an account to edit"), Rule::Grow());
+	hintLabel->SetFitted(true);
 	hintLabel->SetActive(false);
 
-	captureLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	captureLabel->SetColor(Tokens::Text::Muted);
+	// The account the band is about, from hand or from the game's own boxes.
+	// Silver, not gold, which is for what can be clicked: it only names the
+	// account the label is for.
+	Flexhook* second = band->Add(new Flexhook(band->GetContent(), Flexhook::Row),
+		Rule::Fixed(BodyTextHeight));
+	inHandLabel = second->Add(AddText(second->GetContent(), Tokens::Text::Value, ""), Rule::Grow());
+	inHandLabel->SetFitted(true);
+	inHandLabel->SetActive(false);
+	captureLabel = second->Add(AddText(second->GetContent(), Tokens::Text::Muted, ""), Rule::Grow());
+	captureLabel->SetFitted(true);
 	captureLabel->SetActive(false);
 
-	keepAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
-	keepAction->SetColor(Tokens::Text::Action);
-	keepAction->SetHoverColor(Tokens::Text::ActionHover);
+	// What the band is for, at the end of its last row: keeping what is typed,
+	// or finishing with the account in hand. Never both at once.
+	Flexhook* third = band->Add(new Flexhook(band->GetContent(), Flexhook::Row),
+		Rule::Fixed(Tokens::Size::Control));
+	third->SetAlign(Flex::AlignCenter);
+	keepHint = third->Add(AddText(third->GetContent(), Tokens::Text::Muted,
+		"Enter a password to save"));
+	keepHint->SetActive(false);
+	third->AddSpace(0, 1);
+	keepAction = third->Add(new Buttonhook(third->GetContent(), 0, 0, Tokens::Size::Control,
+		std::string("Save this account")));
+	keepAction->SetVariant(Buttonhook::Primary);
 	keepAction->SetOnClick([this]() { OnKeepClicked(); });
 	keepAction->SetActive(false);
+	// The same as pressing enter, so that the mouse and the keyboard finish an
+	// edit the same way.
+	doneAction = third->Add(new Buttonhook(third->GetContent(), 0, 0, Tokens::Size::Control,
+		std::string("Done")));
+	doneAction->SetVariant(Buttonhook::Primary);
+	doneAction->SetOnClick([this]() { CommitAndClose(); });
+	doneAction->SetActive(false);
 
 	// Owned by the tab like every other hook here, so it goes when the panel does.
 	new EditKeyListener(tab, this);
+}
+
+AccountPanel::~AccountPanel() {
+	delete menu;
+	delete confirm;
 }
 
 // The columns, said once, on the first frame drawn. Setting them measures text.
@@ -168,57 +185,6 @@ void AccountPanel::ApplyColumns() {
 	inUse.badge = true;
 	columns.push_back(inUse);
 	list->SetColumns(columns);
-}
-
-// The one place anything is sized or positioned. The band is laid out from the
-// bottom of the tab upwards, and the list is given what is left.
-void AccountPanel::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	unsigned int textHeight = Texthook::GetTextSize("A", hintLabel->GetFont()).y;
-	unsigned int boxHeight = rosterBox->GetYSize();
-
-	// The last row clears the bottom of the tab, which is where the window draws
-	// the line above its footer.
-	unsigned int bandHeight = AP_RULE_GAP_ABOVE + 1 + AP_RULE_GAP_BELOW +
-		boxHeight + AP_ROW_GAP + textHeight + AP_ROW_GAP + textHeight +
-		AP_BAND_BOTTOM_PAD;
-	unsigned int spent = AP_LIST_TOP_GAP + bandHeight;
-	unsigned int listHeight = (laidOutHeight > spent) ? (laidOutHeight - spent) : 0;
-
-	list->SetBaseY(AP_LIST_TOP_GAP);
-	list->SetSize(contentWidth, listHeight);
-
-	unsigned int ruleY = AP_LIST_TOP_GAP + listHeight + AP_RULE_GAP_ABOVE;
-	rule->SetBaseY(ruleY);
-	rule->SetXSize(contentWidth);
-
-	// The box has this row to itself and takes all of it: the label cannot be
-	// scrolled, so width is the only thing deciding how much of it can be read.
-	// The text standing in its place with nothing in hand is centred on the
-	// box's line, both states of the band being the same height.
-	unsigned int firstRow = ruleY + 1 + AP_RULE_GAP_BELOW;
-	unsigned int centred = firstRow + ((boxHeight > textHeight) ?
-		((boxHeight - textHeight) / 2) : 0);
-	rosterBox->SetBaseY(firstRow);
-	rosterBox->SetXSize(contentWidth);
-	hintLabel->SetBaseY(centred);
-
-	// The account the band is about, from hand or from the game's own boxes.
-	unsigned int secondRow = firstRow + boxHeight + AP_ROW_GAP;
-	inHandLabel->SetBaseY(secondRow);
-	captureLabel->SetBaseY(secondRow);
-
-	// Everything clickable on one row, so no action stands on its own.
-	unsigned int thirdRow = secondRow + textHeight + AP_ROW_GAP;
-	favouriteAction->SetBaseY(thirdRow);
-	forgetAction->SetBaseY(thirdRow);
-	doneAction->SetBaseY(thirdRow);
-	keepAction->SetBaseY(thirdRow);
 }
 
 const AccountRow* AccountPanel::RowAt(int row) {
@@ -251,7 +217,11 @@ void AccountPanel::PushRows() {
 		TakeInHand(std::string());
 
 	FoldGroups();
-	RevealInHand();
+	// The one in hand was taken there by the panel itself where it was just
+	// kept, and its row may be in a label that is folded.
+	Reveal(inHand);
+	Reveal(revealOnPush);
+	revealOnPush.clear();
 }
 
 // The marks go stale on their own: a client signing in or out says nothing to the
@@ -293,15 +263,13 @@ void AccountPanel::FoldGroups() {
 	}
 }
 
-// A no-op after a right click, that row having been on screen to click. It is
-// for the times the panel took an account in hand itself: one just kept, or one
-// whose favourite mark just moved it into a folded label.
-void AccountPanel::RevealInHand() {
-	if (inHand.empty())
+// Opens the group an account's row is in, so the row can be seen.
+void AccountPanel::Reveal(const std::string& accountName) {
+	if (accountName.empty())
 		return;
 
 	for (unsigned int i = 0; i < rows.size(); i++) {
-		if (rows[i].heading || rows[i].account != inHand)
+		if (rows[i].heading || rows[i].account != accountName)
 			continue;
 		int group = list->GetGroupRowFor((int)i);
 		if (group >= 0)
@@ -314,6 +282,8 @@ void AccountPanel::RevealInHand() {
 // written where it differs from the one already kept, so finishing without
 // having changed anything writes nothing and costs no reread.
 void AccountPanel::CommitAndClose() {
+	if (!IsEditing())
+		return;
 	const Account* held = actions->Accounts().Find(inHand);
 	if (held) {
 		std::string typed = Trim(rosterBox->GetText());
@@ -325,58 +295,39 @@ void AccountPanel::CommitAndClose() {
 
 void AccountPanel::TakeInHand(const std::string& accountName) {
 	inHand = accountName;
-	forgetAsked = false;
 	rosterBox->SetFocused(false);
 
 	const Account* held = inHand.empty() ? NULL : actions->Accounts().Find(inHand);
 	rosterBox->SetText("%s", held ? held->roster.c_str() : "");
 }
 
-// Rebuilt only when something it says has changed, since it is asked every frame
-// and setting text measures it.
+// Says which of the band's parts are there and what each reads. A part that is
+// put away takes no room, and the containers close up over it.
 void AccountPanel::UpdateBand() {
 	const Account* held = inHand.empty() ? NULL : actions->Accounts().Find(inHand);
-	bool editing = (held != NULL);
+	const bool editing = (held != NULL);
 
-	std::string typed = Trim(actions->TypedAccountName());
-	unsigned int passwordLength = actions->TypedPasswordLength();
+	const std::string typed = Trim(actions->TypedAccountName());
+	const unsigned int passwordLength = actions->TypedPasswordLength();
+	const bool offering = !editing && !typed.empty();
 
-	bool favourite = (held != NULL && held->favourite);
-
-	unsigned int kept = actions->Accounts().Count();
-	bool bandChanged = (inHand != drawnInHand || forgetAsked != drawnForgetAsked ||
-		favourite != drawnFavourite);
-	bool captureChanged = (typed != drawnTyped || passwordLength != drawnPasswordLength);
-	if (!bandChanged && !captureChanged && kept == drawnCount)
-		return;
-
-	drawnInHand = inHand;
-	drawnForgetAsked = forgetAsked;
-	drawnFavourite = favourite;
-	drawnTyped = typed;
-	drawnPasswordLength = passwordLength;
-	drawnCount = kept;
-
+	rosterBox->SetActive(editing);
 	inHandLabel->SetActive(editing);
 	doneAction->SetActive(editing);
-	rosterBox->SetActive(editing);
-	favouriteAction->SetActive(editing);
-	forgetAction->SetActive(editing);
 
 	// Nothing to right click while nothing is kept, so the row that says to is
 	// left out until there is.
-	hintLabel->SetActive(!editing && kept > 0);
+	hintLabel->SetActive(!editing && actions->Accounts().Count() > 0);
 	captureLabel->SetActive(!editing);
-	keepAction->SetActive(false);
+
+	// The offer is always there to be read, and only a button once there is
+	// something worth writing. An account with no password signs nobody in, so
+	// offering to keep one would be offering to keep nothing.
+	keepHint->SetActive(offering && passwordLength == 0);
+	keepAction->SetActive(offering && passwordLength > 0);
 
 	if (editing) {
 		inHandLabel->SetText("%s", held->name.c_str());
-		favouriteAction->SetText(favourite ? "Unfavourite" : "Favourite");
-		forgetAction->SetText(forgetAsked ? "Forget?" : "Forget");
-		forgetAction->SetColor(forgetAsked ? Tokens::Text::Danger : Tokens::Text::Action);
-		// Placed against what the favourite line says, which changes with it.
-		forgetAction->SetBaseX(UI_CONTENT_MARGIN + favouriteAction->GetXSize() +
-			AP_ACTION_GAP);
 		return;
 	}
 
@@ -385,38 +336,27 @@ void AccountPanel::UpdateBand() {
 	// enough to see that it is being read, and nothing more than that.
 	if (typed.empty()) {
 		captureLabel->SetColor(Tokens::Text::Muted);
-		captureLabel->SetText("Type an account and password below");
+		captureLabel->SetText("Type a new account below");
 		return;
 	}
-
-	// The offer is always there to be read, and only clickable once there is
-	// something worth writing. An account with no password signs nobody in, so
-	// offering to keep one would be offering to keep nothing.
-	keepAction->SetActive(true);
-	keepAction->SetEnabled(passwordLength > 0);
-
 	if (passwordLength == 0) {
 		captureLabel->SetColor(Tokens::Text::Muted);
 		captureLabel->SetText("%s", typed.c_str());
-		keepAction->SetText("Enter a password to save");
 		return;
 	}
 
 	std::string stars(passwordLength, '*');
 	captureLabel->SetColor(Tokens::Text::Value);
 	captureLabel->SetText("%s  %s", typed.c_str(), stars.c_str());
-	const Account* known = actions->Accounts().Find(typed);
-	keepAction->SetText(known ? "Save new password" : "Save this account");
+	keepAction->SetLabel(actions->Accounts().Find(typed) ? "Save new password" : "Save this account");
 }
 
 void AccountPanel::OnDraw() {
-	if (!laidOut) {
-		laidOut = true;
+	if (!columnsGiven) {
+		columnsGiven = true;
 		ApplyColumns();
-		ApplyLayout();
-	} else if (laidOutWidth != tab->GetXSize() || laidOutHeight != tab->GetYSize()) {
-		ApplyLayout();
 	}
+	root->Resize(tab->GetXSize(), tab->GetYSize());
 
 	if (needsRefresh) {
 		needsRefresh = false;
@@ -424,37 +364,6 @@ void AccountPanel::OnDraw() {
 	} else {
 		PollClaims();
 	}
-
-	// A left click signs in as the account it landed on, and is the whole of
-	// what a left click on a row ever does.
-	int clicked = list->TakeClickedRow();
-	const AccountRow* row = RowAt(clicked);
-	if (row) {
-		// Kept selected, so clicking the same row twice signs in twice rather
-		// than letting go of the highlight on the second click.
-		list->SetSelectedRow(clicked);
-		const Account* account = actions->Accounts().Find(row->account);
-		if (account)
-			actions->SignIn(*account);
-	}
-
-	int held = list->TakeRightClickedRow();
-	const AccountRow* heldRow = RowAt(held);
-	if (heldRow) {
-		TakeInHand(heldRow->account);
-	} else if (held >= 0) {
-		// A heading holds no account, so the right button there lets go of
-		// whatever was in hand rather than doing nothing at all.
-		TakeInHand(std::string());
-	}
-
-	// Enter finishes editing, from the box or from anywhere else in the panel,
-	// and Done is the same gesture with the mouse. Both are taken here so that
-	// one of them cannot come to mean something the other does not.
-	bool submitted = rosterBox->TakeSubmitted();
-	if ((submitted || commitRequested) && !inHand.empty())
-		CommitAndClose();
-	commitRequested = false;
 
 	UpdateBand();
 }
@@ -467,6 +376,8 @@ void AccountPanel::OnOpen() {
 void AccountPanel::OnClose() {
 	TakeInHand(std::string());
 	list->ClearSelection();
+	menu->Close();
+	confirm->Close();
 }
 
 std::string AccountPanel::GetStatus() {
@@ -488,31 +399,69 @@ std::string AccountPanel::GetStatus() {
 	return std::string(said);
 }
 
-void AccountPanel::OnFavouriteClicked() {
-	if (inHand.empty())
+// A left click signs in as the account it landed on, and is the whole of what a
+// left click on a row ever does.
+void AccountPanel::OnRowClicked(int clicked) {
+	const AccountRow* row = RowAt(clicked);
+	if (!row)
 		return;
-	const Account* held = actions->Accounts().Find(inHand);
-	if (held && actions->SetFavourite(inHand, !held->favourite))
-		Refresh();
-	forgetAsked = false;
+	// Kept selected, so clicking the same row twice signs in twice rather than
+	// letting go of the highlight on the second click.
+	list->SetSelectedRow(clicked);
+	const Account* account = actions->Accounts().Find(row->account);
+	if (account)
+		actions->SignIn(*account);
 }
 
-// Asked once and done on the second click, with the question where the player is
-// already looking rather than in a box over the middle of the screen.
-void AccountPanel::OnForgetClicked() {
-	if (inHand.empty())
+// Opened where the mouse is, which is on the row it is about.
+void AccountPanel::OnRowRightClicked(int clicked) {
+	const AccountRow* row = RowAt(clicked);
+	const Account* account = row ? actions->Accounts().Find(row->account) : NULL;
+	if (!account)
 		return;
 
-	if (!forgetAsked) {
-		forgetAsked = true;
+	menuAccount = account->name;
+	std::vector<MenuItem> choices;
+	choices.push_back(MenuItem("Edit label"));
+	choices.push_back(MenuItem(account->favourite ? "Unfavourite" : "Favourite"));
+	choices.push_back(MenuItem("Forget", true, true));
+	const int x = Hook::GetMouseX(), y = Hook::GetMouseY();
+	menu->Open(x > 0 ? (unsigned int)x : 0, y > 0 ? (unsigned int)y : 0, choices,
+		[this](unsigned int choice) { OnMenuPicked(choice); });
+}
+
+void AccountPanel::OnMenuPicked(unsigned int choice) {
+	// Forgotten by another client while the menu was up.
+	const Account* account = actions->Accounts().Find(menuAccount);
+	if (!account)
+		return;
+
+	if (choice == ChoiceLabel) {
+		// Asked for by name, so the caret goes straight to the box and what is
+		// there is selected to be typed over.
+		TakeInHand(menuAccount);
+		rosterBox->SetActive(true);
+		rosterBox->SelectAll();
+		rosterBox->SetFocused(true);
 		return;
 	}
 
-	std::string forgetting = inHand;
-	forgetAsked = false;
-	if (actions->Forget(forgetting)) {
-		TakeInHand(std::string());
-		Refresh();
+	if (choice == ChoiceFavourite) {
+		if (actions->SetFavourite(menuAccount, !account->favourite)) {
+			revealOnPush = menuAccount;
+			Refresh();
+		}
+		return;
+	}
+
+	if (choice == ChoiceForget) {
+		const std::string forgetting = menuAccount;
+		confirm->Ask("Forget " + forgetting + "?",
+			"BH forgets its password and label. The account itself is not touched.",
+			"Forget", true, [this, forgetting]() {
+				if (actions->Forget(forgetting))
+					Refresh();
+			});
 	}
 }
 
@@ -523,11 +472,4 @@ void AccountPanel::OnKeepClicked() {
 		// typed for.
 		TakeInHand(Trim(actions->TypedAccountName()));
 	}
-}
-
-// The same as pressing enter, so that the mouse and the keyboard finish an edit
-// the same way.
-void AccountPanel::OnDoneClicked() {
-	if (IsEditing())
-		CommitAndClose();
 }

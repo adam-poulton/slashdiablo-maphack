@@ -12,7 +12,8 @@ using namespace Drawing;
 // How far below where it comes to rest a toast first appears.
 #define TOAST_RISE		8
 
-Menuhook::Menuhook(HookVisibility screen) : Hook(screen, 0, 0), open(false), pressed(-1) {
+Menuhook::Menuhook(HookVisibility screen) : Hook(screen, 0, 0), open(false), pressed(-1),
+		keyed(-1) {
 	SetActive(false);
 }
 
@@ -22,6 +23,7 @@ void Menuhook::Open(unsigned int x, unsigned int y, const std::vector<MenuItem>&
 	items = choices;
 	onPick = picked;
 	pressed = -1;
+	keyed = -1;
 	open = true;
 	Unlock();
 	SetActive(true);
@@ -82,13 +84,47 @@ bool Menuhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		pressed = row;
 		return true;
 	}
-	if (row >= 0 && row == pressed && items[row].enabled) {
-		std::function<void(unsigned int)> picked = onPick;
-		Close();
-		if (picked)
-			Post([picked, row]() { picked((unsigned int)row); });
-	}
+	const bool acted = row >= 0 && row == pressed;
 	pressed = -1;
+	if (acted)
+		Pick(row);
+	return true;
+}
+
+// Closes on a row that can be picked, and says which once the menu is gone.
+void Menuhook::Pick(int row) {
+	if (row < 0 || row >= (int)items.size() || !items[row].enabled)
+		return;
+	std::function<void(unsigned int)> picked = onPick;
+	Close();
+	if (picked)
+		Post([picked, row]() { picked((unsigned int)row); });
+}
+
+// Every key of the three is the menu's while it is up. An arrow steps over a
+// row that cannot be picked, and round from one end to the other.
+bool Menuhook::OnKey(bool up, BYTE key, LPARAM lParam) {
+	if (!open)
+		return false;
+	if (key == VK_RETURN || key == VK_SPACE) {
+		if (up)
+			Pick(keyed);
+		return true;
+	}
+	if (key != VK_UP && key != VK_DOWN)
+		return false;
+	if (up)
+		return true;
+	const int count = (int)items.size();
+	const int step = key == VK_DOWN ? 1 : -1;
+	int row = keyed < 0 ? (step > 0 ? -1 : count) : keyed;
+	for (int tried = 0; tried < count; tried++) {
+		row = ((row + step) % count + count) % count;
+		if (items[row].enabled) {
+			keyed = row;
+			break;
+		}
+	}
 	return true;
 }
 
@@ -98,7 +134,10 @@ void Menuhook::DrawOverlay() {
 	Lock();
 	const unsigned int x = GetX(), y = GetY(), width = GetXSize();
 	Framehook::Draw(x, y, width, GetYSize(), Tokens::Fill::Raised, BTNormal);
-	const int over = RowAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
+	// The row under the mouse is the one lit, and the row the arrows are on
+	// while the mouse is on none.
+	const int mouse = RowAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
+	const int over = mouse >= 0 ? mouse : keyed;
 	for (size_t i = 0; i < items.size(); i++) {
 		const unsigned int rowY = y + MENU_PADDING + (unsigned int)i * MENU_ROW_HEIGHT;
 		const bool lit = (int)i == over && items[i].enabled;

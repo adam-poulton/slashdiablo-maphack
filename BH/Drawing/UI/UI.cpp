@@ -61,7 +61,8 @@ UI::UI(std::string name, unsigned int xSize, unsigned int ySize) :
 		UI(name, name, xSize, ySize) {
 }
 
-UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize) {
+UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
+		bool stacked) : stacked(stacked) {
 	InitializeCriticalSection(&crit);
 	// Start from a known state; the setters below read these back and windows
 	// are constructed before the game has told us the screen size.
@@ -100,13 +101,20 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	SetX(x);
 	int y = GetPrivateProfileInt(configKey.c_str(), "Y", 0, path.c_str());
 	SetY(y);
-	int minX = GetPrivateProfileInt(configKey.c_str(), "minimizedX", MINIMIZED_X_POS, path.c_str());
+	int minX = GetPrivateProfileInt(configKey.c_str(), "minimizedX",
+		MINIMIZED_X_POS + (stacked ? 0 : MINIMIZED_ASIDE), path.c_str());
 	SetMinimizedX(minX);
 	// Stack the default positions by creation order so windows that have never
-	// been moved don't sit on top of each other. Once saved to UI.ini the
+	// been moved don't sit on top of each other: the stack in one column, and
+	// the windows that are not part of it in another. Once saved to UI.ini the
 	// position is used as-is, so a collapsed window never moves on its own.
+	int above = 0;
+	for (UI* each : UIs) {
+		if (each->stacked == stacked)
+			above++;
+	}
 	int minY = GetPrivateProfileInt(configKey.c_str(), "minimizedY",
-		MINIMIZED_Y_POS - (int)(UIs.size() * (TITLE_BAR_HEIGHT + 4)), path.c_str());
+		MINIMIZED_Y_POS - above * (TITLE_BAR_HEIGHT + 4), path.c_str());
 	SetMinimizedY(minY);
 	char activeStr[20];
 	GetPrivateProfileString(configKey.c_str(), "Minimized", "true", activeStr, 20, path.c_str());

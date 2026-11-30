@@ -29,10 +29,10 @@ WindowModule::~WindowModule() {
 }
 
 void WindowModule::CreateUI(std::string title, std::string configKey,
-		unsigned int xSize, unsigned int ySize) {
+		unsigned int xSize, unsigned int ySize, bool stacked) {
 	if (ui)
 		return;
-	ui = new UI(title, configKey, xSize, ySize);
+	ui = new UI(title, configKey, xSize, ySize, stacked);
 	// Safe because the panels measure themselves against the window.
 	ui->SetResizable(true);
 	ui->EnableFooter();

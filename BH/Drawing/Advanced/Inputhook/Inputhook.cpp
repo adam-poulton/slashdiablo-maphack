@@ -412,8 +412,11 @@ void Inputhook::DragTo(int x) {
 			return false;
 		case VK_RETURN:
 			//Enter isn't text; hand it to the owner to act on.
-			if (!up)
+			if (!up) {
 				submitted = true;
+				if (onSubmit)
+					Post(onSubmit);
+			}
 		break;
 		case VK_LEFT:
 			//An arrow on its own puts the caret at that end of the selection

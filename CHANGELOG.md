@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* A right click on an account on the login screen opens a menu where the mouse is: `Edit label`, `Favourite` or `Unfavourite`, and `Forget`. `Edit label` puts the caret straight in the label box, and `Forget` asks in a dialog that names the account, in place of a second click on `Forget?`. `Save this account` and `Done` are buttons at the foot of the panel.
+* A menu's rows can be walked with the up and down arrows and picked with `Enter` or the space bar, and a right click anywhere else shuts a menu or an open dropdown list as a left click does.
 * Deleting a route in the Race window asks in a dialog that names the route, with `Delete` and `Cancel`, in place of a second click on `Delete?`. `Enter` deletes and `Escape` backs out.
 * An account in use by another client is marked `in use` on a small badge after its name.
 * A switch's knob and the gold mark under a tab slide into place. `Animate interface` on the Display tab, on by default, turns that off.

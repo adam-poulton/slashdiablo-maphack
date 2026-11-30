@@ -30,6 +30,10 @@ namespace Drawing {
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234
 
+	// How far to the side of the stack of collapsed windows the bars of the
+	// windows that are not part of it are first put.
+	#define MINIMIZED_ASIDE 130
+
 	// The inset kept down either side of a window's contents, and the spacing of
 	// the search and footer bands the window draws around whichever panel is in
 	// front. The window owns the bands, so every panel is laid out to these.
@@ -103,6 +107,10 @@ namespace Drawing {
 			// Whether the left button went down on the button that puts the
 			// window away, which is what a release on it then acts on.
 			bool closePressed;
+
+			// Whether the window's collapsed bar has a place in the stack the
+			// others are first put in.
+			bool stacked;
 
 			// What a collapsed bar asks for is not what a button asks for, so the
 			// bar under the mouse says so. One tip between all the windows, since
@@ -199,7 +207,12 @@ namespace Drawing {
 			// of UI.ini the geometry is remembered under. They are told apart so a
 			// window can be titled whatever suits it without its remembered
 			// position being lost every time that title changes.
-			UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize);
+			//
+			// A window that is away until it is asked for is made unstacked: its
+			// collapsed bar is first put beside the stack of the others, which
+			// are then where they would be were it not there at all.
+			UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
+				bool stacked = true);
 			UI(std::string name, unsigned int xSize, unsigned int ySize);
 			~UI();
 
