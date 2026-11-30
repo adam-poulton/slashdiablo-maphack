@@ -173,6 +173,7 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 
 void ConditionForm::BuildPicker() {
 	picker = new Listhook(tab, 0, 0, 0, 0);
+	picker->SetOnRowClicked([this](int row) { pickClicked = row; });
 	std::vector<ListColumn> columns;
 	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
 	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
@@ -655,6 +656,8 @@ void ConditionForm::FillPicker() {
 		pickerWords.push_back(std::string());
 		pickerSkills.push_back(-1);
 	}
+	// A click not yet acted on was on a row that is no longer there.
+	pickClicked = -1;
 	picker->SetRows(listed);
 	picker->SetScrollTop(0);
 }
@@ -745,7 +748,8 @@ void ConditionForm::UpdatePicker() {
 
 	// A tick arrives on the release, by which time the press has taken the caret
 	// out of the box.
-	int clicked = picker->TakeClickedRow();
+	int clicked = pickClicked;
+	pickClicked = -1;
 	if (clicked >= 0 && pickerOpen) {
 		picker->ClearSelection();
 		TakePick(clicked);

@@ -148,8 +148,10 @@ is grey and answers nothing.
 - A hook queues something of its own with `Post()`. An event whose hook has
   been destroyed is dropped.
 
-Some panels still ask a control each frame whether it was clicked
-(`TakeClickedRow`, `TakePicked`, `TakeSubmitted`). New code uses the handlers.
+No control can be asked whether it was clicked: a handler is the only way to
+hear of it. A panel whose own draw has to act on a click at a set point, after
+it has brought its rows up to date, has its handler note the click in a member
+and acts on that as it draws.
 
 ## Over a window
 
@@ -178,6 +180,11 @@ a list, a strip of tabs, a slider, a dropdown and a menu. A control takes part
 by answering `IsFocusable()`, and handles its own keys in `OnFocusKey()`. One
 that draws its own mark, as a text box draws its caret, says so with
 `MarksOwnFocus()`.
+
+Escape undoes one thing a press: the overlay in front, then the caret in a
+text box, then the window. A box given the caret by its window, as a search
+box is when the window opens, is told so with `Disengage()`, and does not
+cost a press until it is clicked into or typed in.
 
 ## Motion
 

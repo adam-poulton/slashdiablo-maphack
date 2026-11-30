@@ -92,6 +92,8 @@ class EditPage {
 		bool nameWasFocused;
 		bool nameWanted;		// the caret goes to the name once it is the route's
 		bool cancelName;		// escape was pressed in the name box
+		bool nameSubmitted = false;	// enter was
+		int choiceClicked = -1;	// the split to add that was clicked, not yet added
 		bool escapeHeld;
 
 		bool columnsGiven;		// the lists have their columns, which wait for the first draw

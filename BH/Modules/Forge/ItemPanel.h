@@ -209,6 +209,8 @@ class ItemPanel : public MarkerPanel {
 		bool wantNodeInside, wantNodeAfter, wantNodeNot, wantNodeRemove, wantGoToRule;
 		bool wantPlay;
 		int wantMove;
+		int wantView = -1, wantPage = -1;	// the tab clicked on either strip
+		bool importSubmitted = false;		// Enter was pressed on a pasted line
 		bool removeAsked;		// asked once, and done when asked again
 
 		// Where each rule is in the model, in the order the list shows them.

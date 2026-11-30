@@ -133,6 +133,9 @@ class QueryBuilder {
 		// The row whose picker is open, or MaxRows for none.
 		unsigned int pickerRow;
 
+		// The row of the picker clicked and not yet acted on, or -1.
+		int pickClicked = -1;
+
 		// What the picker is currently offering, parallel to its rows, and the
 		// text it was filled from. Refilled only when that text changes: a list
 		// rebuilt every frame is one whose scroll position is put back to the

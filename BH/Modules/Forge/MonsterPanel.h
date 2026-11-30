@@ -73,6 +73,7 @@ class MonsterPanel : public MarkerPanel {
 		// The monsters to pick from, hanging under their box while it is typed in.
 		Drawing::Listhook* picker;
 		bool pickerOpen;
+		int pickClicked = -1;				// the row of it clicked and not yet acted on
 		std::string pickerText;				// what the list was last filled for
 		std::vector<int> pickerEntries;		// the entry each of its rows stands for, -1 for none
 		std::string summary;				// what the box says while the list is shut

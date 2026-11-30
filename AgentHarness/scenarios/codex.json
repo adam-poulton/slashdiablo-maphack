@@ -9,6 +9,14 @@
      "drawn": {"text": "Select an item to view", "inside": [400, 60, 320, 340]}},
     {"shot": "open", "crop": [0, 0, 760, 460]},
 
+    {"do": ["key:tab", "key:tab", "wait:0.4"]},
+    {"check": "Tab goes from the search box to the button beside it and on to the list, which is edged in gold",
+     "drawn": {"kind": "box", "color": 14, "inside": [0, 52, 400, 356]}},
+    {"do": ["key:down", "wait:0.4"]},
+    {"check": "and the down arrow picks the list's first row, which the pane describes",
+     "drawn": {"text": "Sacred Rondache", "inside": [400, 54, 320, 40]}},
+    {"shot": "keyboard", "crop": [0, 0, 760, 460]},
+
     {"do": ["move:100,120", "wait:0.6"]},
     {"check": "the row under the mouse is described in the pane",
      "drawn": {"text": "Hyperion Spear", "inside": [400, 54, 320, 40]}},

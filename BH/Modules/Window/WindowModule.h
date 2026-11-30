@@ -29,6 +29,14 @@ class WindowModule : public Module {
 		bool searchEveryPanel;	// every panel filters, not just the one in front
 		bool focusSearchOnOpen;
 
+		// Whether the search box has been told to say when Enter is pressed in
+		// it, and whether it has been since the window last drew.
+		bool searchHooked = false, searchSubmitted = false;
+
+		// Whether the press of Escape now down was a text box's, which the
+		// release then leaves the window open after.
+		bool escapeWasBoxes = false;
+
 		void CyclePanel(int delta);
 
 		// Brings the search box and the footer up to date, and hands the panels

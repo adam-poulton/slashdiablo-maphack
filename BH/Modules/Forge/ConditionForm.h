@@ -176,6 +176,7 @@ class ConditionForm {
 
 		Drawing::Listhook* picker;
 		bool pickerOpen;
+		int pickClicked = -1;	// the row of it clicked and not yet acted on
 		Target target;
 		unsigned int targetStat;					// the stat row, for a skill or a sum
 		Drawing::Inputhook* targetBox;

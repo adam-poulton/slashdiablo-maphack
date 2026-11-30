@@ -82,6 +82,7 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 		Rule::Fixed(kButtonHeight));
 	nameLine->SetAlign(Flex::AlignCenter);
 	nameBox = nameLine->Add(AddBox(nameLine->GetContent(), "Route name"), Rule::Grow());
+	nameBox->SetOnSubmit([this]() { nameSubmitted = true; });
 	nameBox->SetSelectOnFocus(true);
 	// What is in the box is the route's name, with the caret in it or not.
 	nameBox->SetColor(Tokens::Text::Body);
@@ -111,6 +112,8 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 	doneButton->SetOnClick([this]() { doneClicked = true; });
 	findBox = add->Add(AddBox(add->GetContent(), "Find a split, or type level 24"));
 	choiceList = add->Add(new Listhook(add->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	// Noted here and done as the page next draws, which is where the route is.
+	choiceList->SetOnRowClicked([this](int row) { choiceClicked = row; });
 }
 
 void EditPage::AddAction(Flexhook* line, Action action, const char* text) {
@@ -196,7 +199,8 @@ void EditPage::TakeName() {
 		DropName();
 		return;
 	}
-	const bool submitted = nameBox->TakeSubmitted();
+	const bool submitted = nameSubmitted;
+	nameSubmitted = false;
 	const bool focused = nameBox->IsFocused();
 	if (submitted || (nameWasFocused && !focused)) {
 		CommitName();
@@ -223,7 +227,6 @@ void EditPage::CommitName() {
 
 // The splits to add are narrowed as the box over them is typed in.
 void EditPage::TakeFind() {
-	findBox->TakeSubmitted();
 	const std::string typed = Trim(findBox->GetText());
 	if (typed == find)
 		return;
@@ -235,14 +238,14 @@ void EditPage::TakeFind() {
 // list's own selection: that also says when a click on the split picked, or on
 // nothing, let go of it.
 void EditPage::TakePicks() {
-	splitList->TakeClickedRow();
 	const int splitRow = splitList->GetSelectedRow();
 	if (splitRow != split && splitRow < (int)splitRows.size()) {
 		split = splitRow;
 		Changed();
 	}
 
-	const int choice = choiceList->TakeClickedRow();
+	const int choice = choiceClicked;
+	choiceClicked = -1;
 	if (choice >= 0 && (size_t)choice < choiceRows.size()) {
 		// A split to add is clicked and not picked: nothing stays lit behind it.
 		choiceList->ClearSelection();
@@ -347,8 +350,11 @@ void EditPage::RefreshChoices() {
 
 	// A search shows what it found, under whichever difficulty that is.
 	choiceList->SetFoldingSuspended(!find.empty());
-	if (RowLists::Push(choiceList, choiceRows, RaceRows::SplitChoices(find)))
+	if (RowLists::Push(choiceList, choiceRows, RaceRows::SplitChoices(find))) {
 		choiceList->SetScrollTop(0);
+		// A click not yet acted on was on a row that is no longer there.
+		choiceClicked = -1;
+	}
 
 	// Once, the first time they are listed whole: three difficulties of the same
 	// splits open at once is a long way to scroll for the two played least.

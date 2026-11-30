@@ -39,7 +39,7 @@ groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 foldingSuspended(false),
-selectedRow(-1), clickedRow(-1), rightClickedRow(-1),
+selectedRow(-1),
 draggingThumb(false), thumbGrabOffset(0) {
 }
 
@@ -50,7 +50,7 @@ groupColor(Tokens::Text::Heading), groupHoverColor(Tokens::Text::HeadingHover),
 groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 foldingSuspended(false),
-selectedRow(-1), clickedRow(-1), rightClickedRow(-1),
+selectedRow(-1),
 draggingThumb(false), thumbGrabOffset(0) {
 }
 
@@ -111,9 +111,6 @@ void Listhook::SetRows(const std::vector<ListRow>& newRows) {
 	RebuildShown();
 	Layout();
 	selectedRow = -1;
-	// A click nobody took is a click on a row that no longer means what it did.
-	clickedRow = -1;
-	rightClickedRow = -1;
 	ClampScroll();
 	Unlock();
 }
@@ -536,20 +533,40 @@ int Listhook::GetHoveredRow() {
 	return RowAt(x, y);
 }
 
-int Listhook::TakeClickedRow() {
-	Lock();
-	int row = clickedRow;
-	clickedRow = -1;
-	Unlock();
-	return row;
-}
+bool Listhook::OnFocusKey(bool up, BYTE key) {
+	const bool moves = key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT ||
+		key == VK_HOME || key == VK_END;
+	const bool acts = key == VK_RETURN || key == VK_SPACE;
+	if (!moves && !acts)
+		return false;
+	if (up)
+		return true;
 
-int Listhook::TakeRightClickedRow() {
-	Lock();
-	int row = rightClickedRow;
-	rightClickedRow = -1;
-	Unlock();
-	return row;
+	if (acts) {
+		const int row = selectedRow;
+		if (row < 0 || row >= (int)rows.size())
+			return true;
+		if (rows[row].group) {
+			ToggleGroup(row);
+		} else if (onRowClicked) {
+			std::function<void(int)> told = onRowClicked;
+			Post([told, row]() { told(row); });
+		}
+		return true;
+	}
+
+	// A screenful less one row, so the row being read stays on screen.
+	const int visible = (int)GetVisibleRows();
+	const int page = visible > 1 ? visible - 1 : 1;
+	switch (key) {
+		case VK_UP:		MoveSelection(-1); break;
+		case VK_DOWN:	MoveSelection(1); break;
+		case VK_PRIOR:	MoveSelection(-page); break;
+		case VK_NEXT:	MoveSelection(page); break;
+		case VK_HOME:	SetSelectedRow(0); break;
+		case VK_END:	SetSelectedRow((int)rows.size() - 1); break;
+	}
+	return true;
 }
 
 // The right button says nothing about the selection, the folding or the view: it
@@ -563,10 +580,7 @@ bool Listhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
 	if (!up)
 		return true;
 
-	Lock();
-	rightClickedRow = RowAt(x, y);
-	const int row = rightClickedRow;
-	Unlock();
+	const int row = RowAt(x, y);
 	if (onRowRightClicked) {
 		std::function<void(int)> told = onRowRightClicked;
 		Post([told, row]() { told(row); });
@@ -676,9 +690,6 @@ bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	// Clicking the selected row again lets go of it, so a selection can be
 	// dropped without leaving the list or having to clear the search.
 	SetSelectedRow((selectedRow == (int)index) ? -1 : (int)index);
-	Lock();
-	clickedRow = (int)index;
-	Unlock();
 	if (onRowClicked) {
 		std::function<void(int)> told = onRowClicked;
 		const int row = (int)index;

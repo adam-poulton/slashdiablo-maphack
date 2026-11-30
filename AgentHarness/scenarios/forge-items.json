@@ -1,0 +1,55 @@
+{
+  "title": "The Forge's Items tab makes a rule, picks its items and takes a BH.cfg line",
+  "start": "game",
+  "settings": {"Show Forge": "True, VK_F9"},
+  "steps": [
+    {"do": ["key:f9", "wait:0.8", "click:460,22", "wait:0.8", "move:900,620"]},
+    {"check": "with no rules the tab says how to make one",
+     "drawn": {"contains": "No rules yet", "inside": [205, 30, 350, 30]}},
+
+    {"do": ["click:26,546", "wait:0.8", "move:900,620"]},
+    {"check": "a new rule is listed by what it asks, which is nothing yet",
+     "drawn": {"text": "Every item", "inside": [0, 90, 205, 22]}},
+    {"check": "and is edited beside the list, on the page of what it matches",
+     "drawn": {"text": "Does", "inside": [210, 100, 100, 24]}},
+
+    {"do": ["click:350,91", "wait:0.6", "move:900,620"]},
+    {"check": "the strip of tabs over the editor turns to how the rule looks",
+     "drawn": {"text": "Ping level", "inside": [210, 145, 120, 24]}},
+    {"do": ["click:250,91", "wait:0.6", "move:900,620"]},
+    {"check": "and back",
+     "drawn": {"text": "Does", "inside": [210, 100, 100, 24]}},
+
+    {"do": ["click:420,135", "wait:0.6", "text:ring", "wait:0.8", "move:900,620"]},
+    {"check": "typing in the Items box hangs the items it matches under the box",
+     "drawn": {"text": "Ring Mail", "inside": [295, 140, 260, 90]}},
+    {"shot": "picker", "crop": [0, 0, 760, 600]},
+    {"do": ["key:esc", "wait:0.6", "move:900,620"]},
+    {"check": "Escape gives up the caret and shuts the list",
+     "drawn": {"text": "Ring Mail"}, "count": 0},
+    {"check": "and leaves the window open",
+     "drawn": {"text": "Does", "inside": [210, 100, 100, 24]}},
+
+    {"do": ["click:420,135", "wait:0.6", "text:ring", "wait:0.8", "click:325,201", "wait:0.6",
+            "key:esc", "wait:0.6", "move:900,620"]},
+    {"check": "ticking an item makes the rule ask for it, and names the rule by it",
+     "drawn": {"text": "Ring", "inside": [0, 90, 205, 22]}},
+    {"check": "and Escape, the caret having been given back to the box, still leaves the window open",
+     "drawn": {"text": "Does", "inside": [210, 100, 100, 24]}},
+
+    {"do": ["click:160,546", "wait:0.8", "text:ItemDisplay[amu]: %NAME%", "key:enter", "wait:0.8",
+            "move:900,620"]},
+    {"check": "a BH.cfg line pasted in and entered becomes a rule",
+     "drawn": {"text": "Amulet", "inside": [0, 118, 205, 22]}},
+    {"shot": "imported", "crop": [0, 0, 760, 600]},
+
+    {"do": ["click:72,47", "wait:0.8", "move:900,620"]},
+    {"check": "the strip over the list turns to the tiers",
+     "drawn": {"text": "T1", "inside": [0, 60, 205, 24]}},
+    {"shot": "tiers", "crop": [0, 0, 760, 600]},
+
+    {"do": ["key:esc", "wait:0.6"]},
+    {"check": "with no caret anywhere, Escape closes the window",
+     "drawn": {"text": "Tiers"}, "count": 0}
+  ]
+}

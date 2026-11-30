@@ -181,7 +181,6 @@ void RunPage::Changed() {
 // A click on a route picks it, and the route picked is the one runs are timed
 // on. What is picked is read from the list's own selection.
 void RunPage::TakePicks() {
-	routeList->TakeClickedRow();
 	const int row = routeList->GetSelectedRow();
 	std::string id;
 	if (row >= 0 && (size_t)row < routeRows.size() &&
@@ -192,7 +191,6 @@ void RunPage::TakePicks() {
 	}
 
 	// The splits are read and not picked: nothing stays lit behind a click.
-	table->TakeClickedRow();
 	if (table->GetSelectedRow() >= 0)
 		table->ClearSelection();
 }

@@ -157,14 +157,9 @@ namespace Drawing {
 
 			int selectedRow;	// -1 when nothing is selected
 
-			// The row a click landed on, kept until whoever cares takes it. Rows
-			// are reported rather than acted on because a list does not know what
-			// clicking one of its rows is supposed to mean.
-			int clickedRow;
-			int rightClickedRow;
-
-			// What to do about a row clicked, for whoever would rather be told
-			// than ask.
+			// What to do about a row clicked. Rows are reported rather than acted
+			// on because a list does not know what clicking one of its rows is
+			// supposed to mean.
 			std::function<void(int)> onRowClicked, onRowRightClicked;
 			bool draggingThumb;	// scrollbar thumb held by the mouse
 			int thumbGrabOffset;	// where in the thumb it was grabbed, in pixels
@@ -365,21 +360,22 @@ namespace Drawing {
 			// The row under the mouse, or -1 if the mouse is elsewhere.
 			int GetHoveredRow();
 
-			// The row a click activated, and -1 where there has been no click
-			// since it was last asked. Taken rather than read, so one click is
-			// acted on exactly once however often the caller looks.
+			// What to do when a row is clicked, told which row as it was numbered
+			// when it was clicked. Run with the other queued events, as what a
+			// click on any control sets off is.
 			//
 			// Separate from the selection, which a click also moves: a caller
 			// wanting to know that a row was clicked cannot tell that from the
 			// selection, since clicking the selected row again clears it and
 			// clicking the same row twice changes nothing about it.
-			int TakeClickedRow();
-			int TakeRightClickedRow();
-
-			// What to do when a row is clicked, told which row as it was numbered
-			// when it was clicked. Run with the other queued events, as what a
-			// click on any control sets off is.
 			void SetOnRowClicked(std::function<void(int)> handler) { Lock(); onRowClicked = handler; Unlock(); };
+
+			// A list is a stop for the Tab key, unless it only hangs over
+			// something to be picked from. With the keyboard on it the arrows,
+			// Page Up and Down, Home and End move what is selected, and Enter or
+			// Space does what a click on the selected row does.
+			bool IsFocusable() { return !floating; };
+			bool OnFocusKey(bool up, BYTE key);
 			void SetOnRowRightClicked(std::function<void(int)> handler) { Lock(); onRowRightClicked = handler; Unlock(); };
 
 			// True while the scrollbar thumb is being dragged, in which case the

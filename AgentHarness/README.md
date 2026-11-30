@@ -260,7 +260,8 @@ can go: `.accountspreview` opens the same panel in a game over made up accounts,
 and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
 game's own boxes, `settings.json` for the Settings window's rows, sections
 and search, and `codex.json` for the Codex's list, its description docked and
-floating, and its conditions, and `baseline.json` for what every window draws,
+floating, and its conditions, `forge-items.json` for an item rule made, its
+items picked and a `BH.cfg` line taken, and `baseline.json` for what every window draws,
 compared with its baseline. One written to check a single change can stay
 in a scratch folder.
 

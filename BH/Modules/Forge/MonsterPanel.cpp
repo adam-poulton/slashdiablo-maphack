@@ -222,6 +222,7 @@ void MonsterPanel::BuildControls() {
 	addAction = under->Add(Action(under->GetContent(), "+ Add rule", [this]() { wantAdd = true; }));
 
 	picker = new Listhook(tab, 0, 0, 0, 0);
+	picker->SetOnRowClicked([this](int row) { pickClicked = row; });
 	std::vector<ListColumn> columns;
 	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
 	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
@@ -492,6 +493,8 @@ void MonsterPanel::FillPicker() {
 		rows.push_back(none);
 		pickerEntries.push_back(-1);
 	}
+	// A click not yet acted on was on a row that is no longer there.
+	pickClicked = -1;
 	picker->SetRows(rows);
 	picker->SetScrollTop(0);
 }
@@ -543,7 +546,8 @@ void MonsterPanel::UpdatePicker() {
 	// A tick arrives on the release, by which time the press has taken the caret
 	// out of the box. It is given back, so the next monster can be searched for
 	// without clicking into the box again.
-	int picked = picker->TakeClickedRow();
+	int picked = pickClicked;
+	pickClicked = -1;
 	if (picked >= 0 && pickerOpen) {
 		picker->ClearSelection();
 		TogglePick(picked);

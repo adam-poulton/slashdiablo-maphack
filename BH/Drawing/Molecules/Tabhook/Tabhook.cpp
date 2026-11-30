@@ -10,7 +10,7 @@ namespace Drawing {
 Tabhook::Tabhook(HookGroup* group, unsigned int x, unsigned int y,
 		const std::vector<std::string>& labels) :
 	Hook(group, x, y), labels(labels), shown(labels.size(), true), width(0), fill(false), selected(0),
-	pressed(-1), picked(-1) {}
+	pressed(-1) {}
 
 std::vector<TabSpan> Tabhook::Spans() {
 	std::vector<unsigned int> widths;
@@ -41,12 +41,11 @@ void Tabhook::SetShown(unsigned int tab, bool show) {
 	Unlock();
 }
 
-int Tabhook::TakePicked() {
-	Lock();
-	int tab = picked;
-	picked = -1;
-	Unlock();
-	return tab;
+void Tabhook::Pick(int tab) {
+	if (!onPicked)
+		return;
+	std::function<void(unsigned int)> told = onPicked;
+	Post([told, tab]() { told((unsigned int)tab); });
 }
 
 void Tabhook::OnDraw() {
@@ -104,7 +103,7 @@ bool Tabhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		pressed = tab;
 	} else {
 		if (tab >= 0 && tab == pressed)
-			picked = tab;
+			Pick(tab);
 		pressed = -1;
 	}
 	Unlock();
@@ -120,7 +119,7 @@ bool Tabhook::OnFocusKey(bool up, BYTE key) {
 	const int step = key == VK_LEFT ? -1 : 1;
 	for (int tab = (int)selected + step; tab >= 0 && tab < (int)labels.size(); tab += step) {
 		if (shown[tab]) {
-			picked = tab;
+			Pick(tab);
 			break;
 		}
 	}

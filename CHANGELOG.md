@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* `Escape` does one thing a press: in a text box you clicked into or typed in it gives up the caret and shuts the list hanging under the box, and the window stays open for the next press. A search box that only took the caret as its window opened still closes with its window in one press.
+* `Tab` stops on a list. With the keyboard on one, the up and down arrows, `Page Up`, `Page Down`, `Home` and `End` move what is selected, and `Enter` or the space bar does what a click on the selected row does.
 * A heading that folds away what is under it, in a list or in the Settings window, is marked with an arrow: at the heading while it is folded, and down while it is open, in place of `+` and `-`.
 * A right click on an account on the login screen opens a menu where the mouse is: `Edit label`, `Favourite` or `Unfavourite`, and `Forget`. `Edit label` puts the caret straight in the label box, and `Forget` asks in a dialog that names the account, in place of a second click on `Forget?`. `Save this account` and `Done` are buttons at the foot of the panel.
 * A menu's rows can be walked with the up and down arrows and picked with `Enter` or the space bar, and a right click anywhere else shuts a menu or an open dropdown list as a left click does.

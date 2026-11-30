@@ -36,13 +36,14 @@ namespace Drawing {
 			bool fill;				// whether the tabs share that width equally
 			unsigned int selected;
 			int pressed;			// the tab the button went down on, -1 for none
-			int picked;				// the tab clicked and not yet asked after
+			std::function<void(unsigned int)> onPicked;
 
 			// Where the mark along the foot of the tab showing is drawn, and how
 			// wide: it slides from the tab that was showing to the one that is.
 			Tween markAt, markWidth;
 
 			std::vector<TabSpan> Spans();
+			void Pick(int tab);
 		public:
 			Tabhook(HookGroup* group, unsigned int x, unsigned int y,
 				const std::vector<std::string>& labels);
@@ -66,8 +67,10 @@ namespace Drawing {
 			unsigned int GetSelected() { return selected; };
 			void SetSelected(unsigned int tab) { Lock(); selected = tab; Unlock(); };
 
-			// The tab clicked since this was last asked, or -1.
-			int TakePicked();
+			// What to do when a tab is clicked, told which. Run with the other
+			// queued events. The strip goes on drawing the tab it was last told
+			// is showing until it is told otherwise.
+			void SetOnPicked(std::function<void(unsigned int)> handler) { Lock(); onPicked = handler; Unlock(); };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 

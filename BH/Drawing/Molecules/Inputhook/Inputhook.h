@@ -45,11 +45,11 @@ namespace Drawing {
 		private:
 			std::string text; //Text that is actually in the input box
 			std::string placeholder; //Hint drawn while the box is empty
-			bool submitted; //Set when enter is pressed, until the owner reads it
 			std::function<void()> onSubmit;
 			bool clearOnFocus; //Empty the box when it is clicked into
 			bool selectOnFocus; //Select the whole text when the box is clicked into
 			bool focused, showCursor; //Booleans set if the box has focus / currently showing cursor.
+			bool engaged; //The caret is here because somebody put it here
 			unsigned int xSize; //Length of the input box
 			unsigned int cursorPos; //Position the next character is typed at
 			unsigned int cursorTick; //When the caret last changed, in ticks
@@ -105,6 +105,13 @@ namespace Drawing {
 			//If the box has focus (can be typed in). Separate from Hook::IsActive(),
 			//which controls whether the box is shown at all.
 			bool IsFocused() { return focused; };
+
+			//Whether the caret is in the box because somebody put it there, which
+			//it is unless whoever gave the box focus says otherwise. A search box
+			//given the caret as its window opens is disengaged until it is
+			//clicked into or typed in.
+			bool IsEngaged() { return focused && engaged; };
+			void Disengage() { Lock(); engaged = false; Unlock(); };
 			void SetFocused(bool isFocused);
 
 			//Font Size
@@ -141,12 +148,9 @@ namespace Drawing {
 			std::string GetPlaceholder() { return placeholder; };
 			void SetPlaceholder(std::string newPlaceholder) { Lock(); placeholder = newPlaceholder; Unlock(); };
 
-			//True once if enter has been pressed since the last call. Enter is
-			//consumed rather than typed into the box so the owner can act on it.
-			bool TakeSubmitted() { Lock(); bool was = submitted; submitted = false; Unlock(); return was; };
-
 			//What to do when enter is pressed in the box, run with the other
-			//queued events.
+			//queued events. Enter is consumed rather than typed into the box so
+			//the owner can act on it.
 			void SetOnSubmit(std::function<void()> handler) { Lock(); onSubmit = handler; Unlock(); };
 
 			//Whether clicking into the box empties it, for a box that is normally

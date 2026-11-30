@@ -212,6 +212,7 @@ void ItemPanel::BuildControls() {
 	viewTabs = new Tabhook(tab, 0, 0,
 		std::vector<std::string>(ViewLabels, ViewLabels + ViewCount));
 	viewTabs->SetFill(true);
+	viewTabs->SetOnPicked([this](unsigned int tab) { wantView = (int)tab; });
 
 	nameLabel = FieldLabel(tab, "Name");
 	nameBox = Box(tab, IP_INPUT_MIN, "");
@@ -223,6 +224,7 @@ void ItemPanel::BuildControls() {
 	// The pages something is edited on: what it matches as rows, the same as a
 	// tree, and for a rule how it looks.
 	pageTabs = new Tabhook(tab, 0, 0, std::vector<std::string>(PageLabels, PageLabels + 3));
+	pageTabs->SetOnPicked([this](unsigned int tab) { wantPage = (int)tab; });
 	pageTabs->SetActive(false);
 
 	std::vector<std::string> does(DoesLabels, DoesLabels + 2);
@@ -329,6 +331,7 @@ void ItemPanel::BuildControls() {
 	importHint = FieldLabel(tab, IP_IMPORT_HINT);
 	importHint->SetColor(Tokens::Text::Muted);
 	importBox = Box(tab, IP_INPUT_MIN, "ItemDisplay[...]: ...");
+	importBox->SetOnSubmit([this]() { importSubmitted = true; });
 	importResult = FieldLabel(tab, "");
 	importResult->SetColor(Tokens::Text::Danger);
 	importAdvice = FieldLabel(tab, "");
@@ -947,8 +950,9 @@ void ItemPanel::CollectRule() {
 
 // A pasted line, read as a rule or a name part once Enter is pressed on it.
 void ItemPanel::DoImport() {
-	if (!importBox->TakeSubmitted())
+	if (!importSubmitted)
 		return;
+	importSubmitted = false;
 	std::string line = Trim(importBox->GetText());
 	if (line.empty())
 		return;
@@ -983,14 +987,13 @@ void ItemPanel::DoImport() {
 }
 
 void ItemPanel::DoRequests() {
-	int viewPicked = viewTabs->TakePicked();
-	if (viewPicked >= 0)
-		ShowView((unsigned int)viewPicked);
-	int pagePicked = pageTabs->TakePicked();
-	if (pagePicked >= 0) {
-		page = (unsigned int)pagePicked;
+	if (wantView >= 0)
+		ShowView((unsigned int)wantView);
+	if (wantPage >= 0) {
+		page = (unsigned int)wantPage;
 		DropFocus();
 	}
+	wantView = wantPage = -1;
 
 	// Heard as the game loop next comes round, which is where a sound is made.
 	if (wantPlay) {

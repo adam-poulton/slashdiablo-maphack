@@ -69,8 +69,6 @@ slightly differently, by each thing that hung over a window.
 
 ## What is not finished
 
-- Some panels still ask a control each frame whether it was clicked. The
-  handlers and the asking both work, and new code uses the handlers.
 - The Forge's Items tab places its own controls.
-- A list is not a stop for the Tab key, and Escape in a window with a text box
-  in hand still leaves the box and closes the window in one press.
+- A panel whose draw has to act on a click at a set point still keeps a flag
+  for it, set by the handler. The controls themselves have nothing to ask.

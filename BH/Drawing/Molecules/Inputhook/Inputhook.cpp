@@ -30,7 +30,6 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	SetColor(Tokens::Text::Value);
 	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
-	submitted = false;
 	clearOnFocus = false;
 	selectOnFocus = false;
 	dragging = false;
@@ -57,7 +56,6 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	SetColor(Tokens::Text::Value);
 	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
-	submitted = false;
 	clearOnFocus = false;
 	selectOnFocus = false;
 	dragging = false;
@@ -386,6 +384,8 @@ void Inputhook::DragTo(int x) {
 		 Unlock();
 		 return false;
 	 }
+	 if (!up && key != VK_ESCAPE && key != VK_TAB && key != VK_RETURN)
+		 engaged = true;
 	 switch(key) {
 		case VK_BACK:
 			if (!up)
@@ -402,21 +402,19 @@ void Inputhook::DragTo(int x) {
 			Unlock();
 			return false;
 		case VK_ESCAPE:
-			//Escape drops focus, but is deliberately not swallowed. Whatever owns
-			//the box usually wants to close on escape too, and a box that took
-			//focus on its own eating the first press reads as the key not
-			//working. Falling through lets one press do both.
+			//Escape drops focus, and is not swallowed: what else the press does
+			//is for whatever owns the box. A window keeps the press to a box
+			//somebody put the caret in, and closes on it where the box only
+			//took focus on its own, since that box eating the first press
+			//reads as the key not working.
 			if (up)
 				SetFocused(false);
 			Unlock();
 			return false;
 		case VK_RETURN:
 			//Enter isn't text; hand it to the owner to act on.
-			if (!up) {
-				submitted = true;
-				if (onSubmit)
-					Post(onSubmit);
-			}
+			if (!up && onSubmit)
+				Post(onSubmit);
 		break;
 		case VK_LEFT:
 			//An arrow on its own puts the caret at that end of the selection
@@ -553,6 +551,8 @@ void Inputhook::DragTo(int x) {
 		 if (Inputhook::current && Inputhook::current != this)
 			 Inputhook::current->SetFocused(false);
 		 Lock();
+		 if (!focused)
+			 engaged = true;
 		 focused = true;
 		 Unlock();
 		 Inputhook::current = this;
@@ -563,6 +563,7 @@ void Inputhook::DragTo(int x) {
 
 	 Lock();
 	 focused = false;
+	 engaged = false;
 	 //The selection goes with the focus. A highlighted run left behind in a box
 	 //nobody is typing in reads as text still being edited, and the next click
 	 //into the box would type over it.
@@ -606,6 +607,9 @@ void Inputhook::DragTo(int x) {
 			 else
 				 BeginDrag((int)x);
 			 SetFocused(true);
+			 Lock();
+			 engaged = true;
+			 Unlock();
 		 }
 		 if (up)
 			 Clicked();

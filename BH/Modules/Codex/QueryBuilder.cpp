@@ -138,6 +138,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), band(NULL), addRow(NULL), addLine(N
 
 	// Last, so it is drawn over every row and over whichever panel is behind it.
 	picker = new Listhook(chrome, 0, 0, 0, 0);
+	picker->SetOnRowClicked([this](int row) { pickClicked = row; });
 	std::vector<ListColumn> columns;
 	columns.push_back(ListColumn("", 0, QB_PICKER_LABEL_WEIGHT, 0, Tokens::Text::Body,
 		Tokens::Text::Action));
@@ -328,6 +329,8 @@ void QueryBuilder::FillPicker() {
 	HookGroup* chrome = ui->GetChrome();
 	picker->SetBaseX(box->GetX() - chrome->GetX());
 	picker->SetBaseY(box->GetY() - chrome->GetY() + box->GetYSize() + QB_PICKER_DROP);
+	// A click not yet acted on was on a row that is no longer there.
+	pickClicked = -1;
 	picker->SetRows(pickerRows);
 	picker->SetScrollTop(0);
 	picker->SetActive(true);
@@ -445,7 +448,8 @@ void QueryBuilder::OnDraw() {
 		// A pick arrives on the release, by which time the press has already
 		// taken the caret out of the stat box. Taken before the caret is looked
 		// at, so the row that was clicked is not thrown away with the picker.
-		int picked = picker->TakeClickedRow();
+		int picked = pickClicked;
+		pickClicked = -1;
 		if (picked >= 0) {
 			CommitPick((unsigned int)picked);
 		} else {
