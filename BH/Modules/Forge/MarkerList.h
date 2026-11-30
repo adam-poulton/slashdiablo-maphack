@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 #include "../../Drawing/Hook.h"
-#include "../../Drawing/Basic/Texthook/TextMetrics.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
 // Above a tab's first row and below whatever is lowest in it, clear of the

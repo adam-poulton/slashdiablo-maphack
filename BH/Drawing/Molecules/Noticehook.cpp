@@ -1,6 +1,6 @@
 #include "Noticehook.h"
-#include "../Basic/Boxhook/Boxhook.h"
-#include "../Basic/Texthook/Texthook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
+#include "../Atoms/Texthook/Texthook.h"
 
 using namespace Drawing;
 

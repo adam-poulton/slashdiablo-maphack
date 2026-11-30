@@ -5,12 +5,12 @@
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
 #include "../../D2Ptrs.h"
-#include "../../Drawing/Basic/Boxhook/Boxhook.h"
-#include "../../Drawing/Basic/Texthook/Texthook.h"
-#include "../../Drawing/Advanced/Colorhook/Colorhook.h"
-#include "../../Drawing/Advanced/Combohook/Combohook.h"
-#include "../../Drawing/Advanced/Inputhook/Inputhook.h"
-#include "../../Drawing/Advanced/Tooltiphook/Tooltiphook.h"
+#include "../../Drawing/Atoms/Boxhook/Boxhook.h"
+#include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Organisms/Colorhook/Colorhook.h"
+#include "../../Drawing/Molecules/Combohook/Combohook.h"
+#include "../../Drawing/Molecules/Inputhook/Inputhook.h"
+#include "../../Drawing/Molecules/Tooltiphook/Tooltiphook.h"
 
 using namespace Drawing;
 

@@ -5,10 +5,10 @@
 #include <functional>
 #include <string>
 #include <vector>
-#include "../../Drawing/Basic/Texthook/Texthook.h"
-#include "../../Drawing/Advanced/Checkhook/Checkhook.h"
-#include "../../Drawing/Advanced/Combohook/Combohook.h"
-#include "../../Drawing/Advanced/Inputhook/Inputhook.h"
+#include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Molecules/Checkhook/Checkhook.h"
+#include "../../Drawing/Molecules/Combohook/Combohook.h"
+#include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 
 // The controls a Forge editor is put together from, made the one way: a label in
 // the labels' colour, a line of text that is clicked, a box, a tick, a dropdown

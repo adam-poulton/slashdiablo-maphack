@@ -2,10 +2,10 @@
 
 #include "GalleryPanels.h"
 #include <vector>
-#include "../../Drawing/Advanced/Buttonhook/Buttonhook.h"
-#include "../../Drawing/Advanced/Tabhook/Tabhook.h"
-#include "../../Drawing/Advanced/Togglehook/Togglehook.h"
-#include "../../Drawing/Basic/Texthook/TextMetrics.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
+#include "../../Drawing/Molecules/Tabhook/Tabhook.h"
+#include "../../Drawing/Molecules/Togglehook/Togglehook.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 
 using namespace Drawing;
 

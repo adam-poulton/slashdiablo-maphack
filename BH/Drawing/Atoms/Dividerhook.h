@@ -1,6 +1,6 @@
 #pragma once
 #include "../Hook.h"
-#include "../Basic/Boxhook/Boxhook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
 
 namespace Drawing {
 	// How thick a divider is drawn.

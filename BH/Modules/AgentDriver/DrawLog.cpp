@@ -1,8 +1,8 @@
 #include "DrawLog.h"
 
 #include "../../StringUtil.h"
-#include "../../Drawing/Basic/Framehook/FrameArt.h"
-#include "../../Drawing/Basic/Texthook/TextMetrics.h"
+#include "../../Drawing/Atoms/Framehook/FrameArt.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 
 namespace Agent {
 

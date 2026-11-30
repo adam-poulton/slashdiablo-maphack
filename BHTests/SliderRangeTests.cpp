@@ -1,5 +1,5 @@
 #include "doctest.h"
-#include "Drawing/Advanced/Sliderhook/SliderRange.h"
+#include "Drawing/Molecules/Sliderhook/SliderRange.h"
 
 /*
  * The values a slider will take.

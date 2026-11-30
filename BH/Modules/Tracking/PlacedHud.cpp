@@ -3,7 +3,7 @@
 #include "../../BH.h"
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
-#include "../../Drawing/Basic/Texthook/TextMetrics.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 
 using namespace Drawing;
 using namespace HudBlock;

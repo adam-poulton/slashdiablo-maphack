@@ -4,7 +4,7 @@
 #include "MarkerList.h"
 #include "../Window/UIPanel.h"
 #include "../../Config.h"
-#include "../../Drawing/Advanced/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Layout/Flexhook.h"
 
 // How one kind of marker on the automap is drawn, one marker at a time: the list

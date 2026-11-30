@@ -4,9 +4,9 @@
 #include "../Item/ConditionStats.h"
 #include "../../StatDescriptions.h"
 #include "../../StringUtil.h"
-#include "../../Drawing/Advanced/Listhook/Listhook.h"
-#include "../../Drawing/Advanced/MapIconhook/MapIconhook.h"
-#include "../../Drawing/Advanced/Scrollhook/Scrollhook.h"
+#include "../../Drawing/Organisms/Listhook/Listhook.h"
+#include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Organisms/Scrollhook/Scrollhook.h"
 
 using namespace Drawing;
 using namespace ForgeControls;

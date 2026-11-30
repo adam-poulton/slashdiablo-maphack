@@ -2,9 +2,9 @@
 #include <algorithm>
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
-#include "../../Drawing/Basic/Boxhook/Boxhook.h"
-#include "../../Drawing/Basic/Scrollbar/Scrollbar.h"
-#include "../../Drawing/Basic/Texthook/Texthook.h"
+#include "../../Drawing/Atoms/Boxhook/Boxhook.h"
+#include "../../Drawing/Atoms/Scrollbar/Scrollbar.h"
+#include "../../Drawing/Atoms/Texthook/Texthook.h"
 
 using namespace Drawing;
 

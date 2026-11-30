@@ -11,13 +11,13 @@
 #include "../../BH.h"
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
-#include "../../Drawing/Basic/Texthook/Texthook.h"
-#include "../../Drawing/Advanced/Checkhook/Checkhook.h"
-#include "../../Drawing/Advanced/Combohook/Combohook.h"
-#include "../../Drawing/Advanced/Inputhook/Inputhook.h"
-#include "../../Drawing/Advanced/Listhook/Listhook.h"
-#include "../../Drawing/Advanced/Tabhook/Tabhook.h"
-#include "../../Drawing/Advanced/Togglehook/Togglehook.h"
+#include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Molecules/Checkhook/Checkhook.h"
+#include "../../Drawing/Molecules/Combohook/Combohook.h"
+#include "../../Drawing/Molecules/Inputhook/Inputhook.h"
+#include "../../Drawing/Organisms/Listhook/Listhook.h"
+#include "../../Drawing/Molecules/Tabhook/Tabhook.h"
+#include "../../Drawing/Molecules/Togglehook/Togglehook.h"
 
 using namespace Drawing;
 using namespace ForgeControls;

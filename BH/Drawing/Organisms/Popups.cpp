@@ -1,9 +1,9 @@
 #include "Popups.h"
 #include <algorithm>
-#include "../Basic/Boxhook/Boxhook.h"
-#include "../Basic/Framehook/Framehook.h"
-#include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Texthook/TextMetrics.h"
+#include "../Atoms/Boxhook/Boxhook.h"
+#include "../Atoms/Framehook/Framehook.h"
+#include "../Atoms/Texthook/Texthook.h"
+#include "../Atoms/Texthook/TextMetrics.h"
 
 using namespace Drawing;
 

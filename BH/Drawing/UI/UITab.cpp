@@ -1,6 +1,6 @@
 #include "UITab.h"
-#include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Boxhook/Boxhook.h"
+#include "../Atoms/Texthook/Texthook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
 #include "../../D2Ptrs.h"
 #include <algorithm>
 

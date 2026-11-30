@@ -3,13 +3,13 @@
 #include "../../D2Ptrs.h"
 #include "UITab.h"
 #include "../../BH.h"
-#include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Framehook/Framehook.h"
-#include "../Basic/Icons/Icons.h"
-#include "../Advanced/Tooltiphook/Tooltiphook.h"
-#include "../Basic/Boxhook/Boxhook.h"
-#include "../Advanced/Inputhook/Inputhook.h"
-#include "../Advanced/Buttonhook/Buttonhook.h"
+#include "../Atoms/Texthook/Texthook.h"
+#include "../Atoms/Framehook/Framehook.h"
+#include "../Atoms/Icons/Icons.h"
+#include "../Molecules/Tooltiphook/Tooltiphook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
+#include "../Molecules/Inputhook/Inputhook.h"
+#include "../Molecules/Buttonhook/Buttonhook.h"
 
 using namespace Drawing;
 

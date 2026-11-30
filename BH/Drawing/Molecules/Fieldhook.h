@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 #include "../Layout/Flexhook.h"
-#include "../Basic/Texthook/Texthook.h"
+#include "../Atoms/Texthook/Texthook.h"
 
 namespace Drawing {
 	// One line of a form: what the control is called, the control, and under it
