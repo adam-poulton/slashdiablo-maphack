@@ -359,7 +359,7 @@ void Colorhook::OnDraw() {
 		DWORD size = D2WIN_SetTextSize(0);
 		wchar_t* wText = AnsiToUnicode(GetText().c_str());
 		unsigned int drawColor = IsEnabled() ?
-			(InRange(Hook::GetMouseX(), Hook::GetMouseY()) ?
+			(IsHovered() ?
 				hoverColor : textColor) :
 			disabledColor;
 		D2WIN_DrawText(wText, GetX() + COLOR_SWATCH_WIDTH, GetY() + GetYSize(),

@@ -155,7 +155,7 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	gemTypeLabel = (Texthook*)Own(FieldLabel(content, "Gem type"));
 	gemTypeBox = (Combohook*)Own(Combo(content, ComboWidth(gems), &gemTypeIndex, gems));
 
-	addStat = (Texthook*)Own(Link(content, "+ Stat", OnAddStatClicked, this));
+	addStat = (Texthook*)Own(Link(content, "+ Stat", [this]() { wantAddStat = true; }));
 
 	gameLabel = (Texthook*)Own(FieldLabel(content, "Game"));
 	gameBox = (Combohook*)Own(Combo(content, ComboWidth(games), &gameIndex, games));
@@ -213,9 +213,11 @@ ConditionForm::StatWidget* ConditionForm::MakeStat(unsigned int index) {
 	for (const ConditionStats::Choice& choice : ConditionStats::Classes())
 		classes.push_back(choice.label);
 
-	widget->join = (Texthook*)Own(Link(content, "Has", OnJoinStatClicked, widget));
+	widget->join = (Texthook*)Own(Link(content, "Has",
+		[widget]() { widget->form->wantJoinStat = (int)widget->index; }));
 	widget->kind = (Combohook*)Own(Combo(content, CF_INPUT_MIN, &widget->kindIndex, kinds));
-	widget->remove = (Texthook*)Own(Link(content, "Remove", OnRemoveStatClicked, widget));
+	widget->remove = (Texthook*)Own(Link(content, "Remove",
+		[widget]() { widget->form->wantRemoveStat = (int)widget->index; }));
 	widget->tab = (Combohook*)Own(Combo(content, ComboWidth(tabs), &widget->tabIndex, tabs));
 	widget->classes = (Combohook*)Own(Combo(content, ComboWidth(classes), &widget->classIndex,
 		classes));
@@ -991,24 +993,4 @@ void ConditionForm::Layout(bool shown, unsigned int x, unsigned int y, unsigned 
 		}
 	}
 	PlacePicker();
-}
-
-bool ConditionForm::OnAddStatClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ConditionForm*)self)->wantAddStat = true;
-	return true;
-}
-
-bool ConditionForm::OnRemoveStatClicked(bool up, Hook* hook, void* widget) {
-	StatWidget* clicked = (StatWidget*)widget;
-	if (up)
-		clicked->form->wantRemoveStat = (int)clicked->index;
-	return true;
-}
-
-bool ConditionForm::OnJoinStatClicked(bool up, Hook* hook, void* widget) {
-	StatWidget* clicked = (StatWidget*)widget;
-	if (up)
-		clicked->form->wantJoinStat = (int)clicked->index;
-	return true;
 }

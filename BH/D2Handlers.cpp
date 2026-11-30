@@ -22,6 +22,8 @@ void GameAutomapDraw() {
 }
 
 void OOGDraw() {
+	// The menus run no loop of the game's, so what the controls queued is run here.
+	Drawing::Hook::DeliverEvents();
 	Drawing::Hook::Draw(Drawing::OutOfGame);
 	// The modules before the windows, as GameDraw() does it. A window is drawn
 	// from whatever its panels last laid out, so a panel that has not been given
@@ -34,6 +36,7 @@ void OOGDraw() {
 }
  
 void GameLoop() {
+	Drawing::Hook::DeliverEvents();
 	__raise BH::moduleManager->OnLoop();
 }
 

@@ -54,7 +54,7 @@ void Tabhook::OnDraw() {
 		Tokens::Fill::Band, BTNormal);
 
 	unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
-	int hovered = IsEnabled() && InRange(mouseX, mouseY) && !IsCoveredAt(mouseX, mouseY) ?
+	int hovered = IsHovered() ?
 		TabAt(spans, mouseX - x) : -1;
 
 	for (size_t i = 0; i < spans.size(); i++) {

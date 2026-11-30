@@ -257,20 +257,6 @@ class ItemPanel : public MarkerPanel {
 		void FillSoundOptions(unsigned int held);
 		void FillTierOptions();
 
-		static bool OnAddTierClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddRuleClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddGroupClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddPartClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnImportClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnUpClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnDownClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeInsideClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeAfterClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeNotClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnGoToRuleClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnPlayClicked(bool up, Drawing::Hook* hook, void* self);
 
 	protected:
 		void Sync();

@@ -89,8 +89,6 @@ namespace Drawing {
 			unsigned int GetHoverColor() { return hoverColor; };
 			void SetHoverColor(unsigned int newColor) { Lock(); hoverColor = newColor; Unlock(); };
 
-			bool IsHovered();
-
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			void OnDraw();
 	};

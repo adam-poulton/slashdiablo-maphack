@@ -52,11 +52,6 @@ unsigned int Buttonhook::GetXSize() {
 	return Texthook::GetTextSize(label, BUTTON_LABEL_FONT).x + 2 * BUTTON_LABEL_PADDING;
 }
 
-bool Buttonhook::IsHovered() {
-	return IsActive() && IsEnabled() &&
-		InRange((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
-}
-
 // Three bars, each a third narrower than the one above and centred on it: the
 // funnel a filter is drawn as everywhere, and the shape that survives being
 // drawn at a dozen pixels, which a funnel with an outline does not.
@@ -139,11 +134,8 @@ void Buttonhook::OnDraw() {
 bool Buttonhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	if (!InRange(x, y))
 		return false;
-	if (GetLeftClickHandler()) {
-		Lock();
-		GetLeftClickHandler()(up, this, GetLeftClickVoid());
-		Unlock();
-	}
+	if (up)
+		Clicked();
 	return true;
 }
 

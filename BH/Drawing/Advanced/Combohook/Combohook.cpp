@@ -204,7 +204,7 @@ void Combohook::OnDraw() {
 	if (arrow) {
 		// As far in from the right of the frame as the value is from the left.
 		Texthook::Draw(GetX() + GetXSize() - COMBO_PADDING_X, GetY() + GetTextInset(), Right, GetFont(),
-			IsEnabled() ? (InHook(Hook::GetMouseX(), Hook::GetMouseY()) || active ?
+			IsEnabled() ? (IsHovered() || active ?
 				Tokens::Text::ActionHover : Tokens::Text::Action)
 				: Tokens::Text::Disabled, "v");
 	}

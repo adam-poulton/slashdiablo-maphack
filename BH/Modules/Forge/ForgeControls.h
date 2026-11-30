@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <vector>
 #include "../../Drawing/Basic/Texthook/Texthook.h"
@@ -27,11 +28,11 @@ namespace ForgeControls {
 	}
 
 	inline Drawing::Texthook* Link(Drawing::HookGroup* group, const char* text,
-			Drawing::OnClick clicked, void* self) {
+			std::function<void()> clicked) {
 		Drawing::Texthook* link = new Drawing::Texthook(group, 0, 0, text);
 		link->SetColor(Drawing::Tokens::Text::Action);
 		link->SetHoverColor(Drawing::Tokens::Text::ActionHover);
-		link->SetLeftCallback(clicked, self);
+		link->SetOnClick(clicked);
 		link->SetActive(false);
 		return link;
 	}

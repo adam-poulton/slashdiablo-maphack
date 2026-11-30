@@ -208,7 +208,4 @@ class ConditionForm {
 		void UpdatePicker();
 		void PlacePicker();
 
-		static bool OnAddStatClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRemoveStatClicked(bool up, Drawing::Hook* hook, void* widget);
-		static bool OnJoinStatClicked(bool up, Drawing::Hook* hook, void* widget);
 };

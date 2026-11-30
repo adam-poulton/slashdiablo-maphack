@@ -14,6 +14,8 @@ using namespace std;
 #define PRESS_ELSEWHERE	0x3FFFFFFF
 
 std::list<Hook*> Hook::Hooks;
+std::vector<Hook::Event> Hook::events;
+std::mutex Hook::eventLock;
 Hook* Hook::pressedHook = NULL;
 bool Hook::overlayGesture = false;
 int Hook::oogMouseX = 0;
@@ -23,7 +25,7 @@ int Hook::oogMouseY = 0;
  *		Used for just drawing basic things on screen.
  */
 Hook::Hook(HookVisibility visibility, unsigned int x, unsigned int y) : 
-visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(false), left(false), right(false), leftVoid(false), rightVoid(false) {
+visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(NULL) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 }
@@ -32,7 +34,7 @@ visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment
  *		Used in conjuction with other basic hooks to create an advanced hook.
  */
 Hook::Hook(HookGroup *group, unsigned int x, unsigned int y) :
-visibility(Group), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(group), left(false), right(false), leftVoid(false), rightVoid(false) {
+visibility(Group), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(group) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 	group->Hooks.push_back(this);
@@ -51,6 +53,14 @@ Hook::~Hook() {
 	//panel throws its rows away - and the release must not reach the dead hook.
 	if (pressedHook == this)
 		pressedHook = NULL;
+	//Nor may what it queued run once it is gone: a handler usually reaches back
+	//into whatever owned the hook.
+	{
+		std::lock_guard<std::mutex> guard(eventLock);
+		for (size_t i = events.size(); i-- > 0;)
+			if (events[i].source == this)
+				events.erase(events.begin() + i);
+	}
 	Hooks.remove(this);
 	if (GetVisibility() == Group && group)
 		group->Hooks.remove(this);
@@ -257,53 +267,78 @@ void Hook::SetGroup(HookGroup* newGroup) {
 	Unlock();
 }
 
-/* GetLeftClickHandler()
- *	Returns the handler for left clicking
+/* SetOnClick(std::function<void()> handler)
+ *	Sets what a click on the hook does.
  */
-OnClick Hook::GetLeftClickHandler() {
-	return left;
-}
-
-/* GetLeftClickVoid()
- *	Returns left click void.
- */  
-void* Hook::GetLeftClickVoid() {
-	return leftVoid;
-}
-
-/* SetLeftCallback(OnClick leftHandler, void* voidVar)
- *	Sets the left callback function
- */
-void Hook::SetLeftCallback(OnClick leftHandler, void *voidVar) {
+void Hook::SetOnClick(std::function<void()> handler) {
 	Lock();
-	left = leftHandler;
-	leftVoid = voidVar;
+	clicked = handler;
 	Unlock();
 }
 
-
-/* GetRightClickHandler()
- *	Returns the handler for right clicking
+/* SetOnRightClick(std::function<void()> handler)
+ *	Sets what a right click on the hook does.
  */
-OnClick Hook::GetRightClickHandler() {
-	return right;
-}
-
-/* GetRightClickVoid()
- *	Returns right click void.
- */  
-void* Hook::GetRightClickVoid() {
-	return rightVoid;
-}
-
-/* SetRightCallback(OnClick rightHandler, void* voidVar)
- *	Sets the right callback function
- */
-void Hook::SetRightCallback(OnClick rightHandler, void *voidVar) {
+void Hook::SetOnRightClick(std::function<void()> handler) {
 	Lock();
-	right = rightHandler;
-	rightVoid = voidVar;
+	rightClicked = handler;
 	Unlock();
+}
+
+bool Hook::HasOnClick() {
+	return (bool)clicked;
+}
+
+bool Hook::HasOnRightClick() {
+	return (bool)rightClicked;
+}
+
+void Hook::Clicked() {
+	if (clicked)
+		Post(clicked);
+}
+
+void Hook::RightClicked() {
+	if (rightClicked)
+		Post(rightClicked);
+}
+
+void Hook::Post(std::function<void()> event) {
+	std::lock_guard<std::mutex> guard(eventLock);
+	events.push_back({ this, event });
+}
+
+/* DeliverEvents()
+ *	Runs what the hooks have queued, oldest first. One at a time and under no
+ *	lock, because what runs may queue more, or destroy a hook whose own event
+ *	is still waiting, which takes that event back out.
+ */
+void Hook::DeliverEvents() {
+	for (;;) {
+		std::function<void()> run;
+		{
+			std::lock_guard<std::mutex> guard(eventLock);
+			if (events.empty())
+				return;
+			run = events.front().run;
+			events.erase(events.begin());
+		}
+		run();
+	}
+}
+
+bool Hook::IsHovered() {
+	if (pressedHook && pressedHook != this)
+		return false;
+	const int x = GetMouseX(), y = GetMouseY();
+	if (x < 0 || y < 0)
+		return false;
+	return InRange((unsigned int)x, (unsigned int)y) &&
+		!IsCoveredAt((unsigned int)x, (unsigned int)y);
+}
+
+bool Hook::IsPressed() {
+	return pressedHook == this && IsHovered();
 }
 
 /* InRange(unsigned int x, unsigned int y)

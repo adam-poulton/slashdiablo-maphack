@@ -276,7 +276,7 @@ void ItemPanel::BuildControls() {
 	ownSoundCheck = Check(tab, &ownSound, "Own");
 	soundWidth = ComboWidth(sounds);
 	soundBox = Combo(tab, soundWidth, &soundIndex, sounds);
-	playAction = Link(tab, "Play", OnPlayClicked, this);
+	playAction = Link(tab, "Play", [this]() { wantPlay = true; });
 	FillSoundOptions(0);
 
 	descriptionLabel = FieldLabel(tab, "Description");
@@ -312,10 +312,10 @@ void ItemPanel::BuildControls() {
 	leafBox = Box(tab, IP_INPUT_MIN, "One condition, as BH.cfg writes it");
 	std::vector<std::string> groupKinds(GroupKindLabels, GroupKindLabels + 2);
 	nodeGroupBox = Combo(tab, ComboWidth(groupKinds), &nodeGroupIndex, groupKinds);
-	nodeInsideAction = Link(tab, "+ Inside", OnNodeInsideClicked, this);
-	nodeAfterAction = Link(tab, "+ After", OnNodeAfterClicked, this);
-	nodeNotAction = Link(tab, "Not", OnNodeNotClicked, this);
-	nodeRemoveAction = Link(tab, "Take out", OnNodeRemoveClicked, this);
+	nodeInsideAction = Link(tab, "+ Inside", [this]() { wantNodeInside = true; });
+	nodeAfterAction = Link(tab, "+ After", [this]() { wantNodeAfter = true; });
+	nodeNotAction = Link(tab, "Not", [this]() { wantNodeNot = true; });
+	nodeRemoveAction = Link(tab, "Take out", [this]() { wantNodeRemove = true; });
 
 	testHint = FieldLabel(tab, IP_TEST_HINT);
 	testHint->SetColor(Tokens::Text::Muted);
@@ -324,7 +324,7 @@ void ItemPanel::BuildControls() {
 		testValues[i] = FieldLabel(tab, "");
 		testValues[i]->SetColor(Tokens::Text::Body);
 	}
-	testGoAction = Link(tab, "Go to the rule", OnGoToRuleClicked, this);
+	testGoAction = Link(tab, "Go to the rule", [this]() { wantGoToRule = true; });
 
 	importHint = FieldLabel(tab, IP_IMPORT_HINT);
 	importHint->SetColor(Tokens::Text::Muted);
@@ -343,14 +343,14 @@ void ItemPanel::BuildControls() {
 	previewDescription = FieldLabel(tab, "");
 	previewDescription->SetColor(Tokens::Text::Body);
 
-	addRuleAction = Link(tab, "+ Rule", OnAddRuleClicked, this);
-	addGroupAction = Link(tab, "+ Group", OnAddGroupClicked, this);
-	importAction = Link(tab, "+ BH.cfg line", OnImportClicked, this);
-	addTierAction = Link(tab, "+ Tier", OnAddTierClicked, this);
-	addPartAction = Link(tab, "+ Name part", OnAddPartClicked, this);
-	upAction = Link(tab, "Move up", OnUpClicked, this);
-	downAction = Link(tab, "Move down", OnDownClicked, this);
-	removeAction = Link(tab, "Remove", OnRemoveClicked, this);
+	addRuleAction = Link(tab, "+ Rule", [this]() { wantAddRule = true; });
+	addGroupAction = Link(tab, "+ Group", [this]() { wantAddGroup = true; });
+	importAction = Link(tab, "+ BH.cfg line", [this]() { wantImport = true; });
+	addTierAction = Link(tab, "+ Tier", [this]() { wantAddTier = true; });
+	addPartAction = Link(tab, "+ Name part", [this]() { wantAddPart = true; });
+	upAction = Link(tab, "Move up", [this]() { wantMove = -1; });
+	downAction = Link(tab, "Move down", [this]() { wantMove = 1; });
+	removeAction = Link(tab, "Remove", [this]() { wantRemove = true; });
 
 	// Last, so its lists are drawn over everything else in the tab.
 	form->BuildPicker();
@@ -1876,88 +1876,4 @@ std::string ItemPanel::GetStatus() {
 	if (editingKind == PartKind && !part.enabled)
 		return "Off: switch it on once it asks what you want";
 	return std::string();
-}
-
-bool ItemPanel::OnAddTierClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantAddTier = true;
-	return true;
-}
-
-bool ItemPanel::OnAddRuleClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantAddRule = true;
-	return true;
-}
-
-bool ItemPanel::OnAddGroupClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantAddGroup = true;
-	return true;
-}
-
-bool ItemPanel::OnAddPartClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantAddPart = true;
-	return true;
-}
-
-bool ItemPanel::OnImportClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantImport = true;
-	return true;
-}
-
-bool ItemPanel::OnUpClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantMove = -1;
-	return true;
-}
-
-bool ItemPanel::OnDownClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantMove = 1;
-	return true;
-}
-
-bool ItemPanel::OnRemoveClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantRemove = true;
-	return true;
-}
-
-bool ItemPanel::OnNodeInsideClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantNodeInside = true;
-	return true;
-}
-
-bool ItemPanel::OnNodeAfterClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantNodeAfter = true;
-	return true;
-}
-
-bool ItemPanel::OnNodeNotClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantNodeNot = true;
-	return true;
-}
-
-bool ItemPanel::OnNodeRemoveClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantNodeRemove = true;
-	return true;
-}
-
-bool ItemPanel::OnGoToRuleClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantGoToRule = true;
-	return true;
-}
-
-bool ItemPanel::OnPlayClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((ItemPanel*)self)->wantPlay = true;
-	return true;
 }

@@ -76,10 +76,8 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 		autoClicked(false), asked(ActNone), refreshedAt(0), wantsEdit(false), wantsRename(false),
 		laidOut(false), laidOutWidth(0), laidOutHeight(0), laidOutRestore(false),
 		routesWidth(kRoutesMin), nameWidth(0) {
-	for (int action = 0; action < ActCount; action++) {
+	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
-		asks[action] = { this, ActNone };
-	}
 
 	// Nothing is measured here: the columns and the layout wait for the first
 	// draw, which is on the thread allowed to ask the game how wide text is.
@@ -97,12 +95,13 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 
 	routeName = AddText(group, Tokens::Text::Body, "");
 	start = new Buttonhook(group, 0, 0, kButtonHeight, "Start");
-	start->SetLeftCallback(OnStart, this);
+	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
 	stop = new Buttonhook(group, 0, 0, kButtonHeight, "Stop");
-	stop->SetLeftCallback(OnStop, this);
+	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
 	table = new Listhook(group, 0, 0, 0, 0);
 	autoBox = new Checkhook(group, 0, 0, &autoTicked, "Start a run when a new character joins its first game");
-	autoBox->SetLeftCallback(OnAuto, this);
+	// The box has already turned itself over by the time it says it was clicked.
+	autoBox->SetOnClick([this]() { autoClicked = true; });
 }
 
 Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) {
@@ -114,43 +113,9 @@ Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) 
 void RunPage::AddAction(HookGroup* group, Action action, const char* text) {
 	Texthook* hook = AddText(group, Tokens::Text::Action, text);
 	hook->SetHoverColor(Tokens::Text::ActionHover);
-	asks[action] = { this, action };
-	hook->SetLeftCallback(OnAction, &asks[action]);
+	// Noted here and done as the page next draws, which is where the route is read.
+	hook->SetOnClick([this, action]() { asked = action; });
 	actions[action] = hook;
-}
-
-// Noted here and done as the page next draws, which is where the routes are read.
-bool RunPage::OnAction(bool up, Hook* hook, void* ask) {
-	if (!hook->IsEnabled())
-		return false;
-	if (up) {
-		const Ask* clicked = (const Ask*)ask;
-		clicked->page->asked = clicked->action;
-	}
-	return true;
-}
-
-bool RunPage::OnStart(bool up, Hook* hook, void* page) {
-	if (up) {
-		Race::RequestRun(Race::RunStart);
-		((RunPage*)page)->Changed();
-	}
-	return true;
-}
-
-bool RunPage::OnStop(bool up, Hook* hook, void* page) {
-	if (up) {
-		Race::RequestRun(Race::RunStop);
-		((RunPage*)page)->Changed();
-	}
-	return true;
-}
-
-// The box has already turned itself over by the time it says it was clicked.
-bool RunPage::OnAuto(bool up, Hook* hook, void* page) {
-	if (up)
-		((RunPage*)page)->autoClicked = true;
-	return true;
 }
 
 unsigned int RunPage::MinWidth() {

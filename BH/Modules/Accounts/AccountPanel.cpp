@@ -109,7 +109,7 @@ AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 	doneAction->SetAlignment(Right);
 	doneAction->SetColor(Tokens::Text::Action);
 	doneAction->SetHoverColor(Tokens::Text::ActionHover);
-	doneAction->SetLeftCallback(OnDoneClicked, this);
+	doneAction->SetOnClick([this]() { OnDoneClicked(); });
 	doneAction->SetActive(false);
 
 	rosterBox = new Inputhook(tab, UI_CONTENT_MARGIN, 0, AP_ROSTER_BOX_SEED, "");
@@ -122,13 +122,13 @@ AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 	favouriteAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
 	favouriteAction->SetColor(Tokens::Text::Action);
 	favouriteAction->SetHoverColor(Tokens::Text::ActionHover);
-	favouriteAction->SetLeftCallback(OnFavouriteClicked, this);
+	favouriteAction->SetOnClick([this]() { OnFavouriteClicked(); });
 	favouriteAction->SetActive(false);
 
 	forgetAction = new Texthook(tab, 0, 0, "");
 	forgetAction->SetColor(Tokens::Text::Action);
 	forgetAction->SetHoverColor(Tokens::Text::ActionHover);
-	forgetAction->SetLeftCallback(OnForgetClicked, this);
+	forgetAction->SetOnClick([this]() { OnForgetClicked(); });
 	forgetAction->SetActive(false);
 
 	hintLabel = new Texthook(tab, UI_CONTENT_MARGIN, 0, "Right click an account to edit");
@@ -142,7 +142,7 @@ AccountPanel::AccountPanel(UI* ui, AccountActions* actions) :
 	keepAction = new Texthook(tab, UI_CONTENT_MARGIN, 0, "");
 	keepAction->SetColor(Tokens::Text::Action);
 	keepAction->SetHoverColor(Tokens::Text::ActionHover);
-	keepAction->SetLeftCallback(OnKeepClicked, this);
+	keepAction->SetOnClick([this]() { OnKeepClicked(); });
 	keepAction->SetActive(false);
 
 	// Owned by the tab like every other hook here, so it goes when the panel does.
@@ -487,62 +487,46 @@ std::string AccountPanel::GetStatus() {
 	return std::string(said);
 }
 
-bool AccountPanel::OnFavouriteClicked(bool up, Hook* hook, void* self) {
-	if (!up)
-		return true;
-	AccountPanel* panel = (AccountPanel*)self;
-	if (panel->inHand.empty())
-		return true;
-	const Account* held = panel->actions->Accounts().Find(panel->inHand);
-	if (held && panel->actions->SetFavourite(panel->inHand, !held->favourite))
-		panel->Refresh();
-	panel->forgetAsked = false;
-	return true;
+void AccountPanel::OnFavouriteClicked() {
+	if (inHand.empty())
+		return;
+	const Account* held = actions->Accounts().Find(inHand);
+	if (held && actions->SetFavourite(inHand, !held->favourite))
+		Refresh();
+	forgetAsked = false;
 }
 
 // Asked once and done on the second click, with the question where the player is
 // already looking rather than in a box over the middle of the screen.
-bool AccountPanel::OnForgetClicked(bool up, Hook* hook, void* self) {
-	if (!up)
-		return true;
-	AccountPanel* panel = (AccountPanel*)self;
-	if (panel->inHand.empty())
-		return true;
+void AccountPanel::OnForgetClicked() {
+	if (inHand.empty())
+		return;
 
-	if (!panel->forgetAsked) {
-		panel->forgetAsked = true;
-		return true;
+	if (!forgetAsked) {
+		forgetAsked = true;
+		return;
 	}
 
-	std::string forgetting = panel->inHand;
-	panel->forgetAsked = false;
-	if (panel->actions->Forget(forgetting)) {
-		panel->TakeInHand(std::string());
-		panel->Refresh();
+	std::string forgetting = inHand;
+	forgetAsked = false;
+	if (actions->Forget(forgetting)) {
+		TakeInHand(std::string());
+		Refresh();
 	}
-	return true;
 }
 
-bool AccountPanel::OnKeepClicked(bool up, Hook* hook, void* self) {
-	if (!up)
-		return true;
-	AccountPanel* panel = (AccountPanel*)self;
-	if (panel->actions->SaveTyped()) {
-		panel->Refresh();
+void AccountPanel::OnKeepClicked() {
+	if (actions->SaveTyped()) {
+		Refresh();
 		// Taken in hand, a name just kept being the one a roster is about to be
 		// typed for.
-		panel->TakeInHand(Trim(panel->actions->TypedAccountName()));
+		TakeInHand(Trim(actions->TypedAccountName()));
 	}
-	return true;
 }
 
 // The same as pressing enter, so that the mouse and the keyboard finish an edit
 // the same way.
-bool AccountPanel::OnDoneClicked(bool up, Hook* hook, void* self) {
-	if (!up)
-		return true;
-	AccountPanel* panel = (AccountPanel*)self;
-	if (panel->IsEditing())
-		panel->CommitAndClose();
-	return true;
+void AccountPanel::OnDoneClicked() {
+	if (IsEditing())
+		CommitAndClose();
 }

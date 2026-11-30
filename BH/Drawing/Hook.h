@@ -1,5 +1,8 @@
 #pragma once
+#include <functional>
 #include <list>
+#include <mutex>
+#include <vector>
 #include <Windows.h>
 #include <string>
 #include "Tokens/Tokens.h"
@@ -39,7 +42,6 @@ namespace Drawing {
 
 	typedef std::list<Hook*> HookList;
 	typedef std::list<Hook*>::iterator HookIterator;
-	typedef bool (__cdecl *OnClick)(bool,Hook*,void*);
 
 	class Hook {
 		private:
@@ -69,10 +71,29 @@ namespace Drawing {
 			bool enabled;
 			int alignment;//Holds what type of alignment(if any) we should use.
 			HookGroup* group;//Holds the group this hook is associated with.
-			OnClick left;//Click callback handler for left clicking
-			void* leftVoid;//Holds data to give back to the callback for things like knowing your proper class.
-			OnClick right;//Click callback handler for right clicking
-			void* rightVoid;//Holds data to give back to the callback for things like knowing your proper class.
+			//What to do once the hook has been clicked, with either button.
+			std::function<void()> clicked, rightClicked;
+
+			//What the hooks have asked to have done, and which of them asked. Run by
+			//DeliverEvents() rather than where the click was seen, so that what a
+			//click sets off never runs inside the dispatch of the click itself, where
+			//it could destroy the hooks still being walked.
+			struct Event {
+				Hook* source;
+				std::function<void()> run;
+			};
+			static std::vector<Event> events;
+			static std::mutex eventLock;
+		protected:
+			//Says the hook was clicked: the button went down on it and came back up
+			//on it. Queues whatever SetOnClick() asked for, and nothing where
+			//nothing was asked.
+			void Clicked();
+			void RightClicked();
+
+			//Queues something of the hook's own to be done when events are next
+			//delivered. Dropped if the hook is destroyed before then.
+			void Post(std::function<void()> event);
 		public:
 			//Two Hook Initializations; one for basic hooks, one for grouped hooks.
 			Hook(HookVisibility visibility, unsigned int x, unsigned int y);
@@ -162,24 +183,26 @@ namespace Drawing {
 			//Sets the hook's group.
 			void SetGroup(HookGroup* newGroup);
 
-			//Returns the callback handler for left clicks
-			OnClick GetLeftClickHandler();
+			//What to do when the hook is clicked: pressed and let go of while still
+			//on it. Run once for each click, when events are next delivered, which
+			//is on the game's own thread and outside the handling of the click.
+			void SetOnClick(std::function<void()> handler);
+			void SetOnRightClick(std::function<void()> handler);
+			bool HasOnClick();
+			bool HasOnRightClick();
 
-			//Return the callback void handler for left clicks
-			void* GetLeftClickVoid();
+			//Runs what the hooks have queued. Called once a frame from the game's
+			//loop, and from the menus' draw where there is no loop.
+			static void DeliverEvents();
 
-			//Set the callback for left clicks
-			void SetLeftCallback(OnClick leftHandler, void* voidVar);
+			//Whether the mouse is on the hook and a click there would be the
+			//hook's: it is drawn, answering input, not covered at that point by
+			//anything in front of it, and no other hook is holding the button.
+			bool IsHovered();
 
-
-			//Returns the callback handler for right clicks
-			OnClick GetRightClickHandler();
-
-			//Return the callback void handler for right clicks
-			void* GetRightClickVoid();
-
-			//Set the callback for right clicks
-			void SetRightCallback(OnClick rightHandler, void* voidVar);
+			//Whether the left button is held on the hook, having gone down on it,
+			//with the mouse still on it: letting go now would click it.
+			bool IsPressed();
 
 			//Determine if the given x/y set is within the hooks drawing area.
 			bool InRange(unsigned int x, unsigned int y);

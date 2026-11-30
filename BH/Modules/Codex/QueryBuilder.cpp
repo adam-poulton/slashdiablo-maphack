@@ -110,7 +110,8 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 		row->value->SetColor(Tokens::Text::Value);
 
 		row->remove = new Buttonhook(chrome, 0, 0, row->stat->GetYSize(), IconClose);
-		row->remove->SetLeftCallback(RemoveClicked, this);
+		Hook* remove = row->remove;
+	row->remove->SetOnClick([this, remove]() { RemoveRow(RowOf(remove)); });
 
 		rows.push_back(row);
 	}
@@ -118,7 +119,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 	addLine = new Texthook(chrome, 0, 0, "+ Add condition");
 	addLine->SetColor(Tokens::Text::Action);
 	addLine->SetHoverColor(Tokens::Text::ActionHover);
-	addLine->SetLeftCallback(AddClicked, this);
+	addLine->SetOnClick([this]() { AddRow(); });
 
 	// Last, so it is drawn over every row and over whichever panel is behind it.
 	picker = new Listhook(chrome, 0, 0, 0, 0);
@@ -524,18 +525,4 @@ unsigned int QueryBuilder::RowOf(Hook* hook) {
 			return i;
 	}
 	return MaxRows;
-}
-
-bool QueryBuilder::RemoveClicked(bool up, Hook* hook, void* context) {
-	if (up && context) {
-		QueryBuilder* builder = (QueryBuilder*)context;
-		builder->RemoveRow(builder->RowOf(hook));
-	}
-	return true;
-}
-
-bool QueryBuilder::AddClicked(bool up, Hook* hook, void* context) {
-	if (up && context)
-		((QueryBuilder*)context)->AddRow();
-	return true;
 }

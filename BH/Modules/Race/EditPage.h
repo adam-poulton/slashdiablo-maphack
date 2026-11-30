@@ -47,12 +47,6 @@ class EditPage {
 			ActCount
 		};
 
-		// What a click on an action is handed, to say which was clicked.
-		struct Ask {
-			EditPage* page;
-			Action action;
-		};
-
 		// The route: its name, its splits, and what is done to the one picked.
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
@@ -65,7 +59,6 @@ class EditPage {
 		Drawing::Listhook* choiceList;
 
 		Drawing::Texthook* actions[ActCount];
-		Ask asks[ActCount];
 
 		std::string editing;	// the id of the route
 		int split;				// the split of it picked out, or -1
@@ -103,8 +96,6 @@ class EditPage {
 		unsigned int addWidth;
 
 		void AddAction(Drawing::HookGroup* group, Action action, const char* text);
-		static bool OnAction(bool up, Drawing::Hook* hook, void* ask);
-		static bool OnDone(bool up, Drawing::Hook* hook, void* page);
 
 		void TakeName();
 		void CommitName();

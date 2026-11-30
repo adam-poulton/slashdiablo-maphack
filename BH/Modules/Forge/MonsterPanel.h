@@ -111,10 +111,6 @@ class MonsterPanel : public MarkerPanel {
 
 		MapIconStyle ShownStyle(const MonsterMarks::Rule& rule);
 
-		static bool OnAddClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnUpClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnDownClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRemoveClicked(bool up, Drawing::Hook* hook, void* self);
 
 	protected:
 		void Sync();

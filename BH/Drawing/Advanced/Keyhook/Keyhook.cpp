@@ -92,7 +92,7 @@ void Keyhook::OnDraw() {
 
 	bool enabled = IsEnabled();
 	bool listening = (timeout != 0);
-	bool hovered = enabled && InRange(Hook::GetMouseX(), Hook::GetMouseY());
+	bool hovered = IsHovered();
 
 	// A chip waiting for a key is filled and outlined brightly, as a box being
 	// typed into is: both are saying that the next thing pressed goes here.

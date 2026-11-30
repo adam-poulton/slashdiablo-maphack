@@ -574,8 +574,8 @@ void Inputhook::DragTo(int x) {
 		 Lock();
 		 dragging = false;
 		 Unlock();
-		 if (InRange(x, y) && GetLeftClickHandler())
-			 GetLeftClickHandler()(up, this, GetLeftClickVoid());
+		 if (InRange(x, y))
+			 Clicked();
 		 return true;
 	 }
 	 if (InRange(x, y)) {
@@ -600,9 +600,9 @@ void Inputhook::DragTo(int x) {
 				 BeginDrag((int)x);
 			 SetFocused(true);
 		 }
-		 if (GetLeftClickHandler())
-			 GetLeftClickHandler()(up, this, GetLeftClickVoid());
-		 return true;
+		 if (up)
+			 Clicked();
+		 return true;
 	 } else {
 		 SetFocused(false);
 	 }
@@ -610,10 +610,11 @@ void Inputhook::DragTo(int x) {
  }
 
  bool Inputhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-		if (!InRange(x, y))
-			if (GetLeftClickHandler())
-				return GetRightClickHandler()(up, this, GetRightClickVoid());
-		return false;
+		if (!HasOnRightClick() || !InRange(x, y))
+			return false;
+		if (up)
+			RightClicked();
+		return true;
  }
 
  void Inputhook::InputText(string newText) {

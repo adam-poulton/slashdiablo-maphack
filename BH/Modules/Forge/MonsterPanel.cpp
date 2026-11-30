@@ -70,11 +70,11 @@ static Texthook* Label(HookGroup* group, const char* text) {
 	return label;
 }
 
-static Texthook* Action(HookGroup* group, const char* text, OnClick clicked, void* self) {
+static Texthook* Action(HookGroup* group, const char* text, std::function<void()> clicked) {
 	Texthook* action = new Texthook(group, 0, 0, text);
 	action->SetColor(Tokens::Text::Action);
 	action->SetHoverColor(Tokens::Text::ActionHover);
-	action->SetLeftCallback(clicked, self);
+	action->SetOnClick(clicked);
 	action->SetActive(false);
 	return action;
 }
@@ -202,11 +202,11 @@ void MonsterPanel::BuildControls() {
 	editor = new MapIconhook(tab, 0, 0, &editing.style, MarkerOptions(0),
 		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase));
 
-	addAction = Action(tab, "+ Add rule", OnAddClicked, this);
+	addAction = Action(tab, "+ Add rule", [this]() { wantAdd = true; });
 	addAction->SetActive(true);
-	upAction = Action(tab, "Move up", OnUpClicked, this);
-	downAction = Action(tab, "Move down", OnDownClicked, this);
-	removeAction = Action(tab, "Remove", OnRemoveClicked, this);
+	upAction = Action(tab, "Move up", [this]() { wantMove = -1; });
+	downAction = Action(tab, "Move down", [this]() { wantMove = 1; });
+	removeAction = Action(tab, "Remove", [this]() { wantRemove = true; });
 
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	std::vector<ListColumn> columns;
@@ -751,28 +751,4 @@ void MonsterPanel::OnClose() {
 	monstersBox->SetFocused(false);
 	minBox->SetFocused(false);
 	maxBox->SetFocused(false);
-}
-
-bool MonsterPanel::OnAddClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((MonsterPanel*)self)->wantAdd = true;
-	return true;
-}
-
-bool MonsterPanel::OnUpClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((MonsterPanel*)self)->wantMove = -1;
-	return true;
-}
-
-bool MonsterPanel::OnDownClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((MonsterPanel*)self)->wantMove = 1;
-	return true;
-}
-
-bool MonsterPanel::OnRemoveClicked(bool up, Hook* hook, void* self) {
-	if (up)
-		((MonsterPanel*)self)->wantRemove = true;
-	return true;
 }

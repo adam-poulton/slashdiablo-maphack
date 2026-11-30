@@ -47,17 +47,10 @@ class RunPage {
 			ActCount
 		};
 
-		// What a click on an action is handed, to say which was clicked.
-		struct Ask {
-			RunPage* page;
-			Action action;
-		};
-
 		// The routes, and what is done to the list of them.
 		Drawing::Texthook* routesTitle;
 		Drawing::Listhook* routeList;
 		Drawing::Texthook* actions[ActCount];
-		Ask asks[ActCount];
 		Drawing::Boxhook* rule;
 
 		// The route picked.
@@ -104,10 +97,6 @@ class RunPage {
 
 		Drawing::Texthook* AddText(Drawing::HookGroup* group, TextColor color, const char* text);
 		void AddAction(Drawing::HookGroup* group, Action action, const char* text);
-		static bool OnAction(bool up, Drawing::Hook* hook, void* ask);
-		static bool OnStart(bool up, Drawing::Hook* hook, void* page);
-		static bool OnStop(bool up, Drawing::Hook* hook, void* page);
-		static bool OnAuto(bool up, Drawing::Hook* hook, void* page);
 
 		void TakePicks();
 		void TakeAction();

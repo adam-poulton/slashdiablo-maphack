@@ -110,28 +110,22 @@ void Boxhook::OnDraw() {
  *	Check if the Box hook has been clicked on.
  */
 bool Boxhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetLeftClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetLeftClickHandler()(up, this, GetLeftClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnClick() || !InRange(x, y))
+		return false;
+	if (up)
+		Clicked();
+	return true;
 }
 
 /* OnRightClick(bool up, unsigned int x, unsigned int y)
  *	Check if the Box hook has been clicked on.
  */
 bool Boxhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetRightClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetRightClickHandler()(up, this, GetRightClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnRightClick() || !InRange(x, y))
+		return false;
+	if (up)
+		RightClicked();
+	return true;
 }
 
 

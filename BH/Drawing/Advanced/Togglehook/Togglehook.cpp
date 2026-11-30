@@ -63,8 +63,7 @@ void Togglehook::OnDraw() {
 		return;
 	Lock();
 	const bool on = IsOn();
-	const bool hovered = IsEnabled() &&
-		InRange((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
+	const bool hovered = IsHovered();
 	DrawSwitch(GetX(), GetY(), TOGGLE_WIDTH, TOGGLE_HEIGHT, on && IsEnabled());
 	TextColor tone = !IsEnabled() ? Tokens::Text::Disabled :
 		(hovered ? Tokens::Text::ActionHover : (on ? Tokens::Text::Selected : Tokens::Text::Muted));
@@ -81,8 +80,8 @@ bool Togglehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	Lock();
 	if (up)
 		*state = !*state;
-	if (GetLeftClickHandler())
-		GetLeftClickHandler()(up, this, GetLeftClickVoid());
+	if (up)
+		Clicked();
 	Unlock();
 	return true;
 }

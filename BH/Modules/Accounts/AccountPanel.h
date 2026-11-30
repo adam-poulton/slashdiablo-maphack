@@ -126,10 +126,10 @@ class AccountPanel : public UIPanel {
 		// is no longer there.
 		const AccountRow* RowAt(int row);
 
-		static bool OnFavouriteClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnForgetClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnKeepClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnDoneClicked(bool up, Drawing::Hook* hook, void* self);
+		void OnFavouriteClicked();
+		void OnForgetClicked();
+		void OnKeepClicked();
+		void OnDoneClicked();
 
 	public:
 		AccountPanel(Drawing::UI* ui, AccountActions* actions);

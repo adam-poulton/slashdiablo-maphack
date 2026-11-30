@@ -177,7 +177,7 @@ void Checkhook::OnDraw() {
 	unsigned int checkColor = Tokens::Text::Body;
 	if (!IsEnabled()) {
 		drawColor = checkColor = disabledColor;
-	} else if (InRange(Hook::GetMouseX(), Hook::GetMouseY()) && GetHoverColor() != Disabled) {
+	} else if (GetHoverColor() != Disabled && IsHovered()) {
 		drawColor = hoverColor;
 		checkColor = hoverColor;
 	}
@@ -197,8 +197,8 @@ bool Checkhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		Lock();
 		if (up)
 			SetState(!IsChecked());
-		if (GetLeftClickHandler())
-			GetLeftClickHandler()(up, this, GetLeftClickVoid());
+		if (up)
+			Clicked();
 		Unlock();
 		return true;
 	}
@@ -209,12 +209,9 @@ bool Checkhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
  *	Check if the text hook has been clicked on.
  */
 bool Checkhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetRightClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetRightClickHandler()(up, this, GetRightClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnRightClick() || !InRange(x, y))
+		return false;
+	if (up)
+		RightClicked();
+	return true;
 }

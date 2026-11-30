@@ -319,15 +319,6 @@ void UI::SetSearchPlaceholder(std::string placeholder) {
 		searchBox->SetPlaceholder(placeholder);
 }
 
-// Fired by the button on the search row. A plain function with the window as its
-// context, as the footer's clickable line is, since the hook callbacks predate
-// anything that could carry a closure.
-static bool SearchButtonClicked(bool up, Hook* hook, void* context) {
-	if (up && context)
-		((UI*)context)->InvokeSearchButton();
-	return true;
-}
-
 void UI::EnableSearchButton(ButtonIcon icon, std::function<void()> onClick) {
 	// Nothing to put it on the end of until there is a search row.
 	if (!searchBox)
@@ -340,7 +331,7 @@ void UI::EnableSearchButton(ButtonIcon icon, std::function<void()> onClick) {
 		// however the font sizes them.
 		searchButton = new Buttonhook(chrome, 0, searchBox->GetBaseY(),
 			searchBox->GetYSize(), icon);
-		searchButton->SetLeftCallback(SearchButtonClicked, this);
+		searchButton->SetOnClick([this]() { InvokeSearchButton(); });
 		chromeWidth = 0;	// so the next draw places it and narrows the box
 	}
 	searchButton->SetIcon(icon);
@@ -381,14 +372,6 @@ void UI::EnableFooter() {
 	Unlock();
 }
 
-// Fired by the footer's clickable line. A plain function with the window as its
-// context, since the hook callbacks predate anything that could carry a closure.
-static bool FooterActionClicked(bool up, Hook* hook, void* context) {
-	if (up && context)
-		((UI*)context)->InvokeFooterAction();
-	return true;
-}
-
 void UI::SetFooterAction(std::string text, std::function<void()> onClick) {
 	// Nothing to put it in until there is a footer band.
 	if (!footerLeft)
@@ -400,7 +383,7 @@ void UI::SetFooterAction(std::string text, std::function<void()> onClick) {
 		footerAction = new Texthook(chrome, 0, 0, "");
 		footerAction->SetColor(Tokens::Text::Action);
 		footerAction->SetHoverColor(Tokens::Text::ActionHover);
-		footerAction->SetLeftCallback(FooterActionClicked, this);
+		footerAction->SetOnClick([this]() { InvokeFooterAction(); });
 		chromeWidth = 0;	// so the next draw places it
 	}
 

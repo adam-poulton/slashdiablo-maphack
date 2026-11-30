@@ -71,10 +71,8 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 		choicesMade(false), foldOwed(true), asked(ActNone), refreshedAt(0),
 		nameWasFocused(false), nameWanted(false), cancelName(false), escapeHeld(false),
 		laidOut(false), laidOutWidth(0), laidOutHeight(0), laidOutSplits(0), addWidth(0) {
-	for (int action = 0; action < ActCount; action++) {
+	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
-		asks[action] = { this, ActNone };
-	}
 
 	// Nothing is measured here: the columns and the layout wait for the first
 	// draw, which is on the thread allowed to ask the game how wide text is.
@@ -94,7 +92,7 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 	addTitle = new Texthook(group, 0, 0, "");
 	addTitle->SetColor(Tokens::Text::Value);
 	doneButton = new Buttonhook(group, 0, 0, kButtonHeight, "Done");
-	doneButton->SetLeftCallback(OnDone, this);
+	doneButton->SetOnClick([this]() { doneClicked = true; });
 	findBox = AddBox(group, "Find a split, or type level 24");
 	choiceList = new Listhook(group, 0, 0, 0, 0);
 }
@@ -103,26 +101,9 @@ void EditPage::AddAction(HookGroup* group, Action action, const char* text) {
 	Texthook* hook = new Texthook(group, 0, 0, "%s", text);
 	hook->SetColor(Tokens::Text::Action);
 	hook->SetHoverColor(Tokens::Text::ActionHover);
-	asks[action] = { this, action };
-	hook->SetLeftCallback(OnAction, &asks[action]);
+	// Noted here and done as the page next draws, which is where the route is read.
+	hook->SetOnClick([this, action]() { asked = action; });
 	actions[action] = hook;
-}
-
-// Noted here and done as the page next draws, which is where the route is read.
-bool EditPage::OnAction(bool up, Hook* hook, void* ask) {
-	if (!hook->IsEnabled())
-		return false;
-	if (up) {
-		const Ask* clicked = (const Ask*)ask;
-		clicked->page->asked = clicked->action;
-	}
-	return true;
-}
-
-bool EditPage::OnDone(bool up, Hook* hook, void* page) {
-	if (up)
-		((EditPage*)page)->doneClicked = true;
-	return true;
 }
 
 void EditPage::SetShown(bool show) {

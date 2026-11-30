@@ -174,8 +174,6 @@ class QueryBuilder {
 
 		// Fired by the row buttons and the add line, which carry the builder as
 		// their context.
-		static bool RemoveClicked(bool up, Drawing::Hook* hook, void* context);
-		static bool AddClicked(bool up, Drawing::Hook* hook, void* context);
 
 		// The row a remove button belongs to, since the callbacks are handed the
 		// hook rather than the row.

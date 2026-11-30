@@ -156,28 +156,22 @@ void Framehook::OnDraw() {
  *	Check if the Frame hook has been clicked on.
  */
 bool Framehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetLeftClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetLeftClickHandler()(up, this, GetLeftClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnClick() || !InRange(x, y))
+		return false;
+	if (up)
+		Clicked();
+	return true;
 }
 
 /* OnRightClick(bool up, unsigned int x, unsigned int y)
  *	Check if the Frame hook has been clicked on.
  */
 bool Framehook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetRightClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetRightClickHandler()(up, this, GetRightClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnRightClick() || !InRange(x, y))
+		return false;
+	if (up)
+		RightClicked();
+	return true;
 }
 
 bool Framehook::Draw(unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize, unsigned int color, BoxTrans trans) {

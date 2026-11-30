@@ -158,7 +158,7 @@ void Texthook::OnDraw() {
 	unsigned int drawColor = color;
 	if (!IsEnabled())
 		drawColor = disabledColor;
-	else if (InRange(Hook::GetMouseX(), Hook::GetMouseY()) && GetHoverColor() != Disabled)
+	else if (GetHoverColor() != Disabled && IsHovered())
 		drawColor = hoverColor;
 
 	DWORD oldFont = D2WIN_SetTextSize(font);
@@ -172,28 +172,22 @@ void Texthook::OnDraw() {
  *	Check if the text hook has been clicked on.
  */
 bool Texthook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetLeftClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetLeftClickHandler()(up, this, GetLeftClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnClick() || !InRange(x, y))
+		return false;
+	if (up)
+		Clicked();
+	return true;
 }
 
 /* OnRightClick(bool up, unsigned int x, unsigned int y)
  *	Check if the text hook has been clicked on.
  */
 bool Texthook::OnRightClick(bool up, unsigned int x, unsigned int y) {
-	if (InRange(x,y) && GetRightClickHandler()) {
-		bool block = false;
-		Lock();
-		block = GetRightClickHandler()(up, this, GetRightClickVoid());
-		Unlock();
-		return block;
-	}
-	return false;
+	if (!HasOnRightClick() || !InRange(x, y))
+		return false;
+	if (up)
+		RightClicked();
+	return true;
 }
 
 /* Wrap(string text, unsigned int width, unsigned int font)
