@@ -235,7 +235,9 @@ its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`, and
 `race-routes.json` for a route picked, a run started and stopped with the
 buttons, and a route made and changed on the edit page, and `race-games.json` for a
 new character's run starting by itself, carrying on into the next game and
-becoming the best to beat. One written to check a single change can stay
+becoming the best to beat, and `gallery.json` for the gallery of BH's controls,
+which the agent build opens when `.gallery` is typed: every control switched on
+and off, the lists and the design tokens, on one window. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

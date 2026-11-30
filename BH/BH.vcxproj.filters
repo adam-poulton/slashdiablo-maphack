@@ -142,6 +142,8 @@
     <ClCompile Include="Modules\Tracking\PlayEvents.cpp" />
     <ClCompile Include="Modules\Tracking\PlayFormat.cpp" />
     <ClCompile Include="Modules\Tracking\RowLists.cpp" />
+    <ClCompile Include="Modules\Gallery\GalleryPanels.cpp" />
+    <ClCompile Include="Modules\Gallery\GalleryWindow.cpp" />
     <ClCompile Include="Modules\AgentDriver\AgentDriver.cpp" />
     <ClCompile Include="Modules\AgentDriver\AgentKeys.cpp" />
     <ClCompile Include="Modules\AgentDriver\AgentScreen.cpp" />
@@ -321,6 +323,8 @@
     <ClInclude Include="Modules\Tracking\PlayEvents.h" />
     <ClInclude Include="Modules\Tracking\PlayFormat.h" />
     <ClInclude Include="Modules\Tracking\RowLists.h" />
+    <ClInclude Include="Modules\Gallery\GalleryPanels.h" />
+    <ClInclude Include="Modules\Gallery\GalleryWindow.h" />
     <ClInclude Include="Modules\AgentDriver\AgentDriver.h" />
     <ClInclude Include="Modules\AgentDriver\AgentKeys.h" />
     <ClInclude Include="Modules\AgentDriver\AgentScreen.h" />

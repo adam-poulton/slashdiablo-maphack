@@ -322,6 +322,8 @@ if defined D2Path (
     <ClCompile Include="Modules\AgentDriver\FrameCapture.cpp" />
     <ClCompile Include="Modules\AgentDriver\ImportRedirect.cpp" />
     <ClCompile Include="Modules\AgentDriver\ItemDrop.cpp" />
+    <ClCompile Include="Modules\Gallery\GalleryPanels.cpp" />
+    <ClCompile Include="Modules\Gallery\GalleryWindow.cpp" />
     <ClCompile Include="TableReader.cpp" />
     <ClCompile Include="TablesFromMPQ.cpp" />
     <ClCompile Include="Task.cpp" />
@@ -519,6 +521,8 @@ if defined D2Path (
     <ClInclude Include="Modules\AgentDriver\FrameCapture.h" />
     <ClInclude Include="Modules\AgentDriver\ImportRedirect.h" />
     <ClInclude Include="Modules\AgentDriver\ItemDrop.h" />
+    <ClInclude Include="Modules\Gallery\GalleryPanels.h" />
+    <ClInclude Include="Modules\Gallery\GalleryWindow.h" />
     <ClInclude Include="TableReader.h" />
     <ClInclude Include="Task.h" />
   </ItemGroup>

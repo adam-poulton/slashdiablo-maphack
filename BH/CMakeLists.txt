@@ -137,6 +137,8 @@ set(MODULE_SOURCES "Modules/Module.cpp"
         "Modules/AgentDriver/FrameCapture.cpp"
         "Modules/AgentDriver/ImportRedirect.cpp"
          "Modules/AgentDriver/ItemDrop.cpp"
+        "Modules/Gallery/GalleryPanels.cpp"
+        "Modules/Gallery/GalleryWindow.cpp"
                    "Modules/StashExport/StashExport.cpp")
 
 set(DRAWING_SOURCES "Drawing/Hook.cpp"

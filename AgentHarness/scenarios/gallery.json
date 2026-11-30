@@ -1,0 +1,51 @@
+{
+  "title": "The gallery shows every control, the lists and the tokens",
+  "start": "game",
+  "steps": [
+    {"check": "the gallery is away until it is asked for",
+     "drawn": {"text": "Gallery"}, "count": 0},
+
+    {"do": ["key:enter", "text:.gallery", "key:enter", "wait:0.8", "move:900,560"]},
+    {"check": "typing .gallery opens it on its controls",
+     "drawn": {"text": "Enabled", "inside": [0, 28, 660, 20]}},
+    {"check": "each control is named down the left",
+     "drawn": {"text": "Key binding", "inside": [0, 40, 130, 300]}},
+    {"check": "a switch that is on is filled in the colour of success",
+     "drawn": {"kind": "box", "color": 125, "inside": [250, 100, 160, 40]}},
+    {"check": "a disabled button's label is in the disabled colour",
+     "drawn": {"text": "Apply", "color": 5, "inside": [390, 40, 140, 40]}},
+    {"shot": "controls"},
+    {"drawlog": "controls"},
+
+    {"do": ["move:150,65", "wait:0.4"]},
+    {"check": "a button's label lifts under the mouse",
+     "drawn": {"text": "Apply", "color": 7, "inside": [120, 40, 140, 40]}},
+    {"shot": "controls-button-hovered", "crop": [0, 0, 670, 410]},
+
+    {"do": ["click:180,216", "wait:0.5", "move:900,560"]},
+    {"check": "a dropdown opens its list over the rows below it",
+     "drawn": {"text": "Hell", "inside": [120, 220, 140, 60]}},
+    {"shot": "controls-dropdown-open", "crop": [0, 0, 670, 410]},
+    {"do": ["click:400,380", "wait:0.4"]},
+
+    {"do": ["click:330,22", "wait:0.6", "move:900,560"]},
+    {"check": "the Lists tab heads its columns",
+     "drawn": {"text": "Area", "inside": [0, 28, 400, 24]}},
+    {"check": "a folded heading says how many rows it hides",
+     "drawn": {"text": "[5]", "inside": [0, 40, 400, 200]}},
+    {"check": "a ticked row carries a box",
+     "drawn": {"text": "Nightmare", "inside": [390, 28, 270, 100]}},
+    {"shot": "lists"},
+    {"drawlog": "lists"},
+
+    {"do": ["click:550,22", "wait:0.6", "move:900,560"]},
+    {"check": "the Tokens tab names each fill beside its swatch",
+     "drawn": {"text": "OnSuccess", "inside": [0, 28, 220, 300]}},
+    {"check": "and draws each text role in its own colour",
+     "drawn": {"text": "Danger", "color": 1, "inside": [210, 28, 190, 300]}},
+    {"check": "and the caption font",
+     "drawn": {"text": "Caption", "font": 6, "inside": [210, 200, 190, 120]}},
+    {"shot": "tokens"},
+    {"drawlog": "tokens"}
+  ]
+}
