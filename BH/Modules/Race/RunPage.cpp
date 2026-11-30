@@ -54,7 +54,7 @@ namespace {
 	std::vector<ListColumn> RouteListColumns() {
 		std::vector<ListColumn> columns(RaceRows::RouteColumns);
 		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Tokens::Text::Action,
-		Tokens::Text::Selected);
+			Tokens::Text::Selected);
 		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Tokens::Text::Muted, Disabled, true);
 		return columns;
 	}

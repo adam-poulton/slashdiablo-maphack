@@ -46,14 +46,14 @@ namespace {
 		std::vector<ListColumn> columns(RaceRows::RouteSplitColumns);
 		columns[RaceRows::RouteSplitPlace] = ListColumn("", kPlaceWidth, 0, 0, Tokens::Text::Muted);
 		columns[RaceRows::RouteSplitName] = ListColumn("", 0, 1, kPlaceGap, Tokens::Text::Action,
-		Tokens::Text::Selected);
+			Tokens::Text::Selected);
 		return columns;
 	}
 
 	std::vector<ListColumn> ChoiceListColumns() {
 		std::vector<ListColumn> columns(RaceRows::ChoiceColumns);
 		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Tokens::Text::Action,
-		Tokens::Text::Selected);
+			Tokens::Text::Selected);
 		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Tokens::Text::Muted);
 		return columns;
 	}
