@@ -166,6 +166,7 @@
     <ClInclude Include="Drawing\Advanced\Combohook\Combohook.h" />
     <ClInclude Include="Drawing\Advanced\Sliderhook\Sliderhook.h" />
     <ClInclude Include="Drawing\Advanced\Sliderhook\SliderRange.h" />
+    <ClInclude Include="Drawing\Advanced\Inputhook\CaretStops.h" />
     <ClInclude Include="Drawing\Advanced\Inputhook\Inputhook.h" />
     <ClInclude Include="Drawing\Advanced\Keyhook\Keyhook.h" />
     <ClInclude Include="Drawing\Advanced\Listhook\Listhook.h" />

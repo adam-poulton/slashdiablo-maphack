@@ -1,19 +1,11 @@
 #include "Inputhook.h"
+#include "CaretStops.h"
 #include "../../../D2Ptrs.h"
 #include "../../Basic/Framehook/Framehook.h"
 #include "../../../Common.h"
 
 using namespace std;
 using namespace Drawing;
-
-// D2's inline color codes only cover the ten single digit colors, so anything
-// outside that range falls back to white.
-static std::string InlineColorCode(TextColor color) {
-	int index = (int)color;
-	if (index < 0 || index > 9)
-		index = White;
-	return "\377c" + std::to_string(index);
-}
 
 // Trim text to fit the given pixel width, so a long hint can't spill out of
 // the box.
@@ -41,6 +33,9 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	submitted = false;
 	clearOnFocus = false;
 	selectOnFocus = false;
+	dragging = false;
+	dragAnchor = 0;
+	dragScrollTick = 0;
 	SetCursorState(true);
 	ResetCursorTick();
 	ResetSelection();
@@ -65,6 +60,9 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	submitted = false;
 	clearOnFocus = false;
 	selectOnFocus = false;
+	dragging = false;
+	dragAnchor = 0;
+	dragScrollTick = 0;
 	SetCursorState(true);
 	ResetCursorTick();
 	ResetSelection();
@@ -186,10 +184,103 @@ unsigned int Inputhook::GetCharacterLimit() {
 	return (usable / Texthook::GetTextSize("A", GetFont()).x);
 }
 
+void Inputhook::GetShownRun(unsigned int& from, unsigned int& length) {
+	from = (textPos < text.length()) ? textPos : (unsigned int)text.length();
+	length = (unsigned int)text.length() - from;
+	if (length > GetCharacterLimit())
+		length = GetCharacterLimit();
+}
+
+unsigned int Inputhook::ShownWidth(unsigned int from, unsigned int length) {
+	return (unsigned int)Texthook::GetTextSize(text.substr(from, length), GetFont()).x;
+}
+
+unsigned int Inputhook::CursorStopAt(int x) {
+	unsigned int shownFrom, shownLength;
+	GetShownRun(shownFrom, shownLength);
+
+	//Each stop is measured as the caret's is when it is drawn, as the width of
+	//the text before it, so the caret lands where the click saw it would.
+	std::vector<int> stops(shownLength + 1, 0);
+	for (unsigned int i = 1; i <= shownLength; i++)
+		stops[i] = (int)ShownWidth(shownFrom, i);
+
+	return shownFrom + NearestCaretStop(stops, x - (int)(GetX() + INPUT_PADDING_X));
+}
+
+void Inputhook::MoveCursorTo(unsigned int stop) {
+	if (stop == cursorPos)
+		return;
+	cursorPos = stop;
+	//Shown at once, rather than whenever the blink next comes round to it.
+	SetCursorState(true);
+	ResetCursorTick();
+}
+
+void Inputhook::CollapseSelection(unsigned int stop) {
+	Lock();
+	ResetSelection();
+	MoveCursorTo(stop);
+	//Either end of a selection can be out of sight, and the caret is not left
+	//there.
+	unsigned int limit = GetCharacterLimit();
+	if (cursorPos < textPos)
+		textPos = cursorPos;
+	else if (cursorPos > textPos + limit)
+		textPos = cursorPos - limit;
+	Unlock();
+}
+
+void Inputhook::BeginDrag(int x) {
+	Lock();
+	ResetSelection();
+	MoveCursorTo(CursorStopAt(x));
+	dragging = true;
+	dragAnchor = cursorPos;
+	dragScrollTick = GetTickCount();
+	Unlock();
+}
+
+void Inputhook::DragTo(int x) {
+	Lock();
+	//The owner can put other text in the box while the button is held.
+	if (dragAnchor > text.length())
+		dragAnchor = (unsigned int)text.length();
+
+	//A drag held past either end of the box brings the text beyond it into
+	//view, a character at a time.
+	if ((GetTickCount() - dragScrollTick) >= INPUT_DRAG_SCROLL_MS) {
+		unsigned int shownFrom, shownLength;
+		GetShownRun(shownFrom, shownLength);
+		if (x < (int)GetX() && shownFrom > 0) {
+			textPos = shownFrom - 1;
+			dragScrollTick = GetTickCount();
+		} else if (x >= (int)(GetX() + GetXSize()) &&
+				shownFrom + shownLength < text.length()) {
+			textPos = shownFrom + 1;
+			dragScrollTick = GetTickCount();
+		}
+	}
+
+	unsigned int stop = CursorStopAt(x);
+	MoveCursorTo(stop);
+	selectPos = (stop < dragAnchor) ? stop : dragAnchor;
+	selectLength = (stop < dragAnchor) ? (dragAnchor - stop) : (stop - dragAnchor);
+	Unlock();
+}
+
  void Inputhook::OnDraw() {
+	 //A box that has stopped being drawn, or has given up the caret, cannot be
+	 //being dragged in either.
+	 if (!Hook::IsActive() || !IsFocused())
+		 dragging = false;
 	 if (!Hook::IsActive())
 		 return;
 	 Lock();
+	 //There is no mouse move event to hang a drag off, so the selection catches
+	 //up with the cursor here, once per frame.
+	 if (dragging)
+		 DragTo(Hook::GetMouseX());
 	 unsigned int baseline = BaselineOffset(GetFont());
 
 	 //A focused box gets a solid field, a bright outline and a blinking cursor;
@@ -200,14 +291,11 @@ unsigned int Inputhook::GetCharacterLimit() {
 	 TextColor textColor = !IsEnabled() ? (TextColor)DISABLED_TEXT_COLOR :
 		 (focused ? GetFocusedColor() : GetColor());
 
-	 //The run of the text on screen: from the first character drawn, for as many
-	 //as fit. Every offset below is measured against this run and clamped into
-	 //it - substr and insert throw past the end, and the offsets being unsigned,
-	 //a subtraction that overshoots wraps rather than going negative.
-	 unsigned int shownFrom = (textPos < text.length()) ? textPos : (unsigned int)text.length();
-	 unsigned int shownLength = (unsigned int)text.length() - shownFrom;
-	 if (shownLength > GetCharacterLimit())
-		 shownLength = GetCharacterLimit();
+	 //Every offset below is measured against the run on screen and clamped into
+	 //it - substr throws past the end, and the offsets being unsigned, a
+	 //subtraction that overshoots wraps rather than going negative.
+	 unsigned int shownFrom, shownLength;
+	 GetShownRun(shownFrom, shownLength);
 
 	 //A cursor outside the shown run belongs at whichever edge it is past, or
 	 //the caret draws outside its own box.
@@ -215,7 +303,7 @@ unsigned int Inputhook::GetCharacterLimit() {
 	 caretAt = (caretAt < shownFrom) ? 0 : (caretAt - shownFrom);
 	 if (caretAt > shownLength)
 		 caretAt = shownLength;
-	 POINT textSize = Texthook::GetTextSize(text.substr(shownFrom, caretAt), GetFont());
+	 unsigned int caretX = ShownWidth(shownFrom, caretAt);
 
 	 //Draw the outline box!
 	 BoxTrans boxTrans = focused ? BTFull : BTOneHalf;
@@ -233,12 +321,10 @@ unsigned int Inputhook::GetCharacterLimit() {
 		 D2WIN_SetTextSize(placeholderFont);
 	 }
 
-	 //Draw the text in!
-	 string drawnText = text.substr(shownFrom, shownLength);
-
+	 //The selection is a block behind the text, drawn before it.
 	 if (IsSelected()) {
 		 //Selection offsets are kept against the whole text, so both ends come
-		 //into the shown run before anything is inserted at them.
+		 //into the shown run before they are measured.
 		 unsigned int from = GetSelectionPosition();
 		 unsigned int to = from + GetSelectionLength();
 		 from = (from < shownFrom) ? 0 : (from - shownFrom);
@@ -247,16 +333,21 @@ unsigned int Inputhook::GetCharacterLimit() {
 			 from = shownLength;
 		 if (to > shownLength)
 			 to = shownLength;
-		 //None of the selection is on screen, so there is nothing to mark up.
+		 //None of the selection is on screen, so there is no block to draw.
 		 if (to > from) {
-			 //Reset to the base color rather than always to white, so an unfocused
-			 //box stays dimmed after the selected run. The later mark goes in
-			 //first, so that inserting it does not move the earlier one.
-			 drawnText.insert(to, InlineColorCode(textColor));
-			 drawnText.insert(from, "\377c9");
+			 unsigned int textLeft = GetX() + INPUT_PADDING_X;
+			 unsigned int above = (paddingTop > INPUT_SELECTION_ABOVE + INPUT_BORDER) ?
+				 (paddingTop - INPUT_SELECTION_ABOVE) : INPUT_BORDER;
+			 unsigned int below = (std::min)(paddingTop + baseline + INPUT_SELECTION_BELOW,
+				 boxHeight - INPUT_BORDER);
+			 D2GFX_DrawRectangle(textLeft + ShownWidth(shownFrom, from), GetY() + above,
+				 textLeft + ShownWidth(shownFrom, to), GetY() + below,
+				 INPUT_SELECTION_COLOR, BTNormal);
 		 }
 	 }
 
+	 //Draw the text in!
+	 string drawnText = text.substr(shownFrom, shownLength);
 
 	 DWORD oldFont = D2WIN_SetTextSize(GetFont());
 	 wchar_t* wText = AnsiToUnicode(drawnText.c_str());
@@ -273,7 +364,7 @@ unsigned int Inputhook::GetCharacterLimit() {
 		 DWORD cursorFont = D2WIN_SetTextSize(GetFont());
 		 wchar_t caret[] = { L'|', 0 };
 		 D2WIN_DrawText(caret,
-			 GetX() + INPUT_PADDING_X + textSize.x - INPUT_CARET_NUDGE,
+			 GetX() + INPUT_PADDING_X + caretX - INPUT_CARET_NUDGE,
 			 GetY() + paddingTop + baseline, textColor, 0);
 		 D2WIN_SetTextSize(cursorFont);
 	 }
@@ -324,7 +415,11 @@ unsigned int Inputhook::GetCharacterLimit() {
 				submitted = true;
 		break;
 		case VK_LEFT:
-			if (!up && GetCursorPosition() != 0) {
+			//An arrow on its own puts the caret at that end of the selection
+			//and lets the selection go.
+			if (!up && !shiftState && IsSelected()) {
+				CollapseSelection(GetSelectionPosition());
+			} else if (!up && GetCursorPosition() != 0) {
 				if (shiftState) {
 					if (IsSelected()) {
 						if (GetSelectionPosition() == GetCursorPosition()) {
@@ -342,7 +437,9 @@ unsigned int Inputhook::GetCharacterLimit() {
 			}
 		break;
 		case VK_RIGHT:
-			if (!up && GetCursorPosition() != text.length()) {
+			if (!up && !shiftState && IsSelected()) {
+				CollapseSelection(GetSelectionPosition() + GetSelectionLength());
+			} else if (!up && GetCursorPosition() != text.length()) {
 				if (shiftState) {
 					if (IsSelected()) {
 						if (GetCursorPosition() == (GetSelectionPosition() + GetSelectionLength())) {
@@ -470,6 +567,16 @@ unsigned int Inputhook::GetCharacterLimit() {
  }
 
  bool Inputhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
+	 //A drag ends wherever the button comes up, usually away from the box it
+	 //started in, and the box keeps the caret and what was selected.
+	 if (up && dragging) {
+		 Lock();
+		 dragging = false;
+		 Unlock();
+		 if (InRange(x, y) && GetLeftClickHandler())
+			 GetLeftClickHandler()(up, this, GetLeftClickVoid());
+		 return true;
+	 }
 	 if (InRange(x, y)) {
 		 //Take focus on the press, so the box responds the moment it is clicked.
 		 if (!up) {
@@ -479,14 +586,17 @@ unsigned int Inputhook::GetCharacterLimit() {
 			 if (Inputhook::current && Inputhook::current != this &&
 					 Inputhook::current->InRange(x, y))
 				 return true;
-			 //Only on the click that takes focus, so clicking a box you are
-			 //already typing in doesn't throw the text away.
-			 if (!IsFocused()) {
-				 if (clearOnFocus)
-					 Clear();
-				 else if (selectOnFocus)
-					 SelectAll();
-			 }
+			 //Clearing and selecting happen only on the click that takes focus,
+			 //so clicking a box you are already typing in doesn't throw the text
+			 //away. Any other press puts the caret where it landed and starts
+			 //a selection from there, should the mouse move before it is let go.
+			 bool takingFocus = !IsFocused();
+			 if (takingFocus && clearOnFocus)
+				 Clear();
+			 else if (takingFocus && selectOnFocus)
+				 SelectAll();
+			 else
+				 BeginDrag((int)x);
 			 SetFocused(true);
 		 }
 		 if (GetLeftClickHandler())
