@@ -1,0 +1,1414 @@
+[
+ {
+  "kind": "text",
+  "text": "Lobby",
+  "rect": [
+   396,
+   17,
+   36,
+   10
+  ],
+  "color": 0,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Settings",
+  "rect": [
+   4,
+   3,
+   52,
+   10
+  ],
+  "color": 0,
+  "font": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   114
+  ],
+  "to": [
+   14,
+   111
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   115
+  ],
+  "to": [
+   14,
+   112
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   130
+  ],
+  "to": [
+   14,
+   127
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   131
+  ],
+  "to": [
+   14,
+   128
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   194
+  ],
+  "to": [
+   14,
+   191
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   195
+  ],
+  "to": [
+   14,
+   192
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   210
+  ],
+  "to": [
+   14,
+   207
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   211
+  ],
+  "to": [
+   14,
+   208
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   226
+  ],
+  "to": [
+   14,
+   223
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   227
+  ],
+  "to": [
+   14,
+   224
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   242
+  ],
+  "to": [
+   14,
+   239
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   243
+  ],
+  "to": [
+   14,
+   240
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   258
+  ],
+  "to": [
+   14,
+   255
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   259
+  ],
+  "to": [
+   14,
+   256
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   66
+  ],
+  "to": [
+   14,
+   63
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   67
+  ],
+  "to": [
+   14,
+   64
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   82
+  ],
+  "to": [
+   14,
+   79
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   83
+  ],
+  "to": [
+   14,
+   80
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   98
+  ],
+  "to": [
+   14,
+   95
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   11,
+   99
+  ],
+  "to": [
+   14,
+   96
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   112
+  ],
+  "to": [
+   11,
+   114
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   113
+  ],
+  "to": [
+   11,
+   115
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   128
+  ],
+  "to": [
+   11,
+   130
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   129
+  ],
+  "to": [
+   11,
+   131
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   192
+  ],
+  "to": [
+   11,
+   194
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   193
+  ],
+  "to": [
+   11,
+   195
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   208
+  ],
+  "to": [
+   11,
+   210
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   209
+  ],
+  "to": [
+   11,
+   211
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   224
+  ],
+  "to": [
+   11,
+   226
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   225
+  ],
+  "to": [
+   11,
+   227
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   240
+  ],
+  "to": [
+   11,
+   242
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   241
+  ],
+  "to": [
+   11,
+   243
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   256
+  ],
+  "to": [
+   11,
+   258
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   257
+  ],
+  "to": [
+   11,
+   259
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   64
+  ],
+  "to": [
+   11,
+   66
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   65
+  ],
+  "to": [
+   11,
+   67
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   80
+  ],
+  "to": [
+   11,
+   82
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   81
+  ],
+  "to": [
+   11,
+   83
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   96
+  ],
+  "to": [
+   11,
+   98
+  ],
+  "color": 0
+ },
+ {
+  "kind": "line",
+  "from": [
+   9,
+   97
+  ],
+  "to": [
+   11,
+   99
+  ],
+  "color": 0
+ },
+ {
+  "kind": "box",
+  "rect": [
+   0,
+   0,
+   460,
+   400
+  ],
+  "color": 0,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   138,
+   120,
+   14
+  ],
+  "color": 0,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   154,
+   120,
+   14
+  ],
+  "color": 0,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   170,
+   120,
+   14
+  ],
+  "color": 0,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   32,
+   448,
+   18
+  ],
+  "color": 0,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   296,
+   190,
+   64,
+   5
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   296,
+   206,
+   14,
+   5
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   369,
+   27,
+   90,
+   2
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   107,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   123,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   187,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   203,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   219,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   235,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   251,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   59,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   75,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   91,
+   12,
+   12
+  ],
+  "color": 14,
+  "trans": 5
+ },
+ {
+  "kind": "text",
+  "text": "",
+  "rect": [
+   12,
+   37,
+   0,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "",
+  "rect": [
+   332,
+   141,
+   0,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "",
+  "rect": [
+   332,
+   157,
+   0,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "",
+  "rect": [
+   332,
+   173,
+   0,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "90 frames",
+  "rect": [
+   383,
+   205,
+   63,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "3000 ms",
+  "rect": [
+   395,
+   189,
+   51,
+   10
+  ],
+  "color": 15,
+  "font": 0
+ },
+ {
+  "kind": "box",
+  "rect": [
+   1,
+   1,
+   458,
+   14
+  ],
+  "color": 176,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   296,
+   190,
+   93,
+   5
+  ],
+  "color": 179,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   296,
+   206,
+   74,
+   5
+  ],
+  "color": 179,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   368,
+   15,
+   91,
+   12
+  ],
+  "color": 185,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   1,
+   28,
+   458,
+   1
+  ],
+  "color": 188,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   380,
+   448,
+   1
+  ],
+  "color": 188,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   0,
+   0,
+   1,
+   400
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   0,
+   0,
+   460,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   0,
+   399,
+   460,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   138,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   138,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   151,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   154,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   154,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   167,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   170,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   170,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   326,
+   183,
+   120,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   445,
+   138,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   445,
+   154,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   445,
+   170,
+   1,
+   14
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   453,
+   32,
+   1,
+   18
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   459,
+   0,
+   1,
+   400
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   32,
+   1,
+   18
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   32,
+   448,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   6,
+   49,
+   448,
+   1
+  ],
+  "color": 198,
+  "trans": 5
+ },
+ {
+  "kind": "line",
+  "from": [
+   448,
+   4
+  ],
+  "to": [
+   454,
+   10
+  ],
+  "color": 208
+ },
+ {
+  "kind": "line",
+  "from": [
+   454,
+   4
+  ],
+  "to": [
+   448,
+   10
+  ],
+  "color": 208
+ },
+ {
+  "kind": "box",
+  "rect": [
+   303,
+   203,
+   7,
+   11
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   353,
+   187,
+   7,
+   11
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   450,
+   396,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   453,
+   393,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   453,
+   396,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   456,
+   390,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   456,
+   393,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "box",
+  "rect": [
+   456,
+   396,
+   2,
+   2
+  ],
+  "color": 208,
+  "trans": 5
+ },
+ {
+  "kind": "text",
+  "text": "Display",
+  "rect": [
+   115,
+   17,
+   47,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Filter",
+  "rect": [
+   214,
+   17,
+   33,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Autofill last password",
+  "rect": [
+   24,
+   109,
+   138,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Autofill description",
+  "rect": [
+   24,
+   125,
+   120,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Fail to join after",
+  "rect": [
+   24,
+   189,
+   101,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Hold failed to join for",
+  "rect": [
+   24,
+   205,
+   133,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Quick save and exit",
+  "rect": [
+   24,
+   221,
+   123,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Show difficulty",
+  "rect": [
+   24,
+   237,
+   93,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Show gameserver",
+  "rect": [
+   24,
+   253,
+   111,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Account manager",
+  "rect": [
+   24,
+   61,
+   111,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Autofill last game",
+  "rect": [
+   24,
+   77,
+   112,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Autofill next game",
+  "rect": [
+   24,
+   93,
+   115,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Input",
+  "rect": [
+   306,
+   17,
+   33,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Map",
+  "rect": [
+   33,
+   17,
+   27,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Default game name",
+  "rect": [
+   6,
+   141,
+   124,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Default password",
+  "rect": [
+   6,
+   157,
+   111,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Default description",
+  "rect": [
+   6,
+   173,
+   121,
+   10
+  ],
+  "color": 4,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "Search all settings by name",
+  "rect": [
+   12,
+   37,
+   176,
+   10
+  ],
+  "color": 5,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "13 settings",
+  "rect": [
+   373,
+   386,
+   69,
+   10
+  ],
+  "color": 5,
+  "font": 0
+ },
+ {
+  "kind": "text",
+  "text": "1.10.1",
+  "rect": [
+   6,
+   386,
+   36,
+   10
+  ],
+  "color": 5,
+  "font": 0
+ }
+]

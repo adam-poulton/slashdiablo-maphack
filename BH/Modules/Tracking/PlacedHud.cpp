@@ -20,11 +20,11 @@ namespace {
 
 	TextColor ColorOf(Tone tone) {
 		switch (tone) {
-			case ToneValue:		return White;
+			case ToneValue:		return Tokens::Text::Body;
 			case ToneAhead:		return Green;
 			case ToneBehind:	return Red;
 			case ToneBest:		return Gold;
-			default:			return Grey;
+			default:			return Tokens::Text::Muted;
 		}
 	}
 
@@ -179,10 +179,7 @@ void PlacedHud::DrawOutline() {
 	if (size.width <= 0 || size.height <= 0)
 		return;
 	const unsigned int x = at.x, y = at.y, width = size.width, height = size.height;
-	Boxhook::Draw(x, y, width, 1, kOutlineColor, BTNormal);
-	Boxhook::Draw(x, y + height - 1, width, 1, kOutlineColor, BTNormal);
-	Boxhook::Draw(x, y, 1, height, kOutlineColor, BTNormal);
-	Boxhook::Draw(x + width - 1, y, 1, height, kOutlineColor, BTNormal);
+	Framehook::DrawEdge(x, y, width, height, kOutlineColor);
 
 	// Under the HUD, or over it where there is no room under, and kept on the
 	// canvas at either end.

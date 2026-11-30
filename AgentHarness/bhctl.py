@@ -1631,6 +1631,8 @@ def main():
     scenario_cmd.add_argument("--renderer", choices=RENDERERS,
                               help="draw the game with this, whatever the scenario says")
     scenario_cmd.add_argument("--keep", action="store_true", help="leave the run up afterwards, for a closer look")
+    scenario_cmd.add_argument("--rebaseline", action="store_true",
+                              help="record what the scenario's baseline checks see, in place of comparing it")
     commands.add_parser("sweep")
     commands.add_parser("snapshot").add_argument("file")
     compare_cmd = commands.add_parser("compare")
@@ -1685,7 +1687,8 @@ def main():
             emit(f"{args.id} exited")
         elif args.command == "scenario":
             import scenario
-            report = scenario.run_scenario(args.file, args.out, args.bh, args.keep, args.renderer)
+            report = scenario.run_scenario(args.file, args.out, args.bh, args.keep, args.renderer,
+                                           args.rebaseline)
             emit({"result": report["result"], "report": str(Path(report["out"]) / "report.md"),
                   **({"error": report["error"]} if "error" in report else {}),
                   **({"run": report["run"]} if args.keep and "run" in report else {})})

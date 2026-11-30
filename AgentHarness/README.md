@@ -216,14 +216,31 @@ Whatever the outcome, its screenshot goes in the report.
 - `"item": {FIELD: VALUE, ...}`: an item on the ground has every field given:
   `code`, `name` (all of it as the game shows it, colour codes aside),
   `contains` (part of the name) and `id`. `count` works as for `drawn`, so
-  `{"item": {"code": "aqv"}, "count": 0}` says the filter hid the arrows. A
-  check has `drawn` or `item`, not both.
+  `{"item": {"code": "aqv"}, "count": 0}` says the filter hid the arrows.
+- `"baseline": NAME, "inside": [x, y, w, h]`: everything BH drew wholly within
+  the rectangle is what it was when the baseline was recorded: the same text,
+  boxes and lines, in the same places, colours and fonts. The baseline is
+  `AgentHarness\baseline\<scenario>\NAME.json`, and
+  `bhctl.py scenario FILE.json --rebaseline` records it in place of comparing,
+  once two frames in a row are alike. A check has `drawn`, `item` or
+  `baseline`, one of them. A baseline is of what the GDI renderer draws.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names in its screenshot.
 
 What a check matched is outlined in magenta on its screenshot. A text check
 that matched nothing lists what read most like it, outlined in yellow, which is
-usually the right text a pixel or a colour away.
+usually the right text a pixel or a colour away. A baseline that does not hold
+outlines what is drawn now and was not in magenta, and where what is gone was
+in yellow.
+
+A baseline is what BH draws and not a picture of it, so the world behind a
+window, the weather and the cursor cannot fail one, and a failure says which
+text or box moved and from where. Keep the rectangle to a window whose contents
+do not change by themselves: a clock in it would, and so would what BH draws on
+the map under the window, which is somewhere else on every map. `baseline.json`
+plays with the session HUD and the map's labels and paths switched off for
+that reason. When a change to how a window looks is meant, run the scenario with `--rebaseline`, look at its screenshots,
+and commit the new files with the change.
 
 `AgentHarness\scenarios\` holds scenarios worth running again: `smoke.json`
 for BH loading and its settings, `item-drops.json` and
@@ -243,7 +260,8 @@ can go: `.accountspreview` opens the same panel in a game over made up accounts,
 and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
 game's own boxes, `settings.json` for the Settings window's rows, sections
 and search, and `codex.json` for the Codex's list, its description docked and
-floating, and its conditions. One written to check a single change can stay
+floating, and its conditions, and `baseline.json` for what every window draws,
+compared with its baseline. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

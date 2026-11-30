@@ -17,6 +17,7 @@ import captures
 from bhctl import HarnessError
 
 REPORTS = bhctl.REPO / "AgentHarness" / "reports"
+BASELINES = bhctl.REPO / "AgentHarness" / "baseline"
 STARTS = ("main_menu", "game")
 TOP_FIELDS = {"title", "start", "name", "character", "difficulty", "settings", "renderer", "window", "d2gl",
               "steps"}
@@ -32,7 +33,7 @@ NEAR_BGRA = b"\x00\xff\xff\xff"
 STEP_KINDS = {
     "do": {"do"},
     "wait": {"wait", "timeout"},
-    "check": {"check", "state", "drawn", "item", "count", "hold", "timeout"},
+    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout"},
     "drop": {"drop", "offset"},
     "session": {"session"},
     "shot": {"shot", "crop"},
@@ -42,6 +43,8 @@ STEP_KINDS = {
 }
 MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "rect", "inside"}
 DRAWN_KINDS = ("text", "box", "frame", "line")
+# What a baseline keeps of an item BH drew: what says how it looks and where.
+BASELINE_FIELDS = ("kind", "text", "rect", "from", "to", "color", "font", "trans")
 ITEM_FIELDS = {"code", "name", "contains", "id"}
 DROP_FIELDS = {"packet", "capture", "code", "name", "nth"}
 
@@ -151,10 +154,17 @@ def validate_step(index, step):
     elif kind == "check":
         if not isinstance(step["check"], str) or not step["check"].strip():
             fail(where, '"check" says what should be true')
-        if "state" not in step and "drawn" not in step and "item" not in step:
-            fail(where, 'a check has "state", and "drawn" or "item"')
-        if "drawn" in step and "item" in step:
-            fail(where, 'a check has "drawn" or "item", not both')
+        if not any(part in step for part in ("state", "drawn", "item", "baseline")):
+            fail(where, 'a check has "state", and "drawn", "item" or "baseline"')
+        if sum(part in step for part in ("drawn", "item", "baseline")) > 1:
+            fail(where, 'a check has "drawn", "item" or "baseline", one of them')
+        if "baseline" in step:
+            if not isinstance(step["baseline"], str) or not re.fullmatch(r"[A-Za-z0-9_-]+", step["baseline"]):
+                fail(where, '"baseline" is a name of letters, digits, - and _, for the file')
+            if not is_rect(step.get("inside")):
+                fail(where, 'a "baseline" is of what is drawn "inside": [x, y, width, height]')
+        elif "inside" in step:
+            fail(where, '"inside" says what a "baseline" is of')
         if "state" in step and (not isinstance(step["state"], dict) or not step["state"]):
             fail(where, '"state" is an object of paths to the values expected there')
         if "drawn" in step:
@@ -240,6 +250,11 @@ def load_scenario(data):
         fail("top", '"steps" is a list of steps')
     for index, step in enumerate(steps, 1):
         validate_step(index, step)
+    baselines = [step["baseline"] for step in steps if "baseline" in step]
+    if len(set(baselines)) != len(baselines):
+        fail("top", "two baselines have the same name, and so the same file")
+    if baselines and renderer == "d2gl":
+        fail("top", 'a "baseline" is of what the GDI renderer draws: D2GL measures text otherwise')
     return {"title": data["title"], "start": start, "name": name, "character": character,
             "difficulty": difficulty, "settings": settings, "renderer": renderer, "window": window,
             "d2gl": d2gl, "steps": steps}
@@ -325,6 +340,28 @@ def check_drawn(matcher, count, items):
     found = [item for item in items if matches(matcher, item)]
     ok = len(found) == count if count is not None else bool(found)
     return ok, found
+
+
+def baseline_items(items, area):
+    """What a baseline keeps of a frame: every item BH drew wholly inside the
+    area, with what says how it looks and where, in an order that is not the
+    order it was drawn in."""
+    kept = [{field: item[field] for field in BASELINE_FIELDS if field in item}
+            for item in items if inside(bounds(item), area)]
+    return sorted(kept, key=lambda item: json.dumps(item, sort_keys=True))
+
+
+def compare_baseline(saved, now):
+    """What a baseline has that is not drawn now, and what is drawn now that
+    it has not. An item drawn twice is two items."""
+    gone = list(saved)
+    new = []
+    for item in now:
+        if item in gone:
+            gone.remove(item)
+        else:
+            new.append(item)
+    return gone, new
 
 
 def describe_item(item):
@@ -466,11 +503,30 @@ def check_sessions(scenario):
 
 
 class Runner:
-    def __init__(self, scenario, out, drops):
+    def __init__(self, scenario, out, drops, baselines=None, rebaseline=False):
         self.scenario = scenario
         self.out = out
         self.drops = drops
+        self.baselines = baselines
+        self.rebaseline = rebaseline
         self.run_id = None
+
+    def judge_baseline(self, step, items, last):
+        """What a baseline check makes of a frame: (whether it holds, what the
+        frame comes to, what to say of it). A run that records waits for two
+        frames alike, so that nothing still moving is what gets kept."""
+        now = baseline_items(items, step["inside"])
+        path = self.baselines / f"{step['baseline']}.json"
+        judged = {"file": shown_path(path), "inside": step["inside"], "items": len(now)}
+        if self.rebaseline:
+            judged["recorded"] = now == last
+            return judged["recorded"], now, judged
+        if not path.is_file():
+            judged["absent"] = True
+            return False, now, judged
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        judged["gone"], judged["new"] = compare_baseline(saved, now)
+        return not judged["gone"] and not judged["new"], now, judged
 
     def file(self, index, name, suffix):
         return f"{index:02d}-{name}{suffix}"
@@ -500,6 +556,7 @@ class Runner:
 
         def attempt():
             deadline = time.time() + timeout
+            kept = None
             while True:
                 ok = True
                 state = bhctl.state(self.run_id) if "state" in step or "item" in step else None
@@ -523,17 +580,29 @@ class Runner:
                     record["found"] = found
                     record["drawn_items"] = len(frame["items"])
                     ok = ok and drawn_ok
+                if "baseline" in step:
+                    frame = bhctl.drawlog(self.run_id)
+                    same, kept, record["baseline"] = self.judge_baseline(step, frame["items"], kept)
+                    record["drawn_items"] = len(frame["items"])
+                    ok = ok and same
                 if ok or time.time() >= deadline:
                     break
                 time.sleep(CHECK_RETRY_SECONDS)
+            if "baseline" in step and record["baseline"].get("recorded"):
+                path = self.baselines / f"{step['baseline']}.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             if "item" in step and not ok and not record["found_items"]:
                 record["near_items"] = near_item_misses(step["item"], items)
             if "drawn" in step:
                 if not ok and not record["found"]:
                     record["near_misses"] = near_misses(step["drawn"], frame["items"])
+            if "drawn" in step or "baseline" in step:
                 record["drawlog"] = self.save_json(self.file(index, name, ".drawlog.json"), frame)
-            marks = ([(bounds(item), MATCH_BGRA) for item in record.get("found", [])]
-                     + [(bounds(item), NEAR_BGRA) for item in record.get("near_misses", [])])
+            judged = record.get("baseline", {})
+            marks = ([(bounds(item), MATCH_BGRA) for item in record.get("found", []) + judged.get("new", [])]
+                     + [(bounds(item), NEAR_BGRA)
+                        for item in record.get("near_misses", []) + judged.get("gone", [])])
             record["evidence"] = self.evidence_shot(index, name, marks)
             return ok
 
@@ -740,6 +809,28 @@ def md_check(record):
         if record.get("near_misses"):
             lines += ["", "What read most like it, outlined in yellow:"]
             lines += [f"- {md_text(describe_item(item))}" for item in record["near_misses"]]
+    if "baseline" in record:
+        judged = record["baseline"]
+        x, y, w, h = judged["inside"]
+        what = (f"the {judged['items']} items BH drew inside {x},{y} {w}x{h}"
+                f" ([draw log]({record['drawlog']}))")
+        if judged.get("recorded"):
+            lines += ["", f"Recorded {what} as the baseline, {md_code(judged['file'])}."]
+        elif "recorded" in judged:
+            lines += ["", f"Did not record {what}: no two frames in a row were alike."]
+        elif judged.get("absent"):
+            lines += ["", f"There is no baseline at {md_code(judged['file'])} to compare {what} with."
+                      " A run with `--rebaseline` records one."]
+        elif not judged["gone"] and not judged["new"]:
+            lines += ["", f"Compared {what} with the baseline, {md_code(judged['file'])}. They are the same."]
+        else:
+            lines += ["", f"Compared {what} with the baseline, {md_code(judged['file'])}."]
+            if judged["new"]:
+                lines += ["", "Drawn now and not in the baseline, outlined in magenta:"]
+                lines += [f"- {md_text(describe_item(item))}" for item in judged["new"]]
+            if judged["gone"]:
+                lines += ["", "In the baseline and not drawn now, outlined in yellow where it was:"]
+                lines += [f"- {md_text(describe_item(item))}" for item in judged["gone"]]
     return lines
 
 
@@ -776,6 +867,8 @@ def render_markdown(report):
         lines.append("| Renderer | GDI |")
     lines.append(f"| Run | {md_code(report.get('run', 'none'))}, started {report['started']},"
                  f" took {report['seconds']} s |")
+    if report.get("rebaseline"):
+        lines.append("| Baseline | recorded by this run, not compared with |")
     for note in report["notes"]:
         lines.append(f"| Note | {md_text(note)} |")
 
@@ -809,10 +902,11 @@ def render_markdown(report):
     return "\n".join(lines) + "\n"
 
 
-def run_scenario(path, out, bh_dll, keep, renderer=None):
+def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
     """Runs the scenario at path and writes report.md and report.json into out.
     Returns the report. A renderer given is the one the game is drawn with,
-    whatever the scenario says."""
+    whatever the scenario says. A run that rebaselines records what its
+    baseline checks see, in place of comparing it."""
     try:
         # PowerShell 5.1 writes UTF-8 with a byte order mark.
         data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -847,8 +941,9 @@ def run_scenario(path, out, bh_dll, keep, renderer=None):
                   for key in scenario["settings"] if key not in shipped],
         "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),
         "steps": scenario["steps"],
+        "rebaseline": rebaseline,
     }
-    report.update(Runner(scenario, out, drops).run(bh_dll, keep))
+    report.update(Runner(scenario, out, drops, BASELINES / Path(path).stem, rebaseline).run(bh_dll, keep))
     report["seconds"] = round(time.time() - started)
     report["result"] = result_of(report)
     (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")

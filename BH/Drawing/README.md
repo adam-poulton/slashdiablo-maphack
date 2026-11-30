@@ -1,0 +1,219 @@
+# BH's interface system
+
+How BH's windows are built: what they are drawn in, what they are made of, how
+a panel is laid out, and how a click gets from the mouse to your code. For
+whoever adds a window or a control. ADR 0016 says why the windows look as they
+do, and ADR 0017 why they are laid out and answered as they are.
+
+Everything here is drawn every frame from the game's own primitives: a filled
+rectangle in a colour of the game's palette, a line, and text in one of the
+game's fonts. There is no clipping, no alpha beyond the game's fixed blends, and
+no font but the game's. The system is shaped to that.
+
+## Tiers
+
+| Folder | What is in it |
+|---|---|
+| `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
+| `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `Dividerhook`, `Badgehook`, `Scrollbar` |
+| `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook` |
+| `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook` |
+| `Layout/` | `Flexhook`, the container, and the solver under it |
+| `Motion/` | `Tween`, and the switch that turns motion off |
+| `UI/` | The window, its tabs and its chrome |
+
+`Hook.h` is the base of all of it, `Overlay.h` is the layer drawn over a
+window, and `GroupStyle.h` is the look of a heading that folds.
+
+A class keeps the `hook` suffix whatever tier it is in.
+
+## Tokens
+
+`Tokens/Tokens.h`. A control asks for the part something plays, never for a
+palette index or a number of pixels of its own.
+
+- `Tokens::Fill`: what a box or a line is drawn in. `Base` is a window's
+  panel, `Raised` what stands over it, `Hover` and `Band` what is under the
+  mouse and what is chosen, `Rule` and `Edge` the lines, `Accent` the one
+  accent, `Danger` and `Success` what they say.
+- `Tokens::Text`: what text is drawn in. `Body`, `Muted`, `Label` and `Value`
+  are read. `Action` is clicked, and is the only gold text there is.
+- `Tokens::Type`: `Body` and `Caption`, two of the game's fonts.
+- `Tokens::Space`: `XXS` 2, `XS` 4, `S` 6, `M` 8, `L` 12, `XL` 16. Every gap
+  and every padding is one of these.
+- `Tokens::Size`: how tall a control and a row are.
+
+Rules:
+
+- No palette index and no `TextColor` literal outside `Tokens.h`. A colour that
+  is data, such as an item's rarity or a marker's own colour, is not a token.
+- A gap that is not on the scale needs a reason, said in a comment beside it.
+- To retune the look, change `Tokens.h`. Nothing else should have to change.
+
+## Laying a panel out
+
+A panel is a tree of `Flexhook` containers. Nothing in a panel works out where
+anything goes.
+
+```cpp
+typedef Flexhook::Rule Rule;
+
+root = new Flexhook(tab, Flexhook::Column);
+root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, Tokens::Space::S);
+
+list = root->Add(new Listhook(root->GetContent(), 0, 0, 0, 0), Rule::Grow());
+root->AddSpace(Tokens::Space::S);
+root->AddDivider();
+root->AddSpace(Tokens::Space::S);
+
+Flexhook* actions = root->Add(new Flexhook(root->GetContent(), Flexhook::Row),
+    Rule::Fixed(Tokens::Size::Control));
+actions->SetAlign(Flex::AlignCenter);
+actions->AddSpace(0, 1);    // takes what is left, so the button is at the far end
+done = actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::Control,
+    std::string("Done")));
+```
+
+and once a frame, from the panel's `OnDraw`:
+
+```cpp
+root->Resize(tab->GetXSize(), tab->GetYSize());
+```
+
+- A child is built into the container's `GetContent()` and then handed to
+  `Add()`, in the order it is to be laid. The container owns it.
+- A `Row` lays side by side, a `Column` one under another, a `Stack` all in the
+  same place.
+- A `Rule` says how a child shares the room: `Fixed(size)`, `Grow(weight,
+  least)`, and with `shrink` and `least` set, a child that gives width up when
+  the row runs short. `AtMost(size)` caps one that grows. With no rule a child
+  is as big as it measures.
+- A row puts every child's text on one line, whatever each draws round its
+  text. `SetAlign` changes that; `SetTextLine` holds the line at a depth, for
+  rows that have to match rows something else lays out.
+- `SetActive(false)` on a child takes it out of the layout, and the rest close
+  up over it. That is how a panel shows one thing or another in the same
+  place. A row that must not change height as its contents come and go is
+  given a `Fixed` rule.
+- `SetSurface(fill, edge)` draws the container as a surface behind its
+  children: a card, or the band behind the row the keyboard is on.
+- The tree is laid again every frame as it is drawn, so nothing has to say
+  that a label changed. A panel that has to read where a child went before the
+  frame is drawn calls `LayOut()` on the root first.
+- A responsive panel is one whose rules follow the room: the Codex puts its
+  description pane away below a width, and the list takes the room. There are
+  no breakpoints anywhere else.
+
+Text is measured only on the thread that draws. Build a panel's hooks in its
+constructor without asking the game how wide anything is, and do whatever
+measures (a list's columns, a width worked out from labels) on the first draw.
+
+Inside a `Scrollhook` a row is the unit of scrolling, so each row is a
+container of its own, handed to the box with `AddToRow`. The Settings panel is
+the worked example.
+
+## Buttons and actions
+
+`Buttonhook` has four variants, and what a button is for decides which:
+
+- `Primary`: filled in the accent. The one action a view is for. At most one
+  showing at a time.
+- `Secondary`: edged. Every other action.
+- `Tertiary`: a label and nothing else, for an action among text.
+- `Danger`: edged and lettered in red, for an action that destroys something.
+
+A square button carries an icon from `Icons` in place of a label.
+
+A run of small actions on one line (`Move up`, `Move down`, `Remove`) is
+`Texthook`s in `Tokens::Text::Action` with `SetOnClick`. Anything that cannot
+be undone asks first, in a `Dialoghook`.
+
+## States
+
+Every control is drawn from the same four states, which `Hook` answers:
+`IsHovered()`, `IsPressed()`, `IsFocusMarked()` and `IsEnabled()`. A control
+does not track the mouse for itself. Under the mouse it lifts a tone, held it
+darkens, with the keyboard on it it is edged in the accent, and switched off it
+is grey and answers nothing.
+
+## Clicks and other events
+
+- `SetOnClick(std::function<void()>)` on any hook. It runs once for each click,
+  which is a press and a release on the same hook.
+- A list reports a row with `SetOnRowClicked` and `SetOnRowRightClicked`, a
+  text box Enter with `SetOnSubmit`.
+- A handler does not run where the click was seen. It is queued and run by
+  `Hook::DeliverEvents()`, once a frame on the game's own thread, so a handler
+  may touch game memory, read a file or rebuild the list it was clicked in.
+- A hook queues something of its own with `Post()`. An event whose hook has
+  been destroyed is dropped.
+
+Some panels still ask a control each frame whether it was clicked
+(`TakeClickedRow`, `TakePicked`, `TakeSubmitted`). New code uses the handlers.
+
+## Over a window
+
+Whatever is drawn over a window is an `Overlay`: a dropdown's list, the colour
+picker, a `Menuhook`, a `Dialoghook`. The layer draws it last, offers it input
+first, hides what is under it from the mouse, and sends it away at a press
+anywhere else or at Escape, which undoes one thing a press. A modal one takes
+every click and key while it is up.
+
+- `Menuhook`: a short list of things to do, opened at a point. For a right
+  click.
+- `Dialoghook`: a question that has to be answered, in the middle of the
+  screen with everything behind it dimmed.
+- `Toasthook::Show(text)`: a line that says something was done, and goes away
+  by itself.
+- `Tooltiphook`: what something is, over it, while the mouse rests there.
+
+A menu and a dialog belong to a screen, not to a window, so they are made with
+the screen their window is drawn on (`ui->GetVisibility()`).
+
+## The keyboard
+
+With a BH window in front, Tab and Shift+Tab move between its controls,
+Enter or Space clicks the one the keyboard is on, and the arrows work inside
+a list, a strip of tabs, a slider, a dropdown and a menu. A control takes part
+by answering `IsFocusable()`, and handles its own keys in `OnFocusKey()`. One
+that draws its own mark, as a text box draws its caret, says so with
+`MarksOwnFocus()`.
+
+## Motion
+
+`Tween` moves a position or a size toward where it should be, in at most 120
+milliseconds: a switch's knob, the mark under a tab, a toast rising. Colour
+does not fade. Everything else answers on the frame the input arrives.
+`Animate interface` in the settings turns all of it off, and a `Tween` then
+jumps.
+
+## Windows and panels
+
+A window is a `WindowModule` (`BH/Modules/Window/`): it makes its `UI` with
+`CreateUI` and adds a `UIPanel` for each tab. A panel builds its tree into its
+`tab`, resizes the root in `OnDraw`, and answers `GetStatus()` for the footer
+and `Search()` for the window's search box. `GetMinWidth()` and
+`GetMinHeight()` say the least the window can be dragged to.
+
+## Seeing your work
+
+The agent build (`/p:BHAgent=true`) has two windows no player sees:
+
+- `.gallery` opens every control in every state, the tokens and the
+  containers, on one window.
+- `.accountspreview` opens the accounts panel, which is otherwise only on the
+  login screen, over made up accounts.
+
+`AgentHarness/scenarios/` has a scenario for each window. Run the ones your
+change touches, and add a check for what you changed. `baseline.json` compares
+what every window draws with a saved copy: a change you meant is recorded with
+`--rebaseline`.
+
+## Not on containers yet
+
+- The Forge's Items tab (`ItemPanel`, `ConditionForm`) places its own controls
+  inside the frame `MarkerPanel` lays out. `MonsterPanel` is the pattern to
+  move it to: a column of `AddFormRow` rows.
+- `MapIconhook` and `Colorhook` lay their own insides out.
+- The HUDs (`PlacedHud`, `StatsDisplay`) are drawn directly, not built from
+  hooks.
