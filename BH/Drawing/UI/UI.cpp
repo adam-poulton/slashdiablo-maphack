@@ -5,7 +5,8 @@
 #include "../../BH.h"
 #include "../Basic/Texthook/Texthook.h"
 #include "../Basic/Framehook/Framehook.h"
-#include "../Basic/Framehook/FrameArt.h"
+#include "../Basic/Icons/Icons.h"
+#include "../Advanced/Tooltiphook/Tooltiphook.h"
 #include "../Basic/Boxhook/Boxhook.h"
 #include "../Advanced/Inputhook/Inputhook.h"
 #include "../Advanced/Buttonhook/Buttonhook.h"
@@ -14,24 +15,20 @@ using namespace Drawing;
 
 std::list<UI*> UI::UIs;
 bool UI::fadeWithoutFocus = false;
+Tooltiphook* UI::chipTip = NULL;
+UI* UI::chipTipFor = NULL;
 
 namespace {
 
 // Where a window of the given size can start along a screen of the given size
-// with its frame, which reaches past it, all on screen. One too big for that
-// starts where its frame just fits on the near side.
+// and be all on it. One too big for that starts at the near side.
 int WithinScreen(int position, int size, int screen) {
-	int farthest = screen - size - kFrameOutset;
+	int farthest = screen - size;
 	if (position > farthest)
 		position = farthest;
-	if (position < kFrameOutset)
-		position = kFrameOutset;
+	if (position < 0)
+		position = 0;
 	return position;
-}
-
-// The most of a screen a window can take with its frame on it too.
-unsigned int Room(unsigned int screen) {
-	return (screen > 2 * kFrameOutset) ? (screen - 2 * kFrameOutset) : 0;
 }
 
 }  // namespace
@@ -74,6 +71,7 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	visibility = InGame;
 	dragX = dragY = startX = startY = 0;
 	resizable = resizing = false;
+	closePressed = false;
 	loneTabShown = false;
 	resizeGrabX = resizeGrabY = 0;
 	minXOverride = minYOverride = 0;
@@ -121,6 +119,7 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 }
 UI::~UI() {
 	Lock();
+	ShowChipTip(false, 0, 0, 0);
 	WritePrivateProfileString(configKey.c_str(), "X", to_string<unsigned int>(GetX()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "Y", to_string<unsigned int>(GetY()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "XSize", to_string<unsigned int>(GetXSize()).c_str(), string(BH::path + "UI.ini").c_str());
@@ -227,8 +226,8 @@ void UI::SetFixedSize(unsigned int width, unsigned int height) {
 unsigned int UI::GetMinXSize() {
 	unsigned int wanted = minXOverride ? minXOverride : UI_MIN_WIDTH;
 	unsigned int screenWidth = Hook::GetScreenWidth();
-	if (screenWidth > 0 && wanted > Room(screenWidth))
-		return Room(screenWidth);
+	if (screenWidth > 0 && wanted > screenWidth)
+		return screenWidth;
 	return wanted;
 }
 
@@ -239,8 +238,8 @@ unsigned int UI::GetMinYSize() {
 	unsigned int wanted = minYOverride ? minYOverride :
 		(GetChromeAboveHeight() + GetChromeBelowHeight() + UI_MIN_CONTENT_HEIGHT);
 	unsigned int screenHeight = Hook::GetScreenHeight();
-	if (screenHeight > 0 && wanted > Room(screenHeight))
-		return Room(screenHeight);
+	if (screenHeight > 0 && wanted > screenHeight)
+		return screenHeight;
 	return wanted;
 }
 
@@ -321,7 +320,7 @@ void UI::SetSearchPlaceholder(std::string placeholder) {
 		searchBox->SetPlaceholder(placeholder);
 }
 
-void UI::EnableSearchButton(ButtonIcon icon, std::function<void()> onClick) {
+void UI::EnableSearchButton(Icons::Kind icon, std::function<void()> onClick) {
 	// Nothing to put it on the end of until there is a search row.
 	if (!searchBox)
 		return;
@@ -505,10 +504,10 @@ void UI::DragResizeTo(unsigned int mouseX, unsigned int mouseY) {
 
 	// Not past the edge of the screen, and never smaller than the minimum, in
 	// that order so the minimum wins on a screen too small to hold it.
-	if (screenWidth > 0 && left + newXSize + kFrameOutset > (int)screenWidth)
-		newXSize = (int)screenWidth - kFrameOutset - left;
-	if (screenHeight > 0 && top + newYSize + kFrameOutset > (int)screenHeight)
-		newYSize = (int)screenHeight - kFrameOutset - top;
+	if (screenWidth > 0 && left + newXSize > (int)screenWidth)
+		newXSize = (int)screenWidth - left;
+	if (screenHeight > 0 && top + newYSize > (int)screenHeight)
+		newYSize = (int)screenHeight - top;
 	if (newXSize < (int)GetMinXSize())
 		newXSize = (int)GetMinXSize();
 	if (newYSize < (int)GetMinYSize())
@@ -527,12 +526,45 @@ void UI::DrawResizeGrip() {
 	bool lit = resizing ||
 		InResizeGrip(Hook::GetMouseX(), Hook::GetMouseY());
 
-	for (unsigned int row = 0; row < 3; row++) {
-		for (unsigned int col = 0; col + row < 3; col++) {
-			Boxhook::Draw(right - 4 - (col * 3), bottom - 4 - (row * 3), 2, 2,
-				lit ? Tokens::Fill::Lit : Tokens::Fill::Edge, BTNormal);
+	Icons::Draw(Icons::Grip, right - RESIZE_GRIP_SIZE, bottom - RESIZE_GRIP_SIZE, RESIZE_GRIP_SIZE,
+		lit ? Tokens::Fill::Lit : Tokens::Fill::Mark);
+}
+
+// A cross at the end of the title bar, lit and on a fill of its own under the
+// mouse, so that the way to put a window away can be seen and not only known.
+void UI::DrawCloseButton() {
+	const unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
+	const unsigned int left = GetX() + GetXSize() - 1 - TITLE_BUTTON_INSET - TITLE_BUTTON_SIZE;
+	const unsigned int top = GetY() + (TITLE_BAR_HEIGHT - TITLE_BUTTON_SIZE) / 2;
+	const bool over = InCloseButton(mouseX, mouseY) && !IsCoveredAt(mouseX, mouseY);
+	if (over)
+		Boxhook::Draw(left, top, TITLE_BUTTON_SIZE, TITLE_BUTTON_SIZE,
+			closePressed ? Tokens::Fill::Band : Tokens::Fill::Hover, BTNormal);
+	const unsigned int inset = (TITLE_BUTTON_SIZE - TITLE_BUTTON_MARK) / 2;
+	Icons::Draw(Icons::Close, left + inset, top + inset, TITLE_BUTTON_MARK - 1,
+		over ? Tokens::Fill::Lit : Tokens::Fill::Mark);
+}
+
+void UI::ShowChipTip(bool show, unsigned int x, unsigned int y, unsigned int width) {
+	if (!show) {
+		if (chipTipFor == this) {
+			chipTipFor = NULL;
+			if (chipTip)
+				chipTip->SetActive(false);
 		}
+		return;
 	}
+	if (!chipTip)
+		chipTip = new Tooltiphook(InGame, 0, 0);
+	if (chipTipFor != this) {
+		chipTipFor = this;
+		std::vector<TooltipLine> lines;
+		lines.push_back(TooltipLine("Ctrl+click to open", Tokens::Text::Body));
+		lines.push_back(TooltipLine("Shift+drag to move", Tokens::Text::Muted));
+		chipTip->SetLines(lines);
+	}
+	chipTip->PlaceAbove(x, y, width, TITLE_BAR_HEIGHT);
+	chipTip->SetActive(true);
 }
 
 // What the collapsed title bar reads: the name, and the subtitle after it when
@@ -560,7 +592,10 @@ void UI::DrawTitleText(unsigned int x, unsigned int y, bool hovered) {
 }
 
 void UI::OnDraw() {
-	if (!IsVisible()) return;
+	if (!IsVisible()) {
+		ShowChipTip(false, 0, 0, 0);
+		return;
+	}
 	EnsureInBounds();
 	if (IsMinimized()) {
 		int xSize = TitleTextWidth() + 8;
@@ -583,7 +618,9 @@ void UI::OnDraw() {
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
 		Framehook::Draw(GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTOneHalf);
 		DrawTitleText(GetMinimizedX() + 4, yPos + 3, inPos != 0);
+		ShowChipTip(inPos != 0 && !IsDragged(), GetMinimizedX(), (unsigned int)yPos, (unsigned int)xSize);
 	} else {
+		ShowChipTip(false, 0, 0, 0);
 		if (IsDragged()) {
 			int newX = Hook::GetMouseX() - dragX;
 			int newY = Hook::GetMouseY() - dragY;
@@ -606,13 +643,20 @@ void UI::OnDraw() {
 		LayoutChrome();
 		Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base,
 			(IsActive() || !fadeWithoutFocus) ? BTNormal : BTOneHalf);
-		Framehook::Draw(GetX(), GetY(), GetXSize(), TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTNormal);
+		// The title is a band of its own tone inside the window's edge.
+		Boxhook::Draw(GetX() + 1, GetY() + 1, GetXSize() - 2, TITLE_BAR_HEIGHT - 1,
+			Tokens::Fill::Raised, BTNormal);
 		// The panel is solid whether or not the window has focus unless it is
 		// set to fade, so the title is what says which window the keyboard is
 		// in: white on the one that has it.
 		TextColor titleColor = InTitle(Hook::GetMouseX(), Hook::GetMouseY()) ? Tokens::Text::TitleHover :
 			(IsActive() ? Tokens::Text::Title : Tokens::Text::Muted);
 		Texthook::Draw(GetX() + 4, GetY() + 3, false, Tokens::Type::Body, titleColor, "%s", GetName().c_str());
+		DrawCloseButton();
+		// A line under the row of tabs, which the tab in front stands on.
+		if (GetTabBandHeight() > 0)
+			Boxhook::Draw(GetX() + 1, GetY() + TITLE_BAR_HEIGHT + TAB_HEIGHT - 1, GetXSize() - 2, 1,
+				Tokens::Fill::Rule, BTNormal);
 		for (list<UITab*>::iterator it = Tabs.begin(); it != Tabs.end(); it++)
 			(*it)->OnDraw();
 		DrawChrome();
@@ -649,10 +693,10 @@ void UI::EnsureInBounds() {
 		// that can be resized at all: a fixed one is the size its contents were
 		// laid out for and must be left alone.
 		if (IsResizable()) {
-			if (GetXSize() > Room(screenWidth))
-				SetXSize(Room(screenWidth));
-			if (GetYSize() > Room(screenHeight))
-				SetYSize(Room(screenHeight));
+			if (GetXSize() > screenWidth)
+				SetXSize(screenWidth);
+			if (GetYSize() > screenHeight)
+				SetYSize(screenHeight);
 			if (GetXSize() < GetMinXSize())
 				SetXSize(GetMinXSize());
 			if (GetYSize() < GetMinYSize())
@@ -734,10 +778,6 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 			else
 			{
 				SetDragged(false, true);
-				if(!up) {
-					PrintText(7, "CTRL-click to open settings" );
-					PrintText(7, "Shift-drag to move" );
-				}
 			}
 			return true;
 		}
@@ -757,6 +797,19 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		return true;
 	}
 
+	// The button that puts the window away is on the title bar, so it is offered
+	// the click before the bar takes it for a drag. Pressed and let go of on the
+	// button, it does what a right click on the bar does.
+	if (InCloseButton(mouseX, mouseY) || (up && closePressed)) {
+		const bool close = up && closePressed && InCloseButton(mouseX, mouseY);
+		closePressed = !up;
+		SetActive(true);
+		Sort(this);
+		if (close)
+			SetMinimized(true);
+		return true;
+	}
+
 	if (InTitle(mouseX, mouseY) && !IsMinimized()) {
 		if (!up)
 		{
@@ -769,10 +822,6 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		else
 		{
 			SetDragged(false, true);
-			if( startX == mouseX && startY == mouseY && GetAsyncKeyState(VK_CONTROL) )
-			{
-				PrintText(135, "Right Click to Close" );
-			}
 		}
 		SetActive(true);
 		Sort(this);

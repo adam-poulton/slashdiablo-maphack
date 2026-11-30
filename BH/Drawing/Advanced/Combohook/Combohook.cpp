@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../../Basic/Boxhook/Boxhook.h"
 #include "../../Basic/Framehook/Framehook.h"
+#include "../../Basic/Icons/Icons.h"
 #include "../../Basic/Scrollbar/Scrollbar.h"
 #include "../../Basic/Texthook/Texthook.h"
 #include "../../../D2Ptrs.h"
@@ -198,15 +199,23 @@ void Combohook::OnDraw() {
 	if (!IsActive() || options.empty())
 		return;
 
-	TextColor valueColor = IsEnabled() ? Tokens::Text::Action : Tokens::Text::Disabled;
-	Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base, BTNormal);
-	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(), valueColor);
+	// A box, as a text box is: solid, with an edge that is the accent while the
+	// keyboard is on it and a step brighter under the mouse or while its list
+	// is open.
+	const bool enabled = IsEnabled();
+	const bool lit = enabled && (IsHovered() || active);
+	Boxhook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base, BTNormal);
+	Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize(),
+		!enabled ? Tokens::Fill::Rule : (IsFocusMarked() ? Tokens::Fill::Accent :
+		(lit ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
+	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(),
+		enabled ? Tokens::Text::Value : Tokens::Text::Disabled);
 	if (arrow) {
-		// As far in from the right of the frame as the value is from the left.
-		Texthook::Draw(GetX() + GetXSize() - COMBO_PADDING_X, GetY() + GetTextInset(), Right, GetFont(),
-			IsEnabled() ? (IsHovered() || active ?
-				Tokens::Text::ActionHover : Tokens::Text::Action)
-				: Tokens::Text::Disabled, "v");
+		// As far in from the right of the edge as the value is from the left,
+		// and in the middle of the box's height.
+		Icons::Draw(Icons::ChevronDown, GetX() + GetXSize() - COMBO_PADDING_X - COMBO_ARROW_SIZE,
+			GetY() + (GetYSize() - COMBO_ARROW_SIZE) / 2, COMBO_ARROW_SIZE,
+			!enabled ? Tokens::Fill::Edge : (lit ? Tokens::Fill::Lit : Tokens::Fill::Mark));
 	}
 	// The open list is not drawn here; see DrawOpenList().
 }
@@ -225,23 +234,24 @@ void Combohook::DrawOpenList() {
 			MaxScroll());
 	}
 
-	Framehook::Draw(GetX(), top, GetXSize(), height, Tokens::Fill::Base, BTNormal);
+	Framehook::Draw(GetX(), top, GetXSize(), height, Tokens::Fill::Raised, BTNormal);
 	int hovered = dragging ? -1 : OptionAt(mouseX, mouseY);
 	unsigned int rows = VisibleRows();
 	for (unsigned int n = scroll; n < scroll + rows && n < options.size(); n++) {
 		// An option is drawn at the same inset as the value in the closed box, so
 		// the one the box is showing does not shift as the list opens over it.
 		//
-		// A band behind the option under the mouse, and the one the box is
-		// showing in white, so what a click would pick and what is picked now
-		// can both be found without reading down the list.
-		if (hovered == (int)n) {
-			unsigned int bandRight = Scrolls() ? BarLeft() : GetX() + GetXSize();
-			Boxhook::Draw(GetX() + 1, GetOptionY(n), bandRight - GetX() - 1,
-				GetRowHeight(), Tokens::Fill::Band, BTNormal);
+		// A band behind the option the box is showing, in white, and a fainter
+		// one behind the option under the mouse, so what is picked now and what
+		// a click would pick can both be found without reading down the list.
+		const bool chosen = n == GetSelectedIndex();
+		if (hovered == (int)n || chosen) {
+			unsigned int bandRight = Scrolls() ? BarLeft() : GetX() + GetXSize() - 1;
+			Boxhook::Draw(GetX() + 1, GetOptionY(n), bandRight - GetX() - 1, GetRowHeight(),
+				hovered == (int)n ? Tokens::Fill::Hover : Tokens::Fill::Band, BTNormal);
 		}
-		TextColor color = (n == GetSelectedIndex()) ? Tokens::Text::Selected :
-			(hovered == (int)n ? Tokens::Text::ActionHover : Tokens::Text::Action);
+		TextColor color = chosen ? Tokens::Text::Selected :
+			(hovered == (int)n ? Tokens::Text::Body : Tokens::Text::Value);
 		DrawOption(n, GetX(), GetOptionY(n), GetXSize(), color);
 	}
 	if (Scrolls()) {
@@ -273,6 +283,6 @@ unsigned int Combohook::GetNaturalXSize() {
 		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(option, GetFont()).x);
 	unsigned int width = widest + 2 * COMBO_PADDING_X;
 	if (arrow)
-		width += COMBO_ARROW_ROOM + (unsigned int)Texthook::GetTextSize("v", GetFont()).x;
+		width += COMBO_ARROW_ROOM + COMBO_ARROW_SIZE;
 	return width;
 }

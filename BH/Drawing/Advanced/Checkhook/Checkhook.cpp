@@ -1,3 +1,5 @@
+#include "../../Basic/Icons/Icons.h"
+#include "../../Basic/Boxhook/Boxhook.h"
 #include "Checkhook.h"
 #include "../../../Common.h"
 #include "../../../D2Ptrs.h"
@@ -5,15 +7,27 @@
 
 using namespace Drawing;
 
+// Between the box's edge and the tick drawn in it.
+#define CHECK_MARK_INSET	3
+
 /* DrawBox()
  *	The box and the mark in it, at the given corner.
  */
-void Checkhook::DrawBox(unsigned int x, unsigned int y, bool checked,
-		TextColor color) {
-	Framehook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE, Tokens::Fill::Base, BTFull);
-	if (checked)
-		// The mark is as wide as the box inside its frame, exactly.
-		Texthook::Draw(x + 2, y + CHECK_LABEL_TOP, false, Tokens::Type::Body, color, "X");
+// Empty, the box is its edge. Ticked, it is filled in the accent with the tick
+// drawn out of it, so that which boxes are ticked reads down a panel at a
+// glance. Under the mouse both are a step brighter.
+void Checkhook::DrawBox(unsigned int x, unsigned int y, bool checked, bool enabled,
+		bool lit) {
+	if (!checked) {
+		Boxhook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE, Tokens::Fill::Base, BTNormal);
+		Framehook::DrawEdge(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE,
+			!enabled ? Tokens::Fill::Rule : (lit ? Tokens::Fill::Mark : Tokens::Fill::Edge));
+		return;
+	}
+	Boxhook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE,
+		!enabled ? Tokens::Fill::Band : (lit ? Tokens::Fill::AccentLit : Tokens::Fill::Accent), BTNormal);
+	Icons::Draw(Icons::Check, x + CHECK_MARK_INSET, y + CHECK_MARK_INSET,
+		CHECK_BOX_SIZE - 2 * CHECK_MARK_INSET, enabled ? Tokens::Fill::Base : Tokens::Fill::Mark);
 }
 
 /* Basic Hook Initializer
@@ -173,16 +187,11 @@ void Checkhook::OnDraw() {
 
 	Lock();
 
-	unsigned int drawColor = color;
-	unsigned int checkColor = Tokens::Text::Body;
-	if (!IsEnabled()) {
-		drawColor = checkColor = disabledColor;
-	} else if (GetHoverColor() != Disabled && IsHovered()) {
-		drawColor = hoverColor;
-		checkColor = hoverColor;
-	}
+	const bool enabled = IsEnabled();
+	const bool hovered = enabled && GetHoverColor() != Disabled && IsHovered();
+	unsigned int drawColor = !enabled ? disabledColor : (hovered ? hoverColor : color);
 
-	DrawBox(GetX(), GetY(), IsChecked(), (TextColor)checkColor);
+	DrawBox(GetX(), GetY(), IsChecked(), enabled, hovered);
 
 	Texthook::Draw(GetX() + CHECK_BOX_SIZE + CHECK_LABEL_GAP,
 		GetY() + CHECK_LABEL_TOP, false, Tokens::Type::Body, (TextColor)drawColor, "%s", text.c_str());

@@ -47,11 +47,11 @@
 
     {"do": ["click:600,360", "wait:0.3", "move:900,560", "key:tab", "wait:0.3"]},
     {"check": "Tab puts the keyboard on the first control, and marks it in gold",
-     "drawn": {"kind": "box", "color": 13, "inside": [120, 45, 80, 35]}},
+     "drawn": {"kind": "box", "color": 14, "inside": [120, 45, 80, 35]}},
     {"shot": "controls-focus", "crop": [0, 0, 670, 410]},
     {"do": ["key:tab", "key:tab", "key:tab", "key:tab", "wait:0.2", "key:space", "wait:0.3"]},
     {"check": "four more reach the first check box, which the space bar ticks",
-     "drawn": {"text": "X", "inside": [126, 95, 24, 24]}},
+     "drawn": {"kind": "box", "color": 14, "inside": [128, 96, 18, 18]}},
     {"do": ["down:ctrl", "key:tab", "up:ctrl", "wait:0.5"]},
     {"check": "Ctrl with Tab turns to the next panel",
      "drawn": {"text": "Area", "inside": [0, 28, 400, 24]}},

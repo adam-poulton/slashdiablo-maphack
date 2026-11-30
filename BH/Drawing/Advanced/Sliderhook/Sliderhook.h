@@ -20,8 +20,8 @@ namespace Drawing {
 	#define SLIDER_THUMB_WIDTH		7
 	#define SLIDER_THUMB_HEIGHT		11
 	#define SLIDER_RAIL_COLOR		::Drawing::Tokens::Fill::Well
-	#define SLIDER_FILL_COLOR		::Drawing::Tokens::Fill::Edge	// as the thumb
-	#define SLIDER_THUMB_COLOR		::Drawing::Tokens::Fill::Edge
+	#define SLIDER_FILL_COLOR		::Drawing::Tokens::Fill::Accent
+	#define SLIDER_THUMB_COLOR		::Drawing::Tokens::Fill::Mark
 	#define SLIDER_THUMB_LIT		::Drawing::Tokens::Fill::Lit
 
 	// Room above and below the line of text, as the other boxed controls keep it.

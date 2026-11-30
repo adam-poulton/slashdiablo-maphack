@@ -13,6 +13,11 @@ using namespace Drawing;
 #define LIST_ROW_PADDING	Tokens::Space::XXS
 #define LIST_HEADER_GAP		Tokens::Space::XS
 
+// How far left of a row's text its band starts, and how wide the accent down
+// the chosen row's near edge is.
+#define LIST_BAND_OUTSET	2
+#define LIST_SELECTED_MARK	2
+
 // How far a floating list's panel is drawn outside its rows, so the border does
 // not sit against the text.
 #define LIST_FLOAT_PADDING	3
@@ -765,8 +770,8 @@ void Listhook::Paint() {
 			(GetY() - LIST_FLOAT_PADDING) : 0;
 		unsigned int panelW = xSize + (2 * LIST_FLOAT_PADDING);
 		unsigned int panelH = ySize + (2 * LIST_FLOAT_PADDING);
-		D2GFX_DrawRectangle(panelX, panelY, panelX + panelW, panelY + panelH, Tokens::Fill::Base, BTFull);
-		Framehook::DrawBorder(panelX, panelY, panelW, panelH, BTFull);
+		D2GFX_DrawRectangle(panelX, panelY, panelX + panelW, panelY + panelH, Tokens::Fill::Raised, BTNormal);
+		Framehook::DrawEdge(panelX, panelY, panelW, panelH);
 	}
 
 	unsigned int rowHeight = GetRowHeight();
@@ -788,6 +793,11 @@ void Listhook::Paint() {
 		y += BaselineOffset(font) + LIST_HEADER_GAP;
 
 	int hovered = GetHoveredRow();
+	// Whether a row is lit under the mouse, which a column that lifts says.
+	bool lifts = false;
+	for (unsigned int c = 0; c < columns.size(); c++)
+		if (columns[c].hoverColor != Disabled)
+			lifts = true;
 	unsigned int first = GetFirstVisibleRow(), last = GetLastVisibleRow();
 	// Text is centred in whatever a row has past the least it needs.
 	unsigned int textInset = (rowPadding - LIST_ROW_PADDING) / 2;
@@ -822,15 +832,21 @@ void Listhook::Paint() {
 		}
 
 		bool selected = ((int)r == selectedRow);
-		// A band behind the selected row, which is what tells it apart from
-		// whichever row happens to be under the mouse.
-		if (selected)
-			Boxhook::Draw(GetX() - 2, y, contentWidth, rowHeight, Tokens::Fill::Band, BTNormal);
+		// A band behind the selected row with the accent down its near edge,
+		// and a fainter one behind the row under the mouse where a click on
+		// the row does something, so the two are never taken for each other.
+		if (selected) {
+			Boxhook::Draw(GetX() - LIST_BAND_OUTSET, y, contentWidth, rowHeight, Tokens::Fill::Band, BTNormal);
+			Boxhook::Draw(GetX() - LIST_BAND_OUTSET, y, LIST_SELECTED_MARK, rowHeight,
+				Tokens::Fill::Accent, BTNormal);
+		} else if ((int)r == hovered && lifts) {
+			Boxhook::Draw(GetX() - LIST_BAND_OUTSET, y, contentWidth, rowHeight, Tokens::Fill::Hover, BTNormal);
+		}
 		if (rows[r].check >= 0 && !cellX[r].empty()) {
 			unsigned int boxY = y + (rowHeight > CHECK_BOX_SIZE ?
 				(rowHeight - CHECK_BOX_SIZE) / 2 : 0);
-			Checkhook::DrawBox(GetX() + cellX[r][0], boxY, rows[r].check > 0,
-				(selected || (int)r == hovered) ? Tokens::Text::Selected : Tokens::Text::Action);
+			Checkhook::DrawBox(GetX() + cellX[r][0], boxY, rows[r].check > 0, true,
+				selected || (int)r == hovered);
 		}
 		for (unsigned int c = 0; c < fitted[r].size(); c++) {
 			if (fitted[r][c].length() == 0)

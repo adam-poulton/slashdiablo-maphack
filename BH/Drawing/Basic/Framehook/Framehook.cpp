@@ -1,44 +1,17 @@
 #include "Framehook.h"
-#include "FrameArt.h"
 #include "../../../Common.h"
 #include "../../../D2Ptrs.h"
 
 using namespace Drawing;
 
-namespace {
-
-// The ornate border is D2Client's own, drawn from the panel art a game loads.
-// Outside a game there is no such art and the call reads it anyway, so it is
-// only made where there is a game to have loaded it.
-bool GameBorderAvailable() {
-	return D2CLIENT_GetPlayerUnit() != NULL;
-}
-
-// What is drawn in its place: the same rectangle, edged a pixel at a time. A
-// window on the login screen still reads as a window, without the flourish.
-void DrawPlainEdges(unsigned int x, unsigned int y, unsigned int xSize,
-		unsigned int ySize, BoxTrans trans) {
-	const unsigned int edge = Tokens::Fill::Edge;
-	D2GFX_DrawRectangle(x, y, x + xSize, y + 1, edge, trans);
-	D2GFX_DrawRectangle(x, y + ySize - 1, x + xSize, y + ySize, edge, trans);
-	D2GFX_DrawRectangle(x, y, x + 1, y + ySize, edge, trans);
-	D2GFX_DrawRectangle(x + xSize - 1, y, x + xSize, y + ySize, edge, trans);
-}
-
-}  // namespace
-
-void Framehook::DrawBorder(unsigned int x, unsigned int y, unsigned int xSize,
-		unsigned int ySize, BoxTrans trans) {
+void Framehook::DrawEdge(unsigned int x, unsigned int y, unsigned int xSize,
+		unsigned int ySize, int color) {
 	if (xSize == 0 || ySize == 0)
 		return;
-	if (GameBorderAvailable()) {
-		FrameRect frame = FrameRectFor({static_cast<int>(x), static_cast<int>(y),
-			static_cast<int>(xSize), static_cast<int>(ySize)});
-		RECT pRect = {frame.left, frame.top, frame.right, frame.bottom};
-		Framehook::DrawRectStub(&pRect);
-		return;
-	}
-	DrawPlainEdges(x, y, xSize, ySize, trans);
+	D2GFX_DrawRectangle(x, y, x + xSize, y + 1, color, BTNormal);
+	D2GFX_DrawRectangle(x, y + ySize - 1, x + xSize, y + ySize, color, BTNormal);
+	D2GFX_DrawRectangle(x, y, x + 1, y + ySize, color, BTNormal);
+	D2GFX_DrawRectangle(x + xSize - 1, y, x + xSize, y + ySize, color, BTNormal);
 }
 
 /* Basic Hook Initializer
@@ -131,14 +104,6 @@ void Framehook::SetTransparency(BoxTrans trans) {
 	Unlock();
 }
 
-DWORD __declspec(naked) _fastcall Framehook::DrawRectStub(RECT *pRect) {
-	__asm
-	{
-		mov eax, ecx
-		jmp D2CLIENT_DrawRectFrame
-	}
-}
-
 /* OnDraw()
  *	Draws the rectangle
  */
@@ -148,7 +113,7 @@ void Framehook::OnDraw() {
 
 	Lock();
 	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + GetXSize(), GetY() + GetYSize(), GetColor(), GetTransparency());
-	Framehook::DrawBorder(GetX(), GetY(), GetXSize(), GetYSize(), GetTransparency());
+	Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize());
 	Unlock();
 }
 
@@ -176,6 +141,6 @@ bool Framehook::OnRightClick(bool up, unsigned int x, unsigned int y) {
 
 bool Framehook::Draw(unsigned int x, unsigned int y, unsigned int xSize, unsigned int ySize, unsigned int color, BoxTrans trans) {
 	D2GFX_DrawRectangle(x, y, x + xSize, y + ySize, color, trans);
-	Framehook::DrawBorder(x, y, xSize, ySize, trans);
+	Framehook::DrawEdge(x, y, xSize, ySize);
 	return true;
 }

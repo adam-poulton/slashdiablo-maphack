@@ -109,7 +109,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 		row->value->SetPlaceholder("Any");
 		row->value->SetColor(Tokens::Text::Value);
 
-		row->remove = new Buttonhook(chrome, 0, 0, row->stat->GetYSize(), IconClose);
+		row->remove = new Buttonhook(chrome, 0, 0, row->stat->GetYSize(), Icons::Close);
 		Hook* remove = row->remove;
 	row->remove->SetOnClick([this, remove]() { RemoveRow(RowOf(remove)); });
 

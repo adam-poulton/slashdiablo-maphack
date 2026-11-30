@@ -4,60 +4,58 @@
 #include "../../../Constants.h"
 #include "../../Hook.h"
 #include "../../Basic/Texthook/TextMetrics.h"
+#include "../../Basic/Icons/Icons.h"
 
 namespace Drawing {
-	// The mark a square button carries. Drawn from boxes and lines rather than
-	// from a font: the game's fonts have no funnel in them, and a letter x
-	// standing in for a close mark reads as a typo beside one that is drawn.
-	enum ButtonIcon {
-		IconFilter,
-		IconClose
-	};
-
-	// Space kept between the frame and the mark inside it, as a share of the
+	// Space kept between the edge and the mark inside it, as a share of the
 	// button. A mark inset by a fixed number of pixels is most of a large button
 	// and almost nothing of a small one.
 	#define BUTTON_ICON_DIVISOR		4
 	#define BUTTON_ICON_MIN_INSET	2
 
-	// Space kept either side of a button's label, inside its frame.
-	#define BUTTON_LABEL_PADDING	9
+	// Space kept either side of a button's label, inside its edge.
+	#define BUTTON_LABEL_PADDING	::Drawing::Tokens::Size::PadButton
 
 	// A button: a square one with a mark in the middle, or one as wide as the
 	// label it carries.
 	//
-	// A square one says what it is by its fill and its colour rather than by
-	// text, which is what lets it sit on a row beside a search box without
-	// taking width from it. The fill follows the pressed state, the way an input
-	// box's follows its caret, so a button that opens something looks open while
-	// that something is open.
+	// What a button is for is its variant, and that is what it is drawn as. A
+	// primary is filled in the accent: a view has one at most, the action that
+	// finishes what the view is for. A secondary is edged, and is every other
+	// action. A tertiary is a label and nothing else, for an action that sits
+	// among text. A danger is edged and lettered in red, for an action that
+	// destroys something.
 	//
-	// What the colours mean is the owner's business: a button is told what to
-	// draw itself in, and not what it is for.
+	// Every variant is lifted under the mouse and darkened while the button is
+	// held on it, and edged in the accent while the keyboard is on it.
+	//
+	// A square one says what it is by its mark rather than by text, which is
+	// what lets it sit on a row beside a search box without taking width from
+	// it. One that opens something can be held down with SetPressed for as long
+	// as that something is open, and its mark's colours are the owner's to set,
+	// for a mark that says something by its colour.
 	class Buttonhook : public Hook {
+		public:
+			enum Variant { Secondary, Primary, Tertiary, Danger };
+
 		private:
-			ButtonIcon icon;
+			Icons::Kind icon;
 			unsigned int size;
 			bool pressed;
+			Variant variant;
 
 			// Palette indices rather than TextColors, since the mark is drawn
 			// from boxes and lines and those take the palette directly.
 			unsigned int color, hoverColor;
 
-			// Empty for a button that carries a mark. A label is text, and is
-			// drawn in the colours text is.
+			// Empty for a button that carries a mark.
 			std::string label;
-			TextColor labelColor, labelHoverColor;
 
-			void DrawFilter(unsigned int x, unsigned int y, unsigned int side,
-				unsigned int shade);
-			void DrawClose(unsigned int x, unsigned int y, unsigned int side,
-				unsigned int shade);
 		public:
 			Buttonhook(HookVisibility visibility, unsigned int x, unsigned int y,
-				unsigned int size, ButtonIcon icon);
+				unsigned int size, Icons::Kind icon);
 			Buttonhook(HookGroup* group, unsigned int x, unsigned int y,
-				unsigned int size, ButtonIcon icon);
+				unsigned int size, Icons::Kind icon);
 
 			// A button with a label in place of a mark: as tall as asked, and as
 			// wide as its label and the space either side of it.
@@ -66,10 +64,12 @@ namespace Drawing {
 
 			std::string GetLabel() { return label; };
 			void SetLabel(std::string newLabel) { Lock(); label = newLabel; Unlock(); };
-			void SetLabelColors(TextColor idle, TextColor hover) { Lock(); labelColor = idle; labelHoverColor = hover; Unlock(); };
 
-			ButtonIcon GetIcon() { return icon; };
-			void SetIcon(ButtonIcon newIcon) { Lock(); icon = newIcon; Unlock(); };
+			Variant GetVariant() { return variant; };
+			void SetVariant(Variant newVariant) { Lock(); variant = newVariant; Unlock(); };
+
+			Icons::Kind GetIcon() { return icon; };
+			void SetIcon(Icons::Kind newIcon) { Lock(); icon = newIcon; Unlock(); };
 
 			// One number sizes it: the side of a square button, and the height
 			// of one with a label. Matching the height of whatever it
@@ -88,7 +88,7 @@ namespace Drawing {
 			// Whether the button draws as held. Set by the owner rather than
 			// toggled here: what a press means is the owner's to decide, and a
 			// button that latched itself would be wrong for one that does not.
-			bool IsPressed() { return pressed; };
+			bool IsHeld() { return pressed; };
 			void SetPressed(bool state) { Lock(); pressed = state; Unlock(); };
 
 			unsigned int GetColor() { return color; };
@@ -99,6 +99,7 @@ namespace Drawing {
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool IsFocusable() { return true; };
+			bool MarksOwnFocus() { return true; };
 			void OnDraw();
 	};
 };

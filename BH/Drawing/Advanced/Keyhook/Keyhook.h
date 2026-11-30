@@ -7,7 +7,7 @@ namespace Drawing {
 	// Space between the border and the text inside it. The compact padding a box
 	// on a settings row keeps, so a row carrying a binding is no taller than a row
 	// carrying a box.
-	#define KEY_PADDING_X			5
+	#define KEY_PADDING_X			::Drawing::Tokens::Size::PadBox
 	#define KEY_PADDING_TOP			2
 	#define KEY_PADDING_BOTTOM		2
 
@@ -49,6 +49,7 @@ namespace Drawing {
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool IsFocusable() { return true; };
+			bool MarksOwnFocus() { return true; };
 			void OnDraw();
 			bool OnKey(bool up, BYTE key, LPARAM lParam);
 

@@ -223,7 +223,7 @@ void Sliderhook::OnDraw() {
 	// Against the right edge of the hook, so the number stays in its column
 	// whatever it says and however wide the row is.
 	Texthook::Draw(GetX() + xSize, GetY() + SLIDER_PADDING_TOP, Right, GetFont(),
-		live ? Tokens::Text::Action : Tokens::Text::Disabled,
+		live ? Tokens::Text::Value : Tokens::Text::Disabled,
 		"%s", (IsOn() ? Readout(GetValue()) : std::string(SLIDER_OFF_TEXT)).c_str());
 	Unlock();
 }

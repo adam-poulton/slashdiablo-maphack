@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* BH's windows and everything in them are drawn flat, the same in a game and on the login screen: a black panel edged in grey in place of the game's ornate frame, a title bar a shade lighter, and controls that light up under the mouse and darken while pressed. A ticked box is filled in gold with the tick in it, a dropdown carries an arrow, a slider is filled in gold up to its thumb, and the row chosen in a list has a gold edge. A text box is edged in gold while you type in it. Text that only names something is silver, and gold is kept for what can be clicked.
+* A window has a close button at the end of its title bar, which collapses it as a right click on the title bar still does. A collapsed window says how to open and move it in a tooltip under the mouse, in place of lines in chat.
 * With a BH window in front, `Tab` and `Shift+Tab` move the keyboard between its controls, and the one it is on is edged in gold. `Enter` or the space bar clicks that control, the up and down arrows change a dropdown, and the left and right arrows move a slider or turn a strip of tabs. `Ctrl+Tab` and `Ctrl+Shift+Tab` turn between a window's panels, which `Tab` on its own used to do.
 * `Escape` shuts an open dropdown list or the colour picker and leaves the window it was opened from open. Press it again to close the window.
 * A button, a switch or a key binding lying under another BH window, an open dropdown list or the colour picker no longer lights up as the mouse passes over it.

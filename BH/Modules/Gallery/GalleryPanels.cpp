@@ -119,14 +119,14 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	const unsigned int iconInset = (kIconButton - BodyTextHeight) / 2;
 	for (bool enabled : { true, false }) {
 		const unsigned int x = enabled ? kOnX : kOffX;
-		Buttonhook* filter = new Buttonhook(tab, 0, 0, kIconButton, IconFilter);
-		Buttonhook* close = new Buttonhook(tab, 0, 0, kIconButton, IconClose);
+		Buttonhook* filter = new Buttonhook(tab, 0, 0, kIconButton, Icons::Filter);
+		Buttonhook* close = new Buttonhook(tab, 0, 0, kIconButton, Icons::Close);
 		filter->SetEnabled(enabled);
 		close->SetEnabled(enabled);
 		Put(filter, x, row, iconInset);
 		Put(close, x + kIconButton + kIconButtonGap, row, iconInset);
 	}
-	Buttonhook* held = new Buttonhook(tab, 0, 0, kIconButton, IconFilter);
+	Buttonhook* held = new Buttonhook(tab, 0, 0, kIconButton, Icons::Filter);
 	held->SetPressed(true);
 	Put(held, kOnX2, row, iconInset);
 

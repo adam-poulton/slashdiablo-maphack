@@ -7,7 +7,7 @@
 
     {"do": ["key:enter", "text:.race", "key:enter", "move:700,450"]},
     {"check": "the Race window lists the routes on the left, a band behind the one picked",
-     "drawn": {"kind": "box", "color": 181, "inside": [0, 34, 205, 16]}},
+     "drawn": {"kind": "box", "color": 185, "inside": [0, 34, 205, 16]}},
     {"check": "and names that route on the right",
      "drawn": {"text": "Act bosses (Normal)", "color": 0, "inside": [205, 14, 340, 22]}},
     {"check": "over its splits",
@@ -26,7 +26,7 @@
     {"check": "a route clicked is the one picked: its name is on the right",
      "drawn": {"text": "Act 1 (Andariel)", "color": 0, "inside": [205, 14, 340, 22]}},
     {"check": "and the band is behind it",
-     "drawn": {"kind": "box", "color": 181, "inside": [0, 70, 205, 16]}},
+     "drawn": {"kind": "box", "color": 185, "inside": [0, 70, 205, 16]}},
     {"do": ["click:60,43", "move:700,450"]},
     {"check": "and the first clicked again is picked again",
      "drawn": {"text": "Act bosses (Normal)", "color": 0, "inside": [205, 14, 340, 22]}},
@@ -82,7 +82,7 @@
 
     {"do": ["click:60,55", "move:700,450"]},
     {"check": "a split clicked is picked out, with a band behind it",
-     "drawn": {"kind": "box", "color": 181, "inside": [0, 46, 205, 16]}},
+     "drawn": {"kind": "box", "color": 185, "inside": [0, 46, 205, 16]}},
     {"check": "what is done to it can now be clicked",
      "drawn": {"text": "Move up", "color": 4}},
     {"check": "a split added would go after it",

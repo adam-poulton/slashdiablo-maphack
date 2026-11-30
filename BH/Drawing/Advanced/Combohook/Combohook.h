@@ -8,13 +8,16 @@ namespace Drawing {
 	// Space between the frame and the text inside it, matching what the box has
 	// always drawn. A little more above than below, since the glyphs sit on their
 	// baseline and reach nearer the top of their line.
-	#define COMBO_PADDING_X			5
+	#define COMBO_PADDING_X			::Drawing::Tokens::Size::PadBox
 	#define COMBO_PADDING_TOP		3
 	#define COMBO_PADDING_BOTTOM	1
 
 	// Kept between a box's longest option and its arrow, in a box as wide as
 	// its options ask.
 	#define COMBO_ARROW_ROOM		::Drawing::Tokens::Space::S
+
+	// The arrow: the square it is drawn in.
+	#define COMBO_ARROW_SIZE		7
 
 	// Where the list's scrollbar sits, in from the list's right edge.
 	#define COMBO_SCROLLBAR_INSET	3
@@ -150,6 +153,7 @@ namespace Drawing {
 			// the list, and the up and down arrows choose the option before or
 			// after the one in force, whether or not the list is open.
 			bool IsFocusable() { return true; };
+			bool MarksOwnFocus() { return true; };
 			bool OnFocusKey(bool up, BYTE key);
 			void OnDraw();
 

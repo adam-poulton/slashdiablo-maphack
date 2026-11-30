@@ -1,7 +1,11 @@
 #include "UITab.h"
 #include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Framehook/Framehook.h"
+#include "../Basic/Boxhook/Boxhook.h"
 #include "../../D2Ptrs.h"
+#include <algorithm>
+
+// How deep the accent along the foot of the tab in front is.
+#define UI_TAB_MARK	2
 
 using namespace Drawing;
 
@@ -35,15 +39,31 @@ void UITab::OnDraw() {
 		return;
 	}
 
-	bool isHovering = IsHovering(Hook::GetMouseX(), Hook::GetMouseY());
+	const unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
+	const bool front = IsActive();
+	const bool hovering = !front && IsHovering(mouseX, mouseY) && !ui->IsCoveredAt(mouseX, mouseY);
 
-	if (IsActive())
+	if (front)
 		for(std::list<Hook*>::iterator it = Hooks.begin(); it != Hooks.end(); it++)
 			(*it)->OnDraw();
-	else
-		Framehook::Draw(GetTabX(), GetTabY(), GetTabSize(), TAB_HEIGHT, Tokens::Fill::Base, BTNormal);
+
+	// Kept inside the window's edge, which the first and the last tab reach.
+	const unsigned int edge = ui->GetX() + 1, limit = ui->GetX() + ui->GetXSize() - 1;
+	const unsigned int left = (std::max)(GetTabX(), edge);
+	const unsigned int right = (std::min)(GetTabX() + GetTabSize(), limit);
+	const unsigned int width = right > left ? right - left : 0;
+
+	// The tab in front stands on a band with the accent along its foot, in
+	// white; the rest are in the colour of what is clicked, on a fill of their
+	// own under the mouse.
+	if (front) {
+		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - UI_TAB_MARK, Tokens::Fill::Band, BTNormal);
+		Boxhook::Draw(left, GetTabY() + TAB_HEIGHT - UI_TAB_MARK, width, UI_TAB_MARK,
+			Tokens::Fill::Accent, BTNormal);
+	} else if (hovering) {
+		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - 1, Tokens::Fill::Hover, BTNormal);
+	}
 	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + 2, Center, Tokens::Type::Body,
-		IsActive() ? Tokens::Text::Muted :
-		isHovering ? Tokens::Text::ActionHover : Tokens::Text::Action,
+		front ? Tokens::Text::Selected : hovering ? Tokens::Text::ActionHover : Tokens::Text::Action,
 		"%s", name.c_str());
 }

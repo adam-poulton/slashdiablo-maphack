@@ -12,11 +12,18 @@ namespace Drawing {
 	class UITab;
 	class Inputhook;
 	class Texthook;
+	class Tooltiphook;
 
 	// Window chrome: the title bar across the top, the row of tab headings under
 	// it, an optional search box below that, and an optional footer line along
 	// the bottom. A tab measures itself against the window less all four.
 	#define TITLE_BAR_HEIGHT 15
+
+	// The button at the end of the title bar, the mark in it, and how far the
+	// button stands in from the window's edge.
+	#define TITLE_BUTTON_SIZE	11
+	#define TITLE_BUTTON_MARK	7
+	#define TITLE_BUTTON_INSET	::Drawing::Tokens::Space::XXS
 	#define TAB_HEIGHT 14
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234
@@ -90,6 +97,17 @@ namespace Drawing {
 			// nothing about it and is a window for inside a game.
 			HookVisibility visibility;
 			bool resizing;//Corner grip held by the mouse
+
+			// Whether the left button went down on the button that puts the
+			// window away, which is what a release on it then acts on.
+			bool closePressed;
+
+			// What a collapsed bar asks for is not what a button asks for, so the
+			// bar under the mouse says so. One tip between all the windows, since
+			// the mouse is on one bar at a time.
+			static Tooltiphook* chipTip;
+			static UI* chipTipFor;
+			void ShowChipTip(bool show, unsigned int x, unsigned int y, unsigned int width);
 			unsigned int resizeGrabX, resizeGrabY;//Corner to grab point, in pixels
 			std::string name;//Name of the UI, as drawn in its title bar
 			std::string subtitle;//Drawn after the name, in grey, when there is one
@@ -167,6 +185,7 @@ namespace Drawing {
 			// Follows the mouse while the grip is held, and draws the grip.
 			void DragResizeTo(unsigned int mouseX, unsigned int mouseY);
 			void DrawResizeGrip();
+			void DrawCloseButton();
 		public:
 			std::list<UITab*> Tabs;
 
@@ -243,7 +262,7 @@ namespace Drawing {
 			// belongs with the search rather than with any one panel. The search
 			// box is narrowed to make room for it, and a button switched off
 			// gives that room back.
-			void EnableSearchButton(ButtonIcon icon, std::function<void()> onClick);
+			void EnableSearchButton(Icons::Kind icon, std::function<void()> onClick);
 			Buttonhook* GetSearchButton() { return searchButton; };
 			void SetSearchButtonShown(bool shown);
 			void InvokeSearchButton();
@@ -345,6 +364,14 @@ namespace Drawing {
 				return resizable && !minimized &&
 					xPos >= x + xSize - RESIZE_GRIP_SIZE && xPos <= x + xSize &&
 					yPos >= y + ySize - RESIZE_GRIP_SIZE && yPos <= y + ySize;
+			};
+
+			// The button that puts the window away, at the end of its title bar.
+			bool InCloseButton(unsigned int xPos, unsigned int yPos) {
+				const unsigned int left = x + xSize - 1 - TITLE_BUTTON_INSET - TITLE_BUTTON_SIZE;
+				const unsigned int top = y + (TITLE_BAR_HEIGHT - TITLE_BUTTON_SIZE) / 2;
+				return !minimized && xPos >= left && xPos < left + TITLE_BUTTON_SIZE &&
+					yPos >= top && yPos < top + TITLE_BUTTON_SIZE;
 			};
 
 			bool InWindow(unsigned int xPos, unsigned int yPos) { return xPos >= x && xPos <= x + xSize && yPos >= y && yPos <= y + ySize; };

@@ -12,27 +12,34 @@ namespace Drawing {
 // literal stood leaves signed and unsigned arithmetic around it as it was.
 namespace Tokens {
 
-	// What a box or a line is drawn in: an index into the game's palette.
+	// What a box or a line is drawn in: an index into the game's palette. All of
+	// them are from the part of the palette every act shares.
 	//
-	// A window's panel is solid black, so anything that has to read against it
-	// is filled in a tone of its own rather than shaded. The well and the band
-	// are from the grey ramp that ends at the edge's grey.
+	// A window is flat: its panel is black, and depth is said by tone rather
+	// than by shading or by a frame. What stands on the panel is a step lighter
+	// than it, what is in hand a step lighter again, and everything is edged in
+	// one grey a pixel wide.
 	namespace Fill {
 		constexpr int Base = 0x00;		// black: a window's panel, and inside a boxed control
-		constexpr int Well = 0xB1;		// a groove: slider rails, scrollbar tracks
-		constexpr int Band = 0xB5;		// behind the row in hand
-		constexpr int Rule = 0x05;		// dark red: a line between two parts of a window
-		constexpr int Edge = 0xD0;		// grey: an edge, and a thumb or a mark at rest
-		constexpr int Lit = 0x20;		// white: a thumb held, a mark under the mouse
-		constexpr int Accent = 0x0D;	// gold: the mark on what is showing or in force
-		constexpr int AccentLit = 0x0C;	// that mark under the mouse
+		constexpr int Raised = 0xB0;	// a window's title, and whatever hangs over a window
+		constexpr int Well = 0xB3;		// a groove: slider rails, scrollbar tracks
+		constexpr int Hover = 0xB5;		// under the mouse
+		constexpr int Band = 0xB9;		// behind what is chosen, and what is being pressed
+		constexpr int Rule = 0xBC;		// a line between two parts of a window
+		constexpr int Edge = 0xC6;		// round a window, a box or a button
+		constexpr int Mark = 0xD0;		// a thumb or an icon at rest
+		constexpr int Lit = 0x20;		// white: a thumb held, an icon under the mouse
+
+		constexpr int Accent = 0x0E;	// gold: what is showing or in force, and where the keyboard is
+		constexpr int AccentLit = 0x6A;	// the accent under the mouse
+		constexpr int AccentDim = 0x0D;	// the accent pressed
 		constexpr int Danger = 0x0A;	// red
 
 		// What says that something is on, and that it is off: the fill of a
 		// switch and the mark on a row that reports the same thing. Whatever
 		// says so asks for these, so that all of it reads alike.
 		constexpr int Success = 0x7D;	// a mid green
-		constexpr int Inactive = Edge;
+		constexpr int Inactive = Mark;
 		constexpr int OnSuccess = 0xDD;	// a knob on the green: a light grey that stands clear of it
 
 		constexpr int Selection = 0x8C;	// navy: behind selected text
@@ -45,7 +52,7 @@ namespace Tokens {
 		constexpr TextColor Title = White;			// a window's name, and a floating panel's
 		constexpr TextColor TitleHover = Silver;
 
-		constexpr TextColor Label = Gold;			// names a control, and is not clicked
+		constexpr TextColor Label = Silver;			// names a control, and is not clicked
 		constexpr TextColor Value = Silver;			// what a field holds or a row names
 
 		constexpr TextColor Action = Gold;			// clicked: a link, a tab, a control's own text
@@ -57,6 +64,7 @@ namespace Tokens {
 
 		constexpr TextColor Disabled = Grey;		// switched off, and answering nothing
 		constexpr TextColor Danger = Red;			// a problem, or an action that destroys
+		constexpr TextColor OnAccent = Black;		// on a fill of the accent
 	}
 
 	// Which of the game's fonts.
@@ -77,7 +85,10 @@ namespace Tokens {
 
 	// How tall the things a panel is laid out from are.
 	namespace Size {
+		constexpr int Control = 14;		// a box or a button on a row beside other controls
 		constexpr int ControlTall = 18;	// a button or a box standing on its own
+		constexpr int PadBox = 6;		// either side of the text in a box
+		constexpr int PadButton = 8;	// either side of a button's label, or a tab's
 		constexpr int RowForm = 22;		// a row of a form: a label and its control
 		constexpr int RowIcon = 28;		// a row carrying one of the game's sprites
 	}

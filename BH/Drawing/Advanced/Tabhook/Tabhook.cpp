@@ -59,7 +59,7 @@ void Tabhook::OnDraw() {
 	std::vector<TabSpan> spans = Spans();
 
 	Boxhook::Draw(x, y + TAB_STRIP_HEIGHT - TAB_RULE_HEIGHT, GetXSize(), TAB_RULE_HEIGHT,
-		Tokens::Fill::Band, BTNormal);
+		Tokens::Fill::Rule, BTNormal);
 
 	unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
 	int hovered = IsHovered() ?
@@ -76,7 +76,7 @@ void Tabhook::OnDraw() {
 				BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
-			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Well, BTNormal);
+			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Hover, BTNormal);
 			tone = Tokens::Text::ActionHover;
 		}
 		if (!IsEnabled())

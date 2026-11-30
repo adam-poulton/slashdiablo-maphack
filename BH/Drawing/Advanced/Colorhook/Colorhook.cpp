@@ -68,7 +68,7 @@ using namespace Drawing;
 
 // What the hovered entry and the one already chosen are outlined in.
 #define PICKER_HOVER_EDGE		Tokens::Fill::Lit
-#define PICKER_CHOSEN_EDGE		Tokens::Fill::Edge
+#define PICKER_CHOSEN_EDGE		Tokens::Fill::Mark
 
 
 static int PickerLeft() {
@@ -310,7 +310,7 @@ void Colorhook::DrawOverlay() {
 		int top = PickerTop();
 		//Draw the shaded background
 		Boxhook::Draw(0, 0, Hook::GetScreenWidth(), Hook::GetScreenHeight(), 0, BTOneHalf);
-		Framehook::Draw(left, top, PICKER_WIDTH, PICKER_HEIGHT, Tokens::Fill::Base, BTNormal);
+		Framehook::Draw(left, top, PICKER_WIDTH, PICKER_HEIGHT, Tokens::Fill::Raised, BTNormal);
 		Texthook::Draw(left + PICKER_WIDTH / 2, top + 6, Center, Tokens::Type::Body,
 			Tokens::Text::Title, "Choose color");
 		for (unsigned int n = 0; n < PICKER_ENTRIES; n++) {

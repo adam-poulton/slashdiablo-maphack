@@ -273,7 +273,7 @@ void StatsDisplay::OnDraw() {
 		pRect.bottom = y + GetYSize();
 
 		Drawing::Boxhook::Draw(GetX(),GetY(), GetXSize(), GetYSize(), White, Drawing::BTBlack);
-		Drawing::Framehook::DrawBorder(GetX(), GetY(), GetXSize(), GetYSize(), Drawing::BTBlack);
+		Drawing::Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize());
 
 		Texthook::Draw(column1, (y += 8), None, 6, Gold,
 				"Name:\377c0 %s",

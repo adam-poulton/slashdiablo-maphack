@@ -10,7 +10,7 @@ using namespace Drawing;
 #define SCROLLBAR_WIDTH			5
 #define SCROLLBAR_GAP			3
 #define SCROLLBAR_WHEEL_ROWS	3
-#define SCROLLBAR_THUMB			Tokens::Fill::Edge
+#define SCROLLBAR_THUMB			Tokens::Fill::Mark
 #define SCROLLBAR_THUMB_LIT		Tokens::Fill::Lit
 #define SCROLLBAR_THUMB_INSET	1
 

@@ -373,6 +373,10 @@ Hook* Hook::GetFocus() {
 	return (window && !window->IsActive()) ? NULL : focus;
 }
 
+bool Hook::IsFocusMarked() {
+	return focusShown && GetFocus() == this;
+}
+
 void Hook::SetFocus(Hook* hook, bool byKey) {
 	focusShown = byKey;
 	if (focus == hook)

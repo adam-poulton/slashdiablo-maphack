@@ -8,7 +8,7 @@
 namespace Drawing {
 	// Space between the border and the text inside it. A little more above than
 	// below, since the glyphs sit on their baseline and reach nearer the top.
-	#define INPUT_PADDING_X			5
+	#define INPUT_PADDING_X			::Drawing::Tokens::Size::PadBox
 	#define INPUT_PADDING_TOP		5
 	#define INPUT_PADDING_BOTTOM	3
 

@@ -33,11 +33,11 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 
 // What an option for no icon shows instead of one: a short rule, in grey.
 #define MIH_NONE_HALF_WIDTH		4
-#define MIH_NONE_COLOR			Tokens::Fill::Edge
+#define MIH_NONE_COLOR			Tokens::Fill::Mark
 
 // What the options are drawn in when the style itself draws nothing at the
 // marker, so there is still something to choose between: a grey outline.
-#define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, Tokens::Fill::Edge, 1)
+#define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, Tokens::Fill::Mark, 1)
 
 // The preview across the top, under its name, and the gap under it.
 #define MIH_PREVIEW_LABEL_TEXT	"Preview"

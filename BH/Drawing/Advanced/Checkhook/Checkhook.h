@@ -25,8 +25,8 @@ namespace Drawing {
 			//what the box looks like sits in one place rather than mixed in with
 			//placing the label beside it, and public so that a row of a list can
 			//carry the same box.
-			static void DrawBox(unsigned int x, unsigned int y, bool checked,
-				TextColor color);
+			static void DrawBox(unsigned int x, unsigned int y, bool checked, bool enabled,
+				bool lit);
 
 			Checkhook(HookVisibility visibility, unsigned int x, unsigned int y, bool* checked, std::string formatString, ...);
 			Checkhook(HookGroup* group, unsigned int x, unsigned int y, bool* checked, std::string formatString, ...);

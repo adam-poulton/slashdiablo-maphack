@@ -23,7 +23,7 @@ static_assert(MM_ROW_HEIGHT >= MapIcon::ChestHeight + 4,
 #define ML_ROW_ICON_SIZE	4
 #define ML_ROW_LABEL_LEFT	24
 #define ML_ROW_NONE_HALF	4
-#define ML_ROW_NONE_COLOR	Tokens::Fill::Edge
+#define ML_ROW_NONE_COLOR	Tokens::Fill::Mark
 
 // After the longest name, inside the band.
 #define ML_LIST_PAD			8

@@ -94,13 +94,15 @@ void Keyhook::OnDraw() {
 	bool listening = (timeout != 0);
 	bool hovered = IsHovered();
 
-	// A chip waiting for a key is filled and outlined brightly, as a box being
-	// typed into is: both are saying that the next thing pressed goes here.
-	BoxTrans trans = listening ? BTFull : BTOneHalf;
+	// A chip waiting for a key is edged in the accent, as a box being typed into
+	// is: both are saying that the next thing pressed goes here.
 	unsigned int width = GetXSize();
 	unsigned int height = GetYSize();
-	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height, Tokens::Fill::Base, trans);
-	Framehook::DrawBorder(GetX(), GetY(), width, height, trans);
+	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height,
+		hovered && !listening ? Tokens::Fill::Hover : Tokens::Fill::Base, BTNormal);
+	Framehook::DrawEdge(GetX(), GetY(), width, height,
+		!enabled ? Tokens::Fill::Rule : ((listening || IsFocusMarked()) ? Tokens::Fill::Accent :
+		(hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
 
 	// A binding nobody has set is dimmed rather than drawn as a value, so an empty
 	// chip reads as one waiting to be bound rather than as one bound to a key
@@ -110,12 +112,10 @@ void Keyhook::OnDraw() {
 		color = Tokens::Text::Disabled;
 	else if (listening)
 		color = Tokens::Text::Selected;
-	else if (hovered)
-		color = Tokens::Text::ActionHover;
 	else if (GetKey() == 0)
 		color = Tokens::Text::Muted;
 	else
-		color = Tokens::Text::Action;
+		color = hovered ? Tokens::Text::Body : Tokens::Text::Value;
 
 	// Centred in the column rather than started at its left edge: the column is as
 	// wide as the longest binding in the panel, and every shorter one left against

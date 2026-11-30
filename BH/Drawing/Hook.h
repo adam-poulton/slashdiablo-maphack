@@ -250,6 +250,10 @@ namespace Drawing {
 
 			bool HasFocus() { return focus == this; };
 
+			//Whether the keyboard is on the hook and a key put it there, which is
+			//when a hook that marks itself draws its mark.
+			bool IsFocusMarked();
+
 			//The hook the keyboard is on, or NULL: none, or one that has since been
 			//hidden or switched off, or whose window is not the one in front.
 			static Hook* GetFocus();

@@ -27,7 +27,7 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	SetXSize(xSize);
 	SetCompact(false);
 	SetFont(Tokens::Type::Body);
-	SetColor(Tokens::Text::Muted);
+	SetColor(Tokens::Text::Value);
 	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
 	submitted = false;
@@ -54,7 +54,7 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	SetXSize(xSize);
 	SetCompact(false);
 	SetFont(Tokens::Type::Body);
-	SetColor(Tokens::Text::Muted);
+	SetColor(Tokens::Text::Value);
 	SetFocusedColor(Tokens::Text::Selected);
 	SetFocused(false);
 	submitted = false;
@@ -283,9 +283,9 @@ void Inputhook::DragTo(int x) {
 		 DragTo(Hook::GetMouseX());
 	 unsigned int baseline = BaselineOffset(GetFont());
 
-	 //A focused box gets a solid field, a bright outline and a blinking cursor;
-	 //an unfocused one is translucent with dimmed text, so it is obvious at a
-	 //glance whether typing will go into the box.
+	 //The box is solid whether or not it has the caret. Its edge is what says
+	 //which: the accent while typing goes into it, and a step brighter than
+	 //at rest under the mouse.
 	 bool focused = IsFocused();
 	 unsigned int boxHeight = GetYSize();
 	 TextColor textColor = !IsEnabled() ? Tokens::Text::Disabled :
@@ -305,11 +305,11 @@ void Inputhook::DragTo(int x) {
 		 caretAt = shownLength;
 	 unsigned int caretX = ShownWidth(shownFrom, caretAt);
 
-	 //Draw the outline box!
-	 BoxTrans boxTrans = focused ? BTFull : BTOneHalf;
 	 D2GFX_DrawRectangle(GetX(), GetY(), GetX() + GetXSize(), GetY() + boxHeight,
-		 Tokens::Fill::Base, boxTrans);
-	 Framehook::DrawBorder(GetX(), GetY(), GetXSize(), boxHeight, boxTrans);
+		 Tokens::Fill::Base, BTNormal);
+	 Framehook::DrawEdge(GetX(), GetY(), GetXSize(), boxHeight,
+		 !IsEnabled() ? Tokens::Fill::Rule : (focused ? Tokens::Fill::Accent :
+		 (IsHovered() ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
 	 //An empty box shows its hint instead, always dimmed so it doesn't read as
 	 //text that is really in the box.
 	 if (text.length() == 0 && placeholder.length() > 0) {

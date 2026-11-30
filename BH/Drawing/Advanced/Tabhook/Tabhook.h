@@ -13,7 +13,7 @@ namespace Drawing {
 	#define TAB_LABEL_TOP		6
 	#define TAB_RULE_HEIGHT		1
 	#define TAB_MARK_HEIGHT		2
-	#define TAB_LABEL_PADDING	9
+	#define TAB_LABEL_PADDING	::Drawing::Tokens::Size::PadButton
 
 	// A strip of tabs that turns between the sections of one part of a window:
 	// smaller than the window's own tabs, and drawn so as not to be taken for

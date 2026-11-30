@@ -161,7 +161,7 @@ void Tooltiphook::OnDraw() {
 		return;
 
 	Lock();
-	Framehook::Draw(GetX(), GetY(), xSize, ySize, Tokens::Fill::Base, BTFull);
+	Framehook::Draw(GetX(), GetY(), xSize, ySize, Tokens::Fill::Raised, BTNormal);
 
 	unsigned int y = GetY() + TIP_PADDING;
 	for (unsigned int i = 0; i < wrapped.size(); i++, y += TIP_LINE_HEIGHT) {
