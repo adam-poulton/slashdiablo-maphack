@@ -50,6 +50,23 @@ TEST_CASE("superior armour adds its enhanced defense to a runeword's") {
 	CHECK(Same(shown, { 162, 212 }));
 }
 
+// A superior weapon rolls 5-15% in QualityItems.txt, from its own stat list.
+TEST_CASE("a superior weapon adds its sockets to its own roll") {
+	StatSource superior = EnhancedDamage(12);
+	CHECK(TooltipStatRange::Holds(superior, STAT_ENHANCEDMINIMUMDAMAGE, 0));
+	StatSource jewel = EnhancedDamage(30);
+	Range shown = TooltipStatRange::Shown({ 5, 15 }, { jewel },
+		STAT_ENHANCEDMINIMUMDAMAGE, 0);
+	CHECK(Same(shown, { 35, 45 }));
+}
+
+TEST_CASE("superior armour with nothing socketed shows its own roll") {
+	StatSource superior = { { STAT_ENHANCEDDEFENSE, 0, 9 } };
+	CHECK(TooltipStatRange::Holds(superior, STAT_ENHANCEDDEFENSE, 0));
+	Range shown = TooltipStatRange::Shown({ 5, 15 }, {}, STAT_ENHANCEDDEFENSE, 0);
+	CHECK(Same(shown, { 5, 15 }));
+}
+
 TEST_CASE("every socketed item adds what it gives") {
 	StatSource jewel = EnhancedDamage(40);
 	Range shown = TooltipStatRange::Shown({ 150, 200 }, { jewel, jewel, jewel },

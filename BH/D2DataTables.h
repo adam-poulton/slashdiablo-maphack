@@ -203,6 +203,22 @@ struct RunesTxt
 	ItemsTxtStat hStats[7];              //0xB0
 };
 
+// A row of QualityItems.txt: the bonus a superior item rolls. A superior item's
+// ItemData::dwFileIndex is its row. An unused mod has dwProp 0xFFFFFFFF.
+struct QualityItemsTxt
+{
+	BYTE nItemTypes[10];                 //0x00 armor, weapon, shield, ...
+	BYTE nNumMods;                       //0x0A
+	BYTE _1;                             //0x0B
+	ItemsTxtStat hMods[2];               //0x0C
+	char szEffect1[32];                  //0x2C
+	char szEffect2[32];                  //0x4C
+	WORD wEffect1;                       //0x6C
+	WORD wEffect2;                       //0x6E
+};
+static_assert(offsetof(QualityItemsTxt, hMods) == 0x0C, "QualityItemsTxt layout");
+static_assert(sizeof(QualityItemsTxt) == 0x70, "QualityItemsTxt layout");
+
 struct PetTypesTxt
 {
 	WORD pet_type; // 0x0

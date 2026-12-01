@@ -711,8 +711,8 @@ std::vector<TooltipStatRange::StatSource> FixedSources(UnitAny* item, StatList* 
 	return fixed;
 }
 
-// The range a unique, set item or runeword record gives the stat, with any
-// property raising it alongside (all resistances, say) added in.
+// The range a unique, set item, runeword or superior quality record gives the
+// stat, with any property raising it alongside (all resistances, say) added in.
 bool RecordRange(ItemsTxtStat* stats, int count, int nStat, int nStatParam,
 		TooltipStatRange::Range& range) {
 	ItemsTxtStat* stat = GetItemsTxtStatByMod(stats, count, nStat, nStatParam);
@@ -814,6 +814,10 @@ void __stdcall Item::OnPropertyBuild(wchar_t* wOut, int nStat, UnitAny* pItem, i
 	else if (data->dwQuality == ITEM_QUALITY_UNIQUE) {
 		UniqueItemsTxt* pTxt = &(*p_D2COMMON_sgptDataTable)->pUniqueItemsTxt[data->dwFileIndex];
 		found = RecordRange(pTxt->hStats, 12, nStat, nStatParam, rolled);
+	}
+	else if (data->dwQuality == ITEM_QUALITY_SUPERIOR) {
+		QualityItemsTxt* pTxt = D2COMMON_GetQualityItemsTxt(data->dwFileIndex);
+		found = pTxt && RecordRange(pTxt->hMods, 2, nStat, nStatParam, rolled);
 	}
 	else if (data->dwQuality == ITEM_QUALITY_MAGIC || data->dwQuality == ITEM_QUALITY_RARE || data->dwQuality == ITEM_QUALITY_CRAFT) {
 		rolled = AffixRange(pItem, nStat, nStatParam);
