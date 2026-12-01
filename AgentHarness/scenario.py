@@ -862,7 +862,8 @@ def render_markdown(report):
     if report["renderer"] == "d2gl":
         width, height = report["window"]
         listed = "".join("<br>" + md_code(f"{k}={v}") for k, v in report["d2gl"].items())
-        lines.append(f"| Renderer | D2GL, in a {width}x{height} window{listed} |")
+        version = f" {report['d2gl_version']}" if report.get("d2gl_version") else ""
+        lines.append(f"| Renderer | D2GL{version}, in a {width}x{height} window{listed} |")
     else:
         lines.append("| Renderer | GDI |")
     lines.append(f"| Run | {md_code(report.get('run', 'none'))}, started {report['started']},"
@@ -944,6 +945,9 @@ def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
         "rebaseline": rebaseline,
     }
     report.update(Runner(scenario, out, drops, BASELINES / Path(path).stem, rebaseline).run(bh_dll, keep))
+    if scenario["renderer"] == "d2gl":
+        # Read once the run is made, which brings the base up to date first.
+        report["d2gl_version"] = bhctl.d2gl_version()
     report["seconds"] = round(time.time() - started)
     report["result"] = result_of(report)
     (out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
