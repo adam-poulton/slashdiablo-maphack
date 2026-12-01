@@ -19,6 +19,7 @@ namespace MapIcon {
 			{ "triangle", "Triangle" },
 			{ "star", "Star" },
 			{ "cross", "Cross" },
+			{ "thin-cross", "Thin cross" },
 			{ "plus", "Plus" },
 			{ "chest", "Chest" },
 		};
@@ -74,6 +75,15 @@ namespace MapIcon {
 					for (const Point& point : CrossOutline)
 						points.push_back({ point.x * s / CrossNativeSize,
 							point.y * s / CrossNativeSize });
+					break;
+				case ThinCross:
+					// Out from the centre along each arm and back, so it has no
+					// inside and is all side. Arms at the diamond's slope, two
+					// across for one down, end on whole pixels at every size.
+					points = {
+						{ 0, 0 }, { -2 * s, -s }, { 0, 0 }, { 2 * s, -s },
+						{ 0, 0 }, { 2 * s, s }, { 0, 0 }, { -2 * s, s },
+					};
 					break;
 				case Plus: {
 					// Arms a pixel wide at the smallest sizes, filling out as it grows.
@@ -288,6 +298,10 @@ namespace MapIcon {
 		for (size_t i = 0; i < points.size(); i++) {
 			const Point& a = points[i];
 			const Point& b = points[(i + 1) % points.size()];
+			// A side that goes back over the one before it covers no pixel that
+			// one did not.
+			if (!lines.empty() && lines.back() == Line{ b.x, b.y, a.x, a.y })
+				continue;
 			lines.push_back(Line{ a.x, a.y, b.x, b.y });
 		}
 		return lines;
