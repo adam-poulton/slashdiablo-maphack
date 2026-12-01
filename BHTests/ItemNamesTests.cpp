@@ -97,6 +97,20 @@ TEST_CASE("A row says the names it has room for and counts the rest") {
 	CHECK(Summary(entries, {}, 20) == "");
 }
 
+TEST_CASE("A range that runs backwards is said by its row") {
+	CHECK(Backwards(ConditionRows::Read("")) == "");
+	CHECK(Backwards(ConditionRows::Read("SOCK>1 SOCK<5 RUNE=30")) == "");
+	CHECK(Backwards(ConditionRows::Read("SOCK>3 SOCK<3")) == "Sockets 4 to 2 runs backwards");
+	CHECK(Backwards(ConditionRows::Read("ILVL>89 ILVL<86")) == "Item level 90 to 85 runs backwards");
+	CHECK(Backwards(ConditionRows::Read("RUNE>27 RUNE<26")) == "Rune Lo to Gul runs backwards");
+	CHECK(Backwards(ConditionRows::Read("GEM>4 GEM<4")) ==
+		"Gem grade Perfect to Normal runs backwards");
+	CHECK(Backwards(ConditionRows::Read("CLVL>79 CLVL<20")) == "Char level 80 to 19 runs backwards");
+	// The first of several, in the order the form shows them.
+	CHECK(Backwards(ConditionRows::Read("FILTLVL>3 FILTLVL<2 SOCK>3 SOCK<3")) ==
+		"Sockets 4 to 2 runs backwards");
+}
+
 TEST_CASE("A condition is said in a few words, its items by name") {
 	std::vector<Entry> entries = Entries();
 	CHECK(Describe(entries, ConditionRows::Read(""), 40) == "Every item");
@@ -110,7 +124,11 @@ TEST_CASE("A condition is said in a few words, its items by name") {
 		"No sockets, level up to 9");
 	CHECK(Describe(entries, ConditionRows::Read("amu !CLASSIC FILTLVL<2"), 40) ==
 		"Amulet, expansion, filter level up to 1");
-	CHECK(Describe(entries, ConditionRows::Read("RUNE>28"), 40) == "Rune 29+");
+	CHECK(Describe(entries, ConditionRows::Read("RUNE>28"), 40) == "Rune Sur+");
+	CHECK(Describe(entries, ConditionRows::Read("RUNE>25 RUNE<29"), 40) == "Rune Vex to Lo");
+	CHECK(Describe(entries, ConditionRows::Read("GEM=5 GEMTYPE=4"), 40) ==
+		"Gem grade Perfect, Ruby");
+	CHECK(Describe(entries, ConditionRows::Read("GEM<3"), 40) == "Gem grade up to Flawed");
 	CHECK(Describe(entries, ConditionRows::Read("MAG ID !rin ELT !SUP FCR=20 (LIFE>40 OR RES>19)"), 40) ==
 		"Magic items, not Ring, elite, not superior, identified, Faster cast rate 20, "
 		"Life 41+ or All resistances 20+");

@@ -153,6 +153,70 @@ TEST_CASE("The game and the things only some items have are rows of their own") 
 	CHECK(Write(rows) == "RUNE>25 RUNE<29");
 }
 
+TEST_CASE("A rune or a gem grade there is no such one of is a stat row") {
+	// Ends that are a rune and a gem grade: El to Zod, chipped to perfect.
+	Rows rows = Read("RUNE>0 RUNE<34 GEM>0 GEM<6");
+	CHECK(rows.minRune == 1);
+	CHECK(rows.maxRune == (int)Runes);
+	CHECK(rows.minGem == 1);
+	CHECK(rows.maxGem == (int)GemGrades);
+	CHECK(rows.stats.empty());
+
+	rows = Read("RUNE>33 GEM=0 GEM<7");
+	CHECK(rows.minRune == NoBound);
+	CHECK(rows.minGem == NoBound);
+	CHECK(rows.maxGem == NoBound);
+	REQUIRE(rows.stats.size() == 3);
+	CHECK(rows.stats[0] == StatRow("RUNE", '>', 33));
+	CHECK(rows.stats[1] == StatRow("GEM", '=', 0));
+	CHECK(rows.stats[2] == StatRow("GEM", '<', 7));
+	CHECK(Read(Write(rows)) == rows);
+}
+
+TEST_CASE("A range runs backwards only with both ends, the lower past the upper") {
+	CHECK(Backwards(4, 2));
+	CHECK_FALSE(Backwards(2, 4));
+	CHECK_FALSE(Backwards(3, 3));
+	CHECK_FALSE(Backwards(4, NoBound));
+	CHECK_FALSE(Backwards(NoBound, 2));
+}
+
+TEST_CASE("A range of runes is kept from running backwards") {
+	// The end that was not moved follows the one that was.
+	unsigned int min = 28, max = 26;
+	KeepInOrder(min, max, true);
+	CHECK(min == 28);
+	CHECK(max == 28);
+	min = 28, max = 26;
+	KeepInOrder(min, max, false);
+	CHECK(min == 26);
+	CHECK(max == 26);
+
+	// A range in order, or open at either end, is left as it is.
+	min = 26, max = 28;
+	KeepInOrder(min, max, true);
+	CHECK(min == 26);
+	CHECK(max == 28);
+	min = 30, max = 0;
+	KeepInOrder(min, max, true);
+	CHECK(max == 0);
+	min = 0, max = 2;
+	KeepInOrder(min, max, false);
+	CHECK(min == 0);
+}
+
+TEST_CASE("Runes and gem grades are offered by name, in the order they count") {
+	CHECK(std::string(RuneLabel(0)) == "Any");
+	CHECK(std::string(RuneLabel(1)) == "El");
+	CHECK(std::string(RuneLabel(30)) == "Ber");
+	CHECK(std::string(RuneLabel(Runes)) == "Zod");
+	CHECK(std::string(RuneLabel(Runes + 1)).empty());
+	CHECK(std::string(GemGradeLabel(0)) == "Any");
+	CHECK(std::string(GemGradeLabel(1)) == "Chipped");
+	CHECK(std::string(GemGradeLabel(GemGrades)) == "Perfect");
+	CHECK(std::string(GemGradeLabel(GemGrades + 1)).empty());
+}
+
 TEST_CASE("A number asked of anything else is a stat row") {
 	Rows rows = Read("MAG TABSK48>2 SK271>2 FCR=20 LRES+FRES>14 STAT144=20 MULTI107,36>2");
 	REQUIRE(rows.stats.size() == 6);

@@ -192,7 +192,20 @@ class ConditionForm {
 			Drawing::Inputhook* max;
 			unsigned int digits;
 		};
-		Bounds sockets, level, rune, gem, filter, character;
+		Bounds sockets, level, filter, character;
+
+		// A row of two named steps something lies between, such as runes. Each
+		// dropdown's index is the step's number, 0 for no bound.
+		struct Steps {
+			Drawing::Flexhook* row;
+			Drawing::Texthook* label;
+			Drawing::Combohook* min;
+			Drawing::Texthook* to;
+			Drawing::Combohook* max;
+			unsigned int minIndex, maxIndex;
+			unsigned int seenMin, seenMax;	// as they were last brought into step
+		};
+		Steps rune, gem;
 
 		unsigned int qualityIndex, etherealIndex, identifiedIndex, runewordIndex, makeIndex,
 			gemTypeIndex, gameIndex, difficultyIndex;
@@ -226,6 +239,12 @@ class ConditionForm {
 		Bounds MakeBounds(const char* label, unsigned int digits);
 		void LoadBounds(Bounds& bounds, int min, int max);
 		void ReadBounds(Bounds& bounds, int& min, int& max);
+		void MakeSteps(Steps& steps, const char* label, unsigned int count,
+			const char* (*name)(unsigned int));
+		static void LoadSteps(Steps& steps, int min, int max);
+		static void ReadSteps(const Steps& steps, int& min, int& max);
+		static void KeepInOrder(Steps& steps);
+		static void MarkBackwards(Drawing::Texthook* label, int min, int max);
 		Drawing::Hook* Own(Drawing::Hook* hook);
 
 		// A row of the form: one starting with a label in the labels' column,

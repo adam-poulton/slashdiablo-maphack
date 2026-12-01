@@ -71,8 +71,10 @@ namespace ConditionRows {
 
 	const int NoBound = -1;
 
-	// The most a gem's type and a difficulty count to, each from 1, with 0 for
-	// not asked.
+	// The most a rune's number, a gem's grade, a gem's type and a difficulty
+	// count to, each from 1, with 0 for not asked.
+	const unsigned int Runes = 33;
+	const unsigned int GemGrades = 5;
 	const unsigned int GemTypes = 7;
 	const unsigned int Difficulties = 3;
 
@@ -109,8 +111,8 @@ namespace ConditionRows {
 		unsigned int runeword;		// a YesNo
 		int minSockets, maxSockets;	// NoBound for none
 		int minLevel, maxLevel;		// the item's level
-		int minRune, maxRune;		// a rune's number
-		int minGem, maxGem;			// a gem's grade, chipped as 1 to perfect as 5
+		int minRune, maxRune;		// a rune's number, El as 1 to Zod as Runes
+		int minGem, maxGem;			// a gem's grade, chipped as 1 to perfect as GemGrades
 		unsigned int gemType;		// 1 to GemTypes as GEMTYPE numbers them, 0 for any
 
 		std::vector<StatRow> stats;
@@ -159,6 +161,17 @@ namespace ConditionRows {
 	const char* EtherealLabel(unsigned int ethereal);
 	const char* MakeLabel(unsigned int make);
 	const char* GameTypeLabel(unsigned int gameType);
+	// Whether a range has both ends and its lower end is past its upper one,
+	// so that nothing lies in it.
+	bool Backwards(int min, int max);
+
+	// Brings one end of a range of runes or gem grades along with the other
+	// when that other end is moved past it, so the range never runs backwards.
+	// 0 at either end is no bound, which nothing is past.
+	void KeepInOrder(unsigned int& min, unsigned int& max, bool minMoved);
+
+	const char* RuneLabel(unsigned int rune);				// "Any" for 0
+	const char* GemGradeLabel(unsigned int grade);			// "Any" for 0
 	const char* GemTypeLabel(unsigned int gemType);			// "Any" for 0
 	const char* DifficultyLabel(unsigned int difficulty);	// "Any" for 0
 }

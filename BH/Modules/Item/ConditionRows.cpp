@@ -1,6 +1,7 @@
 #include "ConditionRows.h"
 #include <algorithm>
 #include <cctype>
+#include <climits>
 #include <cstdlib>
 #include <sstream>
 #include <vector>
@@ -39,6 +40,12 @@ namespace ConditionRows {
 		};
 
 		const char* const GameTypeLabels[GameTypeCount] = { "Either", "Expansion", "Classic" };
+		const char* const RuneLabels[Runes + 1] = { "Any", "El", "Eld", "Tir", "Nef", "Eth",
+			"Ith", "Tal", "Ral", "Ort", "Thul", "Amn", "Sol", "Shael", "Dol", "Hel", "Io", "Lum",
+			"Ko", "Fal", "Lem", "Pul", "Um", "Mal", "Ist", "Gul", "Vex", "Ohm", "Lo", "Sur", "Ber",
+			"Jah", "Cham", "Zod" };
+		const char* const GemGradeLabels[GemGrades + 1] = { "Any", "Chipped", "Flawed",
+			"Normal", "Flawless", "Perfect" };
 		const char* const GemTypeLabels[GemTypes + 1] = { "Any", "Amethyst", "Diamond",
 			"Emerald", "Ruby", "Sapphire", "Topaz", "Skull" };
 		const char* const DifficultyLabels[Difficulties + 1] = { "Any", "Normal", "Nightmare",
@@ -118,24 +125,30 @@ namespace ConditionRows {
 			return IsLeaf(node, word) ? Yes : IsNot(node, word) ? No : Either;
 		}
 
-		// A number asked of something, as a bound on a range. False where the
-		// bound it gives is already taken.
-		bool TakeBound(const StatRow& asked, int& min, int& max) {
+		// A number asked of something, as a bound on a range that runs from
+		// least to most. False where the bound it gives is already taken, or
+		// lies outside the range.
+		bool TakeBound(const StatRow& asked, int& min, int& max, int least = 0,
+				int most = INT_MAX) {
+			int bound = asked.op == '>' ? asked.value + 1 :
+				asked.op == '<' ? asked.value - 1 : asked.value;
+			if (bound < least || bound > most)
+				return false;
 			switch (asked.op) {
 			case '>':
 				if (min != NoBound)
 					return false;
-				min = asked.value + 1;
+				min = bound;
 				return true;
 			case '<':
-				if (max != NoBound || asked.value == 0)
+				if (max != NoBound)
 					return false;
-				max = asked.value - 1;
+				max = bound;
 				return true;
 			default:
 				if (min != NoBound || max != NoBound)
 					return false;
-				min = max = asked.value;
+				min = max = bound;
 				return true;
 			}
 		}
@@ -374,8 +387,10 @@ namespace ConditionRows {
 				bool taken =
 					(number.what == SocketsWord && TakeBound(number, rows.minSockets, rows.maxSockets)) ||
 					(number.what == LevelWord && TakeBound(number, rows.minLevel, rows.maxLevel)) ||
-					(number.what == RuneWord && TakeBound(number, rows.minRune, rows.maxRune)) ||
-					(number.what == GemWord && TakeBound(number, rows.minGem, rows.maxGem)) ||
+					(number.what == RuneWord &&
+						TakeBound(number, rows.minRune, rows.maxRune, 1, (int)Runes)) ||
+					(number.what == GemWord &&
+						TakeBound(number, rows.minGem, rows.maxGem, 1, (int)GemGrades)) ||
 					(number.what == FilterWord && TakeBound(number, rows.minFilter, rows.maxFilter)) ||
 					(number.what == CharWord && TakeBound(number, rows.minChar, rows.maxChar));
 				if (!taken && number.what == GemTypeWord && number.op == '=' &&
@@ -526,6 +541,27 @@ namespace ConditionRows {
 
 	const char* GameTypeLabel(unsigned int gameType) {
 		return gameType < GameTypeCount ? GameTypeLabels[gameType] : "";
+	}
+
+	bool Backwards(int min, int max) {
+		return min != NoBound && max != NoBound && min > max;
+	}
+
+	void KeepInOrder(unsigned int& min, unsigned int& max, bool minMoved) {
+		if (min == 0 || max == 0 || min <= max)
+			return;
+		if (minMoved)
+			max = min;
+		else
+			min = max;
+	}
+
+	const char* RuneLabel(unsigned int rune) {
+		return rune <= Runes ? RuneLabels[rune] : "";
+	}
+
+	const char* GemGradeLabel(unsigned int grade) {
+		return grade <= GemGrades ? GemGradeLabels[grade] : "";
 	}
 
 	const char* GemTypeLabel(unsigned int gemType) {

@@ -96,21 +96,31 @@ namespace ItemNames {
 	}
 
 	namespace {
-		// "4", "2-4", "2+" or "up to 4", for a count or a level between bounds.
-		std::string Between(int min, int max) {
+		typedef const char* (*Namer)(unsigned int);
+
+		// One bound, as a number or by the name it has.
+		std::string Bound(int bound, Namer name) {
+			return name ? std::string(name((unsigned int)bound)) : std::to_string(bound);
+		}
+
+		// "4", "2-4", "2+" or "up to 4", for a count or a level between bounds,
+		// or "Vex to Sur", "Ber+" or "up to Ber" for bounds that have names.
+		std::string Between(int min, int max, Namer name = nullptr) {
+			auto said = [name](int bound) { return Bound(bound, name); };
 			if (min != ConditionRows::NoBound && min == max)
-				return std::to_string(min);
+				return said(min);
 			if (min > 0 && max != ConditionRows::NoBound)
-				return std::to_string(min) + "-" + std::to_string(max);
+				return said(min) + (name ? " to " : "-") + said(max);
 			if (min > 0)
-				return std::to_string(min) + "+";
+				return said(min) + "+";
 			if (max != ConditionRows::NoBound)
-				return "up to " + std::to_string(max);
+				return "up to " + said(max);
 			return std::string();
 		}
 
-		void Say(std::vector<std::string>& also, const char* what, int min, int max) {
-			std::string between = Between(min, max);
+		void Say(std::vector<std::string>& also, const char* what, int min, int max,
+				Namer name = nullptr) {
+			std::string between = Between(min, max, name);
 			if (!between.empty())
 				also.push_back(std::string(what) + " " + between);
 		}
@@ -155,8 +165,8 @@ namespace ItemNames {
 			also.push_back(sockets == "0" ? "no sockets" : sockets == "1" ? "1 socket" :
 				sockets + " sockets");
 		Say(also, "level", rows.minLevel, rows.maxLevel);
-		Say(also, "rune", rows.minRune, rows.maxRune);
-		Say(also, "gem grade", rows.minGem, rows.maxGem);
+		Say(also, "rune", rows.minRune, rows.maxRune, RuneLabel);
+		Say(also, "gem grade", rows.minGem, rows.maxGem, GemGradeLabel);
 		if (rows.gemType != 0)
 			also.push_back(GemTypeLabel(rows.gemType));
 
@@ -189,5 +199,27 @@ namespace ItemNames {
 				said += ", " + each;
 		}
 		return said;
+	}
+
+	std::string Backwards(const ConditionRows::Rows& rows) {
+		using namespace ConditionRows;
+		struct Range {
+			const char* label;
+			int min, max;
+			Namer name;
+		};
+		const Range ranges[] = {
+			{ "Sockets", rows.minSockets, rows.maxSockets, nullptr },
+			{ "Item level", rows.minLevel, rows.maxLevel, nullptr },
+			{ "Rune", rows.minRune, rows.maxRune, RuneLabel },
+			{ "Gem grade", rows.minGem, rows.maxGem, GemGradeLabel },
+			{ "Filter level", rows.minFilter, rows.maxFilter, nullptr },
+			{ "Char level", rows.minChar, rows.maxChar, nullptr },
+		};
+		for (const Range& range : ranges)
+			if (ConditionRows::Backwards(range.min, range.max))
+				return std::string(range.label) + " " + Bound(range.min, range.name) + " to " +
+					Bound(range.max, range.name) + " runs backwards";
+		return std::string();
 	}
 }
