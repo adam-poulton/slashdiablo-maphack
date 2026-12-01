@@ -38,5 +38,6 @@ namespace Drawing {
 			static unsigned int Paint(unsigned int x, unsigned int y, const std::string& text,
 				Tone tone);
 			static unsigned int WidthOf(const std::string& text);
+			static unsigned int Height();
 	};
 };

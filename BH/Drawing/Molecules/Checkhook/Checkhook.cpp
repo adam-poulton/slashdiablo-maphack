@@ -7,8 +7,11 @@
 
 using namespace Drawing;
 
-// Between the box's edge and the tick drawn in it.
+// Between the box's top left edges and the tick drawn in it. The tick is 7
+// wide and 6 tall, so it is centred down the 12 pixel box and a pixel nearer
+// the right edge than the left.
 #define CHECK_MARK_INSET	3
+#define CHECK_MARK_SIZE		7
 
 /* DrawBox()
  *	The box and the mark in it, at the given corner.
@@ -27,7 +30,7 @@ void Checkhook::DrawBox(unsigned int x, unsigned int y, bool checked, bool enabl
 	Boxhook::Draw(x, y, CHECK_BOX_SIZE, CHECK_BOX_SIZE,
 		!enabled ? Tokens::Fill::Band : (lit ? Tokens::Fill::AccentLit : Tokens::Fill::Accent), BTNormal);
 	Icons::Draw(Icons::Check, x + CHECK_MARK_INSET, y + CHECK_MARK_INSET,
-		CHECK_BOX_SIZE - 2 * CHECK_MARK_INSET, enabled ? Tokens::Fill::Base : Tokens::Fill::Mark);
+		CHECK_MARK_SIZE, enabled ? Tokens::Fill::Base : Tokens::Fill::Mark);
 }
 
 /* Basic Hook Initializer

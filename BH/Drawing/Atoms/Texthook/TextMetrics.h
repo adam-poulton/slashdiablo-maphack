@@ -14,4 +14,24 @@ constexpr unsigned int BaselineOffset(unsigned int font) {
 // size worked out from it folds as one worked out from a literal does.
 constexpr int BodyTextHeight = (int)BaselineOffset(Tokens::Type::Body);
 
+// The rows of a line of body text its capitals cover, counted from the line's
+// top, as D2GL's HD text draws them at the scale players use (1.0 to 1.1). The
+// game's own renderer draws them from row 0 on the same baseline, so text
+// centred on these sits a row low there.
+constexpr int BodyCapTop = -2;
+constexpr int BodyCapBottom = 7;
+
+// How far below the top of a band `height` rows tall a line of text is drawn
+// for the band to sit evenly around it: on its capitals for body text, and on
+// its whole line for any other font.
+constexpr unsigned int TextInset(unsigned int font, unsigned int height) {
+	if (font == (unsigned int)Tokens::Type::Body) {
+		constexpr int span = BodyCapBottom - BodyCapTop + 1;
+		int inset = ((int)height - span) / 2 - BodyCapTop;
+		return inset > 0 ? (unsigned int)inset : 0;
+	}
+	unsigned int line = BaselineOffset(font);
+	return height > line ? (height - line) / 2 : 0;
+}
+
 }

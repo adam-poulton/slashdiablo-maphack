@@ -226,6 +226,13 @@ bool AccountsWindow::SaveTyped() {
 	return true;
 }
 
+bool AccountsWindow::TypedIs(const Account& account) {
+	LoginBoxes boxes = FindLoginBoxes(*p_D2WIN_FirstControl);
+	return boxes.Found() &&
+		ReadControl(boxes.account) == account.name &&
+		ReadControl(boxes.password) == account.password;
+}
+
 bool AccountsWindow::SetRoster(const std::string& accountName, const std::string& roster) {
 	if (!file->Modify([&accountName, &roster](AccountStore& store) {
 			return store.SetRoster(accountName, roster);

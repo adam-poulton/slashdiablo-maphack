@@ -301,9 +301,22 @@ void AccountPanel::TakeInHand(const std::string& accountName) {
 	rosterBox->SetText("%s", held ? held->roster.c_str() : "");
 }
 
+bool AccountPanel::SigningIn() {
+	if (signingIn.empty())
+		return false;
+	const Account* signing = actions->Accounts().Find(signingIn);
+	if (signing && actions->TypedIs(*signing))
+		return true;
+	signingIn.clear();
+	return false;
+}
+
 // Says which of the band's parts are there and what each reads. A part that is
 // put away takes no room, and the containers close up over it.
 void AccountPanel::UpdateBand() {
+	if (SigningIn())
+		return;
+
 	const Account* held = inHand.empty() ? NULL : actions->Accounts().Find(inHand);
 	const bool editing = (held != NULL);
 
@@ -368,13 +381,17 @@ void AccountPanel::OnDraw() {
 	UpdateBand();
 }
 
+// A sign-in that brings the login screen back, having been refused, is over:
+// the band says again what the boxes hold.
 void AccountPanel::OnOpen() {
 	Refresh();
 	TakeInHand(std::string());
+	signingIn.clear();
 }
 
 void AccountPanel::OnClose() {
 	TakeInHand(std::string());
+	signingIn.clear();
 	list->ClearSelection();
 	menu->Close();
 	confirm->Close();
@@ -409,8 +426,8 @@ void AccountPanel::OnRowClicked(int clicked) {
 	// letting go of the highlight on the second click.
 	list->SetSelectedRow(clicked);
 	const Account* account = actions->Accounts().Find(row->account);
-	if (account)
-		actions->SignIn(*account);
+	if (account && actions->SignIn(*account))
+		signingIn = account->name;
 }
 
 // Opened where the mouse is, which is on the row it is about.
