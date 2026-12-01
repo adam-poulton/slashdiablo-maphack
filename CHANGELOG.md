@@ -63,6 +63,7 @@ GitHub pre-release with the notes under `# Unreleased`.
 * Chests and containers are now told apart on the map: locked chests, trapped chests and containers (including exploding barrels), and super chests. Every kind looks as chests always have until you restyle it. Urns, jars and baskets are now marked as well.
 * Super chests in Lower Kurast are marked with the game's own super chest icon and the line `LK Chest Lines` drew, which carries over as the super chest line's colour. The marker shows before the chest's room has loaded, moves onto the chest once it has, and goes away for the rest of the game once the chest is opened. Set `Marked in` to `Every area` to mark the super chests of other areas, and their sparkly chests, too.
 * Various UI/UX improvements to BH's windows: they stay solid without focus, and dropdown lists, the colour picker, scrollbars, sliders, selection bands and frames are tidied up, with several misdirected clicks fixed.
+* An item's stat ranges count what its sockets and its base add to the same stat. Call to Arms shows `[250 - 290]` beside its enhanced damage, counting the 50% its Ohm gives; a runeword on a superior base counts the base's enhanced damage or defense; and a unique or a rare counts the jewels, runes and gems in its sockets. A stat that only what is socketed gives no longer shows a range.
 
 # Release Notes for 1.10.1 (2026-10-04)
 * Add stat filter conditions to the codex.

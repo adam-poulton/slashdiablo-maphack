@@ -53,6 +53,7 @@
 #include "ItemDisplay.h"
 #include "ItemCapture.h"
 #include "ItemFactsLive.h"
+#include "TooltipStatRange.h"
 #include "../Forge/ForgeFile.h"
 #include "../../MPQInit.h"
 #include "lrucache.hpp"
@@ -672,188 +673,174 @@ BOOL __stdcall Item::OnDamagePropertyBuild(UnitAny* pItem, DamageStats* pDmgStat
 	return TRUE;
 }
 
+namespace {
+
+// The flag on the stat lists holding an item's properties, as the tooltip asks
+// for them.
+const DWORD PropertyLists = 0x40;
+
+TooltipStatRange::StatSource SourceOf(StatList* list) {
+	TooltipStatRange::StatSource source;
+	if (!list)
+		return source;
+	::Stat copied[256];
+	DWORD count = D2COMMON_CopyStatList(list, copied, 256);
+	source.reserve(count);
+	for (DWORD i = 0; i < count; i++)
+		source.push_back({ copied[i].wStatIndex, copied[i].wSubIndex, (int)copied[i].dwStatValue });
+	return source;
+}
+
+// Every list the tooltip sums into a property line other than `rolledFrom`,
+// found as D2Client finds them at 0x55B20.
+std::vector<TooltipStatRange::StatSource> FixedSources(UnitAny* item, StatList* rolledFrom) {
+	std::vector<StatList*> lists = {
+		D2COMMON_GetStatList(item, 0, PropertyLists),
+		D2COMMON_GetStatList(item, STATE_RUNEWORD, PropertyLists),
+	};
+	if (item->pInventory) {
+		for (UnitAny* socketed = item->pInventory->pFirstItem; socketed;
+				socketed = socketed->pItemData->pNextInvItem)
+			lists.push_back(D2COMMON_GetStatList(socketed, 0, PropertyLists));
+	}
+	std::vector<TooltipStatRange::StatSource> fixed;
+	for (StatList* list : lists) {
+		if (list && list != rolledFrom)
+			fixed.push_back(SourceOf(list));
+	}
+	return fixed;
+}
+
+// The range a unique, set item or runeword record gives the stat, with any
+// property raising it alongside (all resistances, say) added in.
+bool RecordRange(ItemsTxtStat* stats, int count, int nStat, int nStatParam,
+		TooltipStatRange::Range& range) {
+	ItemsTxtStat* stat = GetItemsTxtStatByMod(stats, count, nStat, nStatParam);
+	if (!stat)
+		return false;
+	range = { (int)stat->dwMin, (int)stat->dwMax };
+	ItemsTxtStat* all = GetAllStatModifier(stats, count, nStat, stat);
+	if (all) {
+		range.low += all->dwMin;
+		range.high += all->dwMax;
+	}
+	return true;
+}
+
+// The widest range any affix this item could have rolled gives the stat.
+TooltipStatRange::Range AffixRange(UnitAny* pItem, int nStat, int nStatParam) {
+	int nAffixes = *p_D2COMMON_AutoMagicTxt - D2COMMON_GetItemMagicalMods(1); // Number of affixes without Automagic
+	int min = 0, max = 0;
+	BnetData* pData = (*p_D2LAUNCH_BnData);
+	int is_expansion = pData->nCharFlags & PLAYER_TYPE_EXPANSION;
+	for (int i = 1;; ++i) {
+		if (!pItem->pItemData->wAutoPrefix && i > nAffixes) // Don't include Automagic.txt affixes if item doesn't use them
+			break;
+		AutoMagicTxt* pTxt = D2COMMON_GetItemMagicalMods(i);
+		if (!pTxt)
+			break;
+		bool is_classic_affix = pTxt->wVersion==1;
+		bool is_expansion_affix = pTxt->wVersion!=0;
+		// skip affixes that are not valid for expansion when using expansion stat ranges
+		if (is_expansion && !is_expansion_affix) continue;
+		// skip non-classic affixes when using classic stat ranges
+		if (!is_expansion && !is_classic_affix) continue;
+		//Skip if stat level is > 99
+		if (pTxt->dwLevel > 99)
+			continue;
+		//Skip if stat is not spawnable
+		if (pItem->pItemData->dwQuality < ITEM_QUALITY_CRAFT && !pTxt->wSpawnable)
+			continue;
+		//Skip for rares+
+		if (pItem->pItemData->dwQuality >= ITEM_QUALITY_RARE  && !pTxt->nRare)
+			continue;
+		//Firstly check Itemtype
+		bool found_itype = false;
+		bool found_etype = false;
+
+		for (int j = 0; j < 5; ++j)
+		{
+			if (!pTxt->wEType[j] || pTxt->wEType[j] == 0xFFFF)
+				break;
+			if (D2COMMON_IsMatchingType(pItem, pTxt->wEType[j])) {
+				found_etype = true;
+				break;
+			}
+		}
+		if (found_etype) // next if excluded type
+			continue;
+
+		for (int j = 0; j < 7; ++j)
+		{
+			if (!pTxt->wIType[j] || pTxt->wIType[j] == 0xFFFF)
+				break;
+			if (D2COMMON_IsMatchingType(pItem, pTxt->wIType[j])) {
+				found_itype = true;
+				break;
+			}
+		}
+		if (!found_itype)
+			continue;
+
+		ItemsTxtStat* stat = GetItemsTxtStatByMod(pTxt->hMods, 3, nStat, nStatParam);
+		if (!stat)
+			continue;
+		min = min == 0 ? stat->dwMin : ((stat->dwMin < min) ? stat->dwMin : min);
+		max = (stat->dwMax > max) ? stat->dwMax : max;
+	}
+	return { min, max };
+}
+
+}
+
 void __stdcall Item::OnPropertyBuild(wchar_t* wOut, int nStat, UnitAny* pItem, int nStatParam) {
 	if (!(Toggles["Always Show Item Stat Ranges"].state || GetKeyState(VK_CONTROL) & 0x8000) || pItem == nullptr || pItem->dwType != UNIT_ITEM) {
 		return;
 	}
 
-	ItemsTxtStat* stat = nullptr;
-	ItemsTxtStat* all_stat = nullptr; // Stat for common modifer like all-res, all-stats
-
-	switch (pItem->pItemData->dwQuality) {
-	case ITEM_QUALITY_SET:
-	{
-		SetItemsTxt * pTxt = &(*p_D2COMMON_sgptDataTable)->pSetItemsTxt[pItem->pItemData->dwFileIndex];
-		if (!pTxt)
-			break;
-		stat = GetItemsTxtStatByMod(pTxt->hStats, 9 + 10, nStat, nStatParam);
-		if (stat)
-			all_stat = GetAllStatModifier(pTxt->hStats, 9 + 10, nStat, stat);
+	ItemData* data = pItem->pItemData;
+	TooltipStatRange::Range rolled;
+	bool found = false;
+	StatList* rolledFrom = D2COMMON_GetStatList(pItem, 0, PropertyLists);
+	if (data->dwFlags & ITEM_RUNEWORD) {
+		RunesTxt* pTxt = GetRunewordTxtById(data->wPrefix[0]);
+		found = pTxt && RecordRange(pTxt->hStats, 7, nStat, nStatParam, rolled);
+		rolledFrom = D2COMMON_GetStatList(pItem, STATE_RUNEWORD, PropertyLists);
 	}
-	case ITEM_QUALITY_UNIQUE:
-	{
-		if (pItem->pItemData->dwQuality == ITEM_QUALITY_UNIQUE) {
-			UniqueItemsTxt * pTxt = &(*p_D2COMMON_sgptDataTable)->pUniqueItemsTxt[pItem->pItemData->dwFileIndex];
-			if (pTxt == nullptr) {
-				break;
-			}
+	else if (data->dwQuality == ITEM_QUALITY_SET) {
+		SetItemsTxt* pTxt = &(*p_D2COMMON_sgptDataTable)->pSetItemsTxt[data->dwFileIndex];
+		found = RecordRange(pTxt->hStats, 9 + 10, nStat, nStatParam, rolled);
+	}
+	else if (data->dwQuality == ITEM_QUALITY_UNIQUE) {
+		UniqueItemsTxt* pTxt = &(*p_D2COMMON_sgptDataTable)->pUniqueItemsTxt[data->dwFileIndex];
+		found = RecordRange(pTxt->hStats, 12, nStat, nStatParam, rolled);
+	}
+	else if (data->dwQuality == ITEM_QUALITY_MAGIC || data->dwQuality == ITEM_QUALITY_RARE || data->dwQuality == ITEM_QUALITY_CRAFT) {
+		rolled = AffixRange(pItem, nStat, nStatParam);
+		found = true;
+	}
+	if (!found || rolled.low >= rolled.high)
+		return;
 
-			stat = GetItemsTxtStatByMod(pTxt->hStats, 12, nStat, nStatParam);
+	TooltipStatRange::StatSource source = SourceOf(rolledFrom);
+	if (!TooltipStatRange::Holds(source, nStat, nStatParam))
+		return;
+	TooltipStatRange::Range shown = TooltipStatRange::Shown(rolled,
+		FixedSources(pItem, rolledFrom), nStat, nStatParam);
+	if (nStat == STAT_LIFEPERLEVEL || nStat == STAT_MANAPERLEVEL || nStat == STAT_MAXENHANCEDDMGPERLEVEL || nStat == STAT_MAXDAMAGEPERLEVEL) {
+		shown = TooltipStatRange::AtLevel(shown,
+			D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0));
+	}
 
-			if (stat != nullptr) {
-				all_stat = GetAllStatModifier(pTxt->hStats, 12, nStat, stat);
-			}
-		}
-		
-		if (stat != nullptr) {
-			int statMin = stat->dwMin;
-			int statMax = stat->dwMax;
-
-			if (all_stat != nullptr) {
-				statMin += all_stat->dwMin;
-				statMax += all_stat->dwMax;
-			}
-
-			if (statMin < statMax) {
-				int	aLen = wcslen(wOut);
-				int leftSpace = 128 - aLen > 0 ? 128 - aLen : 0;
-
-				if (nStat == STAT_LIFEPERLEVEL || nStat == STAT_MANAPERLEVEL || nStat == STAT_MAXENHANCEDDMGPERLEVEL || nStat == STAT_MAXDAMAGEPERLEVEL)
-				{
-					statMin = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * statMin >> 3;
-					statMax = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * statMax >> 3;
-				}
-				if (leftSpace) {
-					swprintf_s(wOut + aLen, leftSpace,
-							L" %s[%d - %d]%s",
-							GetColorCode(statRangeColor).c_str(),
-							statMin,
-							statMax,
-							GetColorCode(TextColor::Blue).c_str());
-				}
-			}
-		}
-	} break;
-	default:
-	{
-		if (pItem->pItemData->dwFlags & ITEM_RUNEWORD) {
-			RunesTxt* pTxt = GetRunewordTxtById(pItem->pItemData->wPrefix[0]);
-			if (!pTxt)
-				break;
-			stat = GetItemsTxtStatByMod(pTxt->hStats, 7, nStat, nStatParam);
-			if (stat) {
-				int statMin = stat->dwMin;
-				int statMax = stat->dwMax;
-
-				all_stat = GetAllStatModifier(pTxt->hStats, 7, nStat, stat);
-
-				if (all_stat) {
-					statMin += all_stat->dwMin;
-					statMax += all_stat->dwMax;
-				}
-
-				if (stat->dwMin != stat->dwMax) {
-					int	aLen = wcslen(wOut);
-					int leftSpace = 128 - aLen > 0 ? 128 - aLen : 0;
-
-					if (nStat == STAT_LIFEPERLEVEL || nStat == STAT_MANAPERLEVEL || nStat == STAT_MAXENHANCEDDMGPERLEVEL || nStat == STAT_MAXDAMAGEPERLEVEL)
-					{
-						statMin = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * statMin >> 3;
-						statMax = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * statMax >> 3;
-					}
-					if (leftSpace)
-						swprintf_s(wOut + aLen, leftSpace,
-								L" %s[%d - %d]%s",
-								GetColorCode(statRangeColor).c_str(),
-								statMin,
-								statMax,
-								GetColorCode(TextColor::Blue).c_str());
-				}
-			}
-		}
-		else if (pItem->pItemData->dwQuality == ITEM_QUALITY_MAGIC || pItem->pItemData->dwQuality == ITEM_QUALITY_RARE || pItem->pItemData->dwQuality == ITEM_QUALITY_CRAFT)
-		{
-			int nAffixes = *p_D2COMMON_AutoMagicTxt - D2COMMON_GetItemMagicalMods(1); // Number of affixes without Automagic
-			int min = 0, max = 0;
-			int type = D2COMMON_GetItemType(pItem);
-			BnetData* pData = (*p_D2LAUNCH_BnData);
-			int is_expansion = pData->nCharFlags & PLAYER_TYPE_EXPANSION;
-			for (int i = 1;; ++i) {
-				if (!pItem->pItemData->wAutoPrefix && i > nAffixes) // Don't include Automagic.txt affixes if item doesn't use them
-					break;
-				AutoMagicTxt* pTxt = D2COMMON_GetItemMagicalMods(i);
-				if (!pTxt)
-					break;
-				bool is_classic_affix = pTxt->wVersion==1;
-				bool is_expansion_affix = pTxt->wVersion!=0;
-				// skip affixes that are not valid for expansion when using expansion stat ranges
-				if (is_expansion && !is_expansion_affix) continue;
-				// skip non-classic affixes when using classic stat ranges
-				if (!is_expansion && !is_classic_affix) continue;
-				//Skip if stat level is > 99
-				if (pTxt->dwLevel > 99)
-					continue;
-				//Skip if stat is not spawnable
-				if (pItem->pItemData->dwQuality < ITEM_QUALITY_CRAFT && !pTxt->wSpawnable)
-					continue;
-				//Skip for rares+
-				if (pItem->pItemData->dwQuality >= ITEM_QUALITY_RARE  && !pTxt->nRare)
-					continue;
-				//Firstly check Itemtype
-				bool found_itype = false;
-				bool found_etype = false;
-
-				for (int j = 0; j < 5; ++j)
-				{
-					if (!pTxt->wEType[j] || pTxt->wEType[j] == 0xFFFF)
-						break;
-					if (D2COMMON_IsMatchingType(pItem, pTxt->wEType[j])) {
-						found_etype = true;
-						break;
-					}
-				}
-				if (found_etype) // next if excluded type
-					continue;
-
-				for (int j = 0; j < 7; ++j)
-				{
-					if (!pTxt->wIType[j] || pTxt->wIType[j] == 0xFFFF)
-						break;
-					if (D2COMMON_IsMatchingType(pItem, pTxt->wIType[j])) {
-						found_itype = true;
-						break;
-					}
-				}
-				if (!found_itype)
-					continue;
-
-				stat = GetItemsTxtStatByMod(pTxt->hMods, 3, nStat, nStatParam);
-				if (!stat)
-					continue;
-				min = min == 0 ? stat->dwMin : ((stat->dwMin < min) ? stat->dwMin : min);
-				max = (stat->dwMax > max) ? stat->dwMax : max;
-				//DEBUGMSG(L"%s: update min to %d, and max to %d (record #%d)", wOut, min, max, i)
-			}
-			if (min < max) {
-				int	aLen = wcslen(wOut);
-				int leftSpace = 128 - aLen > 0 ? 128 - aLen : 0;
-				if (nStat == STAT_MAXENHANCEDDMGPERLEVEL || nStat == STAT_MAXDAMAGEPERLEVEL || nStat == STAT_LIFEPERLEVEL || nStat == STAT_MANAPERLEVEL)
-				{
-					min = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * min >> 3;
-					max = D2COMMON_GetBaseStatSigned(D2CLIENT_GetPlayerUnit(), STAT_LEVEL, 0) * max >> 3;
-				}
-				if (leftSpace)
-					swprintf_s(wOut + aLen, leftSpace,
-							L" %s[%d - %d]%s",
-							GetColorCode(statRangeColor).c_str(),
-							min,
-							max,
-							GetColorCode(TextColor::Blue).c_str());
-			}
-		}
-
-	} break;
-
+	int aLen = wcslen(wOut);
+	int leftSpace = 128 - aLen > 0 ? 128 - aLen : 0;
+	if (leftSpace) {
+		swprintf_s(wOut + aLen, leftSpace,
+				L" %s[%d - %d]%s",
+				GetColorCode(statRangeColor).c_str(),
+				shown.low,
+				shown.high,
+				GetColorCode(TextColor::Blue).c_str());
 	}
 }
 
