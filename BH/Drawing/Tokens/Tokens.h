@@ -89,6 +89,11 @@ namespace Tokens {
 	namespace Size {
 		constexpr int Control = 14;		// a box or a button on a row beside other controls
 		constexpr int ControlTall = 18;	// a button or a box standing on its own
+		// A box whose text an icon goes ahead of, such as a dropdown of map
+		// icons: the game's sprite with a pixel clear above and below it, and
+		// odd, so an icon has a middle pixel to centre on. On a form its row is
+		// a pixel clear of it above and below in turn.
+		constexpr int ControlIcon = 27;
 		constexpr int PadBox = 6;		// either side of the text in a box
 		constexpr int PadButton = 8;	// either side of a button's label, or a tab's
 		constexpr int RowForm = 22;		// a row of a form: a label and its control

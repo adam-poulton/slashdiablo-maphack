@@ -16,11 +16,13 @@ namespace Drawing {
 	// it to the same rhythm.
 	#define MAP_ICON_ROW_HEIGHT		::Drawing::Tokens::Size::RowForm
 	#define MAP_ICON_ROW_TEXT_TOP	6
-	#define MAP_ICON_LABEL_GAP		10
+	#define MAP_ICON_LABEL_GAP		::Drawing::Tokens::Space::L
 
 	// The icons a style can be given, as a dropdown: each option is the icon,
 	// drawn as the style draws it, and its name. Past a handful the list scrolls,
-	// so it stays the size it is however many icons there come to be.
+	// so it stays the size it is however many icons there come to be. It is a box
+	// carrying an icon, and as tall as one (Tokens::Size::ControlIcon), so the
+	// icons have room round them.
 	//
 	// For a style laid over another, the first option is to leave the icon as it
 	// is, shown as the icon the base has.
@@ -38,8 +40,7 @@ namespace Drawing {
 			unsigned int index;
 
 			static std::vector<std::string> Labels(const std::vector<MapIcon::Icon>& icons,
-				bool unchanged);
-			static unsigned int Width(const std::vector<MapIcon::Icon>& icons, bool unchanged);
+				bool unchanged);			static unsigned int Width(const std::vector<MapIcon::Icon>& icons, bool unchanged);
 			void DrawIcon(MapIcon::Icon shown, const MapIcon::Look& look, int cx, int cy);
 		protected:
 			void DrawOption(unsigned int option, unsigned int x, unsigned int y,

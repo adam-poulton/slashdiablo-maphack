@@ -5,6 +5,7 @@
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
+#include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 
 using namespace Drawing;
@@ -21,7 +22,11 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 12;
+	const unsigned int kRowCount = 13;
+
+	// The last row carries an icon, and is as much taller than the rest as a
+	// box carrying one is, with a pixel clear above and below it.
+	const unsigned int kIconRowExtra = Tokens::Size::ControlIcon + 2 - Tokens::Size::RowForm;
 
 	const unsigned int kBoxWidth = 120;		// a text box, a dropdown, a slider
 	const unsigned int kNarrowWidth = 28;	// a dropdown of one character
@@ -102,7 +107,7 @@ void GalleryControlsPanel::Caption(unsigned int row, const char* text) {
 }
 
 GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
-		flagCount(0), numberCount(0) {
+		flagCount(0), numberCount(0), iconRow(0), iconsBuilt(false) {
 	Line(tab, kOnX, kHeadY, Tokens::Text::Muted, "Enabled");
 	Line(tab, kOffX, kHeadY, Tokens::Text::Muted, "Disabled");
 
@@ -226,6 +231,35 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 		tabs->SetEnabled(enabled);
 		Put(tabs, enabled ? kOnX : kOffX, row);
 	}
+
+	iconRow = ++row;
+}
+
+// The game's chest sprite and the shapes, in a box that carries an icon. The
+// row's line of text is as far down its extra height as it is up it.
+void GalleryControlsPanel::BuildIconRow() {
+	iconsBuilt = true;
+	const unsigned int iconLine = kFirstRowY + iconRow * kRowHeight + kRowTextTop + kIconRowExtra / 2;
+	Line(tab, kNameX, iconLine, Tokens::Text::Label, "Icon dropdown");
+	std::vector<MapIcon::Icon> icons;
+	for (int icon = 0; icon < MapIcon::IconCount; icon++)
+		icons.push_back((MapIcon::Icon)icon);
+	for (bool enabled : { true, false }) {
+		MapIconStyle& style = iconStyles[enabled ? 0 : 1];
+		style.icon = MapIcon::Cross;
+		style.size = 4;
+		style.fillColor = MapIcon::NoColor;
+		style.borderColor = Tokens::Fill::Danger;
+		MapIconCombohook* combo = new MapIconCombohook(tab, 0, 0, &style, icons);
+		combo->SetEnabled(enabled);
+		combo->SetBaseX(enabled ? kOnX : kOffX);
+		combo->SetBaseY(iconLine - combo->GetTextInset());
+	}
+}
+
+void GalleryControlsPanel::OnDraw() {
+	if (!iconsBuilt)
+		BuildIconRow();
 }
 
 unsigned int GalleryControlsPanel::GetMinWidth() {
@@ -233,7 +267,7 @@ unsigned int GalleryControlsPanel::GetMinWidth() {
 }
 
 unsigned int GalleryControlsPanel::GetMinHeight() {
-	return kFirstRowY + kRowCount * kRowHeight + Tokens::Space::S;
+	return kFirstRowY + kRowCount * kRowHeight + kIconRowExtra + Tokens::Space::S;
 }
 
 GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui), filled(false),
@@ -410,7 +444,7 @@ GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
 
 	const NamedStep sizes[] = {
 		{ "ControlTall", Tokens::Size::ControlTall }, { "RowForm", Tokens::Size::RowForm },
-		{ "RowIcon", Tokens::Size::RowIcon },
+		{ "ControlIcon", Tokens::Size::ControlIcon }, { "RowIcon", Tokens::Size::RowIcon },
 	};
 	y += Tokens::Space::M;
 	Heading(kMeasuresX, y, "Size");

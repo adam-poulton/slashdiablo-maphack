@@ -124,8 +124,8 @@ ConditionForm::Bounds ConditionForm::MakeBounds(const char* label, unsigned int 
 ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), etherealIndex(0),
 		identifiedIndex(0), runewordIndex(0), makeIndex(0), gemTypeIndex(0), gameIndex(0),
 		difficultyIndex(0), laidOutSections(0), statCount(0), wantAddStat(false), wantRemoveStat(-1),
-		wantJoinStat(-1), entries(NULL), picker(NULL), pickerOpen(false), target(NoTarget),
-		targetStat(0), targetBox(NULL) {
+		wantJoinStat(-1), choiceWidth(0), entries(NULL), picker(NULL), pickerOpen(false),
+		target(NoTarget), targetStat(0), targetBox(NULL) {
 	typedef Flexhook::Rule Rule;
 	for (bool& each : grade)
 		each = false;
@@ -135,13 +135,16 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	content = box->GetContent();
 
 	// A box that names things takes what its row has past the labels' column,
-	// and a dropdown is as wide as its options.
+	// and a dropdown is as wide as the widest of them.
 	auto named = [&](Flexhook* row, const char* hint) {
 		return row->Add((Inputhook*)Own(Box(row->GetContent(), CF_INPUT_MIN, hint)), Rule::Grow());
 	};
 	auto choice = [&](Flexhook* row, unsigned int* index, const std::vector<std::string>& options) {
-		return row->Add((Combohook*)Own(Combo(row->GetContent(), ComboWidth(options), index, options)),
-			Rule::Kept());
+		Combohook* made = row->Add((Combohook*)Own(Combo(row->GetContent(), ComboWidth(options),
+			index, options)), Rule::Kept());
+		choices.push_back(made);
+		choiceWidth = (std::max)(choiceWidth, made->GetXSize());
+		return made;
 	};
 
 	itemsRow = MakeLabelled("Items", &itemsLabel);
@@ -207,6 +210,14 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 	problemRow = MakeIndented();
 	problemText = problemRow->Add((Texthook*)Own(FieldLabel(problemRow->GetContent(), "")));
 	problemText->SetColor(Tokens::Text::Danger);
+
+	SetChoiceWidth(choiceWidth);
+}
+
+void ConditionForm::SetChoiceWidth(unsigned int width) {
+	choiceWidth = width;
+	for (Combohook* each : choices)
+		each->SetXSize(width);
 }
 
 void ConditionForm::BuildPicker() {

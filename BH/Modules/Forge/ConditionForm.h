@@ -59,6 +59,12 @@ class ConditionForm {
 		// one column with rows of its own.
 		unsigned int NaturalLabelWidth();
 
+		// The width its dropdowns of one choice share, which is the widest of
+		// them, so they end in one column. Whoever lays the form out can widen
+		// it to match dropdowns of its own over the form.
+		unsigned int ChoiceWidth() const { return choiceWidth; };
+		void SetChoiceWidth(unsigned int width);
+
 		// Shows the form in the box given, or puts it away.
 		void Layout(bool shown, unsigned int x, unsigned int y, unsigned int width,
 			unsigned int height, unsigned int labelWidth, unsigned int sections);
@@ -173,6 +179,9 @@ class ConditionForm {
 		Drawing::Inputhook* moreBox;
 		Drawing::Texthook* problemText;
 		Drawing::Texthook* addStat;
+
+		std::vector<Drawing::Combohook*> choices;	// the dropdowns of one choice
+		unsigned int choiceWidth;
 
 		// A row of two numbers something lies between.
 		struct Bounds {

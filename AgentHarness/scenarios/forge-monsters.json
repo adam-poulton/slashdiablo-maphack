@@ -24,6 +24,13 @@
     {"check": "it can be moved and removed, from the foot of the tab", "drawn": {"text": "Remove", "inside": [180, 530, 380, 40]}},
     {"shot": "rule"},
 
+    {"do": ["click:360,549", "wait:0.6", "move:900,560"]},
+    {"check": "removing a rule asks first, in a dialog that names it", "drawn": {"contains": "Remove Diablo Clone, Lilith"}},
+    {"shot": "remove"},
+    {"do": ["key:esc", "wait:0.6", "move:900,560"]},
+    {"check": "Escape backs out of the dialog", "drawn": {"contains": "Remove Diablo Clone"}, "count": 0},
+    {"check": "and leaves the window open on the rule", "drawn": {"text": "Monsters", "inside": [180, 55, 120, 30]}},
+
     {"do": ["click:420,70", "wait:0.5", "text:diablo", "wait:0.6", "move:600,400"]},
     {"check": "what is picked already is listed first", "drawn": {"text": "Picked", "inside": [240, 80, 320, 30]}},
     {"check": "a name the game gives to three monsters lists each apart", "drawn": {"text": "Pandemonium Diablo", "inside": [240, 80, 320, 160]}},

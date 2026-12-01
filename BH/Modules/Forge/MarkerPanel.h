@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 #include "MarkerList.h"
@@ -6,6 +7,11 @@
 #include "../../Config.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Layout/Flexhook.h"
+
+namespace Drawing {
+	class Bannerhook;
+	class Dialoghook;
+}
 
 // How one kind of marker on the automap is drawn, one marker at a time: the list
 // of them down the left, a rule, and the one picked edited on the right.
@@ -66,6 +72,13 @@ class MarkerPanel : public UIPanel {
 		std::vector<Marker> markers;
 		unsigned int builtVersion;	// registry version the markers were built for
 
+		// What stops the Forge's files being saved, across the top of the tab
+		// over everything else, since nothing in any tab is kept until it is
+		// fixed. Under it, the row the rest is laid across.
+		Drawing::Flexhook* frame;
+		Drawing::Flexhook* bannerRow;
+		Drawing::Bannerhook* banner;
+
 		// The list in a column of its own, between what a derived panel puts
 		// over it and under it; a line; and the column the editor of the marker
 		// picked is laid down.
@@ -79,6 +92,9 @@ class MarkerPanel : public UIPanel {
 		// outside the window.
 		Drawing::Tooltiphook* tip;
 		int shownTip;				// the row it was last filled for, or -1
+
+		// Over the screen rather than in the tab, as a dialog is.
+		Drawing::Dialoghook* confirm;
 
 		// Measured when the markers are built: the list's width, the label column
 		// the editors and what is attached to them share, and the least the
@@ -98,6 +114,7 @@ class MarkerPanel : public UIPanel {
 
 		void UpdateTip();
 		void HideTip();
+		void UpdateBanner();
 
 		// Whether there is anything to list, and so anything to lay out.
 		bool HasRows() { return !markers.empty() || ListsWithoutMarkers(); };
@@ -140,7 +157,14 @@ class MarkerPanel : public UIPanel {
 
 		// Lays the whole tab out now, for a derived panel that has to read
 		// where something of its own went before the frame is drawn.
-		void LayOutNow() { root->LayOut(); };
+		void LayOutNow() { frame->LayOut(); };
+
+		// Asks in a dialog whether to remove something, the button that goes
+		// ahead saying what it removes. What removing does is run once it is
+		// confirmed, with the other queued events. Measures text, so from the
+		// draw thread.
+		void AskToRemove(const std::string& title, const std::string& question,
+			std::function<void()> confirmed);
 
 		// What a derived panel adds. All but Sync() and AppendRows() are asked
 		// only once the markers are built.
@@ -186,5 +210,5 @@ class MarkerPanel : public UIPanel {
 		std::string GetStatus();
 
 		unsigned int GetMinWidth() { return minWidth; };
-		unsigned int GetMinHeight() { return minHeight; };
+		unsigned int GetMinHeight();
 };

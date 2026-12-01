@@ -13,6 +13,7 @@
 namespace Drawing {
 	class Checkhook;
 	class Combohook;
+	class Emptyhook;
 	class Inputhook;
 	class Listhook;
 	class Tabhook;
@@ -119,13 +120,13 @@ class ItemPanel : public MarkerPanel {
 
 		Drawing::Tabhook* viewTabs;
 
-		// What is laid down the editor's column, each part of it a container
-		// that is put away whole while the tab has no use for it: the hint for
-		// a list with nothing in it, the line being pasted in, the tester, and
-		// what edits the one picked. Within the last, the rows only a name part
-		// has, the tree, the rows of the look, the preview, and the room the
-		// form that asks a condition is laid in.
-		Drawing::Flexhook* emptyRow;
+		// What is laid down the editor's column, each part of it put away whole
+		// while the tab has no use for it: what to do with a list that has
+		// nothing in it, in the middle of the column, the line being pasted in,
+		// the tester, and what edits the one picked. Within the last, the rows
+		// only a name part has, the tree, the rows of the look, the preview, and
+		// the room the form that asks a condition is laid in.
+		Drawing::Emptyhook* emptyHint;
 		Drawing::Flexhook* importForm;
 		Drawing::Flexhook* testerForm;
 		Drawing::Flexhook* testMade;		// a made-up item's rows, and the gap under them
@@ -204,7 +205,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importResult;		// what is wrong with the line
 		Drawing::Texthook* importAdvice;		// and what to do about it
 		std::string importSaid;
-		Drawing::Texthook* emptyHint;			// what to do where nothing is picked
 
 		Drawing::Texthook* previewLabel;
 		Drawing::Texthook* previewText;
@@ -228,7 +228,11 @@ class ItemPanel : public MarkerPanel {
 		int wantMove;
 		int wantView = -1, wantPage = -1;	// the tab clicked on either strip
 		bool importSubmitted = false;		// Enter was pressed on a pasted line
-		bool removeAsked;		// asked once, and done when asked again
+
+		// What the dialog was asked to remove, and whether it was answered yes.
+		Kind removeKind;
+		int removeGroup, removeIndex;
+		bool removeConfirmed;
 
 		// Where each rule is in the model, in the order the list shows them.
 		std::vector<std::pair<unsigned int, unsigned int>> ruleAt;
@@ -240,6 +244,8 @@ class ItemPanel : public MarkerPanel {
 			soundWidth, ownWidth;
 
 		void BuildControls();
+		void AskToRemoveEditing();
+		void SizeLookChoices();
 		void TakeModel();
 		void Commit();
 		void RefreshRules();

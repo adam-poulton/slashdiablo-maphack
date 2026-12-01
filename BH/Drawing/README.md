@@ -41,7 +41,10 @@ palette index or a number of pixels of its own.
 - `Tokens::Type`: `Body` and `Caption`, two of the game's fonts.
 - `Tokens::Space`: `XXS` 2, `XS` 4, `S` 6, `M` 8, `L` 12, `XL` 16. Every gap
   and every padding is one of these.
-- `Tokens::Size`: how tall a control and a row are.
+- `Tokens::Size`: how tall a control and a row are. `Control` on a row beside
+  other controls, `ControlTall` standing on its own, and `ControlIcon` for a
+  box whose text an icon goes ahead of, such as the map icon dropdown, so the
+  icon has room round it. A list row carrying an icon is `RowIcon`.
 
 Rules:
 

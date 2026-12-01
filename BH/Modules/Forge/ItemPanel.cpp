@@ -15,6 +15,7 @@
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
+#include "../../Drawing/Molecules/Noticehook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
@@ -194,7 +195,8 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
 		wantImport(false), wantRemove(false), wantNodeInside(false), wantNodeAfter(false),
 		wantNodeNot(false), wantNodeRemove(false), wantGoToRule(false), wantMove(0),
-		removeAsked(false), labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
+		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
+		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		doesWidth(0), changeWidth(0), colorWidth(0), ownWidth(0) {
 	static_assert(ExtraIdBase == 1000, "the rows are numbered from where a panel's own start");
 	for (int& each : picked)
@@ -254,8 +256,8 @@ void ItemPanel::BuildControls() {
 
 	Flexhook* column = DetailColumn();
 
-	emptyRow = AddPlainRow(column);
-	emptyHint = label(emptyRow, "", Tokens::Text::Muted);
+	emptyHint = column->Add(new Emptyhook(column->GetContent(), 0, 0, ""),
+		Rule::Grow().Aligned(Flex::AlignStretch));
 
 	// A line pasted in from BH.cfg, and what is wrong with it.
 	importForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
@@ -337,6 +339,9 @@ void ItemPanel::BuildControls() {
 	// given what room the column has left, and a rule's description is under
 	// them: the look's page has no room for it.
 	form = new ConditionForm(tab);
+	doesWidth = (std::max)(doesWidth, form->ChoiceWidth());
+	form->SetChoiceWidth(doesWidth);
+	doesBox->SetXSize(doesWidth);
 	formRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 	descriptionRow = AddFormRow(editForm, "Description");
 	descriptionBox = box(descriptionRow, "Added to the item's properties");
@@ -347,7 +352,8 @@ void ItemPanel::BuildControls() {
 	std::vector<std::string> none;
 	none.push_back("None");
 	tierRow = AddFormRow(lookForm, "Tier");
-	tierBox = combo(tierRow, IP_INPUT_MIN, &tierIndex, none);
+	tierWidth = IP_INPUT_MIN;
+	tierBox = combo(tierRow, tierWidth, &tierIndex, none);
 
 	auto own = [&](Flexhook* row, bool* value) {
 		Checkhook* tick = Check(row->GetContent(), value, "Own");
@@ -396,6 +402,7 @@ void ItemPanel::BuildControls() {
 	line->AddSpace(IP_OWN_GAP);
 	playAction = link(line, "Play", [this]() { wantPlay = true; });
 	FillSoundOptions(0);
+	SizeLookChoices();
 
 	lookForm->AddSpace(IP_SECTION_GAP);
 	std::vector<MapIcon::Icon> icons;
@@ -490,7 +497,15 @@ void ItemPanel::FillTierOptions() {
 		options.push_back(each.name);
 	tierBox->SetOptions(options);
 	tierWidth = (std::max)(ComboWidth(options), (unsigned int)IP_INPUT_MIN);
-	tierBox->SetXSize(tierWidth);
+	SizeLookChoices();
+}
+
+// The look's dropdowns of a name end in one column, at the widest of them.
+void ItemPanel::SizeLookChoices() {
+	unsigned int width = (std::max)(tierWidth, (std::max)(notifyWidth, soundWidth));
+	Combohook* boxes[] = { tierBox, notifyBox, soundBox };
+	for (Combohook* box : boxes)
+		box->SetXSize(width);
 }
 
 // The filter as something else left it: a revert, or a reload.
@@ -601,7 +616,6 @@ void ItemPanel::LoadNothing() {
 	DropFocus();
 	editingKind = NoKind;
 	editingIndex = editingGroup = -1;
-	removeAsked = false;
 	previewStamp = 0;
 	conditionProblem.clear();
 	// Whatever is taken up next has its tree read afresh.
@@ -1160,7 +1174,6 @@ void ItemPanel::DoRequests() {
 			Commit();
 			editingIndex = target;
 			Pick(PlaceId(target));
-			removeAsked = false;
 		}
 	} else if (move != 0 && editingKind == PartKind) {
 		if (target >= 0 && target < (int)model.nameParts.size()) {
@@ -1168,7 +1181,6 @@ void ItemPanel::DoRequests() {
 			Commit();
 			editingIndex = target;
 			Pick(PlaceId(target));
-			removeAsked = false;
 		}
 	} else if (move != 0 && editingKind == GroupKind) {
 		if (target >= 0 && target < (int)model.groups.size()) {
@@ -1176,7 +1188,6 @@ void ItemPanel::DoRequests() {
 			Commit();
 			editingIndex = target;
 			Pick(PlaceId(target));
-			removeAsked = false;
 		}
 	} else if (move != 0 && editingKind == RuleKind) {
 		std::vector<ItemForge::Rule>& from = model.groups[editingGroup].rules;
@@ -1202,15 +1213,21 @@ void ItemPanel::DoRequests() {
 			editingGroup = toGroup;
 			editingIndex = toIndex;
 			Pick(RuleId(FlatIndex(toGroup, toIndex)));
-			removeAsked = false;
 		}
 	}
 
 	if (wantRemove) {
 		wantRemove = false;
-		if (editingKind != NoKind && !removeAsked) {
-			removeAsked = true;
-		} else if (editingKind == TierKind) {
+		AskToRemoveEditing();
+	}
+
+	// Only while what was asked about is still the one in hand, which a reload
+	// from another client could have changed under the dialog.
+	bool confirmed = removeConfirmed && removeKind == editingKind &&
+		removeGroup == editingGroup && removeIndex == editingIndex;
+	removeConfirmed = false;
+	if (confirmed) {
+		if (editingKind == TierKind) {
 			RemoveTier(model, model.tiers[editingIndex].name);
 			Commit();
 			int next = (std::min)(editingIndex, (int)model.tiers.size() - 1);
@@ -1242,6 +1259,51 @@ void ItemPanel::DoRequests() {
 	}
 }
 
+// What goes with the one in hand is said in the question: a group's rules, and
+// the rules that take their look from a tier, which keep it as their own.
+void ItemPanel::AskToRemoveEditing() {
+	std::string title, question;
+	switch (editingKind) {
+	case TierKind: {
+		const std::string& name = model.tiers[editingIndex].name;
+		unsigned int used = RulesUsing(model, name);
+		title = "Remove tier";
+		question = "Remove " + name + "?";
+		if (used > 0)
+			question += used == 1 ? " The rule that uses it keeps its look as its own." :
+				" The " + std::to_string(used) + " rules that use it keep its look as their own.";
+		break;
+	}
+	case PartKind:
+		title = "Remove name part";
+		question = "Remove " + PartLabel(model.nameParts[editingIndex]) + "?";
+		break;
+	case GroupKind: {
+		const ItemForge::Group& group = model.groups[editingIndex];
+		size_t held = group.rules.size();
+		title = "Remove group";
+		question = "Remove " + (group.name.empty() ? std::string("this group") : group.name);
+		question += held == 0 ? "?" : held == 1 ? " and the rule in it?" :
+			" and the " + std::to_string(held) + " rules in it?";
+		break;
+	}
+	case RuleKind: {
+		int flat = FlatIndex(editingGroup, editingIndex);
+		if (flat < 0)
+			return;
+		title = "Remove rule";
+		question = "Remove " + ruleLabels[flat] + "?";
+		break;
+	}
+	default:
+		return;
+	}
+	removeKind = editingKind;
+	removeGroup = editingGroup;
+	removeIndex = editingIndex;
+	AskToRemove(title, question, [this]() { removeConfirmed = true; });
+}
+
 void ItemPanel::UpdateActions() {
 	bool up = false, down = false;
 	switch (editingKind) {
@@ -1268,12 +1330,6 @@ void ItemPanel::UpdateActions() {
 	}
 	upAction->SetEnabled(up);
 	downAction->SetEnabled(down);
-
-	const char* remove = removeAsked ? "Remove?" : "Remove";
-	if (removeAction->GetText().compare(remove) != 0) {
-		removeAction->SetText("%s", remove);
-		removeAction->SetColor(removeAsked ? Tokens::Text::Danger : Tokens::Text::Action);
-	}
 
 	viewTabs->SetSelected(view);
 	// Only a rule has a look, so anything else on that page is on the first.
@@ -1306,8 +1362,7 @@ void ItemPanel::UpdateActions() {
 		importResult->SetText("%s", wrong.c_str());
 	if (importAdvice->GetText() != advice)
 		importAdvice->SetText("%s", advice.c_str());
-	if (emptyHint->GetText().compare(EmptyHints[view]) != 0)
-		emptyHint->SetText("%s", EmptyHints[view]);
+	emptyHint->SetText(EmptyHints[view]);
 
 	// With no name of its own a rule or a name part goes by what it does, which
 	// is what the box says in the place of one.
@@ -1613,7 +1668,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	bool empty = view == TiersView ? model.tiers.empty() :
 		view == NamesView ? model.nameParts.empty() :
 		view == RulesView && model.groups.empty();
-	emptyRow->SetActive(empty && !importing);
+	emptyHint->SetActive(empty && !importing);
 	importForm->SetActive(importing);
 
 	testerForm->SetActive(testing);
@@ -1690,7 +1745,6 @@ void ItemPanel::OnClose() {
 	MarkerPanel::OnClose();
 	if (!built)
 		return;
-	removeAsked = false;
 	importing = false;
 	DropFocus();
 }
@@ -1708,17 +1762,6 @@ std::string ItemPanel::GetStatus() {
 	if (importing)
 		return std::string();
 
-	if (removeAsked && editingKind == TierKind) {
-		unsigned int used = RulesUsing(model, model.tiers[editingIndex].name);
-		if (used > 0)
-			return std::to_string(used) + (used == 1 ? " rule keeps" : " rules keep") +
-				" its look";
-	}
-	if (removeAsked && editingKind == GroupKind) {
-		size_t held = model.groups[editingIndex].rules.size();
-		if (held > 0)
-			return std::to_string(held) + (held == 1 ? " rule goes" : " rules go") + " with it";
-	}
 	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
 		return "Matches nothing: " + conditionProblem;
 	if (editingKind == RuleKind && !rule.enabled)
