@@ -32,7 +32,8 @@ namespace Tokens {
 
 		constexpr int Accent = 0x0E;	// gold: what is showing or in force, and where the keyboard is
 		constexpr int AccentLit = 0x6A;	// the accent under the mouse
-		constexpr int AccentDim = 0x0D;	// a deeper gold: a fill with words on it, which the accent is too pale for
+		constexpr int AccentDim = 0x1A;	// a deeper gold: a fill with words on it, which the accent is too pale for
+		constexpr int AccentDimLit = 0x0D;	// that fill under the mouse
 		constexpr int AccentDeep = 0x07;	// that fill pressed
 		constexpr int Danger = 0x0A;	// red
 

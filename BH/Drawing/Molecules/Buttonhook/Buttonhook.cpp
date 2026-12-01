@@ -57,7 +57,7 @@ Look LookOf(Buttonhook::Variant variant, bool enabled, bool hovered, bool down, 
 	switch (variant) {
 		case Buttonhook::Primary:
 			look.fill = down ? Tokens::Fill::AccentDeep :
-				(hovered ? Tokens::Fill::Accent : Tokens::Fill::AccentDim);
+				(hovered ? Tokens::Fill::AccentDimLit : Tokens::Fill::AccentDim);
 			look.edge = BUTTON_NONE;
 			look.tone = Tokens::Text::OnAccent;
 			look.shade = Tokens::Fill::Lit;
