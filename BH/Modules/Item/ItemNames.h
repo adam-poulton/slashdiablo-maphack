@@ -50,4 +50,9 @@ namespace ItemNames {
 	// condition at all is every item.
 	std::string Describe(const std::vector<Entry>& entries, const ConditionRows::Rows& rows,
 		size_t most, const ConditionStats::SkillNamer& skillName = nullptr);
+
+	// The first range in the rows that runs backwards, by the name of its row
+	// in the form, such as "Sockets 4 to 2 runs backwards", or nothing where
+	// none does.
+	std::string Backwards(const ConditionRows::Rows& rows);
 }

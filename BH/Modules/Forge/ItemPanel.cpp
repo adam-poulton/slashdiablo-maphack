@@ -725,7 +725,9 @@ bool ItemPanel::CollectTree(std::string& condition) {
 }
 
 // Reads a condition the way the game will, under its group's where it has one,
-// to say what is wrong with it where something is.
+// to say what is wrong with it where something is. Where the game can read it,
+// a range on the rows shown that runs backwards is what is wrong: the rows are
+// the rule's, or the group's for a group.
 void ItemPanel::CheckCondition(const std::string& condition,
 		const std::string& groupCondition) {
 	Filter one;
@@ -738,6 +740,9 @@ void ItemPanel::CheckCondition(const std::string& condition,
 	Compiled compiled(one, ItemDisplay::FilterSettings());
 	conditionProblem = compiled.Problems().empty() ? std::string() :
 		compiled.Problems()[0].message;
+	if (conditionProblem.empty())
+		conditionProblem = ItemNames::Backwards(ConditionRows::Read(
+			condition.empty() ? groupCondition : condition));
 }
 
 // Writes a look into the controls that show one, for the parts named: all of

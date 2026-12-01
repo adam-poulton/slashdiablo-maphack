@@ -121,6 +121,27 @@ ConditionForm::Bounds ConditionForm::MakeBounds(const char* label, unsigned int 
 	return bounds;
 }
 
+// Made in place, as the dropdowns hold on to the indexes they set.
+void ConditionForm::MakeSteps(Steps& steps, const char* label, unsigned int count,
+		const char* (*name)(unsigned int)) {
+	typedef Flexhook::Rule Rule;
+	std::vector<std::string> options;
+	for (unsigned int i = 0; i <= count; i++)
+		options.push_back(name(i));
+	unsigned int width = ComboWidth(options);
+	steps.minIndex = steps.maxIndex = steps.seenMin = steps.seenMax = 0;
+	steps.row = MakeLabelled(label, &steps.label);
+	HookGroup* on = steps.row->GetContent();
+	steps.min = steps.row->Add((Combohook*)Own(Combo(on, width, &steps.minIndex, options)),
+		Rule::Kept());
+	steps.row->AddSpace(CF_GAP);
+	steps.to = steps.row->Add((Texthook*)Own(FieldLabel(on, "to")));
+	steps.to->SetColor(Tokens::Text::Muted);
+	steps.row->AddSpace(CF_GAP);
+	steps.max = steps.row->Add((Combohook*)Own(Combo(on, width, &steps.maxIndex, options)),
+		Rule::Kept());
+}
+
 ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), etherealIndex(0),
 		identifiedIndex(0), runewordIndex(0), makeIndex(0), gemTypeIndex(0), gameIndex(0),
 		difficultyIndex(0), laidOutSections(0), statCount(0), wantAddStat(false), wantRemoveStat(-1),
@@ -186,8 +207,8 @@ ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), ethere
 
 	sockets = MakeBounds("Sockets", 1);
 	level = MakeBounds("Item level", 2);
-	rune = MakeBounds("Rune", 2);
-	gem = MakeBounds("Gem grade", 1);
+	MakeSteps(rune, "Rune", ConditionRows::Runes, ConditionRows::RuneLabel);
+	MakeSteps(gem, "Gem grade", ConditionRows::GemGrades, ConditionRows::GemGradeLabel);
 	gemTypeRow = MakeLabelled("Gem type", &gemTypeLabel);
 	gemTypeBox = choice(gemTypeRow, &gemTypeIndex, gems);
 
@@ -474,6 +495,38 @@ void ConditionForm::ReadBounds(Bounds& bounds, int& min, int& max) {
 	max = ReadNumber(bounds.max, bounds.digits, ConditionRows::NoBound);
 }
 
+void ConditionForm::LoadSteps(Steps& steps, int min, int max) {
+	steps.minIndex = steps.seenMin = min == ConditionRows::NoBound ? 0 : (unsigned int)min;
+	steps.maxIndex = steps.seenMax = max == ConditionRows::NoBound ? 0 : (unsigned int)max;
+}
+
+void ConditionForm::ReadSteps(const Steps& steps, int& min, int& max) {
+	min = steps.minIndex == 0 ? ConditionRows::NoBound : (int)steps.minIndex;
+	max = steps.maxIndex == 0 ? ConditionRows::NoBound : (int)steps.maxIndex;
+}
+
+// A range loaded backwards is shown as it was written, and put in order as soon
+// as either end of it is picked.
+void ConditionForm::KeepInOrder(Steps& steps) {
+	unsigned int min = steps.min->GetSelectedIndex(), max = steps.max->GetSelectedIndex();
+	if (min != steps.seenMin || max != steps.seenMax) {
+		ConditionRows::KeepInOrder(min, max, min != steps.seenMin);
+		steps.min->SetSelectedIndex(min);
+		steps.max->SetSelectedIndex(max);
+	}
+	steps.seenMin = min;
+	steps.seenMax = max;
+}
+
+// The label of a row whose range runs backwards is in the colour of a problem,
+// which the panel's status line names.
+void ConditionForm::MarkBackwards(Texthook* label, int min, int max) {
+	TextColor wanted = ConditionRows::Backwards(min, max) ? Tokens::Text::Danger :
+		Tokens::Text::Label;
+	if (label->GetColor() != wanted)
+		label->SetColor(wanted);
+}
+
 void ConditionForm::Load(const ConditionRows::Rows& rows) {
 	Close();
 	itemWords = ItemNames::Words(rows.items);
@@ -487,8 +540,8 @@ void ConditionForm::Load(const ConditionRows::Rows& rows) {
 	runewordIndex = rows.runeword;
 	LoadBounds(sockets, rows.minSockets, rows.maxSockets);
 	LoadBounds(level, rows.minLevel, rows.maxLevel);
-	LoadBounds(rune, rows.minRune, rows.maxRune);
-	LoadBounds(gem, rows.minGem, rows.maxGem);
+	LoadSteps(rune, rows.minRune, rows.maxRune);
+	LoadSteps(gem, rows.minGem, rows.maxGem);
 	gemTypeIndex = rows.gemType;
 	gameIndex = rows.gameType;
 	LoadBounds(filter, rows.minFilter, rows.maxFilter);
@@ -520,8 +573,8 @@ void ConditionForm::Read(ConditionRows::Rows& into) {
 	into.runeword = runewordIndex;
 	ReadBounds(sockets, into.minSockets, into.maxSockets);
 	ReadBounds(level, into.minLevel, into.maxLevel);
-	ReadBounds(rune, into.minRune, into.maxRune);
-	ReadBounds(gem, into.minGem, into.maxGem);
+	ReadSteps(rune, into.minRune, into.maxRune);
+	ReadSteps(gem, into.minGem, into.maxGem);
 	into.gemType = gemTypeIndex;
 	into.gameType = gameIndex;
 	ReadBounds(filter, into.minFilter, into.maxFilter);
@@ -881,6 +934,19 @@ void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 		if (stats[i]->join->GetText().compare(said) != 0)
 			stats[i]->join->SetText("%s", said);
 	}
+	KeepInOrder(rune);
+	KeepInOrder(gem);
+	for (Bounds* bounds : { &sockets, &level, &filter, &character }) {
+		int min, max;
+		ReadBounds(*bounds, min, max);
+		MarkBackwards(bounds->label, min, max);
+	}
+	for (Steps* steps : { &rune, &gem }) {
+		int min, max;
+		ReadSteps(*steps, min, max);
+		MarkBackwards(steps->label, min, max);
+	}
+
 	if (problemText->GetText() != problem)
 		problemText->SetText("%s", problem.c_str());
 
