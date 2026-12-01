@@ -31,6 +31,10 @@ class AccountActions {
 		virtual unsigned int TypedPasswordLength() = 0;
 		virtual bool SaveTyped() = 0;
 
+		// Whether the game's boxes hold exactly this account's name and password.
+		// Answered as a yes or no, so the password stays out of the panel here too.
+		virtual bool TypedIs(const Account& account) = 0;
+
 		virtual bool SetRoster(const std::string& accountName, const std::string& roster) = 0;
 		virtual bool SetFavourite(const std::string& accountName, bool favourite) = 0;
 		virtual bool Forget(const std::string& accountName) = 0;
@@ -80,6 +84,12 @@ class AccountPanel : public UIPanel {
 		// change does not move what the player was working on.
 		std::string inHand;
 
+		// The account a click on its row is signing in as, and empty otherwise.
+		// While the game's boxes still hold what the click wrote into them, the
+		// band is left as it was: redrawn, it would read that account back out of
+		// the boxes and offer to save it for the frames until the screen changes.
+		std::string signingIn;
+
 		// An account whose group is opened when the rows are next listed: one
 		// whose favourite mark has just moved it, perhaps into a folded label.
 		std::string revealOnPush;
@@ -109,6 +119,10 @@ class AccountPanel : public UIPanel {
 		void Reveal(const std::string& accountName);
 
 		void TakeInHand(const std::string& accountName);
+
+		// Whether a sign-in from a row is still in flight, letting go of it once
+		// the boxes stop holding the account it wrote.
+		bool SigningIn();
 		void UpdateBand();
 
 		// The account one row stands for, or nothing for a heading or a row that
