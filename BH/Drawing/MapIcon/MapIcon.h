@@ -18,6 +18,7 @@ namespace MapIcon {
 		Triangle,	// point up
 		Star,		// five points, one up
 		Cross,		// the X monsters have always been drawn with
+		ThinCross,	// an X a pixel thick along the isometric grid, 5x3 at size 1
 		Plus,
 		Chest,		// the game's own automap sprite for a super chest
 		IconCount

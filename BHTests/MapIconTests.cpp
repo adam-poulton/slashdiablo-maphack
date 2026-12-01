@@ -70,8 +70,34 @@ namespace {
 		}
 	}
 
-	const Icon Shapes[] = { Square, Circle, Diamond, Triangle, Star, Cross, Plus };
-	const Icon Outlined[] = { Square, Diamond, Triangle, Star, Cross, Plus };
+	const Icon Shapes[] = { Square, Circle, Diamond, Triangle, Star, Cross, ThinCross, Plus };
+	const Icon Outlined[] = { Square, Diamond, Triangle, Star, Cross, ThinCross, Plus };
+}
+
+TEST_CASE("the thin X at size 1 is two isometric strokes through the centre") {
+	const Pixels expected = {
+		{ -2, -1 }, { -1, -1 }, { 1, -1 }, { 2, -1 },
+		{ 0, 0 },
+		{ -2, 1 }, { -1, 1 }, { 1, 1 }, { 2, 1 },
+	};
+	CHECK(Covered(Rasterize(ThinCross, 1, 0)) == expected);
+}
+
+TEST_CASE("the thin X is a pixel thick, so all of it is border") {
+	for (unsigned int size = MinSize; size <= MaxSize; size++) {
+		INFO("size " << size);
+		Raster raster = Rasterize(ThinCross, size, 1);
+		CHECK(raster.fill.empty());
+		Bounds b = Measure(Covered(raster.border));
+		CHECK(b.right - b.left == 4 * (int)size);
+		CHECK(b.bottom - b.top == 2 * (int)size);
+		// One pixel per column, but the centre's, which both strokes share.
+		CHECK(Covered(raster.border).size() == 2 * (4 * size + 1) - 1);
+	}
+}
+
+TEST_CASE("the thin X's outline is each arm once") {
+	CHECK(Outline(ThinCross, 3).size() == 4);
 }
 
 TEST_CASE("the X at size 4 is the monster X") {
