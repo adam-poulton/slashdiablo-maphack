@@ -10,7 +10,9 @@
 #include "../../Drawing/Organisms/Colorhook/Colorhook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
+#include "../../Drawing/Molecules/Noticehook.h"
 #include "../../Drawing/Molecules/Tooltiphook/Tooltiphook.h"
+#include "../../Drawing/Organisms/Popups.h"
 
 using namespace Drawing;
 
@@ -37,16 +39,24 @@ using namespace Drawing;
 #define MM_LABEL_COLOR		Tokens::Text::Label
 
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
-		UIPanel(name, ui), category(category), builtVersion(0), root(NULL),
-		listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL), tip(NULL),
-		shownTip(-1), listWidth(0),
+		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
+		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
+		tip(NULL), shownTip(-1), confirm(NULL), listWidth(0),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
+	frame = new Flexhook(tab, Flexhook::Column);
+	frame->SetPadding(UI_CONTENT_MARGIN - MM_ROW_INSET, MM_TOP, UI_CONTENT_MARGIN, MM_BOTTOM);
+	frame->SetAlign(Flex::AlignStretch);
+	bannerRow = frame->Add(new Flexhook(frame->GetContent(), Flexhook::Column));
+	bannerRow->SetPadding(MM_ROW_INSET, 0, 0, MM_TOP);
+	bannerRow->SetAlign(Flex::AlignStretch);
+	banner = bannerRow->Add(new Bannerhook(bannerRow->GetContent(), 0, 0, "", Bannerhook::Danger));
+	bannerRow->SetActive(false);
+
 	// How wide the list and the editor's column are is said once the markers
 	// have been measured.
-	root = new Flexhook(tab, Flexhook::Row);
-	root->SetPadding(UI_CONTENT_MARGIN - MM_ROW_INSET, MM_TOP, UI_CONTENT_MARGIN, MM_BOTTOM);
+	root = frame->Add(new Flexhook(frame->GetContent(), Flexhook::Row), Rule::Grow());
 	root->SetAlign(Flex::AlignStretch);
 	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(0));
 	listHead = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
@@ -60,10 +70,19 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	// Placed and switched on by UpdateTip().
 	tip = new Tooltiphook(InGame, 0, 0);
 	tip->SetActive(false);
+
+	confirm = new Dialoghook(ui->GetVisibility());
 }
 
 MarkerPanel::~MarkerPanel() {
 	delete tip;
+	delete confirm;
+}
+
+void MarkerPanel::AskToRemove(const std::string& title, const std::string& question,
+		std::function<void()> confirmed) {
+	HideTip();
+	confirm->Ask(title, question, "Remove", true, confirmed);
 }
 
 Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {
@@ -227,7 +246,7 @@ void MarkerPanel::Measure() {
 // put away, so only one marker's are ever answering the mouse and only its
 // rows take room in the column.
 void MarkerPanel::Layout() {
-	root->SetActive(HasRows());
+	frame->SetActive(HasRows());
 
 	int selected = list->GetSelected();
 	for (unsigned int i = 0; i < markers.size(); i++) {
@@ -237,9 +256,28 @@ void MarkerPanel::Layout() {
 			attached.line->SetActive(editing);
 	}
 
-	root->Resize(tab->GetXSize(), tab->GetYSize());
+	frame->Resize(tab->GetXSize(), tab->GetYSize());
 	if (HasRows())
 		ShowExtra(selected);
+}
+
+// Each file's problem a sentence of its own, said the way the chat says it as
+// the window closes.
+void MarkerPanel::UpdateBanner() {
+	std::string said;
+	for (ForgeFile* file : { BH::forge, BH::itemForge }) {
+		const std::string& problem = file->GetProblem();
+		if (!problem.empty())
+			said += (said.empty() ? "" : " ") + problem + ", so your changes are not saved.";
+	}
+	banner->SetText(said);
+	bannerRow->SetActive(!said.empty());
+}
+
+unsigned int MarkerPanel::GetMinHeight() {
+	if (minHeight == 0 || !bannerRow->IsActive())
+		return minHeight;
+	return minHeight + bannerRow->GetYSize();
 }
 
 // Over the row the pointer is on, rebuilt only when that changes: the pointer
@@ -277,6 +315,7 @@ void MarkerPanel::HideTip() {
 // away as the window goes.
 void MarkerPanel::OnClose() {
 	HideTip();
+	confirm->Close();
 }
 
 // Up and down the list, as through the settings window's rows. An open colour
@@ -315,17 +354,9 @@ std::string MarkerPanel::ParentOffStatus() const {
 	return "Not drawn while " + marker.parentLabel + " is off";
 }
 
-// What stops the Forge's file being saved, which is said first, since nothing in
-// any tab is kept until it is fixed; otherwise why the marker in hand is not on
-// the map whatever it is set to. A derived panel's rows hang off what the
-// markers hang off.
+// Why the marker in hand is not on the map whatever it is set to. A derived
+// panel's rows hang off what the markers hang off.
 std::string MarkerPanel::GetStatus() {
-	const std::string& problem = BH::forge->GetProblem();
-	if (!problem.empty())
-		return problem;
-	const std::string& itemProblem = BH::itemForge->GetProblem();
-	if (!itemProblem.empty())
-		return itemProblem;
 	int selected = list->GetSelected();
 	if (selected < 0)
 		return std::string();
@@ -343,6 +374,7 @@ void MarkerPanel::OnDraw() {
 	EnsureMarkers();
 	Sync();
 	PushRows();
+	UpdateBanner();
 	Layout();
 	UpdateTip();
 }

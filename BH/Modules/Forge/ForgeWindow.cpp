@@ -42,8 +42,9 @@ void ForgeWindow::OnLoad() {
 	AddPanel(items);
 
 	// Saved as it closes and offered back while open, as the settings window is.
-	// A file that cannot be saved is said in the footer while the window is open,
-	// and here, as the window goes, where the footer can no longer be read.
+	// A file that cannot be saved is said across the top of every tab while the
+	// window is open, and here, as the window goes, where that can no longer be
+	// read.
 	GetUI()->SetOnMinimized([]() -> void {
 		Settings::Persist();
 		for (ForgeFile* file : { BH::forge, BH::itemForge }) {

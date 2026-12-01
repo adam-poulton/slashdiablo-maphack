@@ -111,7 +111,7 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 		upAction(NULL), downAction(NULL), removeAction(NULL), picker(NULL),
 		pickerOpen(false), summaryHerd(false), summaryNames(0), summaryLimit(0), wantAdd(false),
 		wantRemove(false),
-		wantMove(0), removeAsked(false), rankWidth(0), difficultyWidth(0),
+		wantMove(0), removeConfirmed(-1), rankWidth(0), difficultyWidth(0),
 		modifierWidth(0), levelWidth(0),
 		conditionsWidth(0) {
 	for (int i = 0; i < RankCount; i++) {
@@ -264,7 +264,6 @@ void MonsterPanel::Commit() {
 void MonsterPanel::LoadEditing(int index) {
 	ClosePicker();
 	editingIndex = index;
-	removeAsked = false;
 	nameBox->SetFocused(false);
 	monstersBox->SetFocused(false);
 	minBox->SetFocused(false);
@@ -351,26 +350,33 @@ void MonsterPanel::DoRequests() {
 		// The rule in hand is the same one, at another place in the list.
 		editingIndex = target;
 		list->SetSelected(ExtraIdBase + target);
-		removeAsked = false;
 	}
 
 	if (wantRemove) {
 		wantRemove = false;
-		if (editingIndex >= 0 && !removeAsked) {
-			removeAsked = true;
-		} else if (editingIndex >= 0) {
-			model.erase(model.begin() + editingIndex);
-			Commit();
-			// The one that took its place, or with none after it the one before,
-			// or with none left the last of the ranks.
-			int next = (std::min)(editingIndex, (int)model.size() - 1);
-			if (next >= 0) {
-				list->SetSelected(ExtraIdBase + next);
-			} else {
-				list->SelectLast();
-			}
-			LoadEditing(next);
+		if (editingIndex >= 0 && editingIndex < (int)rowLabels.size()) {
+			int asked = editingIndex;
+			AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
+				[this, asked]() { removeConfirmed = asked; });
 		}
+	}
+
+	// Only while the rule asked about is still the one in hand, which a reload
+	// from another client could have changed under the dialog.
+	int confirmed = removeConfirmed;
+	removeConfirmed = -1;
+	if (confirmed >= 0 && confirmed == editingIndex) {
+		model.erase(model.begin() + editingIndex);
+		Commit();
+		// The one that took its place, or with none after it the one before,
+		// or with none left the last of the ranks.
+		int next = (std::min)(editingIndex, (int)model.size() - 1);
+		if (next >= 0) {
+			list->SetSelected(ExtraIdBase + next);
+		} else {
+			list->SelectLast();
+		}
+		LoadEditing(next);
 	}
 }
 
@@ -411,11 +417,6 @@ void MonsterPanel::UpdateSummary(bool force) {
 void MonsterPanel::UpdateActions() {
 	upAction->SetEnabled(editingIndex > 0);
 	downAction->SetEnabled(editingIndex >= 0 && editingIndex + 1 < (int)model.size());
-	const char* remove = removeAsked ? "Remove?" : "Remove";
-	if (removeAction->GetText().compare(remove) != 0) {
-		removeAction->SetText("%s", remove);
-		removeAction->SetColor(removeAsked ? Tokens::Text::Danger : Tokens::Text::Action);
-	}
 
 	// With no name of its own the rule goes by what it matches, which is
 	// what the box says in the place of one.
@@ -678,7 +679,6 @@ void MonsterPanel::OnClose() {
 	if (!built)
 		return;
 	ClosePicker();
-	removeAsked = false;
 	nameBox->SetFocused(false);
 	monstersBox->SetFocused(false);
 	minBox->SetFocused(false);

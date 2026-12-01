@@ -13,11 +13,10 @@
 using namespace Drawing;
 
 // An option of the icon dropdown, and the box showing the one chosen: a square
-// cell for the icon, tall enough for the game's sprite with a pixel clear of the
-// frame above and below it, then the name. Odd, so a cell has a middle pixel to
-// centre on. The shapes are drawn at the size the marker list draws them. The
-// icon's row keeps a pixel clear around the box in turn.
-#define MIH_CELL				27
+// cell for the icon, as tall as a box carrying an icon is, then the name. The
+// shapes are drawn at the size the marker list draws them. The icon's row keeps
+// a pixel clear around the box in turn.
+#define MIH_CELL				Tokens::Size::ControlIcon
 #define MIH_CELL_ICON_SIZE		4
 #define MIH_ICON_ROW_HEIGHT		(MIH_CELL + 2)
 #define MIH_TEXT_HEIGHT			BodyTextHeight
@@ -27,7 +26,7 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 
 // Where an option's name starts, the room kept between it and the arrow, and how
 // many options the list shows before it scrolls.
-#define MIH_OPTION_LABEL_LEFT	(MIH_CELL + 2)
+#define MIH_OPTION_LABEL_LEFT	(MIH_CELL + Tokens::Space::XXS)
 #define MIH_OPTION_ARROW_ROOM	6
 #define MIH_OPTION_ROWS			6
 
@@ -43,7 +42,7 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 #define MIH_PREVIEW_LABEL_TEXT	"Preview"
 #define MIH_PREVIEW_LABEL_HEIGHT	16
 #define MIH_PREVIEW_HEIGHT		56
-#define MIH_PREVIEW_GAP			10
+#define MIH_PREVIEW_GAP			Tokens::Space::M
 
 // A shape is shown twice, in two boxes that split the preview evenly: at the
 // size the map draws it, and beside that magnified, where its border and fill
@@ -163,8 +162,8 @@ void MapIconCombohook::DrawOption(unsigned int option, unsigned int x, unsigned 
 		DrawIcon(shown, style->Look(), cx, cy);
 		label = MapIcon::Label(shown);
 	}
-	Texthook::Draw(x + MIH_OPTION_LABEL_LEFT, y + GetTextInset(), None, Tokens::Type::Body, color, "%s",
-		label);
+	Texthook::Draw(x + MIH_OPTION_LABEL_LEFT, y + GetTextInset(), None, Tokens::Type::Body,
+		color, "%s", label);
 }
 
 void MapIconCombohook::OnDraw() {

@@ -5,23 +5,23 @@
 #include "../../Atoms/Framehook/Framehook.h"
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
+#include "../../Molecules/Checkhook/Checkhook.h"
 
 using namespace Drawing;
 
-// The swatch, and where the label starts after it. As with the checkbox, the
-// reported width was the label's alone, so the hook answered for a box sitting to
-// the left of everything it draws.
+// The swatch, and where the label starts after it: where a checkbox's starts, with
+// the swatch centred where a checkbox's box is, so a colour stacked among
+// checkboxes reads as one column with them.
 //
-// The swatch is drawn about a centre, so it is placed half its width in from the
-// hook's left edge. The X is as wide as the slot; anything else is narrower and
-// sits in the middle of it, so the labels stay in one column whatever each row's
-// swatch is.
-#define COLOR_SWATCH_HALF_WIDTH		8
+// The swatch is drawn about a centre, and a shape is drawn at the size that
+// keeps the widest of them, the X, within the checkbox's box.
+#define COLOR_SWATCH_CENTRE_X		(CHECK_BOX_SIZE / 2)
 #define COLOR_SWATCH_HALF_HEIGHT	4
-#define COLOR_SWATCH_GAP			5
-#define COLOR_SWATCH_WIDTH	((2 * COLOR_SWATCH_HALF_WIDTH) + COLOR_SWATCH_GAP)
+#define COLOR_SWATCH_WIDTH			(CHECK_BOX_SIZE + CHECK_LABEL_GAP)
+#define COLOR_SWATCH_ROW_ICON_SIZE	3
 
-// A swatch that is a shape is drawn at the size that fills the slot's height.
+// A swatch that is a shape is drawn in the picker's bar at the size that fills
+// its height.
 #define COLOR_SWATCH_ICON_SIZE		4
 
 // How far below the top of the line the swatch is centred. Font 0 stands its
@@ -289,7 +289,7 @@ void Colorhook::DrawSwatch(MapIcon::Icon swatch, int x, int y, unsigned int colo
 		bool muted) {
 	bool none = (color == MapIcon::NoColor);
 	if (swatch != MapIcon::Square && !none) {
-		MapIcon::DrawOutline(swatch, COLOR_SWATCH_ICON_SIZE, x, y,
+		MapIcon::DrawOutline(swatch, COLOR_SWATCH_ROW_ICON_SIZE, x, y,
 			muted ? COLOR_SWATCH_EDGE : color);
 		return;
 	}
@@ -356,7 +356,7 @@ void Colorhook::OnDraw() {
 			drawColor, 0);
 		delete[] wText;
 		D2WIN_SetTextSize(size);
-		DrawSwatch(swatch, GetX() + COLOR_SWATCH_HALF_WIDTH,
+		DrawSwatch(swatch, GetX() + COLOR_SWATCH_CENTRE_X,
 			GetY() + COLOR_SWATCH_CENTRE_Y, GetColor(), !IsEnabled());
 	}
 	Unlock();

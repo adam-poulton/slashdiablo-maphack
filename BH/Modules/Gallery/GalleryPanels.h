@@ -3,6 +3,7 @@
 
 #include <string>
 #include "../Window/UIPanel.h"
+#include "../../Drawing/MapIcon/MapIconStyle.h"
 
 // One of each control down a grid: what it is called, then it switched on in
 // each way it can be set, then the same switched off. Everything is where a
@@ -14,6 +15,13 @@ class GalleryControlsPanel : public UIPanel {
 		bool flags[16];
 		unsigned int numbers[16];
 		unsigned int flagCount, numberCount;
+		MapIconStyle iconStyles[2];		// the icon dropdowns', switched on and off
+		unsigned int iconRow;
+		bool iconsBuilt;
+
+		// The icon dropdowns measure their options as they are made, so they
+		// are made as the panel first draws.
+		void BuildIconRow();
 
 		bool* Flag(bool value);
 		unsigned int* Number(unsigned int value);
@@ -27,6 +35,7 @@ class GalleryControlsPanel : public UIPanel {
 	public:
 		GalleryControlsPanel(Drawing::UI* ui);
 
+		void OnDraw();
 		unsigned int GetMinWidth();
 		unsigned int GetMinHeight();
 };

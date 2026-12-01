@@ -86,7 +86,7 @@ class MonsterPanel : public MarkerPanel {
 		// on, and done as the panel next draws.
 		bool wantAdd, wantRemove;
 		int wantMove;
-		bool removeAsked;		// asked once, and done when asked again
+		int removeConfirmed;	// the rule the dialog was answered for, or -1
 
 		unsigned int rankWidth, difficultyWidth, modifierWidth, levelWidth, conditionsWidth;
 

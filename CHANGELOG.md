@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* Removing a rule, a group, a tier or a name part in the Forge asks in a dialog that names it, with `Remove` and `Cancel`, in place of a second click on `Remove?`. Removing a group says how many rules go with it, and removing a tier says how many rules keep its look as their own. A Forge file that cannot be saved is said in a red banner across the top of every tab, in place of the footer.
+* The Forge's editors line up: a colour's name starts where a tick box's does (in the Settings window too), and the dropdowns down a rule's `Matches` page and its `Look` page are one width. A part of the `Items` tab with nothing in it says how to fill it in the middle of the editor.
 * `Escape` does one thing a press: in a text box you clicked into or typed in it gives up the caret and shuts the list hanging under the box, and the window stays open for the next press. A search box that only took the caret as its window opened still closes with its window in one press.
 * `Tab` stops on a list. With the keyboard on one, the up and down arrows, `Page Up`, `Page Down`, `Home` and `End` move what is selected, and `Enter` or the space bar does what a click on the selected row does.
 * A heading that folds away what is under it, in a list or in the Settings window, is marked with an arrow: at the heading while it is folded, and down while it is open, in place of `+` and `-`.

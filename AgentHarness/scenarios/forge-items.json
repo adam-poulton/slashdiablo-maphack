@@ -4,8 +4,8 @@
   "settings": {"Show Forge": "True, VK_F9"},
   "steps": [
     {"do": ["key:f9", "wait:0.8", "click:460,22", "wait:0.8", "move:900,620"]},
-    {"check": "with no rules the tab says how to make one",
-     "drawn": {"contains": "No rules yet", "inside": [205, 30, 350, 30]}},
+    {"check": "with no rules the tab says how to make one, in the middle of the editor's column",
+     "drawn": {"contains": "No rules yet", "inside": [205, 250, 350, 80]}},
 
     {"do": ["click:26,546", "wait:0.8", "move:900,620"]},
     {"check": "a new rule is listed by what it asks, which is nothing yet",
@@ -54,6 +54,14 @@
     {"check": "a BH.cfg line pasted in and entered becomes a rule",
      "drawn": {"text": "Amulet", "inside": [0, 118, 205, 22]}},
     {"shot": "imported", "crop": [0, 0, 760, 600]},
+
+    {"do": ["click:386,550", "wait:0.6", "move:900,620"]},
+    {"check": "removing a rule asks first, in a dialog that names it",
+     "drawn": {"text": "Remove Amulet?"}},
+    {"shot": "remove"},
+    {"do": ["key:enter", "wait:0.8", "move:900,620"]},
+    {"check": "and Enter removes it",
+     "drawn": {"text": "Amulet", "inside": [0, 60, 205, 470]}, "count": 0},
 
     {"do": ["click:72,47", "wait:0.8", "move:900,620"]},
     {"check": "the strip over the list turns to the tiers",
