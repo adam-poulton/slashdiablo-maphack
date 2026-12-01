@@ -228,45 +228,117 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 # --- base --------------------------------------------------------------------
 
-def build_base():
-    """Copies the game's files into base once, and again only where the source
-    has changed. Every file is marked read-only, so a sandbox that tries to
-    write through one of its links fails instead of changing every run."""
-    source_dir = game_source()
+def base_files(source_dir):
+    """The names of the files the base copies from the game source."""
     missing = [name for name in BASE_FILES if not (source_dir / name).is_file()]
     if missing:
         raise HarnessError(f"{source_dir} is not a Slash Diablo 1.13c install: it lacks {', '.join(missing)}. "
                            f"Set {GAME_SOURCE_VARIABLE} to one that has them")
-    wanted = BASE_FILES + [name for name in OPTIONAL_FILES + D2GL_FILES if (source_dir / name).is_file()]
+    return BASE_FILES + [name for name in OPTIONAL_FILES + D2GL_FILES if (source_dir / name).is_file()]
+
+
+def is_current(source, target):
+    """Whether the base's copy of a file is the source's as it is now."""
+    if not target.exists():
+        return False
+    want, have = source.stat(), target.stat()
+    return have.st_size == want.st_size and int(have.st_mtime) == int(want.st_mtime)
+
+
+def replace_base_file(source, target):
+    """Puts a fresh copy of the source in the base. The copy is made beside the
+    old one and takes its name only once complete, and the old one is moved
+    aside rather than written over: its data is shared with every run linked to
+    it, which keeps what it was launched with. A DLL a running game has loaded
+    cannot be deleted, so one moved aside is left for `base` to prune."""
+    token = secrets.token_hex(4)
+    staging = target.with_name(f"{target.name}.{token}.part")
+    shutil.copy2(source, staging)
+    set_readonly(staging)
+    if target.exists():
+        retired = target.with_name(f"{target.name}.{token}.old")
+        try:
+            os.rename(target, retired)
+        except FileNotFoundError:
+            pass
+        else:
+            try:
+                delete_file(retired)
+            except OSError:
+                pass
+    try:
+        os.rename(staging, target)
+    except FileExistsError:
+        # Another refresh put the same file there first.
+        delete_file(staging)
+
+
+def refresh_base(out):
+    """Copies whatever the game source has changed since the base was built,
+    so a run plays the game source as it is now, the D2GL it draws with
+    included. Says what it copies to out. Returns the game source and the
+    names of the base's files."""
+    source_dir = game_source()
+    wanted = base_files(source_dir)
     BASE.mkdir(parents=True, exist_ok=True)
     for name in wanted:
         source = source_dir / name
         target = BASE / name
-        stat = source.stat()
-        if target.exists():
-            have = target.stat()
-            if have.st_size == stat.st_size and int(have.st_mtime) == int(stat.st_mtime):
-                continue
-            clear_readonly(target)
-        print(f"copying {name} ({stat.st_size // (1 << 20)} MB)")
-        shutil.copy2(source, target)
-        set_readonly(target)
+        if is_current(source, target):
+            continue
+        print(f"copying {name} ({source.stat().st_size // (1 << 20)} MB) from {source_dir}", file=out)
+        replace_base_file(source, target)
+    return source_dir, wanted
+
+
+def build_base():
+    """Copies the game's files into base once, and again only where the source
+    has changed, and removes what is no longer part of it. Every file is marked
+    read-only, so a sandbox that tries to write through one of its links fails
+    instead of changing every run."""
+    source_dir, wanted = refresh_base(sys.stdout)
     stray = {p.name for p in BASE.iterdir()} - set(wanted)
     for name in sorted(stray):
-        print(f"removing {name}, no longer part of the base")
-        clear_readonly(BASE / name)
-        (BASE / name).unlink()
+        try:
+            delete_file(BASE / name)
+        except OSError as error:
+            print(f"keeping {name}, no longer part of the base: {error.strerror}")
+        else:
+            print(f"removed {name}, no longer part of the base")
     if not set(D2GL_FILES) <= set(wanted):
         print(f"note: {source_dir} has no D2GL ({', '.join(D2GL_FILES)}), so runs render with GDI only")
+    else:
+        print(f"D2GL {d2gl_version() or 'of no known version'}")
     print(f"base ready: {BASE}, from {source_dir}")
+
+
+def file_version(path):
+    """A Windows binary's file version, as "1.3.3.4", or None when it has none."""
+    version = ctypes.WinDLL("version")
+    size = version.GetFileVersionInfoSizeW(str(path), None)
+    if not size:
+        return None
+    data = ctypes.create_string_buffer(size)
+    if not version.GetFileVersionInfoW(str(path), 0, size, data):
+        return None
+    info = ctypes.c_void_p()
+    length = wt.UINT()
+    if not version.VerQueryValueW(data, "\\", ctypes.byref(info), ctypes.byref(length)) or length.value < 52:
+        return None
+    # VS_FIXEDFILEINFO: dwFileVersionMS and dwFileVersionLS follow the
+    # signature, the struct version and nothing else.
+    ms, ls = struct.unpack_from("<II", ctypes.string_at(info.value, 16), 8)
+    return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+
+
+def d2gl_version():
+    """The version of the D2GL in the base, which every run draws with."""
+    wrapper = BASE / "glide3x.dll"
+    return file_version(wrapper) if wrapper.exists() else None
 
 
 def set_readonly(path):
     os.chmod(path, 0o444)
-
-
-def clear_readonly(path):
-    os.chmod(path, 0o666)
 
 
 # --- sandboxes ----------------------------------------------------------------
@@ -322,6 +394,8 @@ def create(bh_dll, settings=None, character=None, renderer="gdi", window=None, d
     for name in BASE_FILES:
         if not (BASE / name).exists():
             raise HarnessError("the base is missing or incomplete: run `bhctl.py base` first")
+    # On stderr, since stdout is the run's id.
+    refresh_base(sys.stderr)
     links = BASE_FILES + [name for name in OPTIONAL_FILES if (BASE / name).exists()]
     if renderer == "d2gl":
         for name in D2GL_FILES:
@@ -1522,9 +1596,13 @@ def doctor():
     except HarnessError as error:
         need(False, "game source", str(error))
     has_d2gl = source is not None and all((source / name).is_file() for name in D2GL_FILES)
-    need(has_d2gl, "D2GL in the game source, for --renderer d2gl",
+    named_d2gl = "D2GL"
+    if has_d2gl and (version := file_version(source / "glide3x.dll")):
+        named_d2gl += " " + version
+    need(has_d2gl, f"{named_d2gl} in the game source, for --renderer d2gl",
          f"the source has no {', '.join(D2GL_FILES)}: runs render with GDI only", required=False)
-    need(all((BASE / name).exists() for name in BASE_FILES), f"base {BASE}", "run `bhctl.py base`")
+    need(all((BASE / name).exists() for name in BASE_FILES), f"base {BASE}, which create brings up to date",
+         "run `bhctl.py base`")
     need(not has_d2gl or all((BASE / name).exists() for name in D2GL_FILES), "D2GL in the base",
          "run `bhctl.py base`", required=False)
     need(all((HARNESS_BIN / name).exists() for name in ("AgentLaunch.exe", "AgentShim.dll")),

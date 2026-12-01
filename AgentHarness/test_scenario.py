@@ -506,6 +506,9 @@ class Reports(unittest.TestCase):
         text = scenario.render_markdown(self.report(self.PASSED, renderer="d2gl", window=[1612, 840],
                                                     d2gl={"Feature.hd_text": "true"}))
         self.assertIn("| Renderer | D2GL, in a 1612x840 window<br>`Feature.hd_text=true` |", text)
+        text = scenario.render_markdown(self.report(self.PASSED, renderer="d2gl", window=[1344, 700], d2gl={},
+                                                    d2gl_version="1.3.3.4"))
+        self.assertIn("| Renderer | D2GL 1.3.3.4, in a 1344x700 window |", text)
 
     def test_a_near_miss_is_listed_under_its_colour(self):
         records = copy.deepcopy(self.PASSED)

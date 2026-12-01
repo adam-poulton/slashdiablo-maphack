@@ -11,7 +11,9 @@ keyboard. Why it is built this way is ADR 0011.
 - A Diablo II 1.13c install with the Slash Diablo mods (D2Template and
   SGD2FreeRes), to copy the game's files from. It is read and never written.
 - For runs drawn by D2GL: D2GL in that install (`glide3x.dll` and `d2gl.mpq`),
-  and a GPU.
+  and a GPU. A run draws with the D2GL installed there when it is created:
+  `create` copies into the base whatever the install has changed since, and a
+  report names the D2GL version its run drew with.
 
 What differs from one machine to the next is read from the environment, and
 nothing in the harness names a path of anyone's:
@@ -48,7 +50,7 @@ rebuilding the other.
 ## Running
 
 ```powershell
-python AgentHarness\bhctl.py base                  # once, and after the game files change
+python AgentHarness\bhctl.py base                  # once; create keeps it up to date after that
 $id = python AgentHarness\bhctl.py create          # takes AgentRelease\BH.dll, or --bh <path>
 python AgentHarness\bhctl.py launch $id            # hidden, returns at the main menu
 python AgentHarness\bhctl.py enter $id             # a new Sorceress, into Normal
