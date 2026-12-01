@@ -1,0 +1,111 @@
+#pragma once
+#ifdef BH_AGENT
+
+#include <string>
+#include "../Window/UIPanel.h"
+
+// One of each control down a grid: what it is called, then it switched on in
+// each way it can be set, then the same switched off. Everything is where a
+// number says, so a scenario can point at a control without measuring for it.
+class GalleryControlsPanel : public UIPanel {
+	private:
+		// What the controls show. A control keeps a pointer to its value, so
+		// each has one of its own here that outlives it.
+		bool flags[16];
+		unsigned int numbers[16];
+		unsigned int flagCount, numberCount;
+
+		bool* Flag(bool value);
+		unsigned int* Number(unsigned int value);
+
+		// Puts a control on a row of the grid, its text on the row's line of
+		// text. The inset is how far down the control its own text is drawn.
+		void Put(Drawing::Hook* hook, unsigned int x, unsigned int row, unsigned int inset);
+		void Put(Drawing::Hook* hook, unsigned int x, unsigned int row);
+		void Caption(unsigned int row, const char* text);
+
+	public:
+		GalleryControlsPanel(Drawing::UI* ui);
+
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
+// The list in the two ways it is used: rows under headings that fold, with
+// more of them than fit so that it scrolls, and rows that are ticked.
+class GalleryListsPanel : public UIPanel {
+	private:
+		Drawing::Listhook* grouped;
+		Drawing::Listhook* ticked;
+		bool filled;
+		unsigned int laidOutWidth, laidOutHeight;
+
+		void Fill();
+
+	public:
+		GalleryListsPanel(Drawing::UI* ui);
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
+// The tokens themselves: each fill as a swatch, each text role as a line drawn
+// in it, the fonts, and the steps of spacing and the heights as bars.
+class GalleryTokensPanel : public UIPanel {
+	private:
+		void Heading(unsigned int x, unsigned int y, const char* text);
+		void Swatch(unsigned int x, unsigned int y, const char* name, int fill);
+		void Role(unsigned int x, unsigned int y, const char* name, TextColor color);
+		void Bar(unsigned int x, unsigned int y, const char* name, int width, int height, int value);
+
+	public:
+		GalleryTokensPanel(Drawing::UI* ui);
+
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
+// Containers laying a panel out: rows in a column, each sharing its width
+// between a label, something that grows and something at the far end, so
+// that dragging the window's corner shows what follows the window and what
+// keeps its size.
+class GalleryLayoutPanel : public UIPanel {
+	private:
+		Drawing::Flexhook* root;
+		Drawing::Listhook* list;
+		bool filled;
+		unsigned int difficulty;
+		bool hellOnly;
+
+	public:
+		GalleryLayoutPanel(Drawing::UI* ui);
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
+// The rest of what a panel is built from: badges, a choice laid out two ways,
+// a bar of progress, a form's fields with a hint and with an error, banners,
+// what an empty panel says, and buttons of each kind, three of which open a
+// menu, a dialog and a toast.
+class GalleryMorePanel : public UIPanel {
+	private:
+		Drawing::Flexhook* root;
+		Drawing::Menuhook* menu;
+		Drawing::Dialoghook* dialog;
+		Drawing::Buttonhook* menuButton;
+		unsigned int view, clock;
+		bool wantMenu, wantDialog, wantToast;
+
+	public:
+		GalleryMorePanel(Drawing::UI* ui);
+		~GalleryMorePanel();
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
+#endif

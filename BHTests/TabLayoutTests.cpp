@@ -1,6 +1,6 @@
 #include "doctest.h"
 #include <vector>
-#include "../BH/Drawing/Advanced/Tabhook/TabLayout.h"
+#include "../BH/Drawing/Molecules/Tabhook/TabLayout.h"
 
 /*
  * Where the tabs of a strip are laid, and which of them a point is on.

@@ -50,3 +50,6 @@ __pycache__/
 /CLAUDE.local.md
 /.worktreeinclude
 /.claude/skills/deploy-dev-bh/
+
+# What a scenario's baseline checks recorded: a local before and after, never committed.
+/AgentHarness/baseline/

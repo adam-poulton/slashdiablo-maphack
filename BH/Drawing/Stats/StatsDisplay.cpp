@@ -1,7 +1,7 @@
 #include "StatsDisplay.h"
-#include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Framehook/Framehook.h"
-#include "../Basic/Boxhook/Boxhook.h"
+#include "../Atoms/Texthook/Texthook.h"
+#include "../Atoms/Framehook/Framehook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
 #include "../../D2Ptrs.h"
 #include "../../BH.h"
 #include "../../Modules/Settings/SettingsRegistry.h"
@@ -273,7 +273,7 @@ void StatsDisplay::OnDraw() {
 		pRect.bottom = y + GetYSize();
 
 		Drawing::Boxhook::Draw(GetX(),GetY(), GetXSize(), GetYSize(), White, Drawing::BTBlack);
-		Drawing::Framehook::DrawBorder(GetX(), GetY(), GetXSize(), GetYSize(), Drawing::BTBlack);
+		Drawing::Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize());
 
 		Texthook::Draw(column1, (y += 8), None, 6, Gold,
 				"Name:\377c0 %s",

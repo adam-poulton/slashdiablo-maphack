@@ -1,0 +1,630 @@
+#ifdef BH_AGENT
+
+#include "GalleryPanels.h"
+#include <vector>
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
+#include "../../Drawing/Molecules/Tabhook/Tabhook.h"
+#include "../../Drawing/Molecules/Togglehook/Togglehook.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
+
+using namespace Drawing;
+
+namespace {
+	// The controls' grid: a column of names, two columns of each control
+	// switched on, two of it switched off.
+	const unsigned int kNameX = UI_CONTENT_MARGIN;
+	const unsigned int kOnX = 130;
+	const unsigned int kOnX2 = 260;
+	const unsigned int kOffX = 400;
+	const unsigned int kOffX2 = 530;
+	const unsigned int kHeadY = Tokens::Space::XS;
+	const unsigned int kFirstRowY = 22;
+	const unsigned int kRowHeight = Tokens::Size::RowForm;
+	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
+	const unsigned int kRowCount = 12;
+
+	const unsigned int kBoxWidth = 120;		// a text box, a dropdown, a slider
+	const unsigned int kNarrowWidth = 28;	// a dropdown of one character
+	const unsigned int kIconButton = 14;
+	const unsigned int kIconButtonGap = Tokens::Space::M;
+
+	// The lists' tab.
+	const unsigned int kListTop = Tokens::Space::XS;
+	const unsigned int kListGap = Tokens::Space::L;
+	const unsigned int kGroupedShare = 60;	// percent of the tab's width
+	const unsigned int kGroupedRows = 9;	// fewer than it holds, so it scrolls
+	const unsigned int kTickedPadding = Tokens::Space::S;
+	const int kSelectedRow = 8;
+	const int kFoldedHeading = 0;
+	const unsigned int kListsMinWidth = 400;
+	const unsigned int kListsMinHeight = 200;
+
+	// The tokens' tab: three columns, each under a heading.
+	const unsigned int kFillsX = UI_CONTENT_MARGIN;
+	const unsigned int kTextX = 220;
+	const unsigned int kMeasuresX = 400;
+	const unsigned int kSectionY = Tokens::Space::XS;
+	const unsigned int kSectionFirstY = 22;
+	const unsigned int kSwatchWidth = 24;
+	const unsigned int kSwatchHeight = 12;
+	const unsigned int kSwatchPitch = 18;
+	const unsigned int kSwatchNameColumn = 80;	// a fill's name to its number
+	const unsigned int kRolePitch = 14;
+	const unsigned int kBarLabelX = 48;
+	const unsigned int kBarGap = Tokens::Space::S;
+	const unsigned int kTokensMinWidth = 560;
+	const unsigned int kTokensMinHeight = 270;
+
+	// The layout tab.
+	const int kLayoutLabel = 80;		// the column the rows' labels share
+	const int kLayoutBoxMin = 100;		// the least a box that grows is drawn at
+	const int kLayoutPaneMin = 120;
+	const int kLayoutSplitMin = 80;		// the least the list and its details are tall
+	const int kMoreEmptyHeight = 44;	// the card an empty panel's words stand in
+
+	Texthook* Line(HookGroup* group, unsigned int x, unsigned int y, TextColor color,
+			const std::string& text) {
+		Texthook* line = new Texthook(group, x, y, "%s", text.c_str());
+		line->SetColor(color);
+		return line;
+	}
+
+	Boxhook* Block(HookGroup* group, unsigned int x, unsigned int y, unsigned int width,
+			unsigned int height, int fill) {
+		Boxhook* block = new Boxhook(group, x, y, width, height);
+		block->SetColor(fill);
+		block->SetTransparency(BTNormal);
+		return block;
+	}
+}
+
+bool* GalleryControlsPanel::Flag(bool value) {
+	flags[flagCount] = value;
+	return &flags[flagCount++];
+}
+
+unsigned int* GalleryControlsPanel::Number(unsigned int value) {
+	numbers[numberCount] = value;
+	return &numbers[numberCount++];
+}
+
+void GalleryControlsPanel::Put(Hook* hook, unsigned int x, unsigned int row, unsigned int inset) {
+	hook->SetBaseX(x);
+	hook->SetBaseY(kFirstRowY + row * kRowHeight + kRowTextTop - inset);
+}
+
+void GalleryControlsPanel::Put(Hook* hook, unsigned int x, unsigned int row) {
+	Put(hook, x, row, hook->GetTextInset());
+}
+
+void GalleryControlsPanel::Caption(unsigned int row, const char* text) {
+	Put(Line(tab, 0, 0, Tokens::Text::Label, text), kNameX, row);
+}
+
+GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
+		flagCount(0), numberCount(0) {
+	Line(tab, kOnX, kHeadY, Tokens::Text::Muted, "Enabled");
+	Line(tab, kOffX, kHeadY, Tokens::Text::Muted, "Disabled");
+
+	unsigned int row = 0;
+
+	Caption(row, "Button");
+	for (bool enabled : { true, false }) {
+		Buttonhook* button = new Buttonhook(tab, 0, 0, Tokens::Size::ControlTall, std::string("Apply"));
+		button->SetEnabled(enabled);
+		Put(button, enabled ? kOnX : kOffX, row, (Tokens::Size::ControlTall - BodyTextHeight) / 2);
+	}
+
+	// Each mark at rest, then the filter held down as it is while its rows show.
+	Caption(++row, "Icon button");
+	const unsigned int iconInset = (kIconButton - BodyTextHeight) / 2;
+	for (bool enabled : { true, false }) {
+		const unsigned int x = enabled ? kOnX : kOffX;
+		Buttonhook* filter = new Buttonhook(tab, 0, 0, kIconButton, Icons::Filter);
+		Buttonhook* close = new Buttonhook(tab, 0, 0, kIconButton, Icons::Close);
+		filter->SetEnabled(enabled);
+		close->SetEnabled(enabled);
+		Put(filter, x, row, iconInset);
+		Put(close, x + kIconButton + kIconButtonGap, row, iconInset);
+	}
+	Buttonhook* held = new Buttonhook(tab, 0, 0, kIconButton, Icons::Filter);
+	held->SetPressed(true);
+	Put(held, kOnX2, row, iconInset);
+
+	Caption(++row, "Check box");
+	for (bool enabled : { true, false }) {
+		Checkhook* off = new Checkhook(tab, 0, 0, Flag(false), "Off");
+		Checkhook* on = new Checkhook(tab, 0, 0, Flag(true), "On");
+		off->SetEnabled(enabled);
+		on->SetEnabled(enabled);
+		Put(off, enabled ? kOnX : kOffX, row);
+		Put(on, enabled ? kOnX2 : kOffX2, row);
+	}
+
+	Caption(++row, "Switch");
+	for (bool enabled : { true, false }) {
+		Togglehook* off = new Togglehook(tab, 0, 0, Flag(false));
+		Togglehook* on = new Togglehook(tab, 0, 0, Flag(true));
+		off->SetEnabled(enabled);
+		on->SetEnabled(enabled);
+		Put(off, enabled ? kOnX : kOffX, row);
+		Put(on, enabled ? kOnX2 : kOffX2, row);
+	}
+
+	Caption(++row, "Link");
+	for (bool enabled : { true, false }) {
+		Texthook* link = Line(tab, 0, 0, Tokens::Text::Action, "Add rule");
+		link->SetHoverColor(Tokens::Text::ActionHover);
+		link->SetEnabled(enabled);
+		Put(link, enabled ? kOnX : kOffX, row);
+	}
+
+	// As it sits on a row beside other controls: empty, then holding something.
+	Caption(++row, "Text box");
+	Inputhook* empty = new Inputhook(tab, 0, 0, kBoxWidth, "");
+	empty->SetCompact(true);
+	empty->SetPlaceholder("Search");
+	Put(empty, kOnX, row);
+	for (bool enabled : { true, false }) {
+		Inputhook* filled = new Inputhook(tab, 0, 0, kBoxWidth, "Shako");
+		filled->SetCompact(true);
+		filled->SetEnabled(enabled);
+		Put(filled, enabled ? kOnX2 : kOffX, row);
+	}
+
+	Caption(++row, "Text box, alone");
+	for (bool enabled : { true, false }) {
+		Inputhook* box = new Inputhook(tab, 0, 0, kBoxWidth, "");
+		box->SetPlaceholder("Search");
+		box->SetEnabled(enabled);
+		Put(box, enabled ? kOnX : kOffX, row);
+	}
+
+	Caption(++row, "Dropdown");
+	const std::vector<std::string> difficulties = { "Normal", "Nightmare", "Hell" };
+	for (bool enabled : { true, false }) {
+		Combohook* combo = new Combohook(tab, 0, 0, kBoxWidth, Number(1), difficulties);
+		combo->SetEnabled(enabled);
+		Put(combo, enabled ? kOnX : kOffX, row);
+	}
+	Combohook* narrow = new Combohook(tab, 0, 0, kNarrowWidth, Number(0),
+		std::vector<std::string>({ "<", "=", ">" }));
+	narrow->SetArrow(false);
+	Put(narrow, kOnX2, row);
+
+	Caption(++row, "Key binding");
+	for (bool enabled : { true, false }) {
+		Keyhook* bound = new Keyhook(tab, 0, 0, Number('K'), "");
+		bound->SetEnabled(enabled);
+		Put(bound, enabled ? kOnX : kOffX, row);
+	}
+	Put(new Keyhook(tab, 0, 0, Number(0), ""), kOnX2, row);
+
+	// On, then with the switch a row gives it turned off, then disabled.
+	Caption(++row, "Slider");
+	for (bool enabled : { true, false }) {
+		Sliderhook* slider = new Sliderhook(tab, 0, 0, kBoxWidth, Number(40), 0, 100, 5, "%");
+		slider->SetEnabled(enabled);
+		Put(slider, enabled ? kOnX : kOffX, row);
+	}
+	Sliderhook* switchedOff = new Sliderhook(tab, 0, 0, kBoxWidth, Number(40), 0, 100, 5, "%");
+	switchedOff->SetSwitch(Flag(false));
+	Put(switchedOff, kOnX2, row);
+
+	Caption(++row, "Color");
+	for (bool enabled : { true, false }) {
+		Colorhook* color = new Colorhook(tab, 0, 0, Number(Tokens::Fill::Success), "Fill color");
+		color->SetEnabled(enabled);
+		Put(color, enabled ? kOnX : kOffX, row);
+	}
+
+	Caption(++row, "Tabs");
+	const std::vector<std::string> sections = { "Rules", "Tiers", "Names" };
+	for (bool enabled : { true, false }) {
+		Tabhook* tabs = new Tabhook(tab, 0, 0, sections);
+		tabs->SetSelected(1);
+		tabs->SetEnabled(enabled);
+		Put(tabs, enabled ? kOnX : kOffX, row);
+	}
+}
+
+unsigned int GalleryControlsPanel::GetMinWidth() {
+	return kOffX2 + kBoxWidth + UI_CONTENT_MARGIN;
+}
+
+unsigned int GalleryControlsPanel::GetMinHeight() {
+	return kFirstRowY + kRowCount * kRowHeight + Tokens::Space::S;
+}
+
+GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui), filled(false),
+		laidOutWidth(0), laidOutHeight(0) {
+	// Nothing is measured here: the columns and the rows wait for the first
+	// draw, which is on the thread allowed to ask the game how wide text is.
+	grouped = new Listhook(tab, 0, 0, 0, 0);
+	ticked = new Listhook(tab, 0, 0, 0, 0);
+}
+
+void GalleryListsPanel::Fill() {
+	std::vector<ListColumn> columns;
+	columns.push_back(ListColumn("Name", 0, 3, 0, Tokens::Text::Action, Tokens::Text::Selected));
+	columns.push_back(ListColumn("Area", 0, 2, Tokens::Space::M, Tokens::Text::Muted));
+	grouped->SetColumns(columns);
+
+	std::vector<ListRow> rows;
+	rows.push_back(ListRow({ "Act 1" }, true));
+	rows.push_back(ListRow({ "Bishibosh", "Cold Plains" }));
+	rows.push_back(ListRow({ "Rakanishu", "Stony Field" }));
+	rows.push_back(ListRow({ "Griswold", "Tristram" }));
+	rows.push_back(ListRow({ "Treehead Woodfist", "Dark Wood" }));
+	rows.push_back(ListRow({ "The Countess", "Forgotten Tower" }));
+	rows.push_back(ListRow({ "Act 2" }, true));
+	rows.push_back(ListRow({ "Radament", "Sewers" }));
+	rows.push_back(ListRow({ "Creeping Feature", "Stony Tomb" }));
+	rows.push_back(ListRow({ "Beetleburst", "Far Oasis" }));
+	rows.push_back(ListRow({ "Coldworm the Burrower", "Maggot Lair" }));
+	rows.push_back(ListRow({ "The Summoner", "Arcane Sanctuary" }));
+	rows.push_back(ListRow({ "Act 3" }, true));
+	rows.push_back(ListRow({ "Sszark the Burning", "Spider Cavern" }));
+	rows.push_back(ListRow({ "Witch Doctor Endugu", "Flayer Dungeon" }));
+	rows.push_back(ListRow({ "Stormtree", "Lower Kurast" }));
+	rows.push_back(ListRow({ "Battlemaid Sarina", "Ruined Temple" }));
+	rows.push_back(ListRow({ "Icehawk Riftwing", "Sewers" }));
+	grouped->SetRows(rows);
+	grouped->SetGroupFolded(kFoldedHeading, true);
+	grouped->SetSelectedRow(kSelectedRow);
+
+	std::vector<ListColumn> tickColumns;
+	tickColumns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
+	tickColumns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
+	ticked->SetColumns(tickColumns);
+	ticked->SetRowPadding(kTickedPadding);
+
+	std::vector<ListRow> ticks;
+	const char* const names[] = { "Normal", "Nightmare", "Hell" };
+	for (unsigned int i = 0; i < 3; i++) {
+		ListRow one({ "", names[i] });
+		one.check = (i != 1) ? 1 : 0;
+		ticks.push_back(one);
+	}
+	ticked->SetRows(ticks);
+}
+
+void GalleryListsPanel::OnDraw() {
+	if (!IsActive())
+		return;
+	if (!filled) {
+		Fill();
+		filled = true;
+	}
+
+	const unsigned int width = tab->GetXSize(), height = tab->GetYSize();
+	if (width == laidOutWidth && height == laidOutHeight)
+		return;
+	laidOutWidth = width;
+	laidOutHeight = height;
+
+	const unsigned int room = width > 2 * UI_CONTENT_MARGIN + kListGap ?
+		width - 2 * UI_CONTENT_MARGIN - kListGap : 0;
+	const unsigned int groupedWidth = room * kGroupedShare / 100;
+
+	grouped->SetBaseX(UI_CONTENT_MARGIN);
+	grouped->SetBaseY(kListTop);
+	grouped->SetSize(groupedWidth,
+		grouped->GetHeaderHeight() + kGroupedRows * grouped->GetRowHeight());
+
+	ticked->SetBaseX(UI_CONTENT_MARGIN + groupedWidth + kListGap);
+	ticked->SetBaseY(kListTop);
+	ticked->SetSize(room - groupedWidth, ticked->GetRowCount() * ticked->GetRowHeight());
+}
+
+unsigned int GalleryListsPanel::GetMinWidth() {
+	return kListsMinWidth;
+}
+
+unsigned int GalleryListsPanel::GetMinHeight() {
+	return kListsMinHeight;
+}
+
+void GalleryTokensPanel::Heading(unsigned int x, unsigned int y, const char* text) {
+	Line(tab, x, y, Tokens::Text::Muted, text);
+}
+
+// Edged in the edge's grey, so that a fill as dark as the panel is still seen
+// to be there.
+void GalleryTokensPanel::Swatch(unsigned int x, unsigned int y, const char* name, int fill) {
+	Block(tab, x, y, kSwatchWidth, kSwatchHeight, Tokens::Fill::Edge);
+	Block(tab, x + 1, y + 1, kSwatchWidth - 2, kSwatchHeight - 2, fill);
+
+	const unsigned int nameX = x + kSwatchWidth + Tokens::Space::S;
+	Line(tab, nameX, y + 1, Tokens::Text::Body, name);
+	Texthook* number = new Texthook(tab, nameX + kSwatchNameColumn, y + 1, "0x%02X", fill);
+	number->SetColor(Tokens::Text::Muted);
+}
+
+void GalleryTokensPanel::Role(unsigned int x, unsigned int y, const char* name, TextColor color) {
+	Line(tab, x, y, color, name);
+}
+
+void GalleryTokensPanel::Bar(unsigned int x, unsigned int y, const char* name, int width,
+		int height, int value) {
+	Block(tab, x, y, width, height, Tokens::Fill::Edge);
+	Texthook* label = new Texthook(tab, x + kBarLabelX, y, "%s  %d", name, value);
+	label->SetColor(Tokens::Text::Body);
+}
+
+GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
+	struct NamedFill { const char* name; int fill; };
+	const NamedFill fills[] = {
+		{ "Base", Tokens::Fill::Base }, { "Well", Tokens::Fill::Well },
+		{ "Band", Tokens::Fill::Band }, { "Rule", Tokens::Fill::Rule },
+		{ "Edge", Tokens::Fill::Edge }, { "Lit", Tokens::Fill::Lit },
+		{ "Accent", Tokens::Fill::Accent }, { "AccentLit", Tokens::Fill::AccentLit },
+		{ "AccentDim", Tokens::Fill::AccentDim }, { "AccentDeep", Tokens::Fill::AccentDeep },
+		{ "Danger", Tokens::Fill::Danger }, { "Success", Tokens::Fill::Success },
+		{ "Inactive", Tokens::Fill::Inactive }, { "OnSuccess", Tokens::Fill::OnSuccess },
+		{ "Selection", Tokens::Fill::Selection },
+	};
+	Heading(kFillsX, kSectionY, "Fills");
+	unsigned int y = kSectionFirstY;
+	for (const NamedFill& each : fills) {
+		Swatch(kFillsX, y, each.name, each.fill);
+		y += kSwatchPitch;
+	}
+
+	struct NamedRole { const char* name; TextColor color; };
+	const NamedRole roles[] = {
+		{ "Body", Tokens::Text::Body }, { "Muted", Tokens::Text::Muted },
+		{ "Title", Tokens::Text::Title }, { "TitleHover", Tokens::Text::TitleHover },
+		{ "Label", Tokens::Text::Label }, { "Value", Tokens::Text::Value },
+		{ "Action", Tokens::Text::Action }, { "ActionHover", Tokens::Text::ActionHover },
+		{ "Selected", Tokens::Text::Selected }, { "Heading", Tokens::Text::Heading },
+		{ "HeadingHover", Tokens::Text::HeadingHover }, { "Disabled", Tokens::Text::Disabled },
+		{ "Danger", Tokens::Text::Danger },
+	};
+	Heading(kTextX, kSectionY, "Text");
+	y = kSectionFirstY;
+	for (const NamedRole& each : roles) {
+		Role(kTextX, y, each.name, each.color);
+		y += kRolePitch;
+	}
+
+	y += Tokens::Space::M;
+	Heading(kTextX, y, "Type");
+	y += kSectionFirstY - kSectionY;
+	Line(tab, kTextX, y, Tokens::Text::Body, "Body")->SetFont(Tokens::Type::Body);
+	y += kRolePitch;
+	Line(tab, kTextX, y, Tokens::Text::Body, "Caption")->SetFont(Tokens::Type::Caption);
+
+	struct NamedStep { const char* name; int size; };
+	const NamedStep steps[] = {
+		{ "XXS", Tokens::Space::XXS }, { "XS", Tokens::Space::XS }, { "S", Tokens::Space::S },
+		{ "M", Tokens::Space::M }, { "L", Tokens::Space::L }, { "XL", Tokens::Space::XL },
+	};
+	Heading(kMeasuresX, kSectionY, "Space");
+	y = kSectionFirstY;
+	for (const NamedStep& each : steps) {
+		Bar(kMeasuresX, y, each.name, each.size, BodyTextHeight, each.size);
+		y += BodyTextHeight + kBarGap;
+	}
+
+	const NamedStep sizes[] = {
+		{ "ControlTall", Tokens::Size::ControlTall }, { "RowForm", Tokens::Size::RowForm },
+		{ "RowIcon", Tokens::Size::RowIcon },
+	};
+	y += Tokens::Space::M;
+	Heading(kMeasuresX, y, "Size");
+	y += kSectionFirstY - kSectionY;
+	for (const NamedStep& each : sizes) {
+		Bar(kMeasuresX, y, each.name, Tokens::Space::XL, each.size, each.size);
+		y += each.size + kBarGap;
+	}
+}
+
+unsigned int GalleryTokensPanel::GetMinWidth() {
+	return kTokensMinWidth;
+}
+
+unsigned int GalleryTokensPanel::GetMinHeight() {
+	return kTokensMinHeight;
+}
+
+GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(false),
+		difficulty(1), hellOnly(false) {
+	typedef Flexhook::Rule Rule;
+
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
+	root->SetGap(Tokens::Space::M);
+
+	// A label, a box that takes what is left, and a button at the far end.
+	Flexhook* name = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	name->SetGap(Tokens::Space::S);
+	name->Add(Line(name->GetContent(), 0, 0, Tokens::Text::Label, "Name"), Rule::Fixed(kLayoutLabel));
+	Inputhook* box = name->Add(new Inputhook(name->GetContent(), 0, 0, 0, ""),
+		Rule::Grow(1, kLayoutBoxMin));
+	box->SetCompact(true);
+	box->SetPlaceholder("Grows with the window");
+	name->Add(new Buttonhook(name->GetContent(), 0, 0, kIconButton, std::string("Save")));
+
+	// Controls at their own widths, then space that pushes a link to the end.
+	Flexhook* pick = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	pick->SetGap(Tokens::Space::S);
+	pick->Add(Line(pick->GetContent(), 0, 0, Tokens::Text::Label, "Difficulty"), Rule::Fixed(kLayoutLabel));
+	pick->Add(new Combohook(pick->GetContent(), 0, 0, 0, &difficulty,
+		std::vector<std::string>({ "Normal", "Nightmare", "Hell" })));
+	pick->Add(new Checkhook(pick->GetContent(), 0, 0, &hellOnly, "Hell only"));
+	pick->AddSpace(0, 1);
+	Texthook* reset = pick->Add(Line(pick->GetContent(), 0, 0, Tokens::Text::Action, "Reset"));
+	reset->SetHoverColor(Tokens::Text::ActionHover);
+	reset->SetOnClick([this]() { difficulty = 1; hellOnly = false; });
+
+	// Three things with the room between them shared out.
+	Flexhook* spread = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	spread->SetJustify(Flex::JustifyBetween);
+	for (const char* label : { "One", "Two", "Three" })
+		spread->Add(new Buttonhook(spread->GetContent(), 0, 0, kIconButton, std::string(label)));
+
+	// A list with two thirds of the width and what it describes with the rest,
+	// a rule between them, the row taking whatever height the others leave.
+	Flexhook* split = root->Add(new Flexhook(root->GetContent(), Flexhook::Row),
+		Rule::Grow(1, kLayoutSplitMin));
+	split->SetGap(Tokens::Space::M);
+	split->SetAlign(Flex::AlignStretch);
+	list = split->Add(new Listhook(split->GetContent(), 0, 0, 0, 0), Rule::Grow(2, kLayoutPaneMin));
+	split->Add(Block(split->GetContent(), 0, 0, 1, 1, Tokens::Fill::Rule), Rule::Fixed(1));
+	Flexhook* detail = split->Add(new Flexhook(split->GetContent(), Flexhook::Column),
+		Rule::Grow(1, kLayoutPaneMin));
+	detail->SetGap(Tokens::Space::XS);
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Label, "Detail"));
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Muted, "A third of the width"));
+	detail->Add(Line(detail->GetContent(), 0, 0, Tokens::Text::Muted, "and all of the height"));
+
+	// The actions, at the end of their row.
+	Flexhook* actions = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	actions->SetGap(Tokens::Space::S);
+	actions->SetJustify(Flex::JustifyEnd);
+	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")));
+	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Apply")));
+}
+
+void GalleryLayoutPanel::OnDraw() {
+	if (!IsActive())
+		return;
+	if (!filled) {
+		std::vector<ListColumn> columns;
+		columns.push_back(ListColumn("Route", 0, 2, 0, Tokens::Text::Action, Tokens::Text::Selected));
+		columns.push_back(ListColumn("Splits", 40, 0, Tokens::Space::M, Tokens::Text::Muted));
+		list->SetColumns(columns);
+		std::vector<ListRow> rows;
+		rows.push_back(ListRow({ "Act bosses", "5" }));
+		rows.push_back(ListRow({ "All quests", "27" }));
+		rows.push_back(ListRow({ "One act", "3" }));
+		list->SetRows(rows);
+		filled = true;
+	}
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+}
+
+unsigned int GalleryLayoutPanel::GetMinWidth() {
+	return root->GetMinXSize();
+}
+
+unsigned int GalleryLayoutPanel::GetMinHeight() {
+	return root->GetMinYSize();
+}
+
+GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock(0),
+		wantMenu(false), wantDialog(false), wantToast(false) {
+	typedef Flexhook::Rule Rule;
+
+	// On the screen rather than in the window, which they are drawn over.
+	menu = new Menuhook(InGame);
+	dialog = new Dialoghook(InGame);
+
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
+	root->SetGap(Tokens::Space::M);
+	HookGroup* in = root->GetContent();
+
+	Flexhook* badges = root->Add(new Flexhook(in, Flexhook::Row));
+	badges->SetGap(Tokens::Space::S);
+	badges->Add(Line(badges->GetContent(), 0, 0, Tokens::Text::Label, "Badges"), Rule::Fixed(kLayoutLabel));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "12"));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "new", Badgehook::Accent));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "on", Badgehook::Success));
+	badges->Add(new Badgehook(badges->GetContent(), 0, 0, "failed", Badgehook::Danger));
+
+	Flexhook* choice = root->Add(new Flexhook(in, Flexhook::Row));
+	choice->SetGap(Tokens::Space::S);
+	choice->Add(Line(choice->GetContent(), 0, 0, Tokens::Text::Label, "HUD view"), Rule::Fixed(kLayoutLabel));
+	choice->Add(new Segmentedhook(choice->GetContent(), 0, 0, &view,
+		std::vector<std::string>({ "Line", "Compact", "Full" })));
+	choice->AddSpace(Tokens::Space::L);
+	choice->Add(new Radiohook(choice->GetContent(), 0, 0, &clock,
+		std::vector<std::string>({ "Game time", "Real time" })));
+	choice->AddSpace(Tokens::Space::L);
+	Progresshook* progress = choice->Add(new Progresshook(choice->GetContent(), 0, 0, 0), Rule::Grow(1, 40));
+	progress->SetProgress(2, 5);
+
+	Fieldhook* name = root->Add(new Fieldhook(in, "Name", kLayoutLabel));
+	Inputhook* nameBox = name->SetControl(new Inputhook(name->GetControlGroup(), 0, 0, 0, "Act bosses"));
+	nameBox->SetCompact(true);
+	name->SetHint("What the route is listed as.");
+
+	Fieldhook* level = root->Add(new Fieldhook(in, "Level", kLayoutLabel));
+	Inputhook* levelBox = level->SetControl(new Inputhook(level->GetControlGroup(), 0, 0, 0, "140"),
+		Rule::Fixed(60));
+	levelBox->SetCompact(true);
+	level->SetError("A level is from 1 to 99.");
+
+	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in BH_forge.json."));
+	root->Add(new Bannerhook(in, 0, 0,
+		"BH_forge.json could not be written, so your changes are not saved.", Bannerhook::Danger));
+
+	Flexhook* card = root->Add(new Flexhook(in, Flexhook::Stack), Rule::Fixed(kMoreEmptyHeight));
+	card->SetSurface(Tokens::Fill::Raised, Tokens::Fill::Edge);
+	card->SetPadding(Tokens::Space::S);
+	card->Add(new Emptyhook(card->GetContent(), 0, 0, "No runs yet. Start one and it is timed here."));
+
+	Flexhook* buttons = root->Add(new Flexhook(in, Flexhook::Row));
+	buttons->SetGap(Tokens::Space::S);
+	Buttonhook* primary = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Primary")));
+	primary->SetVariant(Buttonhook::Primary);
+	buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Secondary")));
+	Buttonhook* tertiary = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Tertiary")));
+	tertiary->SetVariant(Buttonhook::Tertiary);
+	Buttonhook* danger = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Danger")));
+	danger->SetVariant(Buttonhook::Danger);
+	buttons->AddSpace(0, 1);
+	// Each is noted here and done as the panel next draws, which is where text
+	// may be measured.
+	menuButton = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Menu")));
+	menuButton->SetOnClick([this]() { wantMenu = true; });
+	Buttonhook* ask = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Dialog")));
+	ask->SetOnClick([this]() { wantDialog = true; });
+	Buttonhook* toast = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Toast")));
+	toast->SetOnClick([this]() { wantToast = true; });
+}
+
+GalleryMorePanel::~GalleryMorePanel() {
+	delete menu;
+	delete dialog;
+}
+
+void GalleryMorePanel::OnDraw() {
+	if (!IsActive())
+		return;
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+
+	if (wantMenu) {
+		std::vector<MenuItem> items;
+		items.push_back(MenuItem("Favourite"));
+		items.push_back(MenuItem("Label"));
+		items.push_back(MenuItem("Sign in", false));
+		items.push_back(MenuItem("Forget", true, true));
+		menu->Open(menuButton->GetX(), menuButton->GetY() + menuButton->GetYSize(), items,
+			[](unsigned int picked) { Toasthook::Show(picked == 3 ? "Forgotten" : "Picked"); });
+	}
+	if (wantDialog)
+		dialog->Ask("Delete route", "Delete Act bosses? This cannot be undone.", "Delete", true,
+			[]() { Toasthook::Show("Route deleted"); });
+	if (wantToast)
+		Toasthook::Show("Settings saved");
+	wantMenu = wantDialog = wantToast = false;
+}
+
+unsigned int GalleryMorePanel::GetMinWidth() {
+	return root->GetMinXSize();
+}
+
+unsigned int GalleryMorePanel::GetMinHeight() {
+	return root->GetMinYSize();
+}
+
+#endif

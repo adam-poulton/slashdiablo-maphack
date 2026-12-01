@@ -150,6 +150,8 @@ void BH::Initialize()
 	new SettingsWindow();
 #ifdef BH_AGENT
 	new AgentDriver();
+	new GalleryWindow();
+	new AccountsPreviewWindow();
 #endif
 
 	moduleManager->LoadModules();

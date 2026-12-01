@@ -47,16 +47,16 @@ class EditPage {
 			ActCount
 		};
 
-		// What a click on an action is handed, to say which was clicked.
-		struct Ask {
-			EditPage* page;
-			Action action;
-		};
+		// The page: the route's splits, a line, and the splits there are to add.
+		// The splits' pane is as wide as the run page's routes were, so the line
+		// does not move as the two pages change places.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* splits;
+		Drawing::Flexhook* splitActions;
 
 		// The route: its name, its splits, and what is done to the one picked.
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
-		Drawing::Boxhook* rule;
 
 		// The splits there are to add, and the way back.
 		Drawing::Texthook* addTitle;
@@ -65,7 +65,6 @@ class EditPage {
 		Drawing::Listhook* choiceList;
 
 		Drawing::Texthook* actions[ActCount];
-		Ask asks[ActCount];
 
 		std::string editing;	// the id of the route
 		int split;				// the split of it picked out, or -1
@@ -93,18 +92,13 @@ class EditPage {
 		bool nameWasFocused;
 		bool nameWanted;		// the caret goes to the name once it is the route's
 		bool cancelName;		// escape was pressed in the name box
+		bool nameSubmitted = false;	// enter was
+		int choiceClicked = -1;	// the split to add that was clicked, not yet added
 		bool escapeHeld;
 
-		// How the parts were last laid out.
-		bool laidOut;
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
-		unsigned int laidOutSplits;
-		unsigned int addWidth;
+		bool columnsGiven;		// the lists have their columns, which wait for the first draw
 
-		void AddAction(Drawing::HookGroup* group, Action action, const char* text);
-		static bool OnAction(bool up, Drawing::Hook* hook, void* ask);
-		static bool OnDone(bool up, Drawing::Hook* hook, void* page);
+		void AddAction(Drawing::Flexhook* line, Action action, const char* text);
 
 		void TakeName();
 		void CommitName();
@@ -117,7 +111,6 @@ class EditPage {
 
 		void Refresh();
 		void RefreshChoices();
-		void Layout(unsigned int width, unsigned int height, unsigned int splitsWidth);
 		void UpdateTexts();
 		void KeepPicks();
 };

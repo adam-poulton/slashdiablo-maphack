@@ -166,7 +166,14 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"do": ["key:hyper"]}), "unknown key")
         self.assertRefused(scenario_with({"do": ["fly:1"]}), "unknown action")
         self.assertRefused(scenario_with({"wait": "game", "count": 1}), "does not take count")
-        self.assertRefused(scenario_with({"check": "x"}), 'a check has "state", and "drawn" or "item"')
+        self.assertRefused(scenario_with({"check": "x"}), 'a check has "state", and "drawn", "item" or "baseline"')
+        self.assertRefused(scenario_with({"check": "x", "baseline": "a", "inside": [0, 0, 9, 9],
+                                          "drawn": {"text": "a"}}), "one of them")
+        self.assertRefused(scenario_with({"check": "x", "baseline": "a"}), 'drawn "inside"')
+        self.assertRefused(scenario_with({"check": "x", "baseline": "../a", "inside": [0, 0, 9, 9]}),
+                           "a name of letters")
+        self.assertRefused(scenario_with({"check": "x", "state": {"screen": "game"}, "inside": [0, 0, 9, 9]}),
+                           '"inside" says')
         self.assertRefused(scenario_with({"check": "x", "drawn": {"txt": "a"}}), "no field 'txt'")
         self.assertRefused(scenario_with({"check": "x", "drawn": {"kind": "circle"}}), '"kind"')
         self.assertRefused(scenario_with({"check": "x", "drawn": {"rect": [1, 2, 3]}}), '"rect"')
@@ -176,6 +183,12 @@ class ReadingScenarios(unittest.TestCase):
                            "unknown key")
         self.assertRefused(scenario_with({"shot": "../x"}), "a name of letters")
         self.assertRefused(scenario_with({"leave": "yes"}), '"leave" is true')
+
+    def test_a_baseline_has_a_file_of_its_own_and_is_of_what_gdi_draws(self):
+        check = {"check": "as it was", "baseline": "settings", "inside": [0, 0, 460, 400]}
+        scenario.load_scenario(scenario_with(check))
+        self.assertRefused(scenario_with(check, dict(check)), "the same name")
+        self.assertRefused(scenario_with(check, renderer="d2gl"), "GDI renderer")
 
     def test_a_scenario_can_play_a_character_in_a_difficulty_it_has_reached(self):
         loaded = scenario.load_scenario(scenario_with({"leave": True}, character="fixtures/Hero.d2s",
@@ -240,7 +253,7 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"drop": {"capture": "c.txt"}, "offset": [1]}), '"offset"')
         self.assertRefused(scenario_with({"check": "x", "item": {"colour": 3}}), "no field 'colour'")
         self.assertRefused(scenario_with({"check": "x", "item": {"code": "rin"}, "drawn": {"text": "a"}}),
-                           '"drawn" or "item", not both')
+                           '"drawn", "item" or "baseline", one of them')
 
 
 class StateChecks(unittest.TestCase):
@@ -311,6 +324,33 @@ class DrawnChecks(unittest.TestCase):
                          'at least one item with text "Codex", font 0')
         self.assertEqual(scenario.describe_matcher({"kind": "box"}, 0), 'no item with kind "box"')
         self.assertEqual(scenario.describe_matcher({"kind": "box"}, 2), 'exactly 2 items with kind "box"')
+
+
+class Baselines(unittest.TestCase):
+    AREA = [230, 540, 70, 50]
+
+    def test_a_baseline_keeps_what_is_drawn_inside_its_area_whatever_order_it_came_in(self):
+        kept = scenario.baseline_items(FRAME, self.AREA)
+        self.assertEqual(len(kept), 3)
+        self.assertNotIn(LEVEL_NAME, kept)
+        self.assertEqual(kept, scenario.baseline_items(list(reversed(FRAME)), self.AREA))
+
+    def test_a_baseline_keeps_how_an_item_looks_and_nothing_else(self):
+        seen = dict(CODEX_BOX, drawn_by="Codex")
+        self.assertEqual(scenario.baseline_items([seen], self.AREA), [CODEX_BOX])
+
+    def test_the_same_frame_is_the_same_as_its_baseline(self):
+        kept = scenario.baseline_items(FRAME, self.AREA)
+        self.assertEqual(scenario.compare_baseline(kept, kept), ([], []))
+
+    def test_what_moved_is_gone_from_where_it_was_and_new_where_it_is(self):
+        moved = dict(CODEX_TEXT, rect=[239, 569, 38, 10])
+        gone, new = scenario.compare_baseline([SETTINGS_TEXT, CODEX_TEXT], [SETTINGS_TEXT, moved])
+        self.assertEqual((gone, new), ([CODEX_TEXT], [moved]))
+
+    def test_an_item_drawn_twice_is_two_items(self):
+        gone, new = scenario.compare_baseline([CODEX_BOX], [CODEX_BOX, CODEX_BOX])
+        self.assertEqual((gone, new), ([], [CODEX_BOX]))
 
 
 RING = {"id": 2130706433, "code": "rin", "name": "ÿc5T6 ÿc3Ringÿc3", "position": [4876, 4230]}
@@ -472,6 +512,36 @@ class Reports(unittest.TestCase):
         records[1].update(outcome="failed", found=[], near_misses=[SETTINGS_TEXT])
         text = scenario.render_markdown(self.report(records))
         self.assertIn("Found 0.\n\nWhat read most like it, outlined in yellow:\n- text \"Settings\"", text)
+
+    def baseline_report(self, **judged):
+        steps = [{"check": "the window is as it was", "baseline": "settings", "inside": [0, 0, 460, 400]}]
+        records = [{"index": 1, "outcome": "failed" if judged.get("new") or judged.get("absent") else "passed",
+                    "check": "the window is as it was", "drawn_items": 9, "drawlog": "01-x.drawlog.json",
+                    "baseline": {"file": "AgentHarness\\baseline\\smoke\\settings.json",
+                                 "inside": [0, 0, 460, 400], "items": 3, **judged},
+                    "evidence": ["01-x.png"]}]
+        return self.report(records, steps=steps)
+
+    def test_a_baseline_that_holds_says_what_it_was_compared_with(self):
+        text = scenario.render_markdown(self.baseline_report(gone=[], new=[]))
+        self.assertIn("Compared the 3 items BH drew inside 0,0 460x400 ([draw log](01-x.drawlog.json)) with the"
+                      " baseline, `AgentHarness\\baseline\\smoke\\settings.json`. They are the same.", text)
+
+    def test_a_baseline_that_does_not_hold_lists_what_is_new_and_what_is_gone(self):
+        moved = dict(CODEX_TEXT, rect=[239, 569, 38, 10])
+        text = scenario.render_markdown(self.baseline_report(gone=[CODEX_TEXT], new=[moved]))
+        self.assertIn("**Failed:** 1 of 1 checks do not hold.", text)
+        self.assertIn('Drawn now and not in the baseline, outlined in magenta:\n- text "Codex" at 239,569', text)
+        self.assertIn('not drawn now, outlined in yellow where it was:\n- text "Codex" at 238,569', text)
+
+    def test_a_missing_baseline_says_how_one_is_recorded(self):
+        text = scenario.render_markdown(self.baseline_report(absent=True))
+        self.assertIn("There is no baseline at", text)
+        self.assertIn("`--rebaseline` records one", text)
+
+    def test_a_run_that_records_says_so(self):
+        text = scenario.render_markdown(self.baseline_report(recorded=True))
+        self.assertIn("Recorded the 3 items", text)
 
     def drop_report(self, **landing):
         steps = [{"drop": {"capture": "BHTests/fixtures/filter-cases.txt", "code": "rin"}, "offset": [2, 0]},

@@ -1,7 +1,11 @@
 #pragma once
+#include <functional>
 #include <list>
+#include <mutex>
+#include <vector>
 #include <Windows.h>
 #include <string>
+#include "Tokens/Tokens.h"
 
 namespace Drawing {
 	// HookGroups allow use of the basic hooks(Line,Text,Box,Frame)
@@ -30,26 +34,13 @@ namespace Drawing {
 			// group inside a hook asks that hook, and one that nothing is ever
 			// drawn in front of has nothing to say.
 			virtual bool IsCoveredAt(unsigned int x, unsigned int y) { return false; };
+
+			// The window the group is part of: itself where it is one, and NULL for
+			// a group inside a hook that hangs off the screen rather than off a
+			// window. What is drawn over a window is drawn after that window, and
+			// this is how it is known which one that is.
+			virtual HookGroup* GetWindow() { return this; };
 	};
-
-	// What a control draws itself in while it is switched off. One value, so that
-	// a panel full of controls disabled together looks disabled together.
-	#define DISABLED_TEXT_COLOR	Grey
-
-	// A window's panel is solid black, so anything that has to read against it is
-	// filled in a tone of its own rather than shaded. The well and the band are
-	// palette indices from the grey ramp that ends at 0xD0, the grey the thumbs
-	// and edges are drawn in. The rule is the palette's dark red.
-	#define UI_SURFACE_WELL		0xB1	// a groove: slider rails, scrollbar tracks
-	#define UI_SURFACE_BAND		0xB5	// behind the row in hand
-	#define UI_SURFACE_RULE		0x05	// a line between two parts of a window
-
-	// What says that something is on, and that it is off: the fill of a switch
-	// and the mark on a row that reports the same thing. Whatever says so asks
-	// for these rather than for a green or a grey of its own, so that all of it
-	// reads alike and changes together.
-	#define UI_SUCCESS			0x7D	// a mid green
-	#define UI_INACTIVE			0xD0	// the grey of an unlit thumb
 
 	enum BoxTrans {BTThreeFourths, BTOneHalf, BTOneFourth, BTWhite, BTBlack, BTNormal, BTScreen, BTHighlight, BTFull};
 	enum {None=0, Center=1, Right=2, Top=4};
@@ -57,7 +48,6 @@ namespace Drawing {
 
 	typedef std::list<Hook*> HookList;
 	typedef std::list<Hook*>::iterator HookIterator;
-	typedef bool (__cdecl *OnClick)(bool,Hook*,void*);
 
 	class Hook {
 		private:
@@ -73,6 +63,13 @@ namespace Drawing {
 			//else: the open colour picker, or an open dropdown's list.
 			static bool overlayGesture;
 
+			//The hook the keyboard is on, and whether a key put it there. A click
+			//moves it too, so that Tab carries on from what was last clicked, but
+			//only a key marks it: someone using the mouse is shown nothing new, and
+			//Enter does not act on a control they merely clicked a while ago.
+			static Hook* focus;
+			static bool focusShown;
+
 			// The cursor, as the window procedure last reported it. Only read
 			// outside a game, where nothing else keeps it.
 			static int oogMouseX;
@@ -87,10 +84,29 @@ namespace Drawing {
 			bool enabled;
 			int alignment;//Holds what type of alignment(if any) we should use.
 			HookGroup* group;//Holds the group this hook is associated with.
-			OnClick left;//Click callback handler for left clicking
-			void* leftVoid;//Holds data to give back to the callback for things like knowing your proper class.
-			OnClick right;//Click callback handler for right clicking
-			void* rightVoid;//Holds data to give back to the callback for things like knowing your proper class.
+			//What to do once the hook has been clicked, with either button.
+			std::function<void()> clicked, rightClicked;
+
+			//What the hooks have asked to have done, and which of them asked. Run by
+			//DeliverEvents() rather than where the click was seen, so that what a
+			//click sets off never runs inside the dispatch of the click itself, where
+			//it could destroy the hooks still being walked.
+			struct Event {
+				Hook* source;
+				std::function<void()> run;
+			};
+			static std::vector<Event> events;
+			static std::mutex eventLock;
+		protected:
+			//Says the hook was clicked: the button went down on it and came back up
+			//on it. Queues whatever SetOnClick() asked for, and nothing where
+			//nothing was asked.
+			void Clicked();
+			void RightClicked();
+
+			//Queues something of the hook's own to be done when events are next
+			//delivered. Dropped if the hook is destroyed before then.
+			void Post(std::function<void()> event);
 		public:
 			//Two Hook Initializations; one for basic hooks, one for grouped hooks.
 			Hook(HookVisibility visibility, unsigned int x, unsigned int y);
@@ -129,6 +145,27 @@ namespace Drawing {
 			virtual unsigned int GetYSize() = 0;
 
 
+			//The size the hook would be drawn at left to itself, which is where
+			//whatever lays it out starts from. The size it is at now, unless it is
+			//a hook drawn at whatever size it is given: that one has to say what it
+			//would like, its size now being only what it was last given.
+			virtual unsigned int GetNaturalXSize() { return GetXSize(); };
+			virtual unsigned int GetNaturalYSize() { return GetYSize(); };
+
+			//The least it can be drawn at.
+			virtual unsigned int GetMinXSize() { return GetNaturalXSize(); };
+			virtual unsigned int GetMinYSize() { return GetNaturalYSize(); };
+
+			//Told the room it has been given by whatever lays it out. A hook drawn
+			//at a size of its own takes no notice.
+			virtual void Resize(unsigned int width, unsigned int height) {};
+
+			//Places whatever the hook lays out, now rather than as it is next
+			//drawn, for whoever has to read where things went this frame. A hook
+			//that lays nothing out has nothing to do.
+			virtual void LayOut() {};
+
+
 			//Returns when the hook will be drawn compared to other hooks.
 			int GetZOrder();
 
@@ -158,6 +195,10 @@ namespace Drawing {
 			//Sets if we should be drawing the hook.
 			void SetActive(bool newActive);
 
+			//Returns whether the hook is itself set to be drawn, whatever the group
+			//it is in is doing.
+			bool IsShown() { return active; };
+
 
 			//Returns whether the hook answers input. A disabled hook is still
 			//drawn, and draws itself dimmed to say so.
@@ -180,24 +221,61 @@ namespace Drawing {
 			//Sets the hook's group.
 			void SetGroup(HookGroup* newGroup);
 
-			//Returns the callback handler for left clicks
-			OnClick GetLeftClickHandler();
+			//What to do when the hook is clicked: pressed and let go of while still
+			//on it. Run once for each click, when events are next delivered, which
+			//is on the game's own thread and outside the handling of the click.
+			void SetOnClick(std::function<void()> handler);
+			void SetOnRightClick(std::function<void()> handler);
+			bool HasOnClick();
+			bool HasOnRightClick();
 
-			//Return the callback void handler for left clicks
-			void* GetLeftClickVoid();
+			//Runs what the hooks have queued. Called once a frame from the game's
+			//loop, and from the menus' draw where there is no loop.
+			static void DeliverEvents();
 
-			//Set the callback for left clicks
-			void SetLeftCallback(OnClick leftHandler, void* voidVar);
+			//Whether the mouse is on the hook and a click there would be the
+			//hook's: it is drawn, answering input, not covered at that point by
+			//anything in front of it, and no other hook is holding the button.
+			bool IsHovered();
 
+			//Whether Tab stops on the hook.
+			virtual bool IsFocusable() { return false; };
 
-			//Returns the callback handler for right clicks
-			OnClick GetRightClickHandler();
+			//Whether the hook says for itself that the keyboard is on it, as a text
+			//box does with its caret, so that no mark is drawn round it.
+			virtual bool MarksOwnFocus() { return false; };
 
-			//Return the callback void handler for right clicks
-			void* GetRightClickVoid();
+			//Told that the keyboard has come to the hook, or left it.
+			virtual void OnFocusChanged(bool focused) {};
 
-			//Set the callback for right clicks
-			void SetRightCallback(OnClick rightHandler, void* voidVar);
+			//A key pressed while the keyboard is on the hook and marked there.
+			//Return true to take it. Enter and the space bar click the hook unless
+			//it says otherwise.
+			virtual bool OnFocusKey(bool up, BYTE key);
+
+			bool HasFocus() { return focus == this; };
+
+			//Whether the keyboard is on the hook and a key put it there, which is
+			//when a hook that marks itself draws its mark.
+			bool IsFocusMarked();
+
+			//The hook the keyboard is on, or NULL: none, or one that has since been
+			//hidden or switched off, or whose window is not the one in front.
+			static Hook* GetFocus();
+			static void SetFocus(Hook* hook, bool byKey);
+
+			//Moves the keyboard to the next hook of a window that takes it, or the
+			//one before, in reading order: down the rows, and along each. Wraps at
+			//either end. False where the window has nothing to stop on.
+			static bool MoveFocus(HookGroup* window, int direction);
+
+			//Draws the mark round the hook the keyboard is on, where a key put it
+			//there and it is part of this window. NULL is for a hook in none.
+			static void DrawFocusMark(HookGroup* window);
+
+			//Whether the left button is held on the hook, having gone down on it,
+			//with the mouse still on it: letting go now would click it.
+			bool IsPressed();
 
 			//Determine if the given x/y set is within the hooks drawing area.
 			bool InRange(unsigned int x, unsigned int y);

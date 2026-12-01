@@ -12,6 +12,7 @@ void GameDraw() {
 	Drawing::UI::Draw(Drawing::InGame);
 	Drawing::StatsDisplay::Draw();
 	Drawing::Hook::Draw(Drawing::InGame);
+	Drawing::Overlays::DrawFront(Drawing::InGame);
 #ifdef BH_AGENT
 	AgentDriver::FrameEnd(true);
 #endif
@@ -22,18 +23,22 @@ void GameAutomapDraw() {
 }
 
 void OOGDraw() {
+	// The menus run no loop of the game's, so what the controls queued is run here.
+	Drawing::Hook::DeliverEvents();
 	Drawing::Hook::Draw(Drawing::OutOfGame);
 	// The modules before the windows, as GameDraw() does it. A window is drawn
 	// from whatever its panels last laid out, so a panel that has not been given
 	// its frame yet is one drawn before it has any columns, any rows or any size.
 	__raise BH::moduleManager->OnOOGDraw();
 	Drawing::UI::Draw(Drawing::OutOfGame);
+	Drawing::Overlays::DrawFront(Drawing::OutOfGame);
 #ifdef BH_AGENT
 	AgentDriver::FrameEnd(false);
 #endif
 }
  
 void GameLoop() {
+	Drawing::Hook::DeliverEvents();
 	__raise BH::moduleManager->OnLoop();
 }
 

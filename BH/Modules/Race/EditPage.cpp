@@ -16,43 +16,37 @@ namespace {
 
 	// Each part's top line is as tall as the button on it, and its list starts
 	// level under it, where the run page's lists start.
-	const unsigned int kButtonHeight = 18;
-	const unsigned int kTitleGap = 4;		// the top line of a part to what is under it
-	const unsigned int kFootGap = 5;		// a list to the actions under it
-	const unsigned int kBottomPad = 5;		// the last line to the foot of the window
-	const unsigned int kActionGap = 10;		// between two actions on a line
-	const unsigned int kTitleDoneGap = 10;	// what is being added to, and Done after it
-	const unsigned int kMarkGap = 10;		// a split to add, and what marks it
+	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
+	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list, and the list to what is under it
+	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
+	const unsigned int kActionGap = Tokens::Space::M;	// between two actions on a line
+	const unsigned int kTitleDoneGap = Tokens::Space::M;	// what is being added to, and Done after it
+	const unsigned int kMarkGap = Tokens::Space::M;		// a split to add, and what marks it
 
 	const unsigned int kPlaceWidth = 14;	// a split's place in its route, to two figures
-	const unsigned int kPlaceGap = 4;
+	const unsigned int kPlaceGap = Tokens::Space::XS;
 
 	// A list keeps a gutter for its scrollbar on its right, which already
-	// stands between its rows and the rule after it.
-	const unsigned int kRuleGapBefore = 2;
-	const unsigned int kRuleGapAfter = 10;
-
-	// How far left of its rows' text a list draws the band behind the row picked.
-	const unsigned int kBandInset = 2;
+	// stands between its rows and the line after it.
+	const unsigned int kRuleGapBefore = Tokens::Space::XXS;
+	const unsigned int kRuleGapAfter = Tokens::Space::M;
 
 	// What a box is built at, before there is a window to ask how wide it is.
 	const unsigned int kBoxSeed = 96;
 
-	unsigned int Less(unsigned int from, unsigned int by) {
-		return from > by ? from - by : 0;
-	}
-
 	std::vector<ListColumn> SplitListColumns() {
 		std::vector<ListColumn> columns(RaceRows::RouteSplitColumns);
-		columns[RaceRows::RouteSplitPlace] = ListColumn("", kPlaceWidth, 0, 0, Grey);
-		columns[RaceRows::RouteSplitName] = ListColumn("", 0, 1, kPlaceGap, Gold, White);
+		columns[RaceRows::RouteSplitPlace] = ListColumn("", kPlaceWidth, 0, 0, Tokens::Text::Muted);
+		columns[RaceRows::RouteSplitName] = ListColumn("", 0, 1, kPlaceGap, Tokens::Text::Action,
+			Tokens::Text::Selected);
 		return columns;
 	}
 
 	std::vector<ListColumn> ChoiceListColumns() {
 		std::vector<ListColumn> columns(RaceRows::ChoiceColumns);
-		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Gold, White);
-		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Grey);
+		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Tokens::Text::Action,
+			Tokens::Text::Selected);
+		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Tokens::Text::Muted);
 		return columns;
 	}
 
@@ -68,67 +62,71 @@ EditPage::EditPage(HookGroup* group) : split(-1), done(false), doneClicked(false
 		editable(false),
 		choicesMade(false), foldOwed(true), asked(ActNone), refreshedAt(0),
 		nameWasFocused(false), nameWanted(false), cancelName(false), escapeHeld(false),
-		laidOut(false), laidOutWidth(0), laidOutHeight(0), laidOutSplits(0), addWidth(0) {
-	for (int action = 0; action < ActCount; action++) {
+		columnsGiven(false) {
+	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
-		asks[action] = { this, ActNone };
-	}
 
-	// Nothing is measured here: the columns and the layout wait for the first
-	// draw, which is on the thread allowed to ask the game how wide text is.
-	nameBox = AddBox(group, "Route name");
+	typedef Flexhook::Rule Rule;
+
+	// Nothing is measured here: the lists' columns wait for the first draw,
+	// which is on the thread allowed to ask the game how wide text is.
+	root = new Flexhook(group, Flexhook::Row);
+	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, kBottomPad);
+	root->SetAlign(Flex::AlignStretch);
+
+	// The route: its name in a box, over its splits and what is done to the
+	// one picked.
+	splits = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(kBoxSeed));
+	splits->SetGap(kPartGap);
+	Flexhook* nameLine = splits->Add(new Flexhook(splits->GetContent(), Flexhook::Row),
+		Rule::Fixed(kButtonHeight));
+	nameLine->SetAlign(Flex::AlignCenter);
+	nameBox = nameLine->Add(AddBox(nameLine->GetContent(), "Route name"), Rule::Grow());
+	nameBox->SetOnSubmit([this]() { nameSubmitted = true; });
 	nameBox->SetSelectOnFocus(true);
 	// What is in the box is the route's name, with the caret in it or not.
-	nameBox->SetColor(White);
-	splitList = new Listhook(group, 0, 0, 0, 0);
-	AddAction(group, ActUp, "Move up");
-	AddAction(group, ActDown, "Move down");
-	AddAction(group, ActRemove, "Remove");
+	nameBox->SetColor(Tokens::Text::Body);
+	splitList = splits->Add(new Listhook(splits->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	splitActions = splits->Add(new Flexhook(splits->GetContent(), Flexhook::Row));
+	splitActions->SetGap(kActionGap);
+	AddAction(splitActions, ActUp, "Move up");
+	AddAction(splitActions, ActDown, "Move down");
+	AddAction(splitActions, ActRemove, "Remove");
 
-	rule = new Boxhook(group, 0, 0, 1, 1);
-	rule->SetColor(UI_SURFACE_RULE);
-	rule->SetTransparency(BTNormal);
+	root->AddSpace(kRuleGapBefore);
+	root->AddDivider();
+	root->AddSpace(kRuleGapAfter);
 
-	addTitle = new Texthook(group, 0, 0, "");
-	addTitle->SetColor(Silver);
-	doneButton = new Buttonhook(group, 0, 0, kButtonHeight, "Done");
-	doneButton->SetLeftCallback(OnDone, this);
-	findBox = AddBox(group, "Find a split, or type level 24");
-	choiceList = new Listhook(group, 0, 0, 0, 0);
+	// The splits there are to add, under the box that narrows them, with the
+	// way back against the far edge, where the run page has its buttons.
+	Flexhook* add = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
+	add->SetGap(kPartGap);
+	Flexhook* addLine = add->Add(new Flexhook(add->GetContent(), Flexhook::Row), Rule::Fixed(kButtonHeight));
+	addLine->SetAlign(Flex::AlignCenter);
+	addLine->SetGap(kTitleDoneGap);
+	addTitle = addLine->Add(new Texthook(addLine->GetContent(), 0, 0, ""), Rule::Grow());
+	addTitle->SetColor(Tokens::Text::Value);
+	addTitle->SetFitted(true);
+	doneButton = addLine->Add(new Buttonhook(addLine->GetContent(), 0, 0, kButtonHeight, "Done"));
+	doneButton->SetVariant(Buttonhook::Primary);
+	doneButton->SetOnClick([this]() { doneClicked = true; });
+	findBox = add->Add(AddBox(add->GetContent(), "Find a split, or type level 24"));
+	choiceList = add->Add(new Listhook(add->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	// Noted here and done as the page next draws, which is where the route is.
+	choiceList->SetOnRowClicked([this](int row) { choiceClicked = row; });
 }
 
-void EditPage::AddAction(HookGroup* group, Action action, const char* text) {
-	Texthook* hook = new Texthook(group, 0, 0, "%s", text);
-	hook->SetColor(Gold);
-	hook->SetHoverColor(Tan);
-	asks[action] = { this, action };
-	hook->SetLeftCallback(OnAction, &asks[action]);
+void EditPage::AddAction(Flexhook* line, Action action, const char* text) {
+	Texthook* hook = line->Add(new Texthook(line->GetContent(), 0, 0, "%s", text));
+	hook->SetColor(Tokens::Text::Action);
+	hook->SetHoverColor(Tokens::Text::ActionHover);
+	// Noted here and done as the page next draws, which is where the route is read.
+	hook->SetOnClick([this, action]() { asked = action; });
 	actions[action] = hook;
 }
 
-// Noted here and done as the page next draws, which is where the route is read.
-bool EditPage::OnAction(bool up, Hook* hook, void* ask) {
-	if (!hook->IsEnabled())
-		return false;
-	if (up) {
-		const Ask* clicked = (const Ask*)ask;
-		clicked->page->asked = clicked->action;
-	}
-	return true;
-}
-
-bool EditPage::OnDone(bool up, Hook* hook, void* page) {
-	if (up)
-		((EditPage*)page)->doneClicked = true;
-	return true;
-}
-
 void EditPage::SetShown(bool show) {
-	Hook* const all[] = { nameBox, splitList, rule, addTitle, doneButton, findBox, choiceList };
-	for (Hook* hook : all)
-		hook->SetActive(show);
-	for (int action = ActUp; action < ActCount; action++)
-		actions[action]->SetActive(show);
+	root->SetActive(show);
 	refreshedAt = 0;
 }
 
@@ -201,7 +199,8 @@ void EditPage::TakeName() {
 		DropName();
 		return;
 	}
-	const bool submitted = nameBox->TakeSubmitted();
+	const bool submitted = nameSubmitted;
+	nameSubmitted = false;
 	const bool focused = nameBox->IsFocused();
 	if (submitted || (nameWasFocused && !focused)) {
 		CommitName();
@@ -228,7 +227,6 @@ void EditPage::CommitName() {
 
 // The splits to add are narrowed as the box over them is typed in.
 void EditPage::TakeFind() {
-	findBox->TakeSubmitted();
 	const std::string typed = Trim(findBox->GetText());
 	if (typed == find)
 		return;
@@ -240,14 +238,14 @@ void EditPage::TakeFind() {
 // list's own selection: that also says when a click on the split picked, or on
 // nothing, let go of it.
 void EditPage::TakePicks() {
-	splitList->TakeClickedRow();
 	const int splitRow = splitList->GetSelectedRow();
 	if (splitRow != split && splitRow < (int)splitRows.size()) {
 		split = splitRow;
 		Changed();
 	}
 
-	const int choice = choiceList->TakeClickedRow();
+	const int choice = choiceClicked;
+	choiceClicked = -1;
 	if (choice >= 0 && (size_t)choice < choiceRows.size()) {
 		// A split to add is clicked and not picked: nothing stays lit behind it.
 		choiceList->ClearSelection();
@@ -352,8 +350,11 @@ void EditPage::RefreshChoices() {
 
 	// A search shows what it found, under whichever difficulty that is.
 	choiceList->SetFoldingSuspended(!find.empty());
-	if (RowLists::Push(choiceList, choiceRows, RaceRows::SplitChoices(find)))
+	if (RowLists::Push(choiceList, choiceRows, RaceRows::SplitChoices(find))) {
 		choiceList->SetScrollTop(0);
+		// A click not yet acted on was on a row that is no longer there.
+		choiceClicked = -1;
+	}
 
 	// Once, the first time they are listed whole: three difficulties of the same
 	// splits open at once is a long way to scroll for the two played least.
@@ -368,70 +369,6 @@ void EditPage::RefreshChoices() {
 			first = false;
 		}
 	}
-}
-
-// The one place anything is sized or positioned.
-void EditPage::Layout(unsigned int width, unsigned int height, unsigned int splitsWidth) {
-	if (!laidOut) {
-		splitList->SetColumns(SplitListColumns());
-		choiceList->SetColumns(ChoiceListColumns());
-	}
-	laidOut = true;
-	laidOutWidth = width;
-	laidOutHeight = height;
-	laidOutSplits = splitsWidth;
-
-	const unsigned int textHeight = addTitle->GetYSize();
-	const unsigned int boxHeight = nameBox->GetYSize();
-	const unsigned int gutter = splitList->GetGutterWidth();
-	const unsigned int titleY = Less(kButtonHeight, textHeight) / 2;
-	const unsigned int listY = kButtonHeight + kTitleGap;
-	const unsigned int footY = Less(height, kBottomPad + textHeight);
-
-	// The splits stand as wide as the routes did, or as what is done to them
-	// needs where that is more.
-	unsigned int actionsWidth = 2 * kActionGap;
-	for (Action action : { ActUp, ActDown, ActRemove })
-		actionsWidth += actions[action]->GetXSize();
-	splitsWidth = (std::max)(splitsWidth, actionsWidth + gutter);
-
-	const unsigned int splitsX = UI_CONTENT_MARGIN;
-	const unsigned int ruleX = splitsX + splitsWidth + kRuleGapBefore;
-	const unsigned int addX = ruleX + 1 + kRuleGapAfter;
-	addWidth = Less(width, addX + UI_CONTENT_MARGIN);
-
-	// The route: its name in a box as wide as the band behind a split picked,
-	// over its splits and what is done to the one picked.
-	nameBox->SetBaseX(Less(splitsX, kBandInset));
-	nameBox->SetBaseY(Less(kButtonHeight, boxHeight) / 2);
-	nameBox->SetXSize((std::max)(Less(splitsWidth, gutter), kBoxSeed));
-	splitList->SetBaseX(splitsX);
-	splitList->SetBaseY(listY);
-	splitList->SetSize(splitsWidth, Less(footY, listY + kFootGap));
-	unsigned int x = splitsX;
-	for (Action action : { ActUp, ActDown, ActRemove }) {
-		actions[action]->SetBaseX(x);
-		actions[action]->SetBaseY(footY);
-		x += actions[action]->GetXSize() + kActionGap;
-	}
-
-	rule->SetBaseX(ruleX);
-	rule->SetBaseY(0);
-	rule->SetYSize(Less(height, FOOTER_RULE_CLEARANCE));
-
-	// The splits there are to add, under the box that narrows them, with the
-	// way back against the far edge, where the run page has its buttons.
-	addTitle->SetBaseX(addX);
-	addTitle->SetBaseY(titleY);
-	doneButton->SetBaseX(addX + Less(addWidth, doneButton->GetXSize()));
-	doneButton->SetBaseY(0);
-	findBox->SetBaseX(Less(addX, kBandInset));
-	findBox->SetBaseY(listY);
-	findBox->SetXSize((std::max)(Less(addWidth, gutter), kBoxSeed));
-	const unsigned int choicesY = listY + boxHeight + kTitleGap;
-	choiceList->SetBaseX(addX);
-	choiceList->SetBaseY(choicesY);
-	choiceList->SetSize(addWidth, Less(height, choicesY));
 }
 
 // What each part says of the route as it was last read, and which of the
@@ -460,13 +397,12 @@ void EditPage::UpdateTexts() {
 	actions[ActDown]->SetEnabled(editable && picked && (size_t)split + 1 < splits);
 	actions[ActRemove]->SetEnabled(editable && picked);
 
-	const unsigned int titleWidth = Less(addWidth, doneButton->GetXSize() + kTitleDoneGap);
 	std::string adding = "Add a split";
 	if (picked)
 		adding += " after " + route.splits[split].name;
 	else if (splits > 0)
 		adding += " at the end";
-	addTitle->SetText("%s", Texthook::Fit(adding, titleWidth, 0).c_str());
+	addTitle->SetText("%s", adding.c_str());
 
 	if (!editable) {
 		status = "BH_routes.json could not be read, so routes cannot be changed here";
@@ -498,6 +434,11 @@ void EditPage::KeepPicks() {
 }
 
 void EditPage::Draw(unsigned int width, unsigned int height, unsigned int splitsWidth) {
+	if (!columnsGiven) {
+		splitList->SetColumns(SplitListColumns());
+		choiceList->SetColumns(ChoiceListColumns());
+		columnsGiven = true;
+	}
 	TakeName();
 	TakeFind();
 	TakePicks();
@@ -509,12 +450,12 @@ void EditPage::Draw(unsigned int width, unsigned int height, unsigned int splits
 		refreshedAt = tick;
 		Refresh();
 	}
-	// The texts are cut to the widths the layout comes to.
-	const bool moved = !laidOut || width != laidOutWidth || height != laidOutHeight ||
-		splitsWidth != laidOutSplits;
-	if (moved)
-		Layout(width, height, splitsWidth);
-	if (due || moved)
+	if (due)
 		UpdateTexts();
+	// The splits stand as wide as the routes did, or as what is done to them
+	// needs where that is more.
+	root->SetRule(splits, Flexhook::Rule::Fixed((int)(std::max)(splitsWidth,
+		splitActions->GetNaturalXSize() + splitList->GetGutterWidth())));
+	root->Resize(width, height);
 	KeepPicks();
 }

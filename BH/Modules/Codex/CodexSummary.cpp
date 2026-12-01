@@ -11,103 +11,73 @@ using namespace Drawing;
 #define SUMMARY_PANE_MIN		250
 #define SUMMARY_PANE_MAX		400
 
-// Between the list and the rule, between the rule and the text, and above the
-// first line.
-#define SUMMARY_GAP				6
-#define SUMMARY_PAD				6
-#define SUMMARY_TOP				4
+// Between the list and the line, between the line and the text, and above the
+// first line of it.
+#define SUMMARY_GAP				Tokens::Space::S
+#define SUMMARY_PAD				Tokens::Space::S
+#define SUMMARY_TOP				Tokens::Space::XS
 
 // The pitch a floating description's lines are drawn at, so the two read alike.
 #define SUMMARY_LINE_HEIGHT		12
-#define SUMMARY_FONT			0
+#define SUMMARY_FONT			Tokens::Type::Body
 
 #define SUMMARY_HINT_TEXT		"Select an item to view"
-#define SUMMARY_HINT_TOP		12
-#define SUMMARY_HINT_COLOR		Grey
 
-CodexSummaryHint::CodexSummaryHint(HookGroup* group) : Hook(group, 0, 0), xSize(0) {
-}
+CodexSummary::CodexSummary(UITab* tab) : tab(tab), docked(false), shown(false),
+		filledWidth(0) {
+	typedef Flexhook::Rule Rule;
 
-void CodexSummaryHint::SetXSize(unsigned int width) {
-	Lock();
-	xSize = width;
-	Unlock();
-}
-
-unsigned int CodexSummaryHint::GetYSize() {
-	return SUMMARY_LINE_HEIGHT;
-}
-
-void CodexSummaryHint::OnDraw() {
-	if (!IsActive())
-		return;
-	Texthook::Draw(GetX() + xSize / 2, GetY(), Center, SUMMARY_FONT, SUMMARY_HINT_COLOR,
-		SUMMARY_HINT_TEXT);
-}
-
-CodexSummary::CodexSummary(UITab* tab) : tab(tab), docked(false), shown(false) {
 	// Placed and switched on by Show().
 	floating = new Tooltiphook(InGame, 0, 0);
 	floating->SetActive(false);
 
-	rule = new Boxhook(tab, 0, 0, 1, 0);
-	rule->SetColor(UI_SURFACE_RULE);
-	rule->SetTransparency(BTNormal);
-	rule->SetActive(false);
+	root = new Flexhook(tab, Flexhook::Row);
+	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, 0);
+	root->SetAlign(Flex::AlignStretch);
+	list = root->Add(new Listhook(root->GetContent(), 0, 0, 0, 0), Rule::Grow());
 
-	pane = new Scrollhook(tab, 0, 0, 0, 0);
-	pane->SetActive(false);
-
-	hint = new CodexSummaryHint(tab);
-	hint->SetActive(false);
+	// The line and the pane's scrollbar stop short of the footer's rule, as far
+	// as the search band leaves them below the search box. How wide the pane is
+	// follows the panel, and is said each frame.
+	side = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	side->SetAlign(Flex::AlignStretch);
+	side->SetPadding(SUMMARY_GAP, 0, 0, FOOTER_RULE_CLEARANCE);
+	side->AddDivider();
+	side->AddSpace(SUMMARY_PAD);
+	Flexhook* text = side->Add(new Flexhook(side->GetContent(), Flexhook::Stack), Rule::Grow());
+	text->SetPadding(0, SUMMARY_TOP, 0, 0);
+	hint = text->Add(new Emptyhook(text->GetContent(), 0, 0, SUMMARY_HINT_TEXT));
+	pane = text->Add(new Scrollhook(text->GetContent(), 0, 0, 0, 0));
+	side->SetActive(false);
 }
 
-unsigned int CodexSummary::Layout(unsigned int contentWidth, unsigned int height) {
-	bool wasDocked = docked;
-	unsigned int paneWidth = pane->GetXSize();
+void CodexSummary::Fit() {
+	const unsigned int width = tab->GetXSize();
+	root->Resize(width, tab->GetYSize());
+	const unsigned int content = width > 2 * UI_CONTENT_MARGIN ?
+		width - 2 * UI_CONTENT_MARGIN : 0;
 
-	docked = contentWidth >= SUMMARY_LIST_MIN + SUMMARY_GAP + SUMMARY_PANE_MIN;
-	rule->SetActive(docked);
-	pane->SetActive(docked);
+	const bool wasDocked = docked;
+	docked = content >= SUMMARY_LIST_MIN + SUMMARY_GAP + SUMMARY_PANE_MIN;
+	side->SetActive(docked);
 	if (!docked) {
-		hint->SetActive(false);
-		floating->SetMaxWidth(contentWidth);
+		floating->SetMaxWidth(content);
 		if (wasDocked && shown)
 			floating->SetLines(lines);
-		return contentWidth;
+		return;
 	}
 
-	unsigned int share = (contentWidth * SUMMARY_PANE_PERCENT) / 100;
+	unsigned int share = (content * SUMMARY_PANE_PERCENT) / 100;
 	if (share < SUMMARY_PANE_MIN)
 		share = SUMMARY_PANE_MIN;
 	if (share > SUMMARY_PANE_MAX)
 		share = SUMMARY_PANE_MAX;
-	unsigned int listWidth = contentWidth - SUMMARY_GAP - share;
+	root->SetRule(side, Flexhook::Rule::Fixed((int)(SUMMARY_GAP + share)));
 
-	unsigned int ruleX = UI_CONTENT_MARGIN + listWidth + SUMMARY_GAP;
-	rule->SetBaseX(ruleX);
-	// The rule and the pane's scrollbar stop short of the footer's rule, as far
-	// as the search band leaves them below the search box.
-	unsigned int reach = height > FOOTER_RULE_CLEARANCE ?
-		height - FOOTER_RULE_CLEARANCE : 0;
-	rule->SetBaseY(0);
-	rule->SetYSize(reach);
-
-	unsigned int textX = ruleX + 1 + SUMMARY_PAD;
-	unsigned int textWidth = share - 1 - SUMMARY_PAD;
-	pane->SetBaseX(textX);
-	pane->SetBaseY(SUMMARY_TOP);
-	pane->SetSize(textWidth, reach > SUMMARY_TOP ? reach - SUMMARY_TOP : 0);
-
-	hint->SetBaseX(textX);
-	hint->SetBaseY(SUMMARY_HINT_TOP);
-	hint->SetXSize(pane->GetContentWidth());
 	hint->SetActive(!shown);
-
 	floating->SetActive(false);
-	if (shown && (!wasDocked || textWidth != paneWidth))
+	if (shown && pane->GetContentWidth() != filledWidth)
 		FillPane();
-	return listWidth;
 }
 
 // One row of the box to each line of text, and one hook to each line that says
@@ -115,6 +85,9 @@ unsigned int CodexSummary::Layout(unsigned int contentWidth, unsigned int height
 void CodexSummary::FillPane() {
 	pane->ClearContents();
 	unsigned int width = pane->GetContentWidth();
+	filledWidth = width;
+	if (width == 0)
+		return;
 	for (const TooltipLine& line : lines) {
 		if (line.text.empty()) {
 			pane->AddRow(SUMMARY_LINE_HEIGHT);
@@ -153,13 +126,12 @@ void CodexSummary::Show() {
 	floating->SetActive(true);
 }
 
-// Anywhere past the list's right edge, the gap before the rule included, so the
+// Anywhere past the list's right edge, the gap before the line included, so the
 // pointer does not let go of the pane on its way across to it.
 bool CodexSummary::OverPane() {
 	unsigned int x = Hook::GetMouseX(), y = Hook::GetMouseY();
-	unsigned int left = rule->GetX() > SUMMARY_GAP ? rule->GetX() - SUMMARY_GAP : 0;
-	return x >= left && x < pane->GetX() + pane->GetXSize() &&
-		y >= rule->GetY() && y < rule->GetY() + rule->GetYSize();
+	return x >= side->GetX() && x < side->GetX() + side->GetXSize() &&
+		y >= side->GetY() && y < side->GetY() + side->GetYSize();
 }
 
 // A description in the pane stays while the pointer is on the pane, although
@@ -172,5 +144,5 @@ void CodexSummary::Hide() {
 	if (shown && docked)
 		pane->ClearContents();
 	shown = false;
-	hint->SetActive(docked);
+	hint->SetActive(true);
 }

@@ -4,7 +4,8 @@ A Diablo II mod that judges every item the game shows or is about to show, and
 decides what the player sees of it. Most of the language below is the item
 filter's, which is where most of the project's own vocabulary lives. The rest is
 the catalogue's, which is what the game's own tables are read into, and the
-little that is neither belongs to what BH keeps for the player between games.
+little that is neither belongs to what BH keeps for the player between games
+and to the windows BH draws.
 
 ## Language
 
@@ -238,3 +239,46 @@ that another client can see the account is in use before signing in as it too.
 Advice and never a refusal: a client that died leaves the realm believing it is
 still signed in, and signing in again is the way out of that.
 _Avoid_: lock, lease, reservation, session
+
+### BH's windows
+
+**Hook**:
+Anything BH draws and offers input to: a line of text, a button, a list, a
+container. Drawn every frame. The word is the codebase's own, from what the
+first of them hooked, and every class of one ends in it.
+_Avoid_: widget, control (for the class), element, component
+
+**Token**:
+A name for a part something plays in a window, and the colour, font, gap or
+height that part is drawn with: `Hover`, `Label`, `Space::M`. A control asks
+for a token and never for the value behind it.
+_Avoid_: constant, theme colour, style
+
+**Accent**:
+The one colour that says something is in force or that the keyboard is on it.
+Gold. Text in it is something to click, and nothing else is.
+_Avoid_: highlight, brand colour
+
+**Container**:
+A hook that lays its children out as a row, a column or a stack, from what each
+says about how it shares the room.
+_Avoid_: layout, flexbox, box, panel (which is a tab's contents)
+
+**Panel**:
+What one tab of a window shows: a tree of containers built into the tab.
+_Avoid_: page (which is a view inside a panel), tab (which is the strip's entry)
+
+**Overlay**:
+Something drawn over a window for as long as it is being used, and sent away
+by a press elsewhere or by Escape: a dropdown's list, a menu, a dialog, the
+colour picker.
+_Avoid_: popup, modal (which is only the kind that takes every click), flyout
+
+**Primary action**:
+The one thing a view is for, drawn as a filled button. A view has one at most.
+_Avoid_: CTA, main button, default button
+
+**Gallery**:
+The window in the agent build that shows every control in every state, for
+looking at the system in one place. No player sees it.
+_Avoid_: storybook, demo, showcase

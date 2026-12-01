@@ -1,7 +1,7 @@
 #include "Hook.h"
-#include "Advanced/Colorhook/Colorhook.h"
-#include "Advanced/Combohook/Combohook.h"
-#include "Advanced/Listhook/Listhook.h"
+#include "Overlay.h"
+#include "Atoms/Boxhook/Boxhook.h"
+#include <algorithm>
 #include "../D2Ptrs.h"
 #include <cmath>
 
@@ -14,8 +14,17 @@ using namespace std;
 #define PRESS_ELSEWHERE	0x3FFFFFFF
 
 std::list<Hook*> Hook::Hooks;
+std::vector<Hook::Event> Hook::events;
+std::mutex Hook::eventLock;
 Hook* Hook::pressedHook = NULL;
 bool Hook::overlayGesture = false;
+Hook* Hook::focus = NULL;
+bool Hook::focusShown = false;
+
+// How far outside a hook the mark that the keyboard is on it is drawn, and how
+// thick.
+#define FOCUS_MARK_OUTSET	Tokens::Space::XXS
+#define FOCUS_MARK_WIDTH	1
 int Hook::oogMouseX = 0;
 int Hook::oogMouseY = 0;
 
@@ -23,7 +32,7 @@ int Hook::oogMouseY = 0;
  *		Used for just drawing basic things on screen.
  */
 Hook::Hook(HookVisibility visibility, unsigned int x, unsigned int y) : 
-visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(false), left(false), right(false), leftVoid(false), rightVoid(false) {
+visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(NULL) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 }
@@ -32,7 +41,7 @@ visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment
  *		Used in conjuction with other basic hooks to create an advanced hook.
  */
 Hook::Hook(HookGroup *group, unsigned int x, unsigned int y) :
-visibility(Group), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(group), left(false), right(false), leftVoid(false), rightVoid(false) {
+visibility(Group), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(group) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 	group->Hooks.push_back(this);
@@ -51,6 +60,16 @@ Hook::~Hook() {
 	//panel throws its rows away - and the release must not reach the dead hook.
 	if (pressedHook == this)
 		pressedHook = NULL;
+	if (focus == this)
+		focus = NULL;
+	//Nor may what it queued run once it is gone: a handler usually reaches back
+	//into whatever owned the hook.
+	{
+		std::lock_guard<std::mutex> guard(eventLock);
+		for (size_t i = events.size(); i-- > 0;)
+			if (events[i].source == this)
+				events.erase(events.begin() + i);
+	}
 	Hooks.remove(this);
 	if (GetVisibility() == Group && group)
 		group->Hooks.remove(this);
@@ -257,53 +276,172 @@ void Hook::SetGroup(HookGroup* newGroup) {
 	Unlock();
 }
 
-/* GetLeftClickHandler()
- *	Returns the handler for left clicking
+/* SetOnClick(std::function<void()> handler)
+ *	Sets what a click on the hook does.
  */
-OnClick Hook::GetLeftClickHandler() {
-	return left;
-}
-
-/* GetLeftClickVoid()
- *	Returns left click void.
- */  
-void* Hook::GetLeftClickVoid() {
-	return leftVoid;
-}
-
-/* SetLeftCallback(OnClick leftHandler, void* voidVar)
- *	Sets the left callback function
- */
-void Hook::SetLeftCallback(OnClick leftHandler, void *voidVar) {
+void Hook::SetOnClick(std::function<void()> handler) {
 	Lock();
-	left = leftHandler;
-	leftVoid = voidVar;
+	clicked = handler;
 	Unlock();
 }
 
-
-/* GetRightClickHandler()
- *	Returns the handler for right clicking
+/* SetOnRightClick(std::function<void()> handler)
+ *	Sets what a right click on the hook does.
  */
-OnClick Hook::GetRightClickHandler() {
-	return right;
-}
-
-/* GetRightClickVoid()
- *	Returns right click void.
- */  
-void* Hook::GetRightClickVoid() {
-	return rightVoid;
-}
-
-/* SetRightCallback(OnClick rightHandler, void* voidVar)
- *	Sets the right callback function
- */
-void Hook::SetRightCallback(OnClick rightHandler, void *voidVar) {
+void Hook::SetOnRightClick(std::function<void()> handler) {
 	Lock();
-	right = rightHandler;
-	rightVoid = voidVar;
+	rightClicked = handler;
 	Unlock();
+}
+
+bool Hook::HasOnClick() {
+	return (bool)clicked;
+}
+
+bool Hook::HasOnRightClick() {
+	return (bool)rightClicked;
+}
+
+void Hook::Clicked() {
+	if (clicked)
+		Post(clicked);
+}
+
+void Hook::RightClicked() {
+	if (rightClicked)
+		Post(rightClicked);
+}
+
+void Hook::Post(std::function<void()> event) {
+	std::lock_guard<std::mutex> guard(eventLock);
+	events.push_back({ this, event });
+}
+
+/* DeliverEvents()
+ *	Runs what the hooks have queued, oldest first. One at a time and under no
+ *	lock, because what runs may queue more, or destroy a hook whose own event
+ *	is still waiting, which takes that event back out.
+ */
+void Hook::DeliverEvents() {
+	for (;;) {
+		std::function<void()> run;
+		{
+			std::lock_guard<std::mutex> guard(eventLock);
+			if (events.empty())
+				return;
+			run = events.front().run;
+			events.erase(events.begin());
+		}
+		run();
+	}
+}
+
+bool Hook::IsHovered() {
+	if (pressedHook && pressedHook != this)
+		return false;
+	const int x = GetMouseX(), y = GetMouseY();
+	if (x < 0 || y < 0)
+		return false;
+	return InRange((unsigned int)x, (unsigned int)y) &&
+		!IsCoveredAt((unsigned int)x, (unsigned int)y);
+}
+
+bool Hook::IsPressed() {
+	return pressedHook == this && IsHovered();
+}
+
+bool Hook::OnFocusKey(bool up, BYTE key) {
+	if (key != VK_RETURN && key != VK_SPACE)
+		return false;
+	// A click on the hook's own corner, let go of: whatever the mouse does to
+	// it, the key does.
+	if (!up)
+		OnLeftClick(true, GetX(), GetY());
+	return true;
+}
+
+Hook* Hook::GetFocus() {
+	if (!focus)
+		return NULL;
+	if (!focus->IsActive() || !focus->IsEnabled()) {
+		SetFocus(NULL, false);
+		return NULL;
+	}
+	// Left where it is while its window is not the one in front, so that it is
+	// found again when the window is: a box keeps its caret meanwhile.
+	HookGroup* window = focus->group ? focus->group->GetWindow() : NULL;
+	return (window && !window->IsActive()) ? NULL : focus;
+}
+
+bool Hook::IsFocusMarked() {
+	return focusShown && GetFocus() == this;
+}
+
+void Hook::SetFocus(Hook* hook, bool byKey) {
+	focusShown = byKey;
+	if (focus == hook)
+		return;
+	Hook* was = focus;
+	focus = hook;
+	if (was)
+		was->OnFocusChanged(false);
+	if (hook)
+		hook->OnFocusChanged(true);
+}
+
+bool Hook::MoveFocus(HookGroup* window, int direction) {
+	std::vector<Hook*> stops;
+	for (HookIterator it = Hooks.begin(); it != Hooks.end(); ++it) {
+		Hook* hook = *it;
+		if (!hook->IsFocusable() || !hook->IsActive() || !hook->IsEnabled())
+			continue;
+		if ((hook->group ? hook->group->GetWindow() : NULL) == window)
+			stops.push_back(hook);
+	}
+	if (stops.empty())
+		return false;
+
+	// Down the screen by where each hook's middle is, then gathered into rows:
+	// a hook whose top is above the middle of the row's first is on that row,
+	// however much taller or shorter than its neighbours it is. Each row is
+	// then read left to right.
+	std::stable_sort(stops.begin(), stops.end(), [](Hook* one, Hook* two) {
+		return 2 * one->GetY() + one->GetYSize() < 2 * two->GetY() + two->GetYSize();
+	});
+	std::vector<Hook*> ordered;
+	for (size_t from = 0; from < stops.size();) {
+		const unsigned int middle = stops[from]->GetY() + stops[from]->GetYSize() / 2;
+		size_t to = from + 1;
+		while (to < stops.size() && stops[to]->GetY() <= middle)
+			to++;
+		std::stable_sort(stops.begin() + from, stops.begin() + to, [](Hook* one, Hook* two) {
+			return one->GetX() < two->GetX();
+		});
+		ordered.insert(ordered.end(), stops.begin() + from, stops.begin() + to);
+		from = to;
+	}
+
+	const int count = (int)ordered.size();
+	const std::vector<Hook*>::iterator at = std::find(ordered.begin(), ordered.end(), GetFocus());
+	int next = direction >= 0 ? 0 : count - 1;
+	if (at != ordered.end())
+		next = (((int)(at - ordered.begin()) + (direction >= 0 ? 1 : -1)) % count + count) % count;
+	SetFocus(ordered[next], true);
+	return true;
+}
+
+void Hook::DrawFocusMark(HookGroup* window) {
+	Hook* hook = focusShown ? GetFocus() : NULL;
+	if (!hook || hook->MarksOwnFocus() || (hook->group ? hook->group->GetWindow() : NULL) != window)
+		return;
+	const unsigned int out = FOCUS_MARK_OUTSET, edge = FOCUS_MARK_WIDTH;
+	const unsigned int x = hook->GetX() > out ? hook->GetX() - out : 0;
+	const unsigned int y = hook->GetY() > out ? hook->GetY() - out : 0;
+	const unsigned int width = hook->GetXSize() + 2 * out, height = hook->GetYSize() + 2 * out;
+	Boxhook::Draw(x, y, width, edge, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x, y + height - edge, width, edge, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x, y, edge, height, Tokens::Fill::Accent, BTNormal);
+	Boxhook::Draw(x + width - edge, y, edge, height, Tokens::Fill::Accent, BTNormal);
 }
 
 /* InRange(unsigned int x, unsigned int y)
@@ -314,7 +452,7 @@ void Hook::SetRightCallback(OnClick rightHandler, void *voidVar) {
 bool Hook::IsCoveredAt(unsigned int x, unsigned int y) {
 	if (group && group->IsCoveredAt(x, y))
 		return true;
-	return Listhook::CoveredByFloater(this, x, y);
+	return Overlays::Covers(this, x, y);
 }
 
 bool Hook::InRange(unsigned int x, unsigned int y) {
@@ -438,18 +576,7 @@ void Hook::Draw(HookVisibility type) {
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->GetVisibility() == type || (*it)->GetVisibility() == Perm)
 			(*it)->OnDraw();
-
-	// An open dropdown, over the top of everything drawn so far. It has to be:
-	// the list hangs down over whatever is laid out under it, and a hook inside a
-	// panel is drawn in the order the panel holds it, which is before its
-	// neighbours. Only in the in game pass, so it is drawn once per frame.
-	if (type == InGame && Combohook::current)
-		Combohook::current->DrawOpenList();
-
-	if (Colorhook::current) {
-		Colorhook::current->OnDraw();
-		return;
-	}
+	DrawFocusMark(NULL);
 }
 
 /* Hook::LeftClick(bool up, unsigned int x, unsigned int y)
@@ -479,11 +606,13 @@ bool Hook::AnswersOn(HookVisibility screen) {
 
 bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
-	if (Colorhook::current) {
-		// The open picker takes the whole gesture, so there is nothing to pair.
+	Overlay* top = Overlays::Top(screen);
+	if (top && top->OverlayIsModal()) {
+		// What takes the whole screen takes the whole gesture, wherever it lands,
+		// so there is nothing to pair.
 		pressedHook = NULL;
 		overlayGesture = true;
-		Colorhook::current->OnLeftClick(up, x, y);
+		top->OverlayHook()->OnLeftClick(up, x, y);
 		return true;
 	}
 
@@ -505,28 +634,29 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 	pressedHook = NULL;
 	overlayGesture = false;
 	bool block = false;
-	// An open dropdown hangs over the hooks laid out below it, and has to be
+	// The overlay in front hangs over the hooks laid out below it, and has to be
 	// offered the press ahead of them for the same reason it is drawn over them.
-	// A press it takes is on the list, so none of what the list covers hears it:
-	// a slider or a list under it acts on the press itself.
-	Hook* front = Combohook::current;
-	if (front && front->IsActive() && front->IsEnabled() && front->AnswersOn(screen) &&
-			front->OnLeftClick(false, x, y)) {
+	// A press it takes is on it, so none of what it covers hears it: a slider or
+	// a list under it acts on the press itself.
+	Hook* front = top ? top->OverlayHook() : NULL;
+	if (front && front->OnLeftClick(false, x, y)) {
 		pressedHook = front;
 		overlayGesture = true;
 		return true;
 	}
-	// Every hook hears the press - it is how an input box loses the caret and how
-	// an open dropdown shuts - but only the first to claim it holds the gesture.
+	// A press it did not take landed somewhere else, which sends it away.
+	if (top && Overlays::IsOpen(top))
+		top->DismissOverlay();
+	// Every hook hears the press - it is how an input box loses the caret - but
+	// only the first to claim it holds the gesture.
 	for (HookIterator it = Hooks.begin(); it != Hooks.end(); ++it) {
 		if ((*it) == front || !(*it)->IsActive() || !(*it)->IsEnabled())
 			continue;
 		if (!(*it)->AnswersOn(screen))
 			continue;
-		// A hook under another window or a floating list still hears that
-		// there was a press, so its box gives up the caret and its dropdown
-		// shuts, but hears it as one that landed nowhere near it and cannot
-		// claim it.
+		// A hook under another window or an overlay still hears that there was
+		// a press, so its box gives up the caret, but hears it as one that
+		// landed nowhere near it and cannot claim it.
 		if ((*it)->IsCoveredAt(x, y)) {
 			(*it)->OnLeftClick(false, PRESS_ELSEWHERE, PRESS_ELSEWHERE);
 			continue;
@@ -537,6 +667,8 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 			block = true;
 		}
 	}
+	// The keyboard goes where the press went, or nowhere.
+	SetFocus(pressedHook && pressedHook->IsFocusable() ? pressedHook : NULL, false);
 	return block;
 }
 
@@ -546,10 +678,14 @@ bool Hook::LeftClick(HookVisibility screen, bool up, unsigned int x, unsigned in
 bool Hook::RightClick(HookVisibility screen, bool up, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
 	bool block = false;
-	if (Colorhook::current) {
-		Colorhook::current->OnRightClick(up, x, y);
+	Overlay* top = Overlays::Top(screen);
+	if (top && top->OverlayIsModal()) {
+		top->OverlayHook()->OnRightClick(up, x, y);
 		return true;
 	}
+	// A press off the overlay in front sends it away, with either button.
+	if (top && !up && !top->OverlayContains(x, y))
+		top->DismissOverlay();
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
 				!(*it)->IsCoveredAt(x, y))
@@ -564,14 +700,15 @@ bool Hook::RightClick(HookVisibility screen, bool up, unsigned int x, unsigned i
  */
 bool Hook::MouseWheel(HookVisibility screen, int notches, unsigned int x, unsigned int y) {
 	Hooks.sort(ZSort);
-	// An open dropdown is over whatever scrolls behind it, so it hears the wheel
-	// first, as it does a click.
-	Hook* front = Combohook::current;
-	if (front && front->IsActive() && front->IsEnabled() && front->AnswersOn(screen) &&
-			front->OnMouseWheel(notches, x, y))
+	// The overlay in front is over whatever scrolls behind it, so it hears the
+	// wheel first, as it does a click, and one that takes the whole screen
+	// leaves the wheel to nothing else.
+	Overlay* top = Overlays::Top(screen);
+	if (top && (top->OverlayHook()->OnMouseWheel(notches, x, y) || top->OverlayIsModal()))
 		return true;
+	Hook* front = top ? top->OverlayHook() : NULL;
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
-		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
+		if ((*it) != front && (*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen) &&
 				!(*it)->IsCoveredAt(x, y))
 			if ((*it)->OnMouseWheel(notches, x, y))
 				return true;
@@ -584,9 +721,28 @@ bool Hook::MouseWheel(HookVisibility screen, int notches, unsigned int x, unsign
 bool Hook::KeyClick(HookVisibility screen, bool bUp, BYTE bKey, LPARAM lParam) {
 	Hooks.sort(ZSort);
 	bool block = false;
-	// The open picker covers the screen, so it hears the key before the hooks it
-	// is drawn over, as it does with a click.
-	if (Colorhook::current && Colorhook::current->OnKey(bUp, bKey, lParam))
+	// Escape sends away whatever is up for the moment and is heard by nothing
+	// else, so one press undoes one thing. Taken on the release, and the press
+	// swallowed with it, so the window it was opened from doesn't close on the
+	// same key.
+	Overlay* top = Overlays::Top(screen);
+	if (top && bKey == VK_ESCAPE) {
+		if (bUp)
+			top->DismissOverlay();
+		return true;
+	}
+	// The overlay in front hears a key before anything under it, and one that
+	// takes the whole screen leaves the key to nothing else of ours. A release
+	// it has no use for still reaches the game, which may have seen the press.
+	if (top) {
+		const bool taken = top->OverlayHook()->OnKey(bUp, bKey, lParam);
+		if (taken || top->OverlayIsModal())
+			return taken || !bUp;
+	}
+	// The hook the keyboard was put on with a key hears the key before anything
+	// else of ours, and what it takes nothing else hears.
+	Hook* focused = focusShown ? GetFocus() : NULL;
+	if (focused && focused->AnswersOn(screen) && focused->OnFocusKey(bUp, bKey))
 		return true;
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->IsActive() && (*it)->IsEnabled() && (*it)->AnswersOn(screen))

@@ -11,7 +11,7 @@ using namespace Drawing;
 // The name takes the larger share; the tier beside it is one short word.
 #define BT_COL_NAME_WEIGHT	3
 #define BT_COL_TIER_WEIGHT	1
-#define BT_COL_GAP			4
+#define BT_COL_GAP			Tokens::Space::XS
 
 BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 	shownTypes(0),
@@ -20,33 +20,17 @@ BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 	catalogueLoaded(false),
 	needsRefresh(true) {
 
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	summary = new CodexSummary(tab);
+	list = summary->GetList();
 	std::vector<ListColumn> columns;
 	// A base is a plain item, which the game draws white; the list keeps white
 	// for the row the mouse is on and draws the name silver below it.
-	columns.push_back(ListColumn("", 0, BT_COL_NAME_WEIGHT, 0, Silver, White));
-	columns.push_back(ListColumn("", 0, BT_COL_TIER_WEIGHT, BT_COL_GAP, Grey, White));
+	columns.push_back(ListColumn("", 0, BT_COL_NAME_WEIGHT, 0, Tokens::Text::Value,
+		Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, BT_COL_TIER_WEIGHT, BT_COL_GAP, Tokens::Text::Muted,
+		Tokens::Text::Selected));
 	list->SetColumns(columns);
-	list->SetGroupColor(Gold);
-
-	summary = new CodexSummary(tab);
-
-	ApplyLayout();
-}
-
-// The list takes whatever height the window leaves it, so a resize needs
-// nothing but this.
-void BaseTab::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	// The window has already taken its search box and its footer out of the
-	// height, so the list has all of what is left.
-	list->SetBaseY(0);
-	list->SetSize(summary->Layout(contentWidth, laidOutHeight), laidOutHeight);
+	list->SetGroupColor(Tokens::Text::Heading);
 }
 
 std::vector<ChatCommand> BaseTab::GetCommands() {
@@ -173,8 +157,7 @@ void BaseTab::OnSearchSubmitted() {
 }
 
 void BaseTab::OnDraw() {
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
+	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.

@@ -6,7 +6,7 @@
 #include "Modules/AgentDriver/AgentKeys.h"
 #include "Modules/AgentDriver/AgentScreen.h"
 #include "Modules/AgentDriver/DrawLog.h"
-#include "Drawing/Basic/Framehook/FrameArt.h"
+#include "Drawing/Atoms/Framehook/FrameArt.h"
 #include "Modules/AgentDriver/ItemDrop.h"
 #include "BitReader.h"
 #include "D2Structs.h"

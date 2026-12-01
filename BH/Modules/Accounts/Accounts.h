@@ -17,6 +17,11 @@
 // however the setting is labelled.
 #define ACCOUNTS_SETTING_KEY	"Accounts Panel"
 
+// The size the window is, always. It is not resizable, so this is not a starting
+// point to be grown from: it is what the panel is laid out to fit.
+#define ACCOUNTS_WINDOW_WIDTH	210
+#define ACCOUNTS_WINDOW_HEIGHT	280
+
 // The accounts BH keeps, and the panel that signs in with them.
 //
 // The window is drawn on the login screen and nowhere else, and it appears there

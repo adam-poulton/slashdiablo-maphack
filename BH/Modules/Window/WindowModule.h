@@ -29,6 +29,14 @@ class WindowModule : public Module {
 		bool searchEveryPanel;	// every panel filters, not just the one in front
 		bool focusSearchOnOpen;
 
+		// Whether the search box has been told to say when Enter is pressed in
+		// it, and whether it has been since the window last drew.
+		bool searchHooked = false, searchSubmitted = false;
+
+		// Whether the press of Escape now down was a text box's, which the
+		// release then leaves the window open after.
+		bool escapeWasBoxes = false;
+
 		void CyclePanel(int delta);
 
 		// Brings the search box and the footer up to date, and hands the panels
@@ -58,9 +66,11 @@ class WindowModule : public Module {
 		virtual void OnOpenStateChanged(bool open) {};
 
 		// Builds the window. Called from the subclass's OnLoad before any panel
-		// is added, since a panel measures itself against the window.
+		// is added, since a panel measures itself against the window. A window
+		// that is away until asked for is made unstacked, which keeps its
+		// collapsed bar out of the stack of the others.
 		void CreateUI(std::string title, std::string configKey,
-			unsigned int xSize, unsigned int ySize);
+			unsigned int xSize, unsigned int ySize, bool stacked = true);
 		void AddPanel(UIPanel* panel);
 
 		Drawing::UI* GetUI() { return ui; };

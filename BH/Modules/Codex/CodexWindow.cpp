@@ -18,10 +18,10 @@ using namespace Drawing;
 
 // The filter button's mark: grey while nothing is being filtered on, gold once
 // something is, so that a window filtering with its rows put away still says so.
-#define CODEX_FILTER_IDLE		0xD0
-#define CODEX_FILTER_IDLE_LIT	0x20
-#define CODEX_FILTER_ON			0x0D
-#define CODEX_FILTER_ON_LIT		0x0C
+#define CODEX_FILTER_IDLE		Tokens::Fill::Mark
+#define CODEX_FILTER_IDLE_LIT	Tokens::Fill::Lit
+#define CODEX_FILTER_ON			Tokens::Fill::Accent
+#define CODEX_FILTER_ON_LIT		Tokens::Fill::AccentLit
 
 void CodexWindow::OnLoad() {
 	LoadConfig();
@@ -44,7 +44,7 @@ void CodexWindow::OnLoad() {
 
 	// Built before the panels, which are handed it as they are added.
 	conditions = new QueryBuilder(GetUI());
-	GetUI()->EnableSearchButton(IconFilter, [this]() {
+	GetUI()->EnableSearchButton(Icons::Filter, [this]() {
 		conditions->SetShown(!conditions->IsShown());
 	});
 

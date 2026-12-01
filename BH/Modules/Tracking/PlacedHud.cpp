@@ -3,7 +3,7 @@
 #include "../../BH.h"
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
-#include "../../Drawing/Basic/Texthook/TextMetrics.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 
 using namespace Drawing;
 using namespace HudBlock;
@@ -11,7 +11,7 @@ using namespace HudBlock;
 namespace {
 	// The small font, and the spacing that makes one line of it as tall as a
 	// collapsed window's title bar.
-	const unsigned int kFont = 6;
+	const unsigned int kFont = Tokens::Type::Caption;
 	const int kRowGap = 4;
 	const int kLabelGap = 5;
 	const int kGroupGap = 14;
@@ -20,16 +20,16 @@ namespace {
 
 	TextColor ColorOf(Tone tone) {
 		switch (tone) {
-			case ToneValue:		return White;
+			case ToneValue:		return Tokens::Text::Body;
 			case ToneAhead:		return Green;
 			case ToneBehind:	return Red;
 			case ToneBest:		return Gold;
-			default:			return Grey;
+			default:			return Tokens::Text::Muted;
 		}
 	}
 
 	// The outline of a HUD being placed, and the gap to what is written by it.
-	const unsigned int kOutlineColor = 0x0D;
+	const unsigned int kOutlineColor = Tokens::Fill::Accent;
 	const int kHintGap = 5;
 	const char* const kHint = "Drag to move, wheel to change view, Escape when done";
 
@@ -165,9 +165,9 @@ void PlacedHud::Draw(const std::vector<Section>& sections, unsigned int backgrou
 		return;
 
 	if (background == BackgroundTranslucent)
-		Framehook::Draw(at.x, at.y, size.width, size.height, 0, BTOneHalf);
+		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTOneHalf);
 	else if (background == BackgroundSolid)
-		Framehook::Draw(at.x, at.y, size.width, size.height, 0, BTNormal);
+		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTNormal);
 
 	for (const Placed& cell : block.cells) {
 		Texthook::Draw(at.x + cell.at.x, at.y + cell.at.y, None, kFont, ColorOf(cell.tone),
@@ -179,10 +179,7 @@ void PlacedHud::DrawOutline() {
 	if (size.width <= 0 || size.height <= 0)
 		return;
 	const unsigned int x = at.x, y = at.y, width = size.width, height = size.height;
-	Boxhook::Draw(x, y, width, 1, kOutlineColor, BTNormal);
-	Boxhook::Draw(x, y + height - 1, width, 1, kOutlineColor, BTNormal);
-	Boxhook::Draw(x, y, 1, height, kOutlineColor, BTNormal);
-	Boxhook::Draw(x + width - 1, y, 1, height, kOutlineColor, BTNormal);
+	Framehook::DrawEdge(x, y, width, height, kOutlineColor);
 
 	// Under the HUD, or over it where there is no room under, and kept on the
 	// canvas at either end.

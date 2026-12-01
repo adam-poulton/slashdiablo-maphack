@@ -14,7 +14,7 @@ using namespace Drawing;
 // ("Bul-Kathos' Tribal Guardian" against "Ceremonial Javelin").
 #define UQ_COL_NAME_WEIGHT	3
 #define UQ_COL_BASE_WEIGHT	2
-#define UQ_COL_GAP			4
+#define UQ_COL_GAP			Tokens::Space::XS
 
 UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	conditions(conditions),
@@ -23,32 +23,14 @@ UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	catalogueLoaded(false),
 	needsRefresh(true) {
 
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	summary = new CodexSummary(tab);
+	list = summary->GetList();
 	// Both columns name the same item, so they share its colour.
 	TextColor unique = RarityColor(RarityUnique);
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, White));
-	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, White));
+	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, Tokens::Text::Selected));
 	list->SetColumns(columns);
-
-	summary = new CodexSummary(tab);
-
-	ApplyLayout();
-}
-
-// The list takes whatever height the window leaves it, so a resize needs
-// nothing but this.
-void UniqueTab::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	// The window has already taken its search box and its footer out of the
-	// height, so the list has all of what is left.
-	list->SetBaseY(0);
-	list->SetSize(summary->Layout(contentWidth, laidOutHeight), laidOutHeight);
 }
 
 std::vector<ChatCommand> UniqueTab::GetCommands() {
@@ -177,8 +159,7 @@ void UniqueTab::OnSearchSubmitted() {
 }
 
 void UniqueTab::OnDraw() {
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
+	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.

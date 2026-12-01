@@ -7,17 +7,17 @@ using namespace Drawing;
 // The row, left to right: what stat, how it compares, against what, and the
 // button that takes the row away. Only the stat box grows with the window - the
 // others hold a comparator and a number, neither of which reads better wide.
-#define QB_CELL_GAP			4
+#define QB_CELL_GAP			Tokens::Space::XS
 #define QB_COMPARATOR_WIDTH	28
 #define QB_VALUE_WIDTH		44
-#define QB_ROW_GAP			3
-#define QB_BAND_TOP			4
-#define QB_BAND_BOTTOM		2
+#define QB_ROW_GAP			Tokens::Space::XS
+#define QB_BAND_TOP			Tokens::Space::XS
+#define QB_BAND_BOTTOM		Tokens::Space::XXS
 
 // Clear space above the add line, beyond the gap the rows already keep between
 // themselves. It is not another row, and sitting a row's distance below the last
 // one is what made it look like one.
-#define QB_ADD_LINE_TOP		7
+#define QB_ADD_LINE_TOP		Tokens::Space::XS
 
 // How far the picker hangs below a stat box, in rows. Enough to choose from
 // without covering the list it is narrowing.
@@ -70,11 +70,15 @@ bool ParseValue(const std::string& text, int& value) {
 
 }	// namespace
 
-QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
-		shown(false), panelOffers(true), rowCount(1), maxRows(MaxRows), activeCount(0),
-		revision(0), pickerRow(MaxRows), laidOutWidth(0), laidOutY(0) {
+QueryBuilder::QueryBuilder(UI* ui) : ui(ui), band(NULL), addRow(NULL), addLine(NULL),
+		picker(NULL), shown(false), panelOffers(true), rowCount(1), maxRows(MaxRows),
+		activeCount(0), revision(0), pickerRow(MaxRows) {
+	typedef Flexhook::Rule Rule;
 
 	HookGroup* chrome = ui->GetChrome();
+	band = new Flexhook(chrome, Flexhook::Column);
+	band->SetGap(QB_ROW_GAP);
+	band->SetPadding(0, QB_BAND_TOP, 0, QB_BAND_BOTTOM);
 
 	std::vector<std::string> comparators;
 	for (unsigned int i = 0; i < (sizeof(kComparators) / sizeof(kComparators[0])); i++)
@@ -85,8 +89,14 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 	// chrome drawing its hooks in the order it was given them.
 	for (unsigned int i = 0; i < MaxRows; i++) {
 		Row* row = new Row();
+		row->line = band->Add(new Flexhook(band->GetContent(), Flexhook::Row));
+		row->line->SetGap(QB_CELL_GAP);
+		row->line->SetAlign(Flex::AlignStart);
+		HookGroup* on = row->line->GetContent();
 
-		row->stat = new Inputhook(chrome, 0, 0, 0, "");
+		// Everything but the stat box is a fixed width, so the stat box is
+		// whatever the row has left over, and never nothing.
+		row->stat = row->line->Add(new Inputhook(on, 0, 0, 0, ""), Rule::Grow(1, 1));
 		row->stat->SetCompact(true);
 		row->stat->SetPlaceholder("Stat");
 		row->stat->SetSelectOnFocus(true);
@@ -94,36 +104,44 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), addLine(NULL), picker(NULL),
 		// grey says nothing about whether it holds a condition or is empty. The
 		// row is read at a glance far more often than it is typed into, so what
 		// the player put there is the part that has to stand out.
-		row->stat->SetColor(Silver);
+		row->stat->SetColor(Tokens::Text::Value);
 
-		row->comparator = new Combohook(chrome, 0, 0, QB_COMPARATOR_WIDTH,
-			&row->comparatorIndex, comparators);
+		row->comparator = row->line->Add(new Combohook(on, 0, 0, QB_COMPARATOR_WIDTH,
+			&row->comparatorIndex, comparators), Rule::Fixed(QB_COMPARATOR_WIDTH));
 		// Its options are one character each, so an arrow saying it has a list
 		// would be most of the box and would sit oddly beside a ">".
 		row->comparator->SetArrow(false);
 
-		row->value = new Inputhook(chrome, 0, 0, QB_VALUE_WIDTH, "");
+		row->value = row->line->Add(new Inputhook(on, 0, 0, QB_VALUE_WIDTH, ""),
+			Rule::Fixed(QB_VALUE_WIDTH));
 		row->value->SetCompact(true);
 		// An empty box means any amount, so a hint reading "0" would name a
 		// comparison the row is not making.
 		row->value->SetPlaceholder("Any");
-		row->value->SetColor(Silver);
+		row->value->SetColor(Tokens::Text::Value);
 
-		row->remove = new Buttonhook(chrome, 0, 0, row->stat->GetYSize(), IconClose);
-		row->remove->SetLeftCallback(RemoveClicked, this);
+		row->remove = row->line->Add(new Buttonhook(on, 0, 0, row->stat->GetYSize(), Icons::Close));
+		Hook* remove = row->remove;
+		row->remove->SetOnClick([this, remove]() { RemoveRow(RowOf(remove)); });
 
 		rows.push_back(row);
 	}
 
-	addLine = new Texthook(chrome, 0, 0, "+ Add condition");
-	addLine->SetColor(Gold);
-	addLine->SetHoverColor(Tan);
-	addLine->SetLeftCallback(AddClicked, this);
+	// On a line of its own, which takes its clear space away with it when
+	// there is no room for another row.
+	addRow = band->Add(new Flexhook(band->GetContent(), Flexhook::Row));
+	addRow->SetPadding(0, QB_ADD_LINE_TOP, 0, 0);
+	addLine = addRow->Add(new Texthook(addRow->GetContent(), 0, 0, "+ Add condition"));
+	addLine->SetColor(Tokens::Text::Action);
+	addLine->SetHoverColor(Tokens::Text::ActionHover);
+	addLine->SetOnClick([this]() { AddRow(); });
 
 	// Last, so it is drawn over every row and over whichever panel is behind it.
 	picker = new Listhook(chrome, 0, 0, 0, 0);
+	picker->SetOnRowClicked([this](int row) { pickClicked = row; });
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, QB_PICKER_LABEL_WEIGHT, 0, White, Gold));
+	columns.push_back(ListColumn("", 0, QB_PICKER_LABEL_WEIGHT, 0, Tokens::Text::Body,
+		Tokens::Text::Action));
 	picker->SetColumns(columns);
 	// It hangs over whichever panel is behind it, so it brings its own panel
 	// rather than leaving its rows on whatever they happen to cover.
@@ -152,10 +170,7 @@ unsigned int QueryBuilder::AddLineHeight() {
 unsigned int QueryBuilder::GetHeight() {
 	if (!shown || !panelOffers)
 		return 0;
-	unsigned int height = QB_BAND_TOP + (rowCount * RowPitch()) + QB_BAND_BOTTOM;
-	if (rowCount < maxRows)
-		height += AddLineHeight();
-	return height;
+	return band->GetNaturalYSize();
 }
 
 void QueryBuilder::SetShown(bool show) {
@@ -164,7 +179,6 @@ void QueryBuilder::SetShown(bool show) {
 	shown = show;
 	if (!show)
 		ClosePicker();
-	laidOutWidth = 0;	// so the next draw places whatever is now on screen
 	ShowControls();
 }
 
@@ -205,70 +219,24 @@ void QueryBuilder::SetHeightBudget(unsigned int pixels) {
 	maxRows = fits;
 	while (rowCount > maxRows)
 		RemoveRow(rowCount - 1);
-	laidOutWidth = 0;
 	ShowControls();
 }
 
-// Which controls are on screen at all. A switched off hook is neither drawn nor
-// clickable, so a row put away cannot be typed into by accident.
+// Which rows are on screen at all. A row put away takes no room, is not drawn
+// and cannot be clicked, so it cannot be typed into by accident.
 void QueryBuilder::ShowControls() {
+	band->SetActive(shown && panelOffers);
 	for (unsigned int i = 0; i < rows.size(); i++) {
 		bool on = shown && panelOffers && (i < rowCount);
-		rows[i]->stat->SetActive(on);
-		rows[i]->comparator->SetActive(on);
-		rows[i]->value->SetActive(on);
-		rows[i]->remove->SetActive(on);
+		rows[i]->line->SetActive(on);
 		if (!on) {
 			rows[i]->stat->SetFocused(false);
 			rows[i]->value->SetFocused(false);
 		}
 	}
-	addLine->SetActive(shown && panelOffers && rowCount < maxRows);
+	addRow->SetActive(shown && panelOffers && rowCount < maxRows);
 	if (!shown || !panelOffers)
 		picker->SetActive(false);
-}
-
-void QueryBuilder::ApplyLayout() {
-	unsigned int width = ui->GetChrome()->GetXSize();
-	unsigned int top = ui->GetSearchExtraY() - ui->GetY() + QB_BAND_TOP;
-	laidOutWidth = width;
-	laidOutY = top;
-
-	unsigned int height = RowHeight();
-
-	// Everything but the stat box is a fixed width, so the stat box is whatever
-	// the row has left over. Clamped rather than allowed to wrap, a window
-	// dragged narrow enough leaving nothing for it.
-	unsigned int fixed = QB_COMPARATOR_WIDTH + QB_VALUE_WIDTH + height +
-		(3 * QB_CELL_GAP);
-	unsigned int statWidth = (width > fixed + 1) ? (width - fixed) : 1;
-
-	for (unsigned int i = 0; i < rows.size(); i++) {
-		unsigned int y = top + (i * RowPitch());
-		unsigned int x = 0;
-
-		rows[i]->stat->SetBaseX(x);
-		rows[i]->stat->SetBaseY(y);
-		rows[i]->stat->SetXSize(statWidth);
-		x += statWidth + QB_CELL_GAP;
-
-		rows[i]->comparator->SetBaseX(x);
-		rows[i]->comparator->SetBaseY(y);
-		x += QB_COMPARATOR_WIDTH + QB_CELL_GAP;
-
-		rows[i]->value->SetBaseX(x);
-		rows[i]->value->SetBaseY(y);
-		x += QB_VALUE_WIDTH + QB_CELL_GAP;
-
-		rows[i]->remove->SetBaseX(x);
-		rows[i]->remove->SetBaseY(y);
-		rows[i]->remove->SetSize(height);
-	}
-
-	addLine->SetBaseX(0);
-	addLine->SetBaseY(top + (rowCount * RowPitch()) + QB_ADD_LINE_TOP);
-
-	picker->SetXSize(statWidth);
 }
 
 void QueryBuilder::AddRow() {
@@ -277,7 +245,6 @@ void QueryBuilder::AddRow() {
 	// A fresh row rather than whatever the last one to hold this slot said.
 	ClearRow(rowCount);
 	rowCount++;
-	laidOutWidth = 0;
 	ShowControls();
 }
 
@@ -319,7 +286,6 @@ void QueryBuilder::RemoveRow(unsigned int index) {
 	rowCount--;
 	ClearRow(rowCount);
 
-	laidOutWidth = 0;
 	ShowControls();
 }
 
@@ -358,8 +324,13 @@ void QueryBuilder::FillPicker() {
 		visible = QB_PICKER_ROWS;
 
 	picker->SetSize(box->GetXSize(), visible * picker->GetRowHeight());
-	picker->SetBaseX(box->GetBaseX());
-	picker->SetBaseY(box->GetBaseY() + box->GetYSize() + QB_PICKER_DROP);
+	// The picker belongs to the window's chrome and the box to its row, so the
+	// box is asked where on screen it is.
+	HookGroup* chrome = ui->GetChrome();
+	picker->SetBaseX(box->GetX() - chrome->GetX());
+	picker->SetBaseY(box->GetY() - chrome->GetY() + box->GetYSize() + QB_PICKER_DROP);
+	// A click not yet acted on was on a row that is no longer there.
+	pickClicked = -1;
 	picker->SetRows(pickerRows);
 	picker->SetScrollTop(0);
 	picker->SetActive(true);
@@ -465,20 +436,20 @@ void QueryBuilder::Clear() {
 	for (unsigned int i = 0; i < rows.size(); i++)
 		ClearRow(i);
 	shown = false;
-	laidOutWidth = 0;
 	ShowControls();
 }
 
 void QueryBuilder::OnDraw() {
-	if (laidOutWidth != ui->GetChrome()->GetXSize() ||
-			laidOutY != (ui->GetSearchExtraY() - ui->GetY() + QB_BAND_TOP))
-		ApplyLayout();
+	// Under the window's search box, and as wide as the window's chrome.
+	band->SetBaseY(ui->GetSearchExtraY() - ui->GetY());
+	band->Resize(ui->GetChrome()->GetXSize(), GetHeight());
 
 	if (shown && panelOffers) {
 		// A pick arrives on the release, by which time the press has already
 		// taken the caret out of the stat box. Taken before the caret is looked
 		// at, so the row that was clicked is not thrown away with the picker.
-		int picked = picker->TakeClickedRow();
+		int picked = pickClicked;
+		pickClicked = -1;
 		if (picked >= 0) {
 			CommitPick((unsigned int)picked);
 		} else {
@@ -523,18 +494,4 @@ unsigned int QueryBuilder::RowOf(Hook* hook) {
 			return i;
 	}
 	return MaxRows;
-}
-
-bool QueryBuilder::RemoveClicked(bool up, Hook* hook, void* context) {
-	if (up && context) {
-		QueryBuilder* builder = (QueryBuilder*)context;
-		builder->RemoveRow(builder->RowOf(hook));
-	}
-	return true;
-}
-
-bool QueryBuilder::AddClicked(bool up, Hook* hook, void* context) {
-	if (up && context)
-		((QueryBuilder*)context)->AddRow();
-	return true;
 }

@@ -29,10 +29,10 @@ WindowModule::~WindowModule() {
 }
 
 void WindowModule::CreateUI(std::string title, std::string configKey,
-		unsigned int xSize, unsigned int ySize) {
+		unsigned int xSize, unsigned int ySize, bool stacked) {
 	if (ui)
 		return;
-	ui = new UI(title, configKey, xSize, ySize);
+	ui = new UI(title, configKey, xSize, ySize, stacked);
 	// Safe because the panels measure themselves against the window.
 	ui->SetResizable(true);
 	ui->EnableFooter();
@@ -114,8 +114,7 @@ void WindowModule::ShowPanel(UIPanel* panel) {
 		ui->SetCurrentTab(panel->GetTab());
 }
 
-// Tab and shift tab walk the row of panels. The search box passes the key up
-// rather than typing it, so it is the window's to spend on this.
+// Ctrl with Tab walks the row of panels, and with Shift as well walks it back.
 void WindowModule::CyclePanel(int delta) {
 	if (panels.size() < 2)
 		return;
@@ -179,6 +178,9 @@ void WindowModule::CheckOpenState() {
 				Inputhook* box = ui->GetSearchBox();
 				box->SetCursorPosition(box->GetText().length());
 				box->SetFocused(true);
+				// Nobody put the caret there, so Escape still closes the window
+				// in one press.
+				box->Disengage();
 			}
 		} else {
 			// The box is shared, so it is the window that empties it. A panel
@@ -263,6 +265,12 @@ void WindowModule::OnDraw() {
 		return;
 
 	Lock();
+	// Enter in the search box is noted as it is heard, and acted on below.
+	if (ui->HasSearch() && !searchHooked) {
+		searchHooked = true;
+		ui->GetSearchBox()->SetOnSubmit([this]() { searchSubmitted = true; });
+	}
+
 	// Before the panels draw, so a search typed this frame is applied this frame.
 	UpdateChrome();
 	for (unsigned int i = 0; i < panels.size(); i++)
@@ -271,8 +279,9 @@ void WindowModule::OnDraw() {
 	UIPanel* front = GetFrontPanel();
 	// After the panels have drawn, so a panel acting on enter is acting on rows
 	// the search has already brought up to date.
-	if (front && ui->HasSearch() && ui->GetSearchBox()->TakeSubmitted())
+	if (front && searchSubmitted)
 		front->OnSearchSubmitted();
+	searchSubmitted = false;
 
 	// Likewise last, so the footer reports what the panels just worked out.
 	ui->SetFooterRight(front ? front->GetStatus() : std::string());
@@ -366,21 +375,32 @@ void WindowModule::OnKey(bool up, BYTE key, LPARAM lParam, bool* block) {
 		return;
 	}
 
+	// Tab moves the keyboard to the next control of the window, and with Ctrl
+	// held it turns to the next panel. Shift goes the other way in both.
 	if (key == VK_TAB) {
 		*block = true;
 		if (!up) {
 			bool shift = (GetKeyState(VK_LSHIFT) & 0x80) || (GetKeyState(VK_RSHIFT) & 0x80);
-			CyclePanel(shift ? -1 : 1);
+			if (ctrl)
+				CyclePanel(shift ? -1 : 1);
+			else
+				Hook::MoveFocus(ui, shift ? -1 : 1);
 		}
 		return;
 	}
 
-	// Closes the window rather than opening the game menu. A focused search box
-	// drops focus on this same press without swallowing it, so one press does
-	// both rather than the first press appearing to do nothing.
+	// Closes the window rather than opening the game menu, one thing a press: a
+	// text box somebody clicked into or typed in gives up the caret, in whichever
+	// window it is, and the windows stay for the next press. A search box that
+	// only took the caret as its window opened does not cost a press. Judged as
+	// the key goes down, the box having let go of the caret by the time it is up.
 	if (key == VK_ESCAPE) {
 		*block = true;
-		if (up)
+		if (!up) {
+			Inputhook* box = Inputhook::current;
+			escapeWasBoxes = box && box->IsActive() && box->IsEngaged();
+		} else if (!escapeWasBoxes) {
 			ShowWindow(false);
+		}
 	}
 }

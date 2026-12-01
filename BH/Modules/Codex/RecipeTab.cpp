@@ -20,7 +20,8 @@ RecipeTab::RecipeTab(UI* ui) : UIPanel("Recipes", ui),
 	catalogueLoaded(false),
 	needsRefresh(true) {
 
-	list = new Listhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	summary = new CodexSummary(tab);
+	list = summary->GetList();
 	// One line in two colours: what the recipe makes, in the colour of the item
 	// it makes, and then what it is made from flowing straight on from it.
 	//
@@ -28,29 +29,11 @@ RecipeTab::RecipeTab(UI* ui) : UIPanel("Recipes", ui),
 	// comes from the row rather than from the column. Items that would render
 	// white are made silver to allow for white on hover.
 	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, 1, 0, Silver, White));
-	columns.push_back(ListColumn("", 0, 0, RC_COL_GAP, Grey, White, true));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Value, Tokens::Text::Selected));
+	columns.push_back(ListColumn("", 0, 0, RC_COL_GAP, Tokens::Text::Muted,
+		Tokens::Text::Selected, true));
 	list->SetColumns(columns);
-	list->SetGroupColor(Gold);
-
-	summary = new CodexSummary(tab);
-
-	ApplyLayout();
-}
-
-// The list takes whatever height the window leaves it, so a resize needs
-// nothing but this.
-void RecipeTab::ApplyLayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-
-	unsigned int contentWidth = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-
-	// The window has already taken its search box and its footer out of the
-	// height, so the list has all of what is left.
-	list->SetBaseY(0);
-	list->SetSize(summary->Layout(contentWidth, laidOutHeight), laidOutHeight);
+	list->SetGroupColor(Tokens::Text::Heading);
 }
 
 std::vector<ChatCommand> RecipeTab::GetCommands() {
@@ -181,8 +164,7 @@ void RecipeTab::OnSearchSubmitted() {
 }
 
 void RecipeTab::OnDraw() {
-	if (tab->GetXSize() != laidOutWidth || tab->GetYSize() != laidOutHeight)
-		ApplyLayout();
+	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.

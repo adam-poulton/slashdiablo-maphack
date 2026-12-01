@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 #include "Constants.h"
-#include "Drawing/Advanced/Tooltiphook/TooltipLine.h"
+#include "Drawing/Molecules/Tooltiphook/TooltipLine.h"
 #include "StatDescriptions.h"
 
 class JSONObject;

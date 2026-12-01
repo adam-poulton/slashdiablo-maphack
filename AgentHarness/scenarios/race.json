@@ -28,7 +28,7 @@
      "drawn": {"text": "Mephisto", "font": 6, "inside": [472, 0, 400, 110]}, "count": 0},
     {"shot": "hud-splits", "crop": [1100, 260, 244, 180]},
 
-    {"do": ["key:enter", "text:.race hud line", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.race hud line", "key:enter", "move:700,450"]},
     {"check": "the line view names the split the run is on",
      "drawn": {"text": "Mephisto", "font": 6, "inside": [1150, 280, 194, 140]}},
     {"check": "with the run's clock",
@@ -39,7 +39,7 @@
      "drawn": {"text": "Andariel", "font": 6}, "count": 0},
     {"shot": "hud-line", "crop": [1100, 300, 244, 100]},
 
-    {"do": ["key:enter", "text:.race", "key:enter", "move:700,450"]},
+    {"do": ["key:enter", "wait:0.3", "text:.race", "key:enter", "move:700,450"]},
     {"check": "the Race window opens on the route picked, named beside Start and Stop",
      "drawn": {"text": "Act bosses (Normal)", "color": 0, "inside": [205, 14, 340, 22]}},
     {"check": "which the routes on the left say has a run going",

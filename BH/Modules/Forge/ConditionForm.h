@@ -9,6 +9,7 @@
 namespace Drawing {
 	class Checkhook;
 	class Combohook;
+	class Flexhook;
 	class Inputhook;
 	class Listhook;
 	class Scrollhook;
@@ -83,6 +84,12 @@ class ConditionForm {
 			ConditionForm* form;
 			unsigned int index;
 
+			// Its rows: the stat and what takes it out, which of them for a stat
+			// there are several of, and how much of it.
+			Drawing::Flexhook* head;
+			Drawing::Flexhook* param;
+			Drawing::Flexhook* amount;
+
 			Drawing::Texthook* join;		// "Has", then "and" or "or", which is clicked to change
 			Drawing::Combohook* kind;
 			Drawing::Texthook* remove;
@@ -115,6 +122,28 @@ class ConditionForm {
 		Drawing::Scrollhook* box;
 		Drawing::HookGroup* content;
 		std::vector<Drawing::Hook*> all;		// every control in the box
+
+		// Every row of the form, a container built into the scrolling box, with
+		// what stands in the labels' column on each row that has something
+		// there, and the rows that start past that column with nothing in it.
+		std::vector<Drawing::Flexhook*> rows;
+		std::vector<std::pair<Drawing::Flexhook*, Drawing::Hook*>> labelled;
+		std::vector<Drawing::Flexhook*> indented;
+
+		Drawing::Flexhook* itemsRow;
+		Drawing::Flexhook* notItemsRow;
+		Drawing::Flexhook* qualityRow;
+		Drawing::Flexhook* gradeRow;
+		Drawing::Flexhook* etherealRow;
+		Drawing::Flexhook* identifiedRow;
+		Drawing::Flexhook* runewordRow;
+		Drawing::Flexhook* makeRow;
+		Drawing::Flexhook* gemTypeRow;
+		Drawing::Flexhook* gameRow;
+		Drawing::Flexhook* difficultyRow;
+		Drawing::Flexhook* moreRow;
+		Drawing::Flexhook* problemRow;
+		Drawing::Flexhook* addStatRow;
 		std::string laidOut;					// what the rows were last laid out for
 		unsigned int laidOutSections;			// and which of them were shown
 
@@ -147,6 +176,7 @@ class ConditionForm {
 
 		// A row of two numbers something lies between.
 		struct Bounds {
+			Drawing::Flexhook* row;
 			Drawing::Texthook* label;
 			Drawing::Inputhook* min;
 			Drawing::Texthook* to;
@@ -176,6 +206,7 @@ class ConditionForm {
 
 		Drawing::Listhook* picker;
 		bool pickerOpen;
+		int pickClicked = -1;	// the row of it clicked and not yet acted on
 		Target target;
 		unsigned int targetStat;					// the stat row, for a skill or a sum
 		Drawing::Inputhook* targetBox;
@@ -187,6 +218,12 @@ class ConditionForm {
 		void LoadBounds(Bounds& bounds, int min, int max);
 		void ReadBounds(Bounds& bounds, int& min, int& max);
 		Drawing::Hook* Own(Drawing::Hook* hook);
+
+		// A row of the form: one starting with a label in the labels' column,
+		// and one starting past that column.
+		Drawing::Flexhook* MakeRow();
+		Drawing::Flexhook* MakeLabelled(const char* label, Drawing::Texthook** made);
+		Drawing::Flexhook* MakeIndented();
 
 		StatWidget* MakeStat(unsigned int index);
 		void EnsureStats(unsigned int count);
@@ -208,7 +245,4 @@ class ConditionForm {
 		void UpdatePicker();
 		void PlacePicker();
 
-		static bool OnAddStatClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRemoveStatClicked(bool up, Drawing::Hook* hook, void* widget);
-		static bool OnJoinStatClicked(bool up, Drawing::Hook* hook, void* widget);
 };

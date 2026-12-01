@@ -38,29 +38,40 @@ class AccountActions {
 
 // The accounts, drawn on the login screen: the favourites, then the rosters, and
 // a row for each account. Clicking a row signs in as it and does nothing else,
-// ever. Right clicking one takes it in hand, and the band below the list becomes
-// what can be done to the account in hand.
+// ever. Right clicking one opens a menu of what can be done to it: label it,
+// mark or unmark it as a favourite, or forget it, which is asked about first.
 //
-// The band is the same height either way, so the list never moves under the
+// The band below the list says what the game's own boxes are holding and offers
+// to keep it, or holds the box a label is typed into while an account is in
+// hand. It is the same height either way, so the list never moves under the
 // cursor as the panel changes what it is offering.
 class AccountPanel : public UIPanel {
 	private:
 		AccountActions* actions;
 
+		Drawing::Flexhook* root;
 		Drawing::Listhook* list;
-		Drawing::Boxhook* rule;
 
 		// The band below the list, with an account in hand, in row order.
 		Drawing::Inputhook* rosterBox;
 		Drawing::Texthook* inHandLabel;
-		Drawing::Texthook* favouriteAction;
-		Drawing::Texthook* forgetAction;
-		Drawing::Texthook* doneAction;
+		Drawing::Buttonhook* doneAction;
 
-		// The same band with nothing in hand, row for row.
+		// The same band with nothing in hand, row for row. The last row is the
+		// offer to keep what is typed, or what is still missing before it can be.
 		Drawing::Texthook* hintLabel;
 		Drawing::Texthook* captureLabel;
-		Drawing::Texthook* keepAction;
+		Drawing::Texthook* keepHint;
+		Drawing::Buttonhook* keepAction;
+
+		// What a right click on a row opens, and what asks before an account is
+		// forgotten. On the screen rather than in the window, which both are
+		// drawn over.
+		Drawing::Menuhook* menu;
+		Drawing::Dialoghook* confirm;
+
+		// The account the menu was opened on. Held by name, as the one in hand is.
+		std::string menuAccount;
 
 		std::vector<AccountRow> rows;
 
@@ -69,11 +80,11 @@ class AccountPanel : public UIPanel {
 		// change does not move what the player was working on.
 		std::string inHand;
 
-		// Whether forgetting has been asked for once already, so that the second
-		// click is the one that does it.
-		bool forgetAsked;
+		// An account whose group is opened when the rows are next listed: one
+		// whose favourite mark has just moved it, perhaps into a folded label.
+		std::string revealOnPush;
 
-		bool laidOut;
+		bool columnsGiven;
 		bool needsRefresh;
 
 		// Whether the groups are still owed their one collapse.
@@ -83,27 +94,6 @@ class AccountPanel : public UIPanel {
 		// list is not asked on every frame.
 		unsigned long lastClaimPoll;
 
-		// Set where enter was heard, and acted on by the next draw. Keys arrive
-		// from the window procedure rather than from the draw, and finishing an
-		// edit rereads the file and relists the rows.
-		bool commitRequested;
-
-		// What the band was last told to say, so it is only told again when it
-		// changed: setting text measures it, and the band is asked every frame.
-		std::string drawnInHand;
-		bool drawnForgetAsked;
-
-		// Marking a favourite leaves every other compared field the same - the
-		// same account in hand, as many kept - so the band needs this to notice.
-		bool drawnFavourite;
-		std::string drawnTyped;
-		unsigned int drawnPasswordLength;
-		unsigned int drawnCount;
-
-		unsigned int laidOutWidth;
-		unsigned int laidOutHeight;
-
-		void ApplyLayout();
 		void ApplyColumns();
 		void PushRows();
 
@@ -114,25 +104,25 @@ class AccountPanel : public UIPanel {
 		void PollClaims();
 
 		// Run in this order after the rows are listed: the collapse must not shut
-		// the group the reveal is about to open.
+		// a group a reveal is about to open.
 		void FoldGroups();
-		void RevealInHand();
+		void Reveal(const std::string& accountName);
 
 		void TakeInHand(const std::string& accountName);
-		void CommitAndClose();
 		void UpdateBand();
 
 		// The account one row stands for, or nothing for a heading or a row that
 		// is no longer there.
 		const AccountRow* RowAt(int row);
 
-		static bool OnFavouriteClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnForgetClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnKeepClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnDoneClicked(bool up, Drawing::Hook* hook, void* self);
+		void OnRowClicked(int row);
+		void OnRowRightClicked(int row);
+		void OnMenuPicked(unsigned int choice);
+		void OnKeepClicked();
 
 	public:
 		AccountPanel(Drawing::UI* ui, AccountActions* actions);
+		~AccountPanel();
 
 		// Asks for the rows to be listed again, for a change another client made.
 		// Takes effect on the next draw rather than at once, which is what lets it
@@ -140,9 +130,9 @@ class AccountPanel : public UIPanel {
 		void Refresh() { needsRefresh = true; };
 
 		// Whether an account is in hand, and the two ways of finishing with it.
-		// Enter and Done keep what was typed; escape does not.
+		// Enter and Done keep the label that was typed; escape does not.
 		bool IsEditing() { return !inHand.empty(); };
-		void RequestCommit() { commitRequested = true; };
+		void CommitAndClose();
 		void StopEditing() { TakeInHand(std::string()); };
 
 		void OnDraw();

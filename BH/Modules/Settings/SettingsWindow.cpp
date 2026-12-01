@@ -39,6 +39,10 @@ void SettingsWindow::OnLoad() {
 		"Fade Unfocused Windows", "Fade unfocused windows", &fadeUnfocusedWindows,
 		"Draws a BH window see-through while it does not have focus, so the game "
 		"shows behind it. Off, every open window stays solid.");
+	Settings::AddBool(GetName(), Settings::Category::Display,
+		"Animate Interface", "Animate interface", &animateInterface,
+		"Slides a switch's knob and the mark under a tab into place. Off, they are "
+		"where they belong at once.");
 
 	RegisterToggleKey(Settings::Category::Input, "Settings window",
 		"Opens this window. Bound to nothing, it is still reached by typing "
@@ -81,10 +85,12 @@ void SettingsWindow::LoadConfig() {
 	BH::config->ReadKey("Reload Config", "VK_NUMPAD0", reloadConfig);
 	BH::config->ReadBoolean("Ctrl+R Reload Config", legacyReloadConfigHotkey);
 	BH::config->ReadBoolean("Fade Unfocused Windows", fadeUnfocusedWindows);
+	BH::config->ReadBoolean("Animate Interface", animateInterface);
 }
 
 void SettingsWindow::OnSettingsChanged(const std::vector<std::string>& keys) {
 	UI::SetFadeWithoutFocus(fadeUnfocusedWindows);
+	Motion::SetOn(animateInterface);
 }
 
 std::vector<ChatCommand> SettingsWindow::GetOwnCommands() {

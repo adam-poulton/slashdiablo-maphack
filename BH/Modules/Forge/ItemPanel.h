@@ -119,51 +119,68 @@ class ItemPanel : public MarkerPanel {
 
 		Drawing::Tabhook* viewTabs;
 
-		Drawing::Texthook* nameLabel;
+		// What is laid down the editor's column, each part of it a container
+		// that is put away whole while the tab has no use for it: the hint for
+		// a list with nothing in it, the line being pasted in, the tester, and
+		// what edits the one picked. Within the last, the rows only a name part
+		// has, the tree, the rows of the look, the preview, and the room the
+		// form that asks a condition is laid in.
+		Drawing::Flexhook* emptyRow;
+		Drawing::Flexhook* importForm;
+		Drawing::Flexhook* testerForm;
+		Drawing::Flexhook* testMade;		// a made-up item's rows, and the gap under them
+		Drawing::Flexhook* testRegion;
+		Drawing::Flexhook* testHintRow;
+		Drawing::Flexhook* testLines[TestLineCount];
+		Drawing::Flexhook* testGoRow;
+		Drawing::Flexhook* editForm;
+		Drawing::Flexhook* enabledRow;
+		Drawing::Flexhook* partForm;
+		Drawing::Flexhook* pagesRow;
+		Drawing::Flexhook* doesRow;
+		Drawing::Flexhook* treeForm;
+		Drawing::Flexhook* formRegion;
+		Drawing::Flexhook* descriptionRow;
+		Drawing::Flexhook* lookForm;
+		Drawing::Flexhook* tierRow;
+		Drawing::Flexhook* filler;			// takes the room the form does not
+		Drawing::Flexhook* previewForm;
+
 		Drawing::Inputhook* nameBox;
-		Drawing::Texthook* enabledLabel;
 		Drawing::Togglehook* enabledToggle;
 
 		Drawing::Tabhook* pageTabs;
-		Drawing::Texthook* doesLabel;
 		Drawing::Combohook* doesBox;
 
 		Drawing::Texthook* problemText;
 
-		Drawing::Texthook* tierLabel;
 		Drawing::Combohook* tierBox;
-		Drawing::Texthook* labelLabel;
 		Drawing::Checkhook* ownLabelCheck;
 		Drawing::Inputhook* labelBox;
-		Drawing::Texthook* pingLabel;
 		Drawing::Checkhook* ownPingCheck;
 		Drawing::Combohook* pingBox;
-		Drawing::Texthook* notifyLabel;
 		Drawing::Checkhook* ownNotifyCheck;
 		Drawing::Combohook* notifyBox;
-		Drawing::Texthook* trackingLabel;
 		Drawing::Checkhook* ownTrackingCheck;
 		Drawing::Checkhook* trackedCheck;
-		Drawing::Texthook* soundLabel;
 		Drawing::Checkhook* ownSoundCheck;
 		Drawing::Combohook* soundBox;
 		Drawing::Texthook* playAction;
-		Drawing::Texthook* descriptionLabel;
+
+		// A rule's description is under what it matches, and a name part's with
+		// the rest of what the part is, so each has a box where it goes.
 		Drawing::Inputhook* descriptionBox;
+		Drawing::Inputhook* partDescriptionBox;
 		Drawing::MapIconhook* tierEditor;
 		Drawing::MapIconhook* ruleEditor;		// for a rule in a tier, laid over the tier's
 		Drawing::MapIconhook* loneEditor;		// for a rule in none, which has its own
 
-		Drawing::Texthook* changeLabel;
 		Drawing::Combohook* changeBox;
-		Drawing::Texthook* textLabel;
 		Drawing::Inputhook* textBox;
 		Drawing::Combohook* colorBox;
 
-		Drawing::Texthook* rawLabel;
 		Drawing::Inputhook* rawBox;
 		MarkerListhook* treeList;
-		Drawing::Texthook* nodeLabel;
 		Drawing::Inputhook* leafBox;
 		Drawing::Combohook* nodeGroupBox;
 		Drawing::Texthook* nodeInsideAction;
@@ -209,6 +226,8 @@ class ItemPanel : public MarkerPanel {
 		bool wantNodeInside, wantNodeAfter, wantNodeNot, wantNodeRemove, wantGoToRule;
 		bool wantPlay;
 		int wantMove;
+		int wantView = -1, wantPage = -1;	// the tab clicked on either strip
+		bool importSubmitted = false;		// Enter was pressed on a pasted line
 		bool removeAsked;		// asked once, and done when asked again
 
 		// Where each rule is in the model, in the order the list shows them.
@@ -257,20 +276,6 @@ class ItemPanel : public MarkerPanel {
 		void FillSoundOptions(unsigned int held);
 		void FillTierOptions();
 
-		static bool OnAddTierClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddRuleClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddGroupClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnAddPartClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnImportClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnUpClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnDownClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeInsideClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeAfterClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeNotClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnNodeRemoveClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnGoToRuleClicked(bool up, Drawing::Hook* hook, void* self);
-		static bool OnPlayClicked(bool up, Drawing::Hook* hook, void* self);
 
 	protected:
 		void Sync();
@@ -279,12 +284,8 @@ class ItemPanel : public MarkerPanel {
 		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight);
-		unsigned int ListHeaderHeight();
 		bool OverlayOpen() { return form && form->OverlayOpen(); };
-		unsigned int ListFooterHeight();
-		void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
-			unsigned int footerY, unsigned int detailX, unsigned int detailY,
-			unsigned int detailWidth, unsigned int labelWidth);
+		void ShowExtra(int selectedId);
 
 	public:
 		// The tab is called name, and edits the filter given.

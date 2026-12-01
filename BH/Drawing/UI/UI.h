@@ -5,34 +5,47 @@
 #include <string>
 #include <list>
 #include "../Hook.h"
-#include "../Advanced/Buttonhook/Buttonhook.h"
+#include "../Molecules/Buttonhook/Buttonhook.h"
+#include "../Motion/Motion.h"
 
 namespace Drawing {
 	class UI;
 	class UITab;
 	class Inputhook;
 	class Texthook;
+	class Tooltiphook;
 
 	// Window chrome: the title bar across the top, the row of tab headings under
 	// it, an optional search box below that, and an optional footer line along
 	// the bottom. A tab measures itself against the window less all four.
 	#define TITLE_BAR_HEIGHT 15
+
+	// The button at the end of the title bar, the mark in it, and how far the
+	// button stands in from the window's edge.
+	#define TITLE_BUTTON_SIZE	11
+	#define TITLE_BUTTON_MARK	7
+	#define TITLE_BUTTON_INSET	::Drawing::Tokens::Space::XXS
 	#define TAB_HEIGHT 14
+	#define UI_TAB_MARK 2		// how deep the accent along the foot of the tab in front is
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234
+
+	// How far to the side of the stack of collapsed windows the bars of the
+	// windows that are not part of it are first put.
+	#define MINIMIZED_ASIDE 130
 
 	// The inset kept down either side of a window's contents, and the spacing of
 	// the search and footer bands the window draws around whichever panel is in
 	// front. The window owns the bands, so every panel is laid out to these.
-	#define UI_CONTENT_MARGIN	6
+	#define UI_CONTENT_MARGIN	::Drawing::Tokens::Space::S
 	#define SEARCH_BAND_TOP		3	// tab row to search box
 	#define SEARCH_BAND_GAP		7	// search box to contents
-	#define SEARCH_BUTTON_GAP	4	// search box to the button beside it
-	#define FOOTER_BAND_GAP		6	// contents to footer line
+	#define SEARCH_BUTTON_GAP	::Drawing::Tokens::Space::XS	// search box to the button beside it
+	#define FOOTER_BAND_GAP		::Drawing::Tokens::Space::S	// contents to footer line
 	#define FOOTER_BAND_HEIGHT	8	// the footer line itself
-	#define FOOTER_RULE_CLEARANCE	6	// a scrollbar or divider run down a panel, to the footer's rule
+	#define FOOTER_RULE_CLEARANCE	::Drawing::Tokens::Space::S	// a scrollbar or divider run down a panel, to the footer's rule
 	#define FOOTER_ACTION_GAP	10	// between what the window says and what it offers
-	#define TITLE_SUBTITLE_GAP	6	// title bar name to the subtitle beside it
+	#define TITLE_SUBTITLE_GAP	::Drawing::Tokens::Space::S	// title bar name to the subtitle beside it
 
 	// A window that has never been sized takes a share of the canvas rather than
 	// a fixed number of pixels. What the game reports is its own render
@@ -72,6 +85,7 @@ namespace Drawing {
 			bool IsActive();
 			HookVisibility GetVisibility();
 			bool IsCoveredAt(unsigned int x, unsigned int y);
+			HookGroup* GetWindow();
 	};
 
 	class UI : public HookGroup {
@@ -89,11 +103,30 @@ namespace Drawing {
 			// nothing about it and is a window for inside a game.
 			HookVisibility visibility;
 			bool resizing;//Corner grip held by the mouse
+
+			// Whether the left button went down on the button that puts the
+			// window away, which is what a release on it then acts on.
+			bool closePressed;
+
+			// Whether the window's collapsed bar has a place in the stack the
+			// others are first put in.
+			bool stacked;
+
+			// What a collapsed bar asks for is not what a button asks for, so the
+			// bar under the mouse says so. One tip between all the windows, since
+			// the mouse is on one bar at a time.
+			static Tooltiphook* chipTip;
+			static UI* chipTipFor;
+			void ShowChipTip(bool show, unsigned int x, unsigned int y, unsigned int width);
 			unsigned int resizeGrabX, resizeGrabY;//Corner to grab point, in pixels
 			std::string name;//Name of the UI, as drawn in its title bar
 			std::string subtitle;//Drawn after the name, in grey, when there is one
 			std::string configKey;//Section of UI.ini the window is remembered under
 			UITab* currentTab;//Current tab open at the time.
+
+			// How far in from the window's left the accent under the tab in front
+			// is drawn: it slides from the tab that was in front to the one that is.
+			Tween tabMark;
 
 			// Whether the tab row is drawn while the window has a single tab.
 			bool loneTabShown;
@@ -166,6 +199,7 @@ namespace Drawing {
 			// Follows the mouse while the grip is held, and draws the grip.
 			void DragResizeTo(unsigned int mouseX, unsigned int mouseY);
 			void DrawResizeGrip();
+			void DrawCloseButton();
 		public:
 			std::list<UITab*> Tabs;
 
@@ -173,7 +207,12 @@ namespace Drawing {
 			// of UI.ini the geometry is remembered under. They are told apart so a
 			// window can be titled whatever suits it without its remembered
 			// position being lost every time that title changes.
-			UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize);
+			//
+			// A window that is away until it is asked for is made unstacked: its
+			// collapsed bar is first put beside the stack of the others, which
+			// are then where they would be were it not there at all.
+			UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
+				bool stacked = true);
 			UI(std::string name, unsigned int xSize, unsigned int ySize);
 			~UI();
 
@@ -242,7 +281,7 @@ namespace Drawing {
 			// belongs with the search rather than with any one panel. The search
 			// box is narrowed to make room for it, and a button switched off
 			// gives that room back.
-			void EnableSearchButton(ButtonIcon icon, std::function<void()> onClick);
+			void EnableSearchButton(Icons::Kind icon, std::function<void()> onClick);
 			Buttonhook* GetSearchButton() { return searchButton; };
 			void SetSearchButtonShown(bool shown);
 			void InvokeSearchButton();
@@ -344,6 +383,14 @@ namespace Drawing {
 				return resizable && !minimized &&
 					xPos >= x + xSize - RESIZE_GRIP_SIZE && xPos <= x + xSize &&
 					yPos >= y + ySize - RESIZE_GRIP_SIZE && yPos <= y + ySize;
+			};
+
+			// The button that puts the window away, at the end of its title bar.
+			bool InCloseButton(unsigned int xPos, unsigned int yPos) {
+				const unsigned int left = x + xSize - 1 - TITLE_BUTTON_INSET - TITLE_BUTTON_SIZE;
+				const unsigned int top = y + (TITLE_BAR_HEIGHT - TITLE_BUTTON_SIZE) / 2;
+				return !minimized && xPos >= left && xPos < left + TITLE_BUTTON_SIZE &&
+					yPos >= top && yPos < top + TITLE_BUTTON_SIZE;
 			};
 
 			bool InWindow(unsigned int xPos, unsigned int yPos) { return xPos >= x && xPos <= x + xSize && yPos >= y && yPos <= y + ySize; };

@@ -2,22 +2,19 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <vector>
-#include "../../Drawing/Basic/Texthook/Texthook.h"
-#include "../../Drawing/Advanced/Checkhook/Checkhook.h"
-#include "../../Drawing/Advanced/Combohook/Combohook.h"
-#include "../../Drawing/Advanced/Inputhook/Inputhook.h"
+#include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Molecules/Checkhook/Checkhook.h"
+#include "../../Drawing/Molecules/Combohook/Combohook.h"
+#include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 
 // The controls a Forge editor is put together from, made the one way: a label in
 // the labels' colour, a line of text that is clicked, a box, a tick, a dropdown
 // as wide as its widest option. Each starts put away, for whoever lays the
 // editor out to bring forward.
 namespace ForgeControls {
-	const TextColor LabelColor = Gold;
-	const TextColor LabelHover = Tan;
-	const TextColor ValueColor = Silver;
-
 	// Kept between a dropdown's longest option and its arrow, and how many
 	// options it shows before it scrolls.
 	const unsigned int ArrowRoom = 6;
@@ -25,17 +22,17 @@ namespace ForgeControls {
 
 	inline Drawing::Texthook* FieldLabel(Drawing::HookGroup* group, const char* text) {
 		Drawing::Texthook* label = new Drawing::Texthook(group, 0, 0, text);
-		label->SetColor(LabelColor);
+		label->SetColor(Drawing::Tokens::Text::Label);
 		label->SetActive(false);
 		return label;
 	}
 
 	inline Drawing::Texthook* Link(Drawing::HookGroup* group, const char* text,
-			Drawing::OnClick clicked, void* self) {
+			std::function<void()> clicked) {
 		Drawing::Texthook* link = new Drawing::Texthook(group, 0, 0, text);
-		link->SetColor(LabelColor);
-		link->SetHoverColor(LabelHover);
-		link->SetLeftCallback(clicked, self);
+		link->SetColor(Drawing::Tokens::Text::Action);
+		link->SetHoverColor(Drawing::Tokens::Text::ActionHover);
+		link->SetOnClick(clicked);
 		link->SetActive(false);
 		return link;
 	}
@@ -47,15 +44,15 @@ namespace ForgeControls {
 		box->SetPlaceholder(placeholder);
 		// Grey is what a box's hint is drawn in, so what is in the box is drawn
 		// brighter than that whether or not it is being typed in.
-		box->SetColor(ValueColor);
+		box->SetColor(Drawing::Tokens::Text::Value);
 		box->SetActive(false);
 		return box;
 	}
 
 	inline Drawing::Checkhook* Check(Drawing::HookGroup* group, bool* value, const char* text) {
 		Drawing::Checkhook* check = new Drawing::Checkhook(group, 0, 0, value, text);
-		check->SetTextColor(LabelColor);
-		check->SetHoverColor(LabelHover);
+		check->SetTextColor(Drawing::Tokens::Text::Action);
+		check->SetHoverColor(Drawing::Tokens::Text::ActionHover);
 		check->SetActive(false);
 		return check;
 	}
@@ -63,9 +60,10 @@ namespace ForgeControls {
 	inline unsigned int ComboWidth(const std::vector<std::string>& options) {
 		unsigned int widest = 0;
 		for (const std::string& option : options)
-			widest = (std::max)(widest, (unsigned int)Drawing::Texthook::GetTextSize(option, 0).x);
+			widest = (std::max)(widest,
+				(unsigned int)Drawing::Texthook::GetTextSize(option, Drawing::Tokens::Type::Body).x);
 		return 2 * COMBO_PADDING_X + widest + ArrowRoom +
-			(unsigned int)Drawing::Texthook::GetTextSize("v", 0).x;
+			(unsigned int)Drawing::Texthook::GetTextSize("v", Drawing::Tokens::Type::Body).x;
 	}
 
 	inline Drawing::Combohook* Combo(Drawing::HookGroup* group, unsigned int width,
@@ -112,7 +110,8 @@ namespace ForgeControls {
 	// its hint as well.
 	inline unsigned int NumberWidth(unsigned int digits, const char* hint) {
 		return 2 * INPUT_PADDING_X + 4 + (std::max)(
-			(unsigned int)Drawing::Texthook::GetTextSize(std::string(digits, '9'), 0).x,
-			(unsigned int)Drawing::Texthook::GetTextSize(hint, 0).x);
+			(unsigned int)Drawing::Texthook::GetTextSize(std::string(digits, '9'),
+				Drawing::Tokens::Type::Body).x,
+			(unsigned int)Drawing::Texthook::GetTextSize(hint, Drawing::Tokens::Type::Body).x);
 	}
 }

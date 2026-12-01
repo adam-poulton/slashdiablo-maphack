@@ -4,7 +4,8 @@
 #include "MarkerList.h"
 #include "../Window/UIPanel.h"
 #include "../../Config.h"
-#include "../../Drawing/Advanced/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Layout/Flexhook.h"
 
 // How one kind of marker on the automap is drawn, one marker at a time: the list
 // of them down the left, a rule, and the one picked edited on the right.
@@ -19,6 +20,11 @@
 // form only gets harder to read. What the two need between them is the smallest
 // the window can be made.
 //
+// The list, the line and the editor's column are a row of containers. The
+// editor of a marker and what is attached to it are laid down that column, and
+// a derived panel lays what it edits there too, and what it has over and under
+// the list in the room kept for that.
+//
 // A tab with more to list than the registry's markers is a panel derived from
 // this one. It gives rows of its own after the markers, under ids from
 // ExtraIdBase up, and lays out whatever edits the one of them that is picked.
@@ -26,9 +32,17 @@ class MarkerPanel : public UIPanel {
 	private:
 		struct Attached {
 			std::string key;
-			Drawing::Texthook* label;
+			Drawing::Flexhook* line;	// the row its label and control are laid across
 			Drawing::Hook* control;
 		};
+
+		// A row of a form and the label it starts with, which is given the
+		// column every label shares once that has been measured.
+		struct FormRow {
+			Drawing::Flexhook* line;
+			Drawing::Texthook* label;
+		};
+		std::vector<FormRow> formRows;
 
 		struct Marker {
 			std::string key;
@@ -52,7 +66,14 @@ class MarkerPanel : public UIPanel {
 		std::vector<Marker> markers;
 		unsigned int builtVersion;	// registry version the markers were built for
 
-		Drawing::Boxhook* divider;
+		// The list in a column of its own, between what a derived panel puts
+		// over it and under it; a line; and the column the editor of the marker
+		// picked is laid down.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* listColumn;
+		Drawing::Flexhook* listHead;
+		Drawing::Flexhook* listFoot;
+		Drawing::Flexhook* detail;
 
 		// Not in the tab: a tip sits wherever there is room for it, which may be
 		// outside the window.
@@ -100,6 +121,27 @@ class MarkerPanel : public UIPanel {
 		// changed.
 		void Measure();
 
+		// The columns over and under the list and the column the editors are
+		// laid down, for a derived panel that lays its own controls with them,
+		// and the column the labels of all of it share.
+		Drawing::Flexhook* ListHead() { return listHead; };
+		Drawing::Flexhook* ListFoot() { return listFoot; };
+		Drawing::Flexhook* DetailColumn() { return detail; };
+		unsigned int LabelWidth() const { return labelWidth; };
+
+		// A row of a form, added to a column: as tall as one of an editor's own
+		// rows, and with its text on the line theirs is on. One with a label
+		// starts with it, in the column every label shares, and what the label
+		// names is added after it. The label is handed back where it is asked
+		// for, for a row whose label changes.
+		Drawing::Flexhook* AddPlainRow(Drawing::Flexhook* column);
+		Drawing::Flexhook* AddFormRow(Drawing::Flexhook* column, const char* label,
+			Drawing::Texthook** made = NULL);
+
+		// Lays the whole tab out now, for a derived panel that has to read
+		// where something of its own went before the frame is drawn.
+		void LayOutNow() { root->LayOut(); };
+
 		// What a derived panel adds. All but Sync() and AppendRows() are asked
 		// only once the markers are built.
 		//
@@ -125,16 +167,9 @@ class MarkerPanel : public UIPanel {
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight) {};
 
-		// Room kept over and under the list for the panel's own controls there.
-		virtual unsigned int ListHeaderHeight() { return 0; };
-		virtual unsigned int ListFooterHeight() { return 0; };
-
-		// Places its controls, and puts away the ones the row picked has no use
-		// for. footerY is where the room kept under the list starts; the room
-		// kept over it starts where the editor column does, at detailY.
-		virtual void LayoutExtra(int selectedId, unsigned int listX, unsigned int listWidth,
-			unsigned int footerY, unsigned int detailX, unsigned int detailY,
-			unsigned int detailWidth, unsigned int labelWidth) {};
+		// Says which of its controls the row picked has a use for, and puts the
+		// rest away. The containers place whatever is left.
+		virtual void ShowExtra(int selectedId) {};
 
 		// Whether something of the panel's is open over the tab, which tips and
 		// the list's keys keep out from under.

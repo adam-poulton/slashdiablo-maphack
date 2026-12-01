@@ -1,5 +1,5 @@
 #include "doctest.h"
-#include "Drawing/Advanced/Inputhook/CaretStops.h"
+#include "Drawing/Molecules/Inputhook/CaretStops.h"
 
 /*
  * Where a click in a text box puts the caret.

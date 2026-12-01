@@ -3,12 +3,12 @@
   "start": "game",
   "settings": {"Show Forge": "True, VK_F9"},
   "steps": [
-    {"do": ["key:f9", "wait:0.8", "click:410,22", "wait:0.6", "move:900,560"]},
+    {"do": ["key:f9", "wait:0.8", "click:273,22", "wait:0.6", "move:900,560"]},
     {"check": "the ranks are listed under their caption", "drawn": {"text": "By rank", "inside": [0, 30, 190, 30]}},
     {"check": "a rank is a marker in the list", "drawn": {"text": "Boss", "inside": [0, 130, 190, 50]}},
     {"check": "the rules BH starts with are listed under their caption", "drawn": {"text": "Rules", "inside": [0, 160, 190, 40]}},
     {"check": "the Cow King's herd is one of them, and not a rank", "drawn": {"text": "Cow King's herd", "inside": [0, 190, 190, 40]}},
-    {"check": "a rule can be added from under the list", "drawn": {"text": "+ Add rule", "inside": [0, 410, 190, 40]}},
+    {"check": "a rule can be added from under the list", "drawn": {"text": "+ Add rule", "inside": [0, 530, 190, 40]}},
     {"check": "a rank is edited as any marker is", "drawn": {"text": "Preview", "inside": [180, 30, 380, 30]}},
     {"shot": "ranks"},
 
@@ -21,7 +21,7 @@
     {"check": "the ubers go by their own names", "drawn": {"contains": "Diablo Clone, Lilith", "inside": [240, 55, 320, 30]}},
     {"check": "it can be held to a difficulty", "drawn": {"text": "Nightmare", "inside": [240, 100, 320, 30]}},
     {"check": "it can leave the icon as it finds it", "drawn": {"text": "Unchanged", "inside": [240, 255, 180, 40]}},
-    {"check": "it can be moved and removed, from the foot of the tab", "drawn": {"text": "Remove", "inside": [180, 410, 380, 40]}},
+    {"check": "it can be moved and removed, from the foot of the tab", "drawn": {"text": "Remove", "inside": [180, 530, 380, 40]}},
     {"shot": "rule"},
 
     {"do": ["click:420,70", "wait:0.5", "text:diablo", "wait:0.6", "move:600,400"]},
@@ -35,7 +35,7 @@
     {"check": "beside the Cow King himself", "drawn": {"text": "The Cow King", "inside": [240, 80, 320, 160]}},
     {"shot": "herd"},
 
-    {"do": ["click:500,158", "wait:0.4", "click:55,432", "wait:0.6", "move:900,560"]},
+    {"do": ["click:500,158", "wait:0.4", "click:40,549", "wait:0.6", "move:900,560"]},
     {"check": "a new rule matches every monster until it is told otherwise", "drawn": {"text": "Every monster", "inside": [0, 30, 190, 440]}},
     {"check": "and the window offers to put things back", "drawn": {"text": "revert changes"}},
     {"shot": "added"},

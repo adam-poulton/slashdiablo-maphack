@@ -14,21 +14,19 @@ namespace {
 
 	// Each part's top line is as tall as the buttons, and its list starts
 	// level under it.
-	const unsigned int kButtonHeight = 18;
-	const unsigned int kButtonGap = 6;		// one button to the next
-	const unsigned int kNameGap = 10;		// the route's name to the buttons after it
-	const unsigned int kTitleGap = 4;		// the top line of a part to what is under it
-	const unsigned int kFootGap = 5;		// a list to what is under it
-	const unsigned int kBottomPad = 5;		// the last line to the foot of the window
-	const unsigned int kActionGap = 10;		// between two actions on a line
+	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
+	const unsigned int kButtonGap = Tokens::Space::S;	// the route's name to a button, and one button to the next
+	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list, and the list to what is under it
+	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
+	const unsigned int kActionGap = Tokens::Space::M;	// between two actions on a line
 	const unsigned int kNoteGap = 6;		// a route's name to what is said after it
 	const unsigned int kRowPad = 6;			// what is said after a name to the band's end
-	const unsigned int kColumnGap = 10;
+	const unsigned int kColumnGap = Tokens::Space::M;
 
 	// A list keeps a gutter for its scrollbar on its right, which already
 	// stands between its rows and the rule after it.
-	const unsigned int kRuleGapBefore = 2;
-	const unsigned int kRuleGapAfter = 10;
+	const unsigned int kRuleGapBefore = Tokens::Space::XXS;
+	const unsigned int kRuleGapAfter = Tokens::Space::M;
 	const unsigned int kRuleSpan = kRuleGapBefore + 1 + kRuleGapAfter;
 
 	// The routes are as wide as their names, and the route picked has the rest.
@@ -37,35 +35,32 @@ namespace {
 	const unsigned int kDetailMin = 425;
 	const unsigned int kMinHeight = 220;
 
-	unsigned int Less(unsigned int from, unsigned int by) {
-		return from > by ? from - by : 0;
-	}
-
 	unsigned int Within(unsigned int value, unsigned int least, unsigned int most) {
 		return (std::max)(least, (std::min)(value, most));
 	}
 
 	unsigned int WidthOf(const std::string& text) {
-		return (unsigned int)Texthook::GetTextSize(text, 0).x;
+		return (unsigned int)Texthook::GetTextSize(text, Tokens::Type::Body).x;
 	}
 
 	// Gold is what can be clicked, and white on a band is the one picked, as in
 	// the Forge.
 	std::vector<ListColumn> RouteListColumns() {
 		std::vector<ListColumn> columns(RaceRows::RouteColumns);
-		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Gold, White);
-		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Grey, Disabled, true);
+		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Tokens::Text::Action,
+			Tokens::Text::Selected);
+		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Tokens::Text::Muted, Disabled, true);
 		return columns;
 	}
 
 	std::vector<ListColumn> TableColumns() {
 		std::vector<ListColumn> columns(RaceRows::SplitColumns);
-		columns[RaceRows::SplitName] = ListColumn("", 110, 1, 0, White);
-		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 0, kColumnGap, White);
-		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 0, kColumnGap, Grey);
-		columns[RaceRows::SplitLevel] = ListColumn("Level", 34, 0, kColumnGap, Grey);
+		columns[RaceRows::SplitName] = ListColumn("", 110, 1, 0, Tokens::Text::Body);
+		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 0, kColumnGap, Tokens::Text::Body);
+		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 0, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitLevel] = ListColumn("Level", 34, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
 }
@@ -73,35 +68,69 @@ namespace {
 RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(false),
 		editable(false), routeCount(0), presetsMissing(false), pickedRow(-1), autoTicked(false),
 		autoClicked(false), asked(ActNone), refreshedAt(0), wantsEdit(false), wantsRename(false),
-		laidOut(false), laidOutWidth(0), laidOutHeight(0), laidOutRestore(false),
-		routesWidth(kRoutesMin), nameWidth(0) {
-	for (int action = 0; action < ActCount; action++) {
+		columnsGiven(false), routesWidth(kRoutesMin) {
+	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
-		asks[action] = { this, ActNone };
-	}
+	// On the screen rather than in the window, which it is drawn over.
+	confirm = new Dialoghook(InGame);
 
-	// Nothing is measured here: the columns and the layout wait for the first
-	// draw, which is on the thread allowed to ask the game how wide text is.
-	routesTitle = AddText(group, Silver, "Routes");
-	routeList = new Listhook(group, 0, 0, 0, 0);
-	AddAction(group, ActNew, "New");
-	AddAction(group, ActCopy, "Copy");
-	AddAction(group, ActEdit, "Edit");
-	AddAction(group, ActDelete, "Delete");
-	AddAction(group, ActRestore, "Restore presets");
+	typedef Flexhook::Rule Rule;
 
-	rule = new Boxhook(group, 0, 0, 1, 1);
-	rule->SetColor(UI_SURFACE_RULE);
-	rule->SetTransparency(BTNormal);
+	// Nothing is measured here: the lists' columns wait for the first draw,
+	// which is on the thread allowed to ask the game how wide text is.
+	root = new Flexhook(group, Flexhook::Row);
+	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, kBottomPad);
+	root->SetAlign(Flex::AlignStretch);
 
-	routeName = AddText(group, White, "");
-	start = new Buttonhook(group, 0, 0, kButtonHeight, "Start");
-	start->SetLeftCallback(OnStart, this);
-	stop = new Buttonhook(group, 0, 0, kButtonHeight, "Stop");
-	stop->SetLeftCallback(OnStop, this);
-	table = new Listhook(group, 0, 0, 0, 0);
-	autoBox = new Checkhook(group, 0, 0, &autoTicked, "Start a run when a new character joins its first game");
-	autoBox->SetLeftCallback(OnAuto, this);
+	// The routes, over what is done to the list of them. Putting the presets
+	// back is offered on a line of its own, only while one is missing.
+	routes = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(routesWidth));
+	routes->SetGap(kPartGap);
+	Flexhook* routesHead = routes->Add(new Flexhook(routes->GetContent(), Flexhook::Row),
+		Rule::Fixed(kButtonHeight));
+	routesHead->SetAlign(Flex::AlignCenter);
+	routesTitle = routesHead->Add(AddText(routesHead->GetContent(), Tokens::Text::Label, "Routes"));
+	routeList = routes->Add(new Listhook(routes->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	Flexhook* routeActions = routes->Add(new Flexhook(routes->GetContent(), Flexhook::Row));
+	routeActions->SetGap(kActionGap);
+	AddAction(routeActions, ActNew, "New");
+	AddAction(routeActions, ActCopy, "Copy");
+	AddAction(routeActions, ActEdit, "Edit");
+	AddAction(routeActions, ActDelete, "Delete");
+	AddAction(routes, ActRestore, "Restore presets");
+
+	// A list keeps a gutter for its scrollbar on its right, which already
+	// stands between its rows and the line after it.
+	root->AddSpace(kRuleGapBefore);
+	root->AddDivider();
+	root->AddSpace(kRuleGapAfter);
+
+	// The route picked: its name, cut to what the buttons at the far edge leave
+	// it, over its splits and the box that starts a run by itself.
+	Flexhook* detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column),
+		Rule::Grow(1, kDetailMin));
+	detail->SetGap(kPartGap);
+	Flexhook* head = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Row),
+		Rule::Fixed(kButtonHeight));
+	head->SetAlign(Flex::AlignCenter);
+	head->SetGap(kButtonGap);
+	routeName = head->Add(AddText(head->GetContent(), Tokens::Text::Body, ""), Rule::Grow());
+	routeName->SetFitted(true);
+	// Starting a run is what the page is for.
+	start = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Start"));
+	start->SetVariant(Buttonhook::Primary);
+	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
+	stop = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Stop"));
+	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
+	table = detail->Add(new Listhook(detail->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	autoBox = detail->Add(new Checkhook(detail->GetContent(), 0, 0, &autoTicked,
+		"Start a run when a new character joins its first game"));
+	// The box has already turned itself over by the time it says it was clicked.
+	autoBox->SetOnClick([this]() { autoClicked = true; });
+}
+
+RunPage::~RunPage() {
+	delete confirm;
 }
 
 Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) {
@@ -110,46 +139,12 @@ Texthook* RunPage::AddText(HookGroup* group, TextColor color, const char* text) 
 	return hook;
 }
 
-void RunPage::AddAction(HookGroup* group, Action action, const char* text) {
-	Texthook* hook = AddText(group, Gold, text);
-	hook->SetHoverColor(Tan);
-	asks[action] = { this, action };
-	hook->SetLeftCallback(OnAction, &asks[action]);
+void RunPage::AddAction(Flexhook* line, Action action, const char* text) {
+	Texthook* hook = line->Add(AddText(line->GetContent(), Tokens::Text::Action, text));
+	hook->SetHoverColor(Tokens::Text::ActionHover);
+	// Noted here and done as the page next draws, which is where the route is read.
+	hook->SetOnClick([this, action]() { asked = action; });
 	actions[action] = hook;
-}
-
-// Noted here and done as the page next draws, which is where the routes are read.
-bool RunPage::OnAction(bool up, Hook* hook, void* ask) {
-	if (!hook->IsEnabled())
-		return false;
-	if (up) {
-		const Ask* clicked = (const Ask*)ask;
-		clicked->page->asked = clicked->action;
-	}
-	return true;
-}
-
-bool RunPage::OnStart(bool up, Hook* hook, void* page) {
-	if (up) {
-		Race::RequestRun(Race::RunStart);
-		((RunPage*)page)->Changed();
-	}
-	return true;
-}
-
-bool RunPage::OnStop(bool up, Hook* hook, void* page) {
-	if (up) {
-		Race::RequestRun(Race::RunStop);
-		((RunPage*)page)->Changed();
-	}
-	return true;
-}
-
-// The box has already turned itself over by the time it says it was clicked.
-bool RunPage::OnAuto(bool up, Hook* hook, void* page) {
-	if (up)
-		((RunPage*)page)->autoClicked = true;
-	return true;
 }
 
 unsigned int RunPage::MinWidth() {
@@ -162,11 +157,7 @@ unsigned int RunPage::MinHeight() {
 
 void RunPage::SetShown(bool show) {
 	shown = show;
-	Hook* const all[] = { routesTitle, routeList, rule, routeName, start, stop, table, autoBox };
-	for (Hook* hook : all)
-		hook->SetActive(show);
-	for (int action = ActNew; action < ActCount; action++)
-		actions[action]->SetActive(show && (action != ActRestore || presetsMissing));
+	root->SetActive(show);
 	deleting = false;
 	notice.clear();
 	refreshedAt = 0;
@@ -190,7 +181,6 @@ void RunPage::Changed() {
 // A click on a route picks it, and the route picked is the one runs are timed
 // on. What is picked is read from the list's own selection.
 void RunPage::TakePicks() {
-	routeList->TakeClickedRow();
 	const int row = routeList->GetSelectedRow();
 	std::string id;
 	if (row >= 0 && (size_t)row < routeRows.size() &&
@@ -201,7 +191,6 @@ void RunPage::TakePicks() {
 	}
 
 	// The splits are read and not picked: nothing stays lit behind a click.
-	table->TakeClickedRow();
 	if (table->GetSelectedRow() >= 0)
 		table->ClearSelection();
 }
@@ -220,12 +209,13 @@ void RunPage::TakeAction() {
 	if (action == ActNone)
 		return;
 
-	// Deleting is asked for twice, and anything else done in between is not the
-	// second asking.
+	// Deleting is asked about in a dialog, and its answer comes back here as
+	// the same action with the asking done.
 	const bool confirming = deleting;
 	Changed();
 	if (action == ActDelete && !confirming) {
-		deleting = true;
+		confirm->Ask("Delete route", "Delete " + route.name + "? This cannot be undone.", "Delete",
+			true, [this]() { deleting = true; asked = ActDelete; });
 		return;
 	}
 	if (action == ActEdit) {
@@ -354,71 +344,8 @@ void RunPage::MeasureRoutes() {
 		kRoutesMin, kRoutesMax);
 	if (wanted != routesWidth) {
 		routesWidth = wanted;
-		laidOut = false;
+		root->SetRule(routes, Flexhook::Rule::Fixed(routesWidth));
 	}
-}
-
-// The one place anything is sized or positioned.
-void RunPage::Layout(unsigned int width, unsigned int height) {
-	if (!laidOut) {
-		routeList->SetColumns(RouteListColumns());
-		table->SetColumns(TableColumns());
-	}
-	laidOut = true;
-	laidOutWidth = width;
-	laidOutHeight = height;
-	laidOutRestore = presetsMissing;
-
-	const unsigned int textHeight = routesTitle->GetYSize();
-	const unsigned int pitch = routeList->GetRowHeight();
-	const unsigned int titleY = Less(kButtonHeight, textHeight) / 2;
-	const unsigned int listY = kButtonHeight + kTitleGap;
-	const unsigned int footY = Less(height, kBottomPad + textHeight);
-
-	const unsigned int routesX = UI_CONTENT_MARGIN;
-	const unsigned int ruleX = routesX + routesWidth + kRuleGapBefore;
-	const unsigned int detailX = ruleX + 1 + kRuleGapAfter;
-	const unsigned int detailWidth = Less(width, detailX + UI_CONTENT_MARGIN);
-
-	// The routes, over what is done to the list of them. Putting the presets
-	// back is offered on a line of its own, only while one is missing.
-	const unsigned int actionsY = presetsMissing ? Less(footY, pitch) : footY;
-	routesTitle->SetBaseX(routesX);
-	routesTitle->SetBaseY(titleY);
-	routeList->SetBaseX(routesX);
-	routeList->SetBaseY(listY);
-	routeList->SetSize(routesWidth, Less(actionsY, listY + kFootGap));
-	unsigned int x = routesX;
-	for (Action action : { ActNew, ActCopy, ActEdit, ActDelete }) {
-		actions[action]->SetBaseX(x);
-		actions[action]->SetBaseY(actionsY);
-		x += actions[action]->GetXSize() + kActionGap;
-	}
-	actions[ActRestore]->SetBaseX(routesX);
-	actions[ActRestore]->SetBaseY(footY);
-
-	rule->SetBaseX(ruleX);
-	rule->SetBaseY(0);
-	rule->SetYSize(Less(height, FOOTER_RULE_CLEARANCE));
-
-	// The route picked: its name, with the buttons against the far edge, over
-	// its splits. The box's label stands on the line the actions are written on.
-	const unsigned int stopX = detailX + Less(detailWidth, stop->GetXSize());
-	const unsigned int startX = Less(stopX, kButtonGap + start->GetXSize());
-	routeName->SetBaseX(detailX);
-	routeName->SetBaseY(titleY);
-	nameWidth = Less(startX, detailX + kNameGap);
-	start->SetBaseX(startX);
-	start->SetBaseY(0);
-	stop->SetBaseX(stopX);
-	stop->SetBaseY(0);
-
-	const unsigned int boxY = Less(footY, CHECK_LABEL_TOP);
-	table->SetBaseX(detailX);
-	table->SetBaseY(listY);
-	table->SetSize(detailWidth, Less(boxY, listY + kFootGap));
-	autoBox->SetBaseX(detailX);
-	autoBox->SetBaseY(boxY);
 }
 
 void RunPage::UpdateTexts() {
@@ -426,12 +353,10 @@ void RunPage::UpdateTexts() {
 	actions[ActCopy]->SetEnabled(editable && hasRoute);
 	actions[ActEdit]->SetEnabled(editable && hasRoute);
 	actions[ActDelete]->SetEnabled(editable && hasRoute && routeCount > 1);
-	actions[ActDelete]->SetText(deleting ? "Delete?" : "Delete");
-	actions[ActDelete]->SetColor(deleting ? Red : Gold);
-	actions[ActRestore]->SetActive(shown && presetsMissing);
+	actions[ActRestore]->SetActive(presetsMissing);
 	actions[ActRestore]->SetEnabled(editable);
 
-	routeName->SetText("%s", Texthook::Fit(route.name, nameWidth, 0).c_str());
+	routeName->SetText("%s", route.name.c_str());
 }
 
 // Giving a list rows lets go of what was selected in it, and so does a click
@@ -442,6 +367,11 @@ void RunPage::KeepPicks() {
 }
 
 void RunPage::Draw(unsigned int width, unsigned int height) {
+	if (!columnsGiven) {
+		routeList->SetColumns(RouteListColumns());
+		table->SetColumns(TableColumns());
+		columnsGiven = true;
+	}
 	TakePicks();
 	TakeAction();
 	TakeAuto();
@@ -452,12 +382,8 @@ void RunPage::Draw(unsigned int width, unsigned int height) {
 		refreshedAt = tick;
 		Refresh();
 	}
-	// The texts are cut to the widths the layout comes to.
-	const bool moved = !laidOut || width != laidOutWidth || height != laidOutHeight ||
-		presetsMissing != laidOutRestore;
-	if (moved)
-		Layout(width, height);
-	if (due || moved)
+	if (due)
 		UpdateTexts();
+	root->Resize(width, height);
 	KeepPicks();
 }

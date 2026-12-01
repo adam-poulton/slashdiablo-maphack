@@ -1,7 +1,8 @@
 #include "UITab.h"
-#include "../Basic/Texthook/Texthook.h"
-#include "../Basic/Framehook/Framehook.h"
+#include "../Atoms/Texthook/Texthook.h"
+#include "../Atoms/Boxhook/Boxhook.h"
 #include "../../D2Ptrs.h"
+#include <algorithm>
 
 using namespace Drawing;
 
@@ -35,12 +36,30 @@ void UITab::OnDraw() {
 		return;
 	}
 
-	bool isHovering = IsHovering(Hook::GetMouseX(), Hook::GetMouseY());
+	const unsigned int mouseX = (unsigned int)Hook::GetMouseX(), mouseY = (unsigned int)Hook::GetMouseY();
+	const bool front = IsActive();
+	const bool hovering = !front && IsHovering(mouseX, mouseY) && !ui->IsCoveredAt(mouseX, mouseY);
 
-	if (IsActive())
+	if (front)
 		for(std::list<Hook*>::iterator it = Hooks.begin(); it != Hooks.end(); it++)
 			(*it)->OnDraw();
-	else
-		Framehook::Draw(GetTabX(), GetTabY(), GetTabSize(), TAB_HEIGHT, 0, BTNormal);
-	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + 2, Center, 0, IsActive()?Grey:isHovering?Tan:Gold, name);
+
+	// Kept inside the window's edge, which the first and the last tab reach.
+	const unsigned int edge = ui->GetX() + 1, limit = ui->GetX() + ui->GetXSize() - 1;
+	const unsigned int left = (std::max)(GetTabX(), edge);
+	const unsigned int right = (std::min)(GetTabX() + GetTabSize(), limit);
+	const unsigned int width = right > left ? right - left : 0;
+
+	// The tab in front stands on a band, in white, with the accent along its
+	// foot, which the window draws so that it can slide from tab to tab; the
+	// rest are in the colour of what is clicked, on a fill of their own under
+	// the mouse.
+	if (front) {
+		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - UI_TAB_MARK, Tokens::Fill::Band, BTNormal);
+	} else if (hovering) {
+		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - 1, Tokens::Fill::Hover, BTNormal);
+	}
+	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + 2, Center, Tokens::Type::Body,
+		front ? Tokens::Text::Selected : hovering ? Tokens::Text::ActionHover : Tokens::Text::Action,
+		"%s", name.c_str());
 }
