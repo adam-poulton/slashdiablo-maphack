@@ -19,8 +19,12 @@ unsigned int Badgehook::GetXSize() {
 	return text.empty() ? 0 : WidthOf(text);
 }
 
-unsigned int Badgehook::GetYSize() {
+unsigned int Badgehook::Height() {
 	return BaselineOffset(BADGE_FONT) + 2 * BADGE_PADDING_Y;
+}
+
+unsigned int Badgehook::GetYSize() {
+	return Height();
 }
 
 unsigned int Badgehook::Paint(unsigned int x, unsigned int y, const std::string& text, Tone tone) {
@@ -37,7 +41,7 @@ unsigned int Badgehook::Paint(unsigned int x, unsigned int y, const std::string&
 		fill = Tokens::Fill::Danger;
 	}
 	const unsigned int width = WidthOf(text);
-	Boxhook::Draw(x, y, width, BaselineOffset(BADGE_FONT) + 2 * BADGE_PADDING_Y, fill, BTNormal);
+	Boxhook::Draw(x, y, width, Height(), fill, BTNormal);
 	Texthook::Draw(x + BADGE_PADDING_X, y + BADGE_PADDING_Y, None, BADGE_FONT, ink, "%s", text.c_str());
 	return width;
 }

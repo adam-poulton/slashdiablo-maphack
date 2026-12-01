@@ -5,12 +5,11 @@
 #include "../../Atoms/Texthook/TextMetrics.h"
 
 namespace Drawing {
-	// Space between the frame and the text inside it, matching what the box has
-	// always drawn. A little more above than below, since the glyphs sit on their
-	// baseline and reach nearer the top of their line.
+	// Space between the frame and the text inside it: across, and the rows the
+	// box and each option in its list are taller than a line of text, which
+	// TextInset shares out above and below it.
 	#define COMBO_PADDING_X			::Drawing::Tokens::Size::PadBox
-	#define COMBO_PADDING_TOP		3
-	#define COMBO_PADDING_BOTTOM	1
+	#define COMBO_PADDING_Y			4
 
 	// Kept between a box's longest option and its arrow, in a box as wide as
 	// its options ask.
@@ -142,9 +141,9 @@ namespace Drawing {
 			void Resize(unsigned int width, unsigned int height) { if (width != xSize) SetXSize(width); };
 
 			//The frame as drawn, not just the text in it.
-			unsigned int GetYSize() { return BaselineOffset(GetFont()) + COMBO_PADDING_TOP + COMBO_PADDING_BOTTOM; };
+			unsigned int GetYSize() { return BaselineOffset(GetFont()) + COMBO_PADDING_Y; };
 
-			unsigned int GetTextInset() { return COMBO_PADDING_TOP; };
+			unsigned int GetTextInset() { return TextInset(GetFont(), GetYSize()); };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);

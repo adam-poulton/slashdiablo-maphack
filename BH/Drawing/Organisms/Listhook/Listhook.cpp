@@ -801,8 +801,8 @@ void Listhook::Paint() {
 		if (columns[c].hoverColor != Disabled)
 			lifts = true;
 	unsigned int first = GetFirstVisibleRow(), last = GetLastVisibleRow();
-	// Text is centred in whatever a row has past the least it needs.
-	unsigned int textInset = (rowPadding - LIST_ROW_PADDING) / 2;
+	unsigned int textInset = TextInset(font, rowHeight);
+	unsigned int badgeInset = rowHeight > Badgehook::Height() ? (rowHeight - Badgehook::Height()) / 2 : 0;
 	for (unsigned int position = first; position < last; position++, y += rowHeight) {
 		unsigned int r = shown[position];
 		if (r >= fitted.size())
@@ -851,7 +851,7 @@ void Listhook::Paint() {
 			if (fitted[r][c].length() == 0)
 				continue;
 			if (columns[c].badge) {
-				Badgehook::Paint(GetX() + cellX[r][c], textY, fitted[r][c], Badgehook::Neutral);
+				Badgehook::Paint(GetX() + cellX[r][c], y + badgeInset, fitted[r][c], Badgehook::Neutral);
 				continue;
 			}
 			// The selected row is lit the same way as a hovered one, so the
