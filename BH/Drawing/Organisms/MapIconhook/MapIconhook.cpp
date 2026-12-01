@@ -21,7 +21,7 @@ using namespace Drawing;
 #define MIH_CELL_ICON_SIZE		4
 #define MIH_ICON_ROW_HEIGHT		(MIH_CELL + 2)
 #define MIH_TEXT_HEIGHT			BodyTextHeight
-#define MIH_CELL_TEXT_INSET		((MIH_CELL - MIH_TEXT_HEIGHT) / 2)
+#define MIH_CELL_TEXT_INSET		TextInset(Tokens::Type::Body, MIH_CELL)
 static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 	"a cell holds the game's sprite clear of the frame");
 
@@ -473,7 +473,7 @@ void MapIconhook::Layout() {
 	unsigned int row = MIH_PREVIEW_LABEL_HEIGHT + MIH_PREVIEW_HEIGHT + MIH_PREVIEW_GAP;
 	if (icon) {
 		// A row of its own height, its label centred on it as the others are.
-		unsigned int textTop = (MIH_ICON_ROW_HEIGHT - MIH_TEXT_HEIGHT) / 2;
+		unsigned int textTop = TextInset(Tokens::Type::Body, MIH_ICON_ROW_HEIGHT);
 		iconLabel->SetBaseY(row + textTop);
 		icon->SetBaseX(labelWidth);
 		icon->SetBaseY(row + textTop - icon->GetTextInset());

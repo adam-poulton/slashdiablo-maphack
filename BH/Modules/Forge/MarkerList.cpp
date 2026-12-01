@@ -8,7 +8,7 @@
 
 using namespace Drawing;
 
-#define ML_ROW_TEXT_TOP		((MM_ROW_HEIGHT - MM_TEXT_HEIGHT) / 2)
+#define ML_ROW_TEXT_TOP		TextInset(Tokens::Type::Body, MM_ROW_HEIGHT)
 static_assert(MM_ROW_HEIGHT >= MapIcon::ChestHeight + 4,
 	"a row holds the game's sprite clear of its neighbours");
 
