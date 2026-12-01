@@ -25,7 +25,11 @@ namespace Drawing {
 	#define TITLE_BUTTON_SIZE	11
 	#define TITLE_BUTTON_MARK	7
 	#define TITLE_BUTTON_INSET	::Drawing::Tokens::Space::XXS
-	#define TAB_HEIGHT 14
+	// A tab heading is as tall as a button standing on its own, with its label
+	// in the middle of it as a button's is, which leaves clear space between the
+	// label and the accent along the tab's foot.
+	#define TAB_HEIGHT			::Drawing::Tokens::Size::ControlTall
+	#define UI_TAB_LABEL_TOP	((TAB_HEIGHT - ::Drawing::BodyTextHeight) / 2)
 	#define UI_TAB_MARK 2		// how deep the accent along the foot of the tab in front is
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234

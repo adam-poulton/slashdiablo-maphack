@@ -59,7 +59,7 @@ void UITab::OnDraw() {
 	} else if (hovering) {
 		Boxhook::Draw(left, GetTabY(), width, TAB_HEIGHT - 1, Tokens::Fill::Hover, BTNormal);
 	}
-	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + 2, Center, Tokens::Type::Body,
+	Texthook::Draw(GetTabX() + (GetTabSize() / 2), GetTabY() + UI_TAB_LABEL_TOP, Center, Tokens::Type::Body,
 		front ? Tokens::Text::Selected : hovering ? Tokens::Text::ActionHover : Tokens::Text::Action,
 		"%s", name.c_str());
 }
