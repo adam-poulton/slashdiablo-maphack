@@ -90,12 +90,17 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 			break;
 		case Check: {
 			// Down to an elbow a third of the way along, and up from it to the
-			// far corner: both at the slope a pixel grid draws cleanly.
-			const unsigned int elbowX = x + side / 3;
-			const unsigned int elbowY = y + side - 2;
-			const unsigned int rise = side - 1 - side / 3;
-			Stroke(x, elbowY - side / 3, elbowX, elbowY, color);
-			Stroke(elbowX, elbowY, x + side - 1, elbowY > y + rise ? elbowY - rise : y, color);
+			// far side: both at the slope a pixel grid draws cleanly. That makes
+			// the mark wider than it is tall, so it spans the square across and
+			// sits in the middle of it down.
+			const unsigned int shortArm = side / 3;
+			const unsigned int longArm = side - 1 - shortArm;
+			const unsigned int height = longArm + 2;	// the rise, and the stroke's second pixel
+			const unsigned int top = y + (side > height ? (side - height) / 2 : 0);
+			const unsigned int elbowX = x + shortArm;
+			const unsigned int elbowY = top + longArm;
+			Stroke(x, elbowY - shortArm, elbowX, elbowY, color);
+			Stroke(elbowX, elbowY, x + side - 1, top, color);
 			break;
 		}
 		case Search: {
