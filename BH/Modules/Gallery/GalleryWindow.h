@@ -46,6 +46,9 @@ class AccountsPreviewWindow : public WindowModule, public AccountActions {
 		std::string TypedAccountName() { return typedName; };
 		unsigned int TypedPasswordLength() { return (unsigned int)typedPassword.length(); };
 		bool SaveTyped() { return accounts.Save(typedName, typedPassword); };
+		bool TypedIs(const Account& account) {
+			return typedName == account.name && typedPassword == account.password;
+		};
 		bool SetRoster(const std::string& accountName, const std::string& roster) {
 			return accounts.SetRoster(accountName, roster);
 		};

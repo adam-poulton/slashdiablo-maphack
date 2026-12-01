@@ -85,6 +85,7 @@ class AccountsWindow : public WindowModule, public AccountActions {
 		std::string TypedAccountName();
 		unsigned int TypedPasswordLength();
 		bool SaveTyped();
+		bool TypedIs(const Account& account);
 		bool SetRoster(const std::string& accountName, const std::string& roster);
 		bool SetFavourite(const std::string& accountName, bool favourite);
 		bool Forget(const std::string& accountName);
