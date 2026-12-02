@@ -318,10 +318,11 @@ void MarkerPanel::OnClose() {
 	confirm->Close();
 }
 
-// Up and down the list, as through the settings window's rows. An open colour
-// picker or dropdown belongs to the marker in hand, so the keys are left alone
-// while one is up rather than moving to another marker from under it, and a box
-// being typed in keeps the keys it does not use itself.
+// Up and down the list, as through the settings window's rows, and left and
+// right out of and into its groups. An open colour picker or dropdown belongs
+// to the marker in hand, so the keys are left alone while one is up rather than
+// moving to another marker from under it, and a box being typed in keeps the
+// keys it does not use itself.
 bool MarkerPanel::OnKey(bool up, BYTE key) {
 	if (!HasRows() || Overlays::AnyTransient() || Inputhook::current || OverlayOpen())
 		return false;
@@ -330,6 +331,8 @@ bool MarkerPanel::OnKey(bool up, BYTE key) {
 		case VK_DOWN:
 		case VK_HOME:
 		case VK_END:
+		case VK_LEFT:
+		case VK_RIGHT:
 			if (up)
 				return true;
 			switch (key) {
@@ -337,6 +340,8 @@ bool MarkerPanel::OnKey(bool up, BYTE key) {
 				case VK_DOWN:	list->MoveSelection(1); break;
 				case VK_HOME:	list->SelectFirst(); break;
 				case VK_END:	list->SelectLast(); break;
+				case VK_LEFT:	list->StepOut(); break;
+				case VK_RIGHT:	list->StepIn(); break;
 			}
 			return true;
 	}

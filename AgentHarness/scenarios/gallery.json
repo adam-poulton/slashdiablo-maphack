@@ -63,6 +63,10 @@
      "drawn": {"text": "[5]", "inside": [0, 40, 400, 200]}},
     {"check": "a ticked row carries a box",
      "drawn": {"text": "Nightmare", "inside": [390, 28, 270, 100]}},
+    {"check": "the Forge's list sets a group's rows in under it, a group in a group further in",
+     "drawn": {"text": "Stone of Jordan", "inside": [440, 90, 220, 200]}},
+    {"check": "and a folded group in it says how many rows it hides",
+     "drawn": {"text": "[2]", "inside": [390, 90, 270, 200]}},
     {"shot": "lists"},
     {"drawlog": "lists"},
 

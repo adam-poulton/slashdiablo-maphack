@@ -1,7 +1,9 @@
 #pragma once
+#include <set>
 #include <string>
 #include <vector>
 #include "../../Drawing/Hook.h"
+#include "../../Drawing/ListTree.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
@@ -25,6 +27,13 @@ struct MarkerListRow {
 	// A caption is not a marker: it cannot be picked, and has no id.
 	bool caption;
 
+	// A group is a heading over the rows after it that are deeper than it. It is
+	// picked as a marker is, and folds away what is under it.
+	bool group;
+
+	// How many groups the row is under.
+	unsigned int depth;
+
 	// The panel's own number for the marker, which is what the list says is
 	// picked. It outlives the rows being given again.
 	int id;
@@ -45,13 +54,21 @@ struct MarkerListRow {
 	std::string help;		// shown over the row while it is pointed at
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
-	MarkerListRow() : caption(false), id(-1), plain(false), state(Unstated), muted(false) {};
+	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
+		state(Unstated), muted(false) {};
 
 	// The same row, saying how it is set.
 	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
 		MarkerListRow row = *this;
 		row.state = on ? On : Off;
 		row.muted = underSomethingOff;
+		return row;
+	};
+
+	// The same row, under so many groups.
+	MarkerListRow Under(unsigned int groups) const {
+		MarkerListRow row = *this;
+		row.depth = groups;
 		return row;
 	};
 
@@ -82,9 +99,17 @@ struct MarkerListRow {
 		return row;
 	};
 
+	static MarkerListRow Group(int id, const std::string& label, const std::string& help = "") {
+		MarkerListRow row = Plain(id, label, help);
+		row.group = true;
+		return row;
+	};
+
 	bool operator==(const MarkerListRow& other) const {
-		return caption == other.caption && id == other.id && plain == other.plain &&
-			state == other.state && muted == other.muted && label == other.label && help == other.help && style == other.style;
+		return caption == other.caption && group == other.group && depth == other.depth &&
+			id == other.id && plain == other.plain && state == other.state &&
+			muted == other.muted && label == other.label && help == other.help &&
+			style == other.style;
 	};
 };
 
@@ -92,19 +117,42 @@ struct MarkerListRow {
 // under captions where the tab has more than one kind of them. A click makes a
 // marker the one being edited, and the one being edited stands on a band.
 //
+// Rows can nest under groups, which fold: a group's marker is clicked, or the
+// left and right arrows are pressed, to fold and open it. Everything under an
+// open group is stepped in and has the group's guide beside it, as GroupStyle
+// draws one. A fold is remembered by the group's id, so it outlives the rows
+// being given again.
+//
+// A search leaves the rows whose names hold it, with the groups they are in and
+// whatever is under a group whose name holds it. While there is one every group
+// is open, and the folds come back once it is cleared.
+//
 // The rows are given whole, as often as every frame, and only measured again
 // when they differ. A list with more rows than room scrolls by whole rows, with
 // the bar every scrolling thing here draws.
 class MarkerListhook : public Drawing::Hook {
 	private:
 		std::vector<MarkerListRow> rows;
+		std::vector<Drawing::ListTree::Node> nodes;	// parallel to rows
 
-		// Each name cut to the width the list was last drawn at.
+		// Which rows are drawn, as ascending indices into rows. Places in it
+		// are what the view and the hit tests count in.
+		std::vector<unsigned int> shown;
+
+		// Parallel to shown: each name cut to the width the list was last drawn
+		// at, what a folded group says it hides, and where that is said.
 		std::vector<std::string> fitted;
+		std::vector<std::string> counts;
+		std::vector<unsigned int> countX;
 		unsigned int fittedWidth;
+		bool refit;
+
+		std::set<int> folded;		// groups' ids
+		std::string needle;			// what is searched for, as ListTree matches it
+		std::string emptyText;		// said where a search leaves no row
 
 		unsigned int xSize, ySize;
-		unsigned int first;			// the row drawn at the top
+		unsigned int first;			// the place in shown drawn at the top
 		int selected;				// the id picked, or -1
 		bool reveal;				// bring the picked row into view when next drawn
 		bool dragging;
@@ -113,19 +161,29 @@ class MarkerListhook : public Drawing::Hook {
 		static unsigned int RowHeight(const MarkerListRow& row);
 
 		// All of these assume the lock is held.
+		bool Searching() const { return !needle.empty(); };
+		void Reshow();
+		void Refit(unsigned int width);
 		unsigned int MaxFirst() const;
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
 		unsigned int RowWidth() const;
+		static unsigned int RowLeft(const MarkerListRow& row);
 		static unsigned int TakenBeside(const MarkerListRow& row);
 		int IndexOf(int id) const;
-		int IndexAt(unsigned int x, unsigned int y);
-		unsigned int RowTop(unsigned int index);
+		int PlaceOf(int index) const;
+		int PlaceAt(unsigned int x, unsigned int y);
+		bool OnGroupMarker(unsigned int index, unsigned int x);
+		bool IsOpen(unsigned int index) const;
+		void Fold(unsigned int index, bool fold);
+		unsigned int PlaceTop(unsigned int place);
 		void Reveal();
 		unsigned int ThumbHeight();
 		unsigned int ThumbTop();
 		bool InBar(unsigned int x, unsigned int y);
-		void DrawRow(unsigned int index, unsigned int y, unsigned int width, bool hovered);
+		void DrawGuides(unsigned int place, unsigned int y, int lit);
+		void DrawRow(unsigned int place, unsigned int y, unsigned int width, bool hovered,
+			bool markerHovered);
 
 	public:
 		MarkerListhook(Drawing::HookGroup* group, unsigned int x, unsigned int y);
@@ -144,19 +202,42 @@ class MarkerListhook : public Drawing::Hook {
 		unsigned int GetNaturalYSize();
 
 		// The marker picked, by id, -1 for none. Picking one brings it into view,
-		// whether its row has been given yet or is given next.
+		// opening the groups it is under, whether its row has been given yet or
+		// is given next.
 		int GetSelected();
 		void SetSelected(int id);
 
-		// Moves the pick by whole markers, past the captions, stopping at the
+		// Moves the pick by whole rows shown, past the captions, stopping at the
 		// ends. With nothing picked it starts from the first.
 		void MoveSelection(int delta);
 		void SelectFirst();
 		void SelectLast();
 
+		// What the left and right arrows do on the row picked: left folds an open
+		// group or goes up to the group a row is in, right opens a folded group
+		// or goes down to the first row in an open one.
+		void StepOut();
+		void StepIn();
+
+		// Whether the group with the id is folded, and folding it, which leaves
+		// the pick where it is, for a caller moving folds about as its groups
+		// move. A group not given yet is folded as soon as it is. A fold made
+		// with the mouse or the keys moves the pick from a row it hides up to
+		// the group.
+		bool IsFolded(int id);
+		void SetFolded(int id, bool fold);
+
+		// What the rows are searched for, as typed, and what the list says where
+		// the search leaves nothing.
+		void SetSearch(const std::string& typed);
+		void SetEmptyText(const std::string& text);
+
+		// How many rows other than groups and captions the search leaves.
+		unsigned int GetFoundCount();
+
 		// The row under the mouse, as an index into the rows as given, captions
 		// included; -1 for none. And where a row is on screen, false for one that
-		// is scrolled out of view.
+		// is scrolled out of view or not shown.
 		int GetHoveredRow();
 		bool GetRowBox(unsigned int index, unsigned int& x, unsigned int& y,
 			unsigned int& width, unsigned int& height);

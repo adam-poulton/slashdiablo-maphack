@@ -25,7 +25,9 @@ namespace Drawing {
 // parts, one of which the list shows at a time:
 //
 //   Rules   which items are shown, in which tier, and which are hidden, kept
-//           in groups that can ask something of every rule in them
+//           in groups that can ask something of every rule in them. The list
+//           shows each group as a heading that folds, over its rules, and can
+//           be searched by name
 //   Tiers   the looks a rule's item takes: what it is called, how it is marked
 //           on the map, how it is announced
 //   Names   what is done to an item's name before a rule's label goes round it
@@ -119,6 +121,11 @@ class ItemPanel : public MarkerPanel {
 		bool enabled;
 
 		Drawing::Tabhook* viewTabs;
+
+		// Under the tabs while the list shows the rules: what they are searched
+		// for, by name.
+		Drawing::Flexhook* searchRow;
+		Drawing::Inputhook* searchBox;
 
 		// What is laid down the editor's column, each part of it put away whole
 		// while the tab has no use for it: what to do with a list that has
@@ -253,6 +260,12 @@ class ItemPanel : public MarkerPanel {
 		int TargetGroup();
 		void ShowView(unsigned int next);
 		void Pick(int id);
+		void ClearSearch();
+
+		// The list remembers a group's fold by its row's id, which is its place,
+		// so a fold is carried along when groups change places.
+		void SwapFolds(int a, int b);
+		void CloseFoldGap(int removed);
 
 		void LoadNothing();
 		void LoadTier(int index);

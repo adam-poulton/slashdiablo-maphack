@@ -2,6 +2,7 @@
 
 #include "GalleryPanels.h"
 #include <vector>
+#include "../Forge/MarkerList.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
@@ -41,8 +42,10 @@ namespace {
 	const unsigned int kTickedPadding = Tokens::Space::S;
 	const int kSelectedRow = 8;
 	const int kFoldedHeading = 0;
+	const int kFoldedGroup = 4;
+	const int kPickedRule = 8;
 	const unsigned int kListsMinWidth = 400;
-	const unsigned int kListsMinHeight = 200;
+	const unsigned int kListsMinHeight = 240;	// the Forge's list under the ticked one, as folded
 
 	// The tokens' tab: three columns, each under a heading.
 	const unsigned int kFillsX = UI_CONTENT_MARGIN;
@@ -280,6 +283,7 @@ GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui), filled(fals
 	// draw, which is on the thread allowed to ask the game how wide text is.
 	grouped = new Listhook(tab, 0, 0, 0, 0);
 	ticked = new Listhook(tab, 0, 0, 0, 0);
+	nested = new MarkerListhook(tab, 0, 0);
 }
 
 void GalleryListsPanel::Fill() {
@@ -325,6 +329,20 @@ void GalleryListsPanel::Fill() {
 		ticks.push_back(one);
 	}
 	ticked->SetRows(ticks);
+
+	std::vector<MarkerListRow> tree;
+	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true));
+	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1));
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2));
+	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2));
+	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1));
+	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2));
+	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2));
+	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false));
+	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1));
+	nested->SetRows(tree);
+	nested->SetFolded(kFoldedGroup, true);
+	nested->SetSelected(kPickedRule);
 }
 
 void GalleryListsPanel::OnDraw() {
@@ -353,6 +371,11 @@ void GalleryListsPanel::OnDraw() {
 	ticked->SetBaseX(UI_CONTENT_MARGIN + groupedWidth + kListGap);
 	ticked->SetBaseY(kListTop);
 	ticked->SetSize(room - groupedWidth, ticked->GetRowCount() * ticked->GetRowHeight());
+
+	const unsigned int nestedY = kListTop + ticked->GetYSize() + kListGap;
+	nested->SetBaseX(UI_CONTENT_MARGIN + groupedWidth + kListGap);
+	nested->SetBaseY(nestedY);
+	nested->SetSize(room - groupedWidth, height > nestedY ? height - nestedY : 0);
 }
 
 unsigned int GalleryListsPanel::GetMinWidth() {

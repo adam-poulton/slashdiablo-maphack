@@ -214,6 +214,7 @@
     <ClInclude Include="Drawing\Atoms\Texthook\TextMetrics.h" />
     <ClInclude Include="Drawing\Hook.h" />
     <ClInclude Include="Drawing\Overlay.h" />
+    <ClInclude Include="Drawing\ListTree.h" />
     <ClInclude Include="Drawing\Atoms\Badgehook.h" />
     <ClInclude Include="Drawing\Atoms\Dividerhook.h" />
     <ClInclude Include="Drawing\Atoms\Iconhook.h" />
