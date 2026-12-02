@@ -40,12 +40,16 @@ class GalleryControlsPanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
+class MarkerListhook;
+
 // The list in the two ways it is used: rows under headings that fold, with
-// more of them than fit so that it scrolls, and rows that are ticked.
+// more of them than fit so that it scrolls, and rows that are ticked. Beside
+// them the Forge's list, with groups under groups, one of them folded.
 class GalleryListsPanel : public UIPanel {
 	private:
 		Drawing::Listhook* grouped;
 		Drawing::Listhook* ticked;
+		MarkerListhook* nested;
 		bool filled;
 		unsigned int laidOutWidth, laidOutHeight;
 

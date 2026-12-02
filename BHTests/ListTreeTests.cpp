@@ -1,0 +1,113 @@
+#include "doctest.h"
+#include <vector>
+#include "../BH/Drawing/ListTree.h"
+
+/*
+ * Which rows of a list that nests are shown, folded and searched.
+ */
+
+using namespace Drawing::ListTree;
+
+namespace {
+	// 0 Act 1            group
+	// 1   Cold Plains    group
+	// 2     Bishibosh
+	// 3     Corpsefire
+	// 4   Countess
+	// 5 Act 2            group
+	// 6   Radament
+	// 7 Loose
+	std::vector<Node> Acts() {
+		return { Node(0, true), Node(1, true), Node(2), Node(2), Node(1), Node(0, true),
+			Node(1), Node(0) };
+	}
+
+	std::vector<bool> Only(std::vector<unsigned int> rows) {
+		std::vector<bool> flags(Acts().size(), false);
+		for (unsigned int row : rows)
+			flags[row] = true;
+		return flags;
+	}
+}
+
+TEST_CASE("A group holds every deeper row after it, and anything else holds nothing") {
+	std::vector<Node> nodes = Acts();
+	CHECK(End(nodes, 0) == 5);
+	CHECK(End(nodes, 1) == 4);
+	CHECK(End(nodes, 5) == 7);
+	CHECK(End(nodes, 2) == 3);
+	CHECK(End(nodes, 7) == 8);
+}
+
+TEST_CASE("A row's parent is the group it is directly under") {
+	std::vector<Node> nodes = Acts();
+	CHECK(Parent(nodes, 0) == -1);
+	CHECK(Parent(nodes, 1) == 0);
+	CHECK(Parent(nodes, 3) == 1);
+	CHECK(Parent(nodes, 4) == 0);
+	CHECK(Parent(nodes, 6) == 5);
+	CHECK(Parent(nodes, 7) == -1);
+}
+
+TEST_CASE("A row deeper than a row that is no group has no parent") {
+	std::vector<Node> nodes = { Node(0), Node(1) };
+	CHECK(Parent(nodes, 1) == -1);
+}
+
+TEST_CASE("A folded group counts the rows it hides, at every depth, but not its groups") {
+	std::vector<Node> nodes = Acts();
+	CHECK(CountUnder(nodes, 0) == 3);
+	CHECK(CountUnder(nodes, 1) == 2);
+	CHECK(CountUnder(nodes, 5) == 1);
+	CHECK(CountUnder(nodes, 2) == 0);
+}
+
+TEST_CASE("With nothing folded every row is shown") {
+	std::vector<unsigned int> shown = Shown(Acts(), std::vector<bool>());
+	CHECK(shown == std::vector<unsigned int>({ 0, 1, 2, 3, 4, 5, 6, 7 }));
+}
+
+TEST_CASE("A folded group is shown without what is under it") {
+	CHECK(Shown(Acts(), Only({ 1 })) == std::vector<unsigned int>({ 0, 1, 4, 5, 6, 7 }));
+	CHECK(Shown(Acts(), Only({ 0 })) == std::vector<unsigned int>({ 0, 5, 6, 7 }));
+}
+
+TEST_CASE("A group folded inside a folded one stays folded once the outer opens") {
+	std::vector<bool> folded = Only({ 0, 1 });
+	CHECK(Shown(Acts(), folded) == std::vector<unsigned int>({ 0, 5, 6, 7 }));
+	folded[0] = false;
+	CHECK(Shown(Acts(), folded) == std::vector<unsigned int>({ 0, 1, 4, 5, 6, 7 }));
+}
+
+TEST_CASE("Folding a row that is no group hides nothing") {
+	CHECK(Shown(Acts(), Only({ 2 })).size() == 8);
+}
+
+TEST_CASE("A search keeps what it found, with the groups it is in") {
+	std::vector<bool> keep = Matching(Acts(), Only({ 3 }));
+	CHECK(Shown(Acts(), std::vector<bool>(), keep) == std::vector<unsigned int>({ 0, 1, 3 }));
+}
+
+TEST_CASE("A group found by a search keeps everything under it") {
+	std::vector<bool> keep = Matching(Acts(), Only({ 1 }));
+	CHECK(Shown(Acts(), std::vector<bool>(), keep) == std::vector<unsigned int>({ 0, 1, 2, 3 }));
+}
+
+TEST_CASE("A search that finds nothing keeps nothing") {
+	std::vector<bool> keep = Matching(Acts(), Only({}));
+	CHECK(Shown(Acts(), std::vector<bool>(), keep).empty());
+}
+
+TEST_CASE("A row under no group is found on its own") {
+	std::vector<bool> keep = Matching(Acts(), Only({ 7 }));
+	CHECK(Shown(Acts(), std::vector<bool>(), keep) == std::vector<unsigned int>({ 7 }));
+}
+
+TEST_CASE("A search is matched without its case or the spaces round it") {
+	CHECK(Needle("  Zod Rune ") == "zod rune");
+	CHECK(Needle("   ").empty());
+	CHECK(Finds("Zod Rune - hidden", Needle("ZOD")));
+	CHECK(Finds("Zod Rune", Needle("d r")));
+	CHECK_FALSE(Finds("Amulet", Needle("ring")));
+	CHECK(Finds("Amulet", Needle("")));
+}

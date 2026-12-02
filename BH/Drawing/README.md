@@ -26,7 +26,8 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 | `UI/` | The window, its tabs and its chrome |
 
 `Hook.h` is the base of all of it, `Overlay.h` is the layer drawn over a
-window, and `GroupStyle.h` is the look of a heading that folds.
+window, `GroupStyle.h` is the look of a heading that folds, and `ListTree.h`
+is which rows of a list that nests are shown.
 
 A class keeps the `hook` suffix whatever tier it is in.
 
@@ -173,6 +174,30 @@ Every control is drawn from the same four states, which `Hook` answers:
 does not track the mouse for itself. Under the mouse it lifts a tone, held it
 darkens, with the keyboard on it it is edged in the accent, and switched off it
 is grey and answers nothing.
+
+## Groups that fold
+
+A heading that folds away what is under it looks the same wherever it is,
+because it is drawn as `GroupStyle.h` says: an arrow in the marker colour, the
+label in `Tokens::Text::Heading`, and while it is folded how many rows it
+hides.
+
+A list whose groups nest, groups in groups, as the Forge's list does:
+
+- puts a group's arrow in the column its rows put their icon in, so a group's
+  name starts where its rows' names would;
+- steps each depth in by `UI_GROUP_NEST_STEP`;
+- draws a guide down from an open group's arrow, beside everything under it,
+  lit for the group holding the row in hand;
+- folds and opens a group when its arrow is clicked or the left and right
+  arrows are pressed, and picks it when its name is clicked. The left arrow on
+  a row goes up to its group, and the right arrow on an open group goes down
+  to its first row.
+
+`ListTree.h` works out which of such a list's rows are shown, from the folds
+or from a search: a search keeps the rows that hold it, the groups they are
+in, and everything under a group that holds it, and holds every group open
+until it is cleared. It is pure, and tested.
 
 ## Clicks and other events
 

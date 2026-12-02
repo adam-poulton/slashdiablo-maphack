@@ -80,6 +80,9 @@ using namespace ItemForge;
 
 #define IP_IMPORT_HINT		"Paste one ItemDisplay line and press Enter."
 
+#define IP_SEARCH_HINT		"Search rules"
+#define IP_SEARCH_EMPTY		"No rules match"
+
 namespace {
 	// In the order of ItemPanel's views and of its pages.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
@@ -132,7 +135,7 @@ namespace {
 	}
 
 	std::string GroupLabel(const ItemForge::Group& group) {
-		return "[ " + (group.name.empty() ? "Group" : group.name) + " ]";
+		return group.name.empty() ? std::string("Group") : group.name;
 	}
 
 	// What a name part goes by where it has no name: what it does.
@@ -244,6 +247,11 @@ void ItemPanel::BuildControls() {
 		std::vector<std::string>(ViewLabels, ViewLabels + ViewCount)), Rule::Grow());
 	viewTabs->SetFill(true);
 	viewTabs->SetOnPicked([this](unsigned int tab) { wantView = (int)tab; });
+
+	searchRow = AddPlainRow(ListHead());
+	searchBox = box(searchRow, IP_SEARCH_HINT);
+	searchBox->SetSelectOnFocus(true);
+	list->SetEmptyText(IP_SEARCH_EMPTY);
 
 	line = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	line->SetGap(IP_ADD_GAP);
@@ -602,6 +610,26 @@ void ItemPanel::ShowView(unsigned int next) {
 void ItemPanel::Pick(int id) {
 	picked[view] = id;
 	list->SetSelected(id);
+}
+
+// For a row that has to be seen, as one just added is, whatever was searched for.
+void ItemPanel::ClearSearch() {
+	searchBox->Clear();
+	searchBox->SetFocused(false);
+	list->SetSearch(std::string());
+}
+
+void ItemPanel::SwapFolds(int a, int b) {
+	bool foldedA = list->IsFolded(PlaceId(a));
+	list->SetFolded(PlaceId(a), list->IsFolded(PlaceId(b)));
+	list->SetFolded(PlaceId(b), foldedA);
+}
+
+// Each group after the one removed is a place nearer the top.
+void ItemPanel::CloseFoldGap(int removed) {
+	for (int g = removed; g < (int)model.groups.size(); g++)
+		list->SetFolded(PlaceId(g), list->IsFolded(PlaceId(g + 1)));
+	list->SetFolded(PlaceId((int)model.groups.size()), false);
 }
 
 void ItemPanel::DropFocus() {
@@ -1079,6 +1107,7 @@ void ItemPanel::DoImport() {
 	int into = TargetGroup();
 	model.groups[into].rules.push_back(imported.rule);
 	Commit();
+	ClearSearch();
 	int index = (int)model.groups[into].rules.size() - 1;
 	Pick(RuleId(FlatIndex(into, index)));
 	page = MatchesPage;
@@ -1106,6 +1135,7 @@ void ItemPanel::DoRequests() {
 		int flat = FlatIndex((int)testGroup, (int)testRule);
 		if (testForge && flat >= 0) {
 			ShowView(RulesView);
+			ClearSearch();
 			Pick(RuleId(flat));
 			page = MatchesPage;
 		}
@@ -1152,6 +1182,7 @@ void ItemPanel::DoRequests() {
 		added.name = IP_NEW_GROUP_NAME;
 		model.groups.push_back(added);
 		Commit();
+		ClearSearch();
 		int index = (int)model.groups.size() - 1;
 		Pick(PlaceId(index));
 		LoadGroup(index);
@@ -1167,6 +1198,7 @@ void ItemPanel::DoRequests() {
 		added.enabled = false;
 		model.groups[into].rules.push_back(added);
 		Commit();
+		ClearSearch();
 		int index = (int)model.groups[into].rules.size() - 1;
 		Pick(RuleId(FlatIndex(into, index)));
 		page = MatchesPage;
@@ -1194,6 +1226,7 @@ void ItemPanel::DoRequests() {
 		if (target >= 0 && target < (int)model.groups.size()) {
 			std::swap(model.groups[editingIndex], model.groups[target]);
 			Commit();
+			SwapFolds(editingIndex, target);
 			editingIndex = target;
 			Pick(PlaceId(target));
 		}
@@ -1250,6 +1283,7 @@ void ItemPanel::DoRequests() {
 		} else if (editingKind == GroupKind) {
 			model.groups.erase(model.groups.begin() + editingIndex);
 			Commit();
+			CloseFoldGap(editingIndex);
 			int next = (std::min)(editingIndex, (int)model.groups.size() - 1);
 			LoadNothing();
 			Pick(next >= 0 ? PlaceId(next) : -1);
@@ -1503,6 +1537,7 @@ void ItemPanel::Sync() {
 	unsigned int viewBefore = view;
 	DoRequests();
 	bool switched = view != viewBefore;
+	list->SetSearch(view == RulesView ? searchBox->GetText() : std::string());
 
 	// What the list says is picked, as something of the model in the part of
 	// the filter the list is showing.
@@ -1591,13 +1626,13 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	unsigned int flat = 0;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
-		listed.push_back(MarkerListRow::Plain(PlaceId((int)g), GroupLabel(each),
+		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each),
 			each.condition).Switched(each.enabled));
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled));
+				.Switched(in.enabled, !each.enabled).Under(1));
 		}
 	}
 }
@@ -1656,6 +1691,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	const unsigned int adderView[] = { RulesView, RulesView, RulesView, TiersView, NamesView };
 	for (int i = 0; i < 5; i++)
 		adders[i]->SetActive(adderView[i] == view);
+	searchRow->SetActive(view == RulesView && !model.groups.empty());
 
 	bool testing = view == TesterView && !importing;
 	bool editing = editingKind != NoKind && !importing && !testing;
@@ -1783,5 +1819,8 @@ std::string ItemPanel::GetStatus() {
 		return "Not used while its group is off";
 	if (editingKind == PartKind && !part.enabled)
 		return "Off: switch it on once it asks what you want";
+	if (built && view == RulesView && !ListTree::Needle(searchBox->GetText()).empty())
+		return std::to_string(list->GetFoundCount()) + " of " +
+			std::to_string(ruleAt.size()) + " rules match";
 	return std::string();
 }
