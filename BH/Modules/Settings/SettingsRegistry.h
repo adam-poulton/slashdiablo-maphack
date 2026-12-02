@@ -87,6 +87,8 @@ namespace Settings {
 		std::string unit;					// KindSlider, written after the value
 		unsigned int textMax;				// KindText, characters, 0 for no limit
 		MapIcon::Icon swatch;				// KindColor, what the colour is shown as
+		unsigned int* opacityValue;			// KindColor, NULL for a colour drawn only opaque
+		Drawing::Opacity::Steps opacitySteps;	// KindColor, how finely the opacity is chosen
 		MapIconStyle* styleValue;			// KindMapIcon
 		MapIconOptions styleOptions;		// KindMapIcon, what can be changed about it
 		std::function<std::string()> writeRecord;				// KindRecord
@@ -95,7 +97,19 @@ namespace Settings {
 		Descriptor() : kind(KindBool), boolValue(NULL), toggleValue(NULL),
 			intValue(NULL), textValue(NULL), numberMax(0), numberMin(0),
 			numberStep(1), textMax(0), swatch(MapIcon::Square),
+			opacityValue(NULL), opacitySteps(Drawing::Opacity::Smooth),
 			styleValue(NULL) {};
+	};
+
+	// A colour's opacity, in percent, and the steps it is chosen in: Smooth for a
+	// colour drawn as lines, Quarters for one drawn as boxes (see Opacity.h).
+	struct ColorOpacity {
+		unsigned int* percent;
+		Drawing::Opacity::Steps steps;
+
+		ColorOpacity() : percent(NULL), steps(Drawing::Opacity::Smooth) {};
+		ColorOpacity(unsigned int* percent, Drawing::Opacity::Steps steps) :
+			percent(percent), steps(steps) {};
 	};
 
 	// Registration. The order settings are registered in is the order they are
@@ -130,9 +144,14 @@ namespace Settings {
 	// The swatch is what the colour is shown as beside its name: the shape it
 	// colours on the map where it colours one, so it is seen as it will be drawn,
 	// and a filled square for everything else.
+	//
+	// A colour with an opacity is one setting, as a slider with a switch is: the
+	// opacity is chosen in the colour's picker, and changing it is a change to the
+	// colour. The module reads and writes it under a config key of its own.
 	void AddColor(std::string owner, std::string category, std::string key,
 		std::string label, unsigned int* value, std::string help = "",
-		std::string parent = "", MapIcon::Icon swatch = MapIcon::Square);
+		std::string parent = "", MapIcon::Icon swatch = MapIcon::Square,
+		ColorOpacity opacity = ColorOpacity());
 
 	// A ceiling of 0 means there is none. The window clamps to it as the box is
 	// typed into, so a module does not have to watch its own setting for a value

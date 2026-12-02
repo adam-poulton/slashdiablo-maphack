@@ -1,0 +1,50 @@
+{
+  "title": "A colour is drawn at its opacity, and the picker keeps a choice only on Done",
+  "start": "game",
+  "settings": {
+    "Show Automap On Join": "True, None",
+    "Show Experience Range": "True, None",
+    "Experience Range Opacity": "40",
+    "Show Active Area Range": "True, None",
+    "Active Area Range Opacity": "40"
+  },
+  "steps": [
+    {"do": ["move:1300,680", "wait:0.5"]},
+    {"check": "the experience ring is drawn see-through at 40%",
+     "drawn": {"kind": "line", "color": 132, "alpha": 102}},
+    {"check": "and so is the active area's outline",
+     "drawn": {"kind": "line", "color": 203, "alpha": 102}},
+    {"check": "and neither is drawn opaque",
+     "drawn": {"kind": "line", "color": 132, "alpha": 255}, "count": 0},
+    {"shot": "rings", "crop": [440, 220, 480, 240]},
+
+    {"do": ["key:tab", "key:enter", "wait:0.3", "text:.gallery", "key:enter", "wait:0.8", "move:900,560"]},
+    {"check": "a colour with an opacity shows its swatch at it",
+     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}},
+    {"do": ["click:290,285", "wait:0.5", "move:1300,690", "wait:0.3"]},
+    {"check": "its picker has an opacity row",
+     "drawn": {"text": "Opacity"}},
+    {"check": "that reads the colour's opacity",
+     "drawn": {"text": "40%", "inside": [700, 420, 70, 20]}},
+    {"check": "and the buttons that keep or drop the choice",
+     "drawn": {"text": "Done"}},
+    {"shot": "picker", "crop": [572, 210, 200, 280]},
+
+    {"do": ["click:657,244", "wait:0.3", "click:668,461", "wait:0.4", "move:1300,690", "wait:0.3"]},
+    {"check": "Cancel shuts the picker",
+     "drawn": {"text": "Choose color"}, "count": 0},
+    {"check": "and leaves the colour and its opacity as they were",
+     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}},
+
+    {"do": ["click:290,285", "wait:0.5", "click:657,244", "wait:0.2",
+            "key:right", "key:right", "key:right", "key:right", "wait:0.3", "move:1300,690", "wait:0.3"]},
+    {"check": "the arrows move the opacity a step each",
+     "drawn": {"text": "60%", "inside": [700, 420, 70, 20]}},
+    {"shot": "picker-draft", "crop": [572, 210, 200, 280]},
+    {"do": ["key:enter", "wait:0.4"]},
+    {"check": "Enter keeps the colour and the opacity",
+     "drawn": {"kind": "line", "color": 6, "alpha": 153, "inside": [262, 276, 14, 16]}},
+    {"check": "and shuts the picker",
+     "drawn": {"text": "Choose color"}, "count": 0}
+  ]
+}

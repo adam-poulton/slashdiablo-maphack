@@ -13,6 +13,23 @@ int CS[] = {392, 394, 396, 255};
 
 using namespace Drawing;
 
+// The lines the module draws, in the order of Colors and Opacities: each one's
+// config keys, its label, and the palette index it starts as. The first is the
+// path itself; the rest mark where a teleport would land.
+static const struct {
+	const char* colorKey;
+	const char* opacityKey;
+	const char* label;
+	unsigned int color;
+} PathLines[] = {
+	{ "Path Color", "Path Opacity", "Path", 0x61 },
+	{ "Next Color", "Next Opacity", "Next", 0x97 },
+	{ "Other Color", "Other Opacity", "Other", 0x0A },
+	{ "WP Color", "WP Opacity", "Waypoint", 0x84 },
+	{ "Prev Color", "Prev Opacity", "Previous", 0x5B },
+	{ "Other Extra Color", "Other Extra Opacity", "Other extra", 0xA8 },
+};
+
 void AutoTele::OnLoad() {
 	LoadConfig();
 
@@ -21,18 +38,10 @@ void AutoTele::OnLoad() {
 		&Toggles["Draw Destination"],
 		"Draws paths from your character to destinations on the map.");
 	Settings::AddHeading(GetName(), Settings::Category::Map, "Path colors");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Path Color", "Path", &Colors[0],
-		"", "Draw Destination", MapIcon::Cross);
-	Settings::AddColor(GetName(), Settings::Category::Map, "Next Color", "Next", &Colors[1],
-		"", "Draw Destination", MapIcon::Cross);
-	Settings::AddColor(GetName(), Settings::Category::Map, "Other Color", "Other", &Colors[2],
-		"", "Draw Destination", MapIcon::Cross);
-	Settings::AddColor(GetName(), Settings::Category::Map, "WP Color", "Waypoint", &Colors[3],
-		"", "Draw Destination", MapIcon::Cross);
-	Settings::AddColor(GetName(), Settings::Category::Map, "Prev Color", "Previous", &Colors[4],
-		"", "Draw Destination", MapIcon::Cross);
-	Settings::AddColor(GetName(), Settings::Category::Map, "Other Extra Color", "Other extra",
-		&Colors[5], "", "Draw Destination", MapIcon::Cross);
+	for (int line = 0; line < (int)_countof(PathLines); line++)
+		Settings::AddColor(GetName(), Settings::Category::Map, PathLines[line].colorKey,
+			PathLines[line].label, &Colors[line], "", "Draw Destination", MapIcon::Cross,
+			Settings::ColorOpacity(&Opacities[line], Opacity::Smooth));
 
 	// Written across the screen by ScreenInfo, not weighed against an item filter,
 	// which is why it is Display rather than Filter.
@@ -53,14 +62,13 @@ void AutoTele::LoadConfig() {
 	BH::config->ReadKey("Other Tele", "VK_NUMPAD1", OtherKey);
 	BH::config->ReadKey("Waypoint Tele", "VK_NUMPAD2", WPKey);
 	BH::config->ReadKey("Prev Tele", "VK_NUMPAD3", PrevKey);
-	// Palette indices, one per line the module draws. 0x61 is the path itself; the
-	// rest mark where a teleport would land.
-	BH::config->ReadInt("Path Color", Colors[0], 0x61);
-	BH::config->ReadInt("Next Color", Colors[1], 0x97);
-	BH::config->ReadInt("Other Color", Colors[2], 0x0A);
-	BH::config->ReadInt("WP Color", Colors[3], 0x84);
-	BH::config->ReadInt("Prev Color", Colors[4], 0x5B);
-	BH::config->ReadInt("Other Extra Color", Colors[5], 0xA8);
+	static_assert(_countof(PathLines) == _countof(Colors) &&
+		_countof(PathLines) == _countof(Opacities), "a colour and an opacity for every line");
+	for (int line = 0; line < (int)_countof(PathLines); line++) {
+		BH::config->ReadInt(PathLines[line].colorKey, Colors[line], PathLines[line].color);
+		BH::config->ReadInt(PathLines[line].opacityKey, Opacities[line], Opacity::Full);
+		Opacities[line] = Opacity::Snap(Opacities[line], Opacity::Smooth);
+	}
 }
 
 void AutoTele::OnAutomapDraw() {
@@ -79,8 +87,8 @@ void AutoTele::OnAutomapDraw() {
 			DrawPath.Add(Pos, 1);
 		}
 		for(int i = 0;i<(DrawPath.GetSize()-1);i++) {
-			Drawing::Linehook::Draw(DrawPath.ElementAt(i).x,DrawPath.ElementAt(i).y,DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0]);
-			Drawing::Crosshook::Draw(DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0]);
+			Drawing::Linehook::Draw(DrawPath.ElementAt(i).x,DrawPath.ElementAt(i).y,DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0], Opacities[0]);
+			Drawing::Crosshook::Draw(DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0], Opacities[0]);
 		}
 	}
 
@@ -88,9 +96,9 @@ void AutoTele::OnAutomapDraw() {
 		for(int i = 0;i<5;i++) {
 			if(Vectors[i].x && Vectors[i].y) {
 				Drawing::Hook::ScreenToAutomap(&Pos, Vectors[i].x, Vectors[i].y);
-				Drawing::Linehook::Draw(MyPos.x, MyPos.y, Pos.x, Pos.y, Colors[i+1]);
+				Drawing::Linehook::Draw(MyPos.x, MyPos.y, Pos.x, Pos.y, Colors[i+1], Opacities[i+1]);
 				//PrintText(1, "player x %d player y %d", MyPos.x, MyPos.y);
-				Drawing::Crosshook::Draw(Pos.x, Pos.y, Colors[i+1]);
+				Drawing::Crosshook::Draw(Pos.x, Pos.y, Colors[i+1], Opacities[i+1]);
 			}
 		}
 	}

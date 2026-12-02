@@ -204,11 +204,16 @@ static void DrawChestMarker(const MapIconStyle& style, int x, int y, POINT playe
 
 #define DEFAULT_EXPERIENCE_RANGE_COLOR 0x84
 
+// Whose a missile is, as the "Missile Color" and "Missile Opacity" settings name
+// it in brackets.
+static const char* const MissileRelations[] = { "Player", "Neutral", "Party", "Hostile" };
+
 // The ring is taken as points on a circle in world space and projected one at a
 // time, so it carries the automap's isometric squash at either zoom. It is drawn
 // broken rather than solid to keep it apart from the level's own walls, and the
 // dash period divides the segment count so the pattern closes where it began.
-static void DrawExperienceRange(int centerX, int centerY, unsigned int color) {
+static void DrawExperienceRange(int centerX, int centerY, unsigned int color,
+		unsigned int opacity) {
 	const double pi = 3.14159265358979323846;
 	const int segments = 72;
 	const int dashPeriod = 6, dashLength = 4;
@@ -224,7 +229,7 @@ static void DrawExperienceRange(int centerX, int centerY, unsigned int color) {
 		Drawing::Hook::ScreenToAutomapPrecise(&to,
 			centerX + EXPERIENCE_RANGE_SUBTILES * cos(step * (i + 1)),
 			centerY + EXPERIENCE_RANGE_SUBTILES * sin(step * (i + 1)));
-		Drawing::Linehook::Draw(from.x, from.y, to.x, to.y, color);
+		Drawing::Linehook::Draw(from.x, from.y, to.x, to.y, color, opacity);
 	}
 }
 
@@ -233,7 +238,8 @@ static void DrawExperienceRange(int centerX, int centerY, unsigned int color) {
 // Broken for the same reason as the experience ring, and in about the same rhythm.
 // Each edge is cut into a whole number of dashes that start and end on its
 // corners, so where two edges meet the corner is drawn rather than left open.
-static void DrawRoomFrontier(const std::vector<RoomFrontier::Edge>& edges, unsigned int color) {
+static void DrawRoomFrontier(const std::vector<RoomFrontier::Edge>& edges, unsigned int color,
+		unsigned int opacity) {
 	const double targetDash = 6, targetGap = 3;
 
 	for (const RoomFrontier::Edge& edge : edges) {
@@ -248,7 +254,7 @@ static void DrawRoomFrontier(const std::vector<RoomFrontier::Edge>& edges, unsig
 			POINT a, b;
 			Drawing::Hook::ScreenToAutomapPrecise(&a, edge.x1 + dx * from, edge.y1 + dy * from);
 			Drawing::Hook::ScreenToAutomapPrecise(&b, edge.x1 + dx * to, edge.y1 + dy * to);
-			Drawing::Linehook::Draw(a.x, a.y, b.x, b.y, color);
+			Drawing::Linehook::Draw(a.x, a.y, b.x, b.y, color, opacity);
 		}
 	}
 }
@@ -295,6 +301,8 @@ Maphack::Maphack() : Module("Maphack") {
 	missileColors["Neutral"] = 0x0A;
 	missileColors["Party"] = 0x84;
 	missileColors["Hostile"] = 0x5B;
+	for (const char* relation : MissileRelations)
+		missileOpacities[relation] = Opacity::Full;
 	monsterColors["Normal"] = 0x5B;
 	monsterColors["Minion"] = 0x60;
 	monsterColors["Champion"] = 0x91;
@@ -306,7 +314,9 @@ Maphack::Maphack() : Module("Maphack") {
 	forgetOpenedAnchors = false;
 	drawnMonsterRevision = monsterRules.Revision() - 1;
 	experienceRangeColor = DEFAULT_EXPERIENCE_RANGE_COLOR;
+	experienceRangeOpacity = Opacity::Full;
 	roomFrontierColor = DEFAULT_ROOM_FRONTIER_COLOR;
+	roomFrontierOpacity = Opacity::Full;
 
 	automapOffsetX = 0;
 	automapOffsetY = 0;
@@ -382,6 +392,14 @@ void Maphack::ReadConfig() {
 
 
 	BH::config->ReadAssoc("Missile Color", missileColors);
+	// Read one by one rather than as a list, so each is written back when it
+	// changes whether or not the file had a line for it.
+	for (const char* relation : MissileRelations) {
+		unsigned int& opacity = missileOpacities[relation];
+		BH::config->ReadInt(std::string("Missile Opacity[") + relation + "]", opacity,
+			Opacity::Full);
+		opacity = Opacity::Snap(opacity, Opacity::Quarters);
+	}
 	ReadMonsterMarks();
 
 	TextColorMap["\377c0"] = 0x20;  // white
@@ -422,9 +440,13 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Show Experience Range", "None", false, Toggles["Show Experience Range"]);
 	BH::config->ReadInt("Experience Range Color", experienceRangeColor,
 		DEFAULT_EXPERIENCE_RANGE_COLOR);
+	BH::config->ReadInt("Experience Range Opacity", experienceRangeOpacity, Opacity::Full);
+	experienceRangeOpacity = Opacity::Snap(experienceRangeOpacity, Opacity::Smooth);
 	BH::config->ReadToggle("Show Active Area Range", "None", false, Toggles["Show Active Area Range"]);
 	BH::config->ReadInt("Active Area Range Color", roomFrontierColor,
 		DEFAULT_ROOM_FRONTIER_COLOR);
+	BH::config->ReadInt("Active Area Range Opacity", roomFrontierOpacity, Opacity::Full);
+	roomFrontierOpacity = Opacity::Snap(roomFrontierOpacity, Opacity::Smooth);
 	BH::config->ReadInt("Minimap Max Ghost", automapDraw.maxGhost,
 		DEFAULT_MINIMAP_GHOST);
 
@@ -591,13 +613,15 @@ void Maphack::OnLoad() {
 		"Rings your icon at the distance a monster's death has to be within for "
 		"the party to share its experience.");
 	Settings::AddColor(GetName(), Settings::Category::Map, "Experience Range Color", "Range color",
-		&experienceRangeColor, "", "Show Experience Range");
+		&experienceRangeColor, "", "Show Experience Range", MapIcon::Square,
+		Settings::ColorOpacity(&experienceRangeOpacity, Opacity::Smooth));
 
 	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Active Area Range", "Active area range",
 		&Toggles["Show Active Area Range"],
 		"Marks the active area on the map where monsters and items are known.");
 	Settings::AddColor(GetName(), Settings::Category::Map, "Active Area Range Color", "Range color",
-		&roomFrontierColor, "", "Show Active Area Range");
+		&roomFrontierColor, "", "Show Active Area Range", MapIcon::Square,
+		Settings::ColorOpacity(&roomFrontierOpacity, Opacity::Smooth));
 
 	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Missiles", "Show missiles",
 		&Toggles["Show Missiles"], "Marks missiles in flight on the automap.");
@@ -639,14 +663,11 @@ void Maphack::OnLoad() {
 		"", "Show Monsters");
 
 	Settings::AddHeading(GetName(), Settings::Category::Map, "Missile colors");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Missile Color: Player", "Player",
-		&missileColors["Player"], "", "Show Missiles");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Missile Color: Neutral", "Neutral",
-		&missileColors["Neutral"], "", "Show Missiles");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Missile Color: Party", "Party",
-		&missileColors["Party"], "", "Show Missiles");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Missile Color: Hostile", "Hostile",
-		&missileColors["Hostile"], "", "Show Missiles");
+	for (const char* relation : MissileRelations)
+		Settings::AddColor(GetName(), Settings::Category::Map,
+			std::string("Missile Color: ") + relation, relation, &missileColors[relation], "",
+			"Show Missiles", MapIcon::Square,
+			Settings::ColorOpacity(&missileOpacities[relation], Opacity::Quarters));
 
 	// The scene rather than the automap over it: these change what the game draws
 	// whether the automap is open or not.
@@ -822,8 +843,9 @@ void Maphack::OnAutomapDraw() {
 			int myX = D2CLIENT_GetUnitX(player);
 			int myY = D2CLIENT_GetUnitY(player);
 			unsigned int rangeColor = experienceRangeColor;
-			automapBuffer.push([myX, myY, rangeColor]()->void {
-				DrawExperienceRange(myX, myY, rangeColor);
+			unsigned int rangeOpacity = experienceRangeOpacity;
+			automapBuffer.push([myX, myY, rangeColor, rangeOpacity]()->void {
+				DrawExperienceRange(myX, myY, rangeColor, rangeOpacity);
 			});
 		}
 
@@ -843,8 +865,9 @@ void Maphack::OnAutomapDraw() {
 		if (Toggles["Show Active Area Range"].state) {
 			std::vector<RoomFrontier::Edge> frontier = TraceRoomFrontier(player->pPath->pRoom1);
 			unsigned int frontierColor = roomFrontierColor;
-			automapBuffer.push([frontier, frontierColor]()->void {
-				DrawRoomFrontier(frontier, frontierColor);
+			unsigned int frontierOpacity = roomFrontierOpacity;
+			automapBuffer.push([frontier, frontierColor, frontierOpacity]()->void {
+				DrawRoomFrontier(frontier, frontierColor, frontierOpacity);
 			});
 		}
 
@@ -939,31 +962,25 @@ void Maphack::OnAutomapDraw() {
 					});
 				}
 				else if (unit->dwType == UNIT_MISSILE && Toggles["Show Missiles"].state) {
-					int color = 255;
-					switch (GetRelation(unit)) {
-					case 0:
+					// Me, neutral, partied and hostile, counted from 1 in the
+					// order MissileRelations names them.
+					int relation = GetRelation(unit);
+					if (relation == 0)
 						continue;
-						break;
-					case 1://Me
-						color = missileColors["Player"];
-						break;
-					case 2://Neutral
-						color = missileColors["Neutral"];
-						break;
-					case 3://Partied
-						color = missileColors["Party"];
-						break;
-					case 4://Hostile
-						color = missileColors["Hostile"];
-						break;
+					int color = 255;
+					unsigned int opacity = Opacity::Full;
+					if (relation >= 1 && relation <= (int)_countof(MissileRelations)) {
+						color = missileColors[MissileRelations[relation - 1]];
+						opacity = missileOpacities[MissileRelations[relation - 1]];
 					}
 
 					xPos = unit->pPath->xPos;
-					yPos = unit->pPath->yPos;					
-					automapBuffer.push([color, unit, xPos, yPos]()->void{
+					yPos = unit->pPath->yPos;
+					automapBuffer.push([color, opacity, unit, xPos, yPos]()->void{
 						POINT automapLoc;
 						Drawing::Hook::ScreenToAutomap(&automapLoc, xPos, yPos);
-						Drawing::Boxhook::Draw(automapLoc.x - 1, automapLoc.y - 1, 2, 2, color, Drawing::BTHighlight);
+						Drawing::Boxhook::Draw(automapLoc.x - 1, automapLoc.y - 1, 2, 2, color,
+							(Drawing::BoxTrans)Opacity::BoxMode(opacity, Drawing::BTHighlight));
 					});
 				}
 				else if (unit->dwType == UNIT_ITEM && (unit->dwFlags & UNITFLAG_REVEALED) == UNITFLAG_REVEALED) {

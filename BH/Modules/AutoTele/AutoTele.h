@@ -18,9 +18,10 @@ class AutoTele : public Module {
 	private:
 		std::map<string, Toggle> Toggles;
 		unsigned int NextKey, OtherKey, WPKey, PrevKey;
-		// Zeroed so the array is never read before the config is, and given its real
-		// palette indices when it is.
+		// Zeroed so the arrays are never read before the config is, and given their
+		// real values when it is. One of each per line the module draws.
 		unsigned int Colors[6] = {};
+		unsigned int Opacities[6] = {};
 
 		int Try;
 		POINT End;

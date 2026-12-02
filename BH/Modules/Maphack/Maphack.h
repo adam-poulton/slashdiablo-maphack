@@ -40,13 +40,16 @@ class Maphack : public Module {
 		int monsterResistanceThreshold;
 		int lkLinesColor;	// read only to start the super chest line from
 		unsigned int experienceRangeColor;
+		unsigned int experienceRangeOpacity;
 		unsigned int roomFrontierColor;
+		unsigned int roomFrontierOpacity;
 		int automapOffsetX, automapOffsetY;
 		bool automapOriginPatched;
 		unsigned int revealType;
 		bool revealedGame, revealedAct[6], revealedLevel[255];
 		std::map<string, unsigned int> TextColorMap; 
 		std::map<string, unsigned int> missileColors;
+		std::map<string, unsigned int> missileOpacities;
 		std::list<LevelList*> automapLevels;
 
 		// What BH_settings.cfg says of monsters, read only to start the Forge's

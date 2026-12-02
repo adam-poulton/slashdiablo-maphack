@@ -95,10 +95,12 @@ namespace Settings {
 
 	void AddColor(std::string owner, std::string category, std::string key,
 			std::string label, unsigned int* value, std::string help,
-			std::string parent, MapIcon::Icon swatch) {
+			std::string parent, MapIcon::Icon swatch, ColorOpacity opacity) {
 		Descriptor descriptor = Common(KindColor, owner, category, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.swatch = swatch;
+		descriptor.opacityValue = opacity.percent;
+		descriptor.opacitySteps = opacity.steps;
 		Add(descriptor);
 	}
 
@@ -229,10 +231,17 @@ namespace Settings {
 				break;
 			case KindKey:
 			case KindEnum:
-			case KindColor:
 			case KindNumber:
 				if (descriptor.intValue)
 					snapshot.numbers.push_back(*descriptor.intValue);
+				break;
+			// A colour's opacity is part of the same setting, as a slider's switch
+			// is: taken and put back with the colour.
+			case KindColor:
+				if (descriptor.intValue)
+					snapshot.numbers.push_back(*descriptor.intValue);
+				if (descriptor.opacityValue)
+					snapshot.numbers.push_back(*descriptor.opacityValue);
 				break;
 			// A slider's switch is part of the same setting, so flipping it is a
 			// change like moving the rail is, and is taken and put back with it.
@@ -283,10 +292,15 @@ namespace Settings {
 				break;
 			case KindKey:
 			case KindEnum:
-			case KindColor:
 			case KindNumber:
 				if (descriptor.intValue)
 					*descriptor.intValue = snapshot.At(0);
+				break;
+			case KindColor:
+				if (descriptor.intValue)
+					*descriptor.intValue = snapshot.At(0);
+				if (descriptor.opacityValue)
+					*descriptor.opacityValue = snapshot.At(1);
 				break;
 			case KindSlider:
 				if (descriptor.intValue)
