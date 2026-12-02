@@ -7,11 +7,11 @@
 
 using namespace Drawing;
 
-// Between the box's top left edges and the tick drawn in it. The tick is 7
-// wide and 6 tall, so it is centred down the 12 pixel box and a pixel nearer
-// the right edge than the left.
+// Between the box's top left edges and the tick drawn in it. The tick is 6
+// wide and 5 tall, so it is centred across the 12 pixel box and a pixel nearer
+// the top edge than the bottom.
 #define CHECK_MARK_INSET	3
-#define CHECK_MARK_SIZE		7
+#define CHECK_MARK_SIZE		6
 
 /* DrawBox()
  *	The box and the mark in it, at the given corner.

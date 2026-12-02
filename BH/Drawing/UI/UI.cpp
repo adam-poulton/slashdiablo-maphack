@@ -549,7 +549,7 @@ void UI::DrawCloseButton() {
 		Boxhook::Draw(left, top, TITLE_BUTTON_SIZE, TITLE_BUTTON_SIZE,
 			closePressed ? Tokens::Fill::Band : Tokens::Fill::Hover, BTNormal);
 	const unsigned int inset = (TITLE_BUTTON_SIZE - TITLE_BUTTON_MARK) / 2;
-	Icons::Draw(Icons::Close, left + inset, top + inset, TITLE_BUTTON_MARK - 1,
+	Icons::Draw(Icons::Close, left + inset, top + inset, TITLE_BUTTON_MARK,
 		over ? Tokens::Fill::Lit : Tokens::Fill::Mark);
 }
 
