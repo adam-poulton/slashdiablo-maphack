@@ -163,7 +163,7 @@ static std::vector<std::pair<unsigned int, unsigned int>> NumberedEntries(
 }
 
 // The line first, so the icon sits on the end of it. A marker that is only an
-// outline is drawn as lines: there is one for every monster on the map.
+// outline is drawn as the monster X is.
 static void DrawMonsterMarker(const MapIconStyle& style, POINT at, POINT player) {
 	if (style.line)
 		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor, style.lineOpacity);

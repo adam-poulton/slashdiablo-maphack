@@ -3,6 +3,7 @@
 #include <string.h>
 #include <tuple>
 #include "../../D2Ptrs.h"
+#include "../Atoms/Linehook/Linehook.h"
 #include "../Hook.h"
 
 namespace MapIcon {
@@ -106,16 +107,11 @@ namespace MapIcon {
 		DrawShape(icon, size, point.x, point.y, look, 1);
 	}
 
-	// Kept as the rasters are, for the monster X drawn for every monster.
+	// The border a pixel wide, as Draw() draws it, but at any opacity.
 	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color,
 			unsigned int opacity) {
-		static std::map<std::pair<int, unsigned int>, std::vector<Line>> cache;
-		std::pair<int, unsigned int> key((int)icon, size);
-		auto found = cache.find(key);
-		if (found == cache.end())
-			found = cache.emplace(key, Outline(icon, size)).first;
-		DWORD alpha = Drawing::Opacity::LineAlpha(opacity);
-		for (const Line& line : found->second)
-			D2GFX_DrawLine(x + line.x1, y + line.y1, x + line.x2, y + line.y2, color, alpha);
+		for (const Rect& rect : Cached(icon, size, MinBorder).border)
+			Drawing::Linehook::DrawRows(x + rect.x, y + rect.y, (unsigned int)rect.width,
+				(unsigned int)rect.height, color, opacity);
 	}
 }
