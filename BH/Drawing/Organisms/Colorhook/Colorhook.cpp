@@ -3,6 +3,7 @@
 #include "Colorhook.h"
 #include "../../Atoms/Boxhook/Boxhook.h"
 #include "../../Atoms/Framehook/Framehook.h"
+#include "../../Atoms/Linehook/Linehook.h"
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
 #include "../../Molecules/Buttonhook/Buttonhook.h"
@@ -105,18 +106,16 @@ static void DrawSlash(int x, int y, int side, BoxTrans trans) {
 }
 
 // A box filled with a colour as it will be drawn. A box is drawn only at the
-// rectangle's quarters, so a colour chosen finer than that is filled a row at a
-// time with lines, which take any opacity. A line includes both its ends.
+// rectangle's quarters, so a colour chosen finer than that is filled with
+// rows, which take any opacity where the renderer can draw one.
 static void FillAt(int x, int y, int width, int height, unsigned int color,
 		unsigned int opacity, Opacity::Steps steps) {
-	if (steps == Opacity::Quarters || opacity >= Opacity::Full) {
+	if (steps == Opacity::Quarters) {
 		D2GFX_DrawRectangle(x, y, x + width, y + height, color,
 			Opacity::BoxMode(opacity, BTNormal));
 		return;
 	}
-	DWORD alpha = Opacity::LineAlpha(opacity);
-	for (int row = y; row < y + height; row++)
-		D2GFX_DrawLine(x, row, x + width - 1, row, color, alpha);
+	Linehook::DrawRows(x, y, (unsigned int)width, (unsigned int)height, color, opacity);
 }
 
 // The bar under the palette: filled with the colour, or the shape the colour is

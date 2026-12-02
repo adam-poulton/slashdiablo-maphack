@@ -19,8 +19,10 @@
     {"shot": "rings", "crop": [440, 220, 480, 240]},
 
     {"do": ["key:tab", "key:enter", "wait:0.3", "text:.gallery", "key:enter", "wait:0.8", "move:900,560"]},
-    {"check": "a colour with an opacity shows its swatch at it",
-     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}},
+    {"check": "a colour with an opacity shows its swatch at it, in blended rows under D2GL",
+     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}, "renderer": "d2gl"},
+    {"check": "and as a box at the nearest quarter under the game's renderer, which draws no line see-through",
+     "drawn": {"kind": "box", "color": 125, "trans": 1, "inside": [262, 276, 14, 16]}, "renderer": "gdi"},
     {"do": ["click:290,285", "wait:0.5", "move:1300,690", "wait:0.3"]},
     {"check": "its picker has an opacity row",
      "drawn": {"text": "Opacity"}},
@@ -34,7 +36,9 @@
     {"check": "Cancel shuts the picker",
      "drawn": {"text": "Choose color"}, "count": 0},
     {"check": "and leaves the colour and its opacity as they were",
-     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}},
+     "drawn": {"kind": "line", "color": 125, "alpha": 102, "inside": [262, 276, 14, 16]}, "renderer": "d2gl"},
+    {"check": "and leaves the colour and its opacity as they were",
+     "drawn": {"kind": "box", "color": 125, "trans": 1, "inside": [262, 276, 14, 16]}, "renderer": "gdi"},
 
     {"do": ["click:290,285", "wait:0.5", "click:657,244", "wait:0.2",
             "key:right", "key:right", "key:right", "key:right", "wait:0.3", "move:1300,690", "wait:0.3"]},
@@ -43,7 +47,9 @@
     {"shot": "picker-draft", "crop": [572, 210, 200, 280]},
     {"do": ["key:enter", "wait:0.4"]},
     {"check": "Enter keeps the colour and the opacity",
-     "drawn": {"kind": "line", "color": 6, "alpha": 153, "inside": [262, 276, 14, 16]}},
+     "drawn": {"kind": "line", "color": 6, "alpha": 153, "inside": [262, 276, 14, 16]}, "renderer": "d2gl"},
+    {"check": "Enter keeps the colour and the opacity",
+     "drawn": {"kind": "box", "color": 6, "trans": 1, "inside": [262, 276, 14, 16]}, "renderer": "gdi"},
     {"check": "and shuts the picker",
      "drawn": {"text": "Choose color"}, "count": 0}
   ]

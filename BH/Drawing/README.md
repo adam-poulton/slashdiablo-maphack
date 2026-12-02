@@ -266,7 +266,9 @@ cost a press until it is clicked into or typed in.
 `Tween` moves a position or a size toward where it should be, in at most 120
 milliseconds: a switch's knob, the mark under a tab, a toast rising. Colour
 does not fade. Everything else answers on the frame the input arrives.
-`Animate interface` in the settings turns all of it off, and a `Tween` then
+`Toward` is for where it is sent, and `Follow` for where its place has moved
+to, as a tab's does while its window is resized, so a resize is never seen as
+a slide. `Animate interface` in the settings turns all of it off, and a `Tween` then
 jumps.
 
 ## Windows and panels

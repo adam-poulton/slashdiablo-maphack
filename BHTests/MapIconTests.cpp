@@ -56,9 +56,14 @@ namespace {
 		return b;
 	}
 
+	// From one pixel centre to another, both ends included.
+	struct Segment {
+		int x1, y1, x2, y2;
+	};
+
 	// The pixels a line between pixel centres runs nearest, worked out apart from
 	// the code under test.
-	void LinePixels(Pixels& pixels, const Line& line) {
+	void LinePixels(Pixels& pixels, const Segment& line) {
 		int dx = line.x2 - line.x1, dy = line.y2 - line.y1;
 		int steps = std::abs(dx) > std::abs(dy) ? std::abs(dx) : std::abs(dy);
 		// Divided last, so a pixel's worth and a half is exactly that, and rounds
@@ -71,7 +76,6 @@ namespace {
 	}
 
 	const Icon Shapes[] = { Square, Circle, Diamond, Triangle, Star, Cross, ThinCross, Plus };
-	const Icon Outlined[] = { Square, Diamond, Triangle, Star, Cross, ThinCross, Plus };
 }
 
 TEST_CASE("the thin X at size 1 is two isometric strokes through the centre") {
@@ -96,21 +100,17 @@ TEST_CASE("the thin X is a pixel thick, so all of it is border") {
 	}
 }
 
-TEST_CASE("the thin X's outline is each arm once") {
-	CHECK(Outline(ThinCross, 3).size() == 4);
-}
-
-TEST_CASE("the X at size 4 is the monster X") {
-	const Line expected[] = {
+TEST_CASE("the X at size 4 is the monster X, its outline a pixel wide") {
+	const Segment sides[] = {
 		{ 0, -2, 4, -4 }, { 4, -4, 8, -2 }, { 8, -2, 4, 0 }, { 4, 0, 8, 2 },
 		{ 8, 2, 4, 4 }, { 4, 4, 0, 2 }, { 0, 2, -4, 4 }, { -4, 4, -8, 2 },
 		{ -8, 2, -4, 0 }, { -4, 0, -8, -2 }, { -8, -2, -4, -4 }, { -4, -4, 0, -2 },
 	};
-	std::vector<Line> lines = Outline(Cross, 4);
+	Pixels outline;
+	for (const Segment& side : sides)
+		LinePixels(outline, side);
 
-	REQUIRE(lines.size() == 12);
-	for (unsigned int i = 0; i < 12; i++)
-		CHECK(lines[i] == expected[i]);
+	CHECK(Covered(Rasterize(Cross, 4, MinBorder).border) == outline);
 }
 
 TEST_CASE("a square at size 1 is the 2x2 box chests have always been") {
@@ -131,19 +131,6 @@ TEST_CASE("a bordered square is a ring around its fill") {
 	CHECK(fill.right == 2);
 	CHECK(fill.bottom == 2);
 	CHECK(Covered(raster.border).size() == 8 * 8 - 6 * 6);
-}
-
-TEST_CASE("a one pixel border is the shape's outline") {
-	for (Icon icon : Outlined) {
-		for (unsigned int size = MinSize; size <= MaxSize; size++) {
-			INFO("icon " << std::string(Name(icon)) << " size " << size);
-			Pixels outline;
-			for (const Line& line : Outline(icon, size))
-				LinePixels(outline, line);
-			CHECK(Covered(Rasterize(icon, size, 1).border) == outline);
-
-		}
-	}
 }
 
 TEST_CASE("a border takes the shape's own footprint, whatever its width") {
@@ -225,7 +212,6 @@ TEST_CASE("nothing is drawn for no icon or for the game's sprite") {
 		Raster raster = Rasterize(icon, 4, 1);
 		CHECK(raster.fill.empty());
 		CHECK(raster.border.empty());
-		CHECK(Outline(icon, 4).empty());
 		CHECK_FALSE(IsShape(icon));
 	}
 	for (Icon icon : Shapes)

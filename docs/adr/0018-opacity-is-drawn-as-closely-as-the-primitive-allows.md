@@ -20,7 +20,22 @@ fork's source:
   names those modes by how much shows through, so `BTThreeFourths` is the one a
   quarter opaque.
 - D2DDraw draws a line itself, a pixel at a time, and ignores the alpha. Under
-  it a see-through line is drawn opaque.
+  it a see-through line is drawn opaque. So does the GDI renderer, measured in
+  the agent harness.
+- The renderers do not agree on a line's pixels. D2GL draws one as a quad a
+  pixel wide between pixel corners, so a level line leaves out its last pixel
+  and a diagonal lands half a pixel off. The GDI renderer steps a line a pixel
+  at a time with both ends in, and draws a diagonal's first step twice. A box
+  is drawn to the same pixels by all of them.
+
+## A shape is drawn as boxes, and a row as a line only where it blends
+
+A mark, a swatch and a marker's outline are drawn as boxes, so they look the
+same under every renderer. A colour that slides smoothly is drawn a row at a
+time as lines only under Glide, where a line blends, and each row runs to the
+corner past its last pixel, which is where D2GL ends it. Under any other
+renderer the line would be drawn opaque anyway, so the row is a box at the
+nearest quarter, which is the closest those renderers can draw it.
 
 ## So the slider follows the drawing
 

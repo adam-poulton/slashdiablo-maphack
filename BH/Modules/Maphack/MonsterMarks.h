@@ -196,8 +196,7 @@ namespace MonsterMarks {
 	// The monster X as it has always been drawn: an outline, in one colour.
 	MapIconStyle CrossStyle(unsigned int color);
 
-	// Whether the style is a shape drawn as nothing but its one pixel outline,
-	// which can be drawn as lines.
+	// Whether the style is a shape drawn as nothing but its one pixel outline.
 	bool IsOutlineOnly(const MapIconStyle& style);
 
 	// The rules, held for the map that draws by them and the window that

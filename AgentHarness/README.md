@@ -212,7 +212,9 @@ Whatever the outcome, its screenshot goes in the report.
 - `"drawn": {FIELD: VALUE, ...}`: BH drew an item with every field given. The
   fields are `kind` (`text`, `box`, `frame` or `line`), `text` (all of it, colour
   codes aside), `contains` (part of it), `font`, `color`, `alpha` (a line's,
-  255 for an opaque one), `rect` (exactly `[x, y, w, h]`; a line's is the box
+  255 for an opaque one), `trans` (a box's mode as `D2GFX_DrawRectangle` takes
+  it: 0, 1 and 2 a quarter, half and three quarters opaque, 5 the usual opaque
+  one), `rect` (exactly `[x, y, w, h]`; a line's is the box
   around it) and `inside` (wholly within `[x, y, w, h]`). With `"count": N`
   exactly N items match, and `"count": 0` means nothing like it was drawn.
 - `"item": {FIELD: VALUE, ...}`: an item on the ground has every field given:
@@ -228,6 +230,10 @@ Whatever the outcome, its screenshot goes in the report.
   `baseline`, one of them. A baseline is of what the GDI renderer draws.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names in its screenshot.
+- `"renderer": "gdi"` or `"d2gl"` is for what BH draws one way under one
+  renderer and another way under the other, such as a see-through colour,
+  which only D2GL draws as a blended line. A run drawn by the other renderer
+  leaves the check out, and its report does not count it.
 
 What a check matched is outlined in magenta on its screenshot. A text check
 that matched nothing lists what read most like it, outlined in yellow, which is

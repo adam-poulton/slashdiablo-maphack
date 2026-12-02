@@ -190,6 +190,18 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with(check, dict(check)), "the same name")
         self.assertRefused(scenario_with(check, renderer="d2gl"), "GDI renderer")
 
+    def test_a_check_for_one_renderer_is_left_out_of_a_run_drawn_by_the_other(self):
+        gdi = {"check": "a box", "drawn": {"kind": "box"}, "renderer": "gdi"}
+        d2gl = {"check": "a line", "drawn": {"kind": "line"}, "renderer": "d2gl"}
+        both = {"check": "anything", "drawn": {"color": 125}}
+        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both))["steps"], [gdi, both])
+        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both, renderer="d2gl"))["steps"],
+                         [d2gl, both])
+        baseline = {"check": "as it was", "baseline": "settings", "inside": [0, 0, 460, 400], "renderer": "gdi"}
+        scenario.load_scenario(scenario_with(baseline, renderer="d2gl"))
+        self.assertRefused(scenario_with(dict(gdi, renderer="opengl")), '"renderer" is one of gdi, d2gl')
+        self.assertRefused(scenario_with({"leave": True, "renderer": "gdi"}), "does not take renderer")
+
     def test_a_scenario_can_play_a_character_in_a_difficulty_it_has_reached(self):
         loaded = scenario.load_scenario(scenario_with({"leave": True}, character="fixtures/Hero.d2s",
                                                       difficulty="hell"))
@@ -309,6 +321,13 @@ class DrawnChecks(unittest.TestCase):
         self.assertEqual(found, [PATH_LINE])
         _, found = scenario.check_drawn({"alpha": 102}, None, FRAME + [faded])
         self.assertEqual(found, [faded])
+
+    def test_only_a_box_has_a_mode(self):
+        self.assertTrue(scenario.check_drawn({"trans": 0}, None, FRAME)[0])
+        self.assertFalse(scenario.check_drawn({"trans": 1}, None, FRAME)[0])
+        self.assertFalse(scenario.check_drawn({"kind": "line", "trans": 0}, None, FRAME)[0])
+        with self.assertRaisesRegex(HarnessError, '"trans" is'):
+            scenario.load_scenario(scenario_with({"check": "x", "drawn": {"trans": -1}}))
 
     def test_only_a_line_has_an_alpha(self):
         self.assertFalse(scenario.check_drawn({"kind": "box", "alpha": 255}, None, FRAME)[0])

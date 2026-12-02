@@ -40,14 +40,6 @@ namespace MapIcon {
 	const unsigned int PaletteSize = 256;
 	const unsigned int NoColor = PaletteSize;
 
-	// Relative to the marker's centre. A line includes both its ends.
-	struct Line {
-		int x1, y1, x2, y2;
-		bool operator==(const Line& other) const {
-			return x1 == other.x1 && y1 == other.y1 && x2 == other.x2 && y2 == other.y2;
-		}
-	};
-
 	// Relative to the marker's centre: left, top, and the extent, so a rect covers
 	// x to x + width - 1.
 	struct Rect {
@@ -70,11 +62,6 @@ namespace MapIcon {
 	// border of the given width. A width of 0 leaves it all fill. Empty for None,
 	// and for Chest, which is a sprite with a size of its own.
 	Raster Rasterize(Icon icon, unsigned int size, unsigned int borderWidth);
-
-	// The icon's edge a pixel wide, as lines, for drawing one in a single colour
-	// as cheaply as it can be: the monster X is drawn for every monster on the
-	// map. Empty for a shape without straight sides.
-	std::vector<Line> Outline(Icon icon, unsigned int size);
 
 	// Whether size, fill and border mean anything for the icon. Chest is drawn in
 	// the sprite's own colours at the sprite's own size; None draws nothing.
@@ -145,7 +132,10 @@ namespace MapIcon {
 	void DrawAt(Icon icon, unsigned int size, int worldX, int worldY,
 		const Look& look);
 
-	// Draws Outline() centred on a point on screen.
+	// Draws the shape's one pixel border, as Draw() draws it with no fill,
+	// centred on a point on screen, but at any opacity rather than the nearest
+	// quarter: the colour swatches show a colour at the opacity chosen, and
+	// the monster X is drawn at its colour's.
 	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color,
 		unsigned int opacity = Drawing::Opacity::Full);
 }

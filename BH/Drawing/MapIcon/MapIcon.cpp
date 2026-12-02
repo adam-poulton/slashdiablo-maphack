@@ -290,23 +290,6 @@ namespace MapIcon {
 		return raster;
 	}
 
-	std::vector<Line> Outline(Icon icon, unsigned int size) {
-		std::vector<Line> lines;
-		if (!IsShape(icon))
-			return lines;
-		std::vector<Point> points = Corners(icon, Clamp(size));
-		for (size_t i = 0; i < points.size(); i++) {
-			const Point& a = points[i];
-			const Point& b = points[(i + 1) % points.size()];
-			// A side that goes back over the one before it covers no pixel that
-			// one did not.
-			if (!lines.empty() && lines.back() == Line{ b.x, b.y, a.x, a.y })
-				continue;
-			lines.push_back(Line{ a.x, a.y, b.x, b.y });
-		}
-		return lines;
-	}
-
 	bool IsShape(Icon icon) {
 		return Valid(icon) && icon != None && icon != Chest;
 	}

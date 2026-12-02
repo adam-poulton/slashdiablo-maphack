@@ -39,8 +39,10 @@ namespace Drawing {
 			std::function<void(unsigned int)> onPicked;
 
 			// Where the mark along the foot of the tab showing is drawn, and how
-			// wide: it slides from the tab that was showing to the one that is.
+			// wide: it slides from the tab that was showing to the one that is,
+			// and keeps to that tab as the strip is resized.
 			Tween markAt, markWidth;
+			unsigned int marked;	// the tab the mark was last drawn under
 
 			std::vector<TabSpan> Spans();
 			void Pick(int tab);

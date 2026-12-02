@@ -1,8 +1,11 @@
 #include "Icons.h"
 #include "../Boxhook/Boxhook.h"
-#include "../Linehook/Linehook.h"
 
 using namespace Drawing;
+
+// Every mark is built from boxes, a diagonal included. The game's renderer and
+// D2GL each rasterise a line differently, neither to the pixels it was asked
+// for, but draw a box to the same ones.
 
 namespace {
 
@@ -18,11 +21,15 @@ void Bar(unsigned int x, unsigned int y, unsigned int width, unsigned int height
 	Boxhook::Draw(x, y, width, height, color, BTNormal);
 }
 
-// A stroke two pixels deep: the line, and the same line a pixel lower. One
-// pixel of diagonal is lost against a busy background at the game's size.
-void Stroke(unsigned int x, unsigned int y, unsigned int x2, unsigned int y2, int color) {
-	Linehook::Draw(x, y, x2, y2, color);
-	Linehook::Draw(x, y + 1, x2, y2 + 1, color);
+// A run of length pixels at 45 degrees from x and y, stepping across by
+// stepX and down by stepY, each -1 or 1. Each pixel is a box of the size given:
+// 1 by 2 for a stroke two pixels deep, 2 by 1 for one two pixels across, since
+// a single pixel of diagonal is lost against a busy background at the game's
+// size.
+void Diagonal(unsigned int x, unsigned int y, int stepX, int stepY, unsigned int length,
+		unsigned int width, unsigned int height, int color) {
+	for (unsigned int i = 0; i < length; i++)
+		Bar(x + stepX * (int)i, y + stepY * (int)i, width, height, color);
 }
 
 // Three bars, each narrower than the one above and centred on it: the funnel a
@@ -45,19 +52,19 @@ void DrawChevron(Icons::Kind kind, unsigned int x, unsigned int y, unsigned int 
 	const unsigned int depth = half + 2;	// the head, and the second pixel of its stroke
 	const unsigned int along = (side - width) / 2;
 	const unsigned int deep = side > depth ? (side - depth) / 2 : 0;
+	// Each arm runs from its end to the point, the second stopping short of the
+	// point the first has drawn.
 	if (kind == Icons::ChevronRight) {
 		const unsigned int left = x + deep, top = y + along;
-		Linehook::Draw(left, top, left + half, top + half, color);
-		Linehook::Draw(left + 1, top, left + half + 1, top + half, color);
-		Linehook::Draw(left, top + width - 1, left + half, top + half, color);
-		Linehook::Draw(left + 1, top + width - 1, left + half + 1, top + half, color);
+		Diagonal(left, top, 1, 1, half + 1, 2, 1, color);
+		Diagonal(left, top + width - 1, 1, -1, half, 2, 1, color);
 		return;
 	}
 	const unsigned int left = x + along, top = y + deep;
-	const unsigned int point = kind == Icons::ChevronDown ? top + half : top;
 	const unsigned int ends = kind == Icons::ChevronDown ? top : top + half;
-	Stroke(left, ends, left + half, point, color);
-	Stroke(left + width - 1, ends, left + half, point, color);
+	const int toPoint = kind == Icons::ChevronDown ? 1 : -1;
+	Diagonal(left, ends, 1, toPoint, half + 1, 1, 2, color);
+	Diagonal(left + width - 1, ends, -1, toPoint, half, 1, 2, color);
 }
 
 }	// namespace
@@ -71,8 +78,10 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 
 	switch (kind) {
 		case Close:
-			Linehook::Draw(x, y, x + side, y + side, color);
-			Linehook::Draw(x + side, y, x, y + side, color);
+			// Corner to corner of the square: an odd side meets in a pixel, an
+			// even one in four.
+			Diagonal(x, y, 1, 1, side, 1, 1, color);
+			Diagonal(x + side - 1, y, -1, 1, side, 1, 1, color);
 			break;
 		case Filter:
 			DrawFilter(x, y, side, color);
@@ -89,28 +98,28 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 			Bar(x + inset, y + (side - band) / 2, width, band, color);
 			break;
 		case Check: {
-			// Down to an elbow a third of the way along, and up from it to the
-			// far side: both at the slope a pixel grid draws cleanly. That makes
-			// the mark wider than it is tall, so it spans the square across and
-			// sits in the middle of it down.
-			const unsigned int shortArm = side / 3;
-			const unsigned int longArm = side - 1 - shortArm;
-			const unsigned int height = longArm + 2;	// the rise, and the stroke's second pixel
+			// Down a third of the way along, and up from there to the far side,
+			// at 45 degrees and two pixels deep, with the two columns where the
+			// arms meet level.
+			const unsigned int drop = side / 3;
+			const unsigned int lowest = (side - 1 + drop) / 2;
+			const unsigned int height = lowest + 2;
 			const unsigned int top = y + (side > height ? (side - height) / 2 : 0);
-			const unsigned int elbowX = x + shortArm;
-			const unsigned int elbowY = top + longArm;
-			Stroke(x, elbowY - shortArm, elbowX, elbowY, color);
-			Stroke(elbowX, elbowY, x + side - 1, top, color);
+			for (unsigned int col = 0; col < side; col++) {
+				const unsigned int rise = side - 1 - col;
+				Bar(x + col, top + (col + drop < rise ? col + drop : rise), 1, 2, color);
+			}
 			break;
 		}
 		case Search: {
-			// A ring two thirds of the square, and a handle from it to the corner.
+			// A ring two thirds of the square, and a handle from its bottom right
+			// to the corner of the square.
 			const unsigned int ring = Odd(side * 2 / 3);
 			Bar(x + 1, y, ring - 2, 1, color);
 			Bar(x + 1, y + ring - 1, ring - 2, 1, color);
 			Bar(x, y + 1, 1, ring - 2, color);
 			Bar(x + ring - 1, y + 1, 1, ring - 2, color);
-			Stroke(x + ring - 1, y + ring - 1, x + side - 1, y + side - 2, color);
+			Diagonal(x + ring - 1, y + ring - 2, 1, 1, side - ring + 1, 1, 2, color);
 			break;
 		}
 		case Grip:

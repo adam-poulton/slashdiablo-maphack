@@ -138,8 +138,10 @@ void MapIconCombohook::OnSelected(unsigned int option) {
 void MapIconCombohook::DrawIcon(MapIcon::Icon shown, const MapIcon::Look& look,
 		int cx, int cy) {
 	if (shown == MapIcon::None) {
-		D2GFX_DrawLine(cx - MIH_NONE_HALF_WIDTH, cy, cx + MIH_NONE_HALF_WIDTH, cy,
-			MIH_NONE_COLOR, -1);
+		// A box, which every renderer draws to the same pixels, as it does not
+		// a line.
+		Boxhook::Draw(cx - MIH_NONE_HALF_WIDTH, cy, 2 * MIH_NONE_HALF_WIDTH + 1, 1,
+			MIH_NONE_COLOR, BTNormal);
 		return;
 	}
 	MapIcon::Draw(shown, MIH_CELL_ICON_SIZE, cx, cy, look.Draws() ? look : MIH_BARE_LOOK);
