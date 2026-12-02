@@ -30,6 +30,12 @@ namespace Drawing {
 
 			int Toward(int target);
 
+			// Keeps to a place that moves under it, as a tab's does while its
+			// window is resized, rather than being seen to chase it: there at
+			// once, or if it is still on its way somewhere, arriving at the new
+			// place when it would have arrived at the old.
+			int Follow(int target);
+
 			// Puts it there at once, for a place it should not be seen to
 			// travel to.
 			void Jump(int target);
