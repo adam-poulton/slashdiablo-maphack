@@ -628,6 +628,36 @@ void Inputhook::DragTo(int x) {
 		return true;
  }
 
+ unsigned int Inputhook::XOfPosition(unsigned int pos) {
+	 Lock();
+	 unsigned int shownFrom, shownLength;
+	 GetShownRun(shownFrom, shownLength);
+	 unsigned int at = (pos < shownFrom) ? 0 : (pos - shownFrom);
+	 if (at > shownLength)
+		 at = shownLength;
+	 unsigned int x = GetX() + INPUT_PADDING_X + ShownWidth(shownFrom, at);
+	 Unlock();
+	 return x;
+ }
+
+ void Inputhook::Splice(unsigned int pos, unsigned int len, const std::string& str, unsigned int caret) {
+	 Lock();
+	 if (pos + len <= text.length()) {
+		 text.replace(pos, len, str);
+		 engaged = true;
+		 CollapseSelection((std::min)(caret, (unsigned int)text.length()));
+		 FillShownRun();
+	 }
+	 Unlock();
+ }
+
+ void Inputhook::FillShownRun() {
+	 unsigned int limit = GetCharacterLimit();
+	 unsigned int length = (unsigned int)text.length();
+	 if (textPos + limit > length)
+		 textPos = length > limit ? length - limit : 0;
+ }
+
  void Inputhook::InputText(string newText) {
 	 Lock();
 
@@ -640,6 +670,7 @@ void Inputhook::DragTo(int x) {
 		 text.insert(GetCursorPosition(), newText);
 		 IncreaseCursorPosition(newText.length());
 	 }
+	 FillShownRun();
 
 	 Unlock();
  }

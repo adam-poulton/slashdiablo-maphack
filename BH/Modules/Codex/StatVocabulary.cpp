@@ -93,9 +93,9 @@ void SplitRemaining(std::vector<Entry>& entries) {
 	}
 }
 
-std::vector<Entry> Build(const std::string& kind) {
-	std::vector<std::string> stats = StatIndex::StatsGranted(kind);
+}	// namespace
 
+std::vector<Entry> Worded(const std::vector<std::string>& stats, bool byName) {
 	std::vector<Entry> entries;
 	entries.reserve(stats.size());
 	for (unsigned int i = 0; i < stats.size(); i++) {
@@ -108,7 +108,15 @@ std::vector<Entry> Build(const std::string& kind) {
 	}
 
 	SplitPercentages(entries);
-	SplitRemaining(entries);
+	if (byName)
+		SplitRemaining(entries);
+	return entries;
+}
+
+namespace {
+
+std::vector<Entry> Build(const std::string& kind) {
+	std::vector<Entry> entries = Worded(StatIndex::StatsGranted(kind), true);
 	std::sort(entries.begin(), entries.end(), ByLabel);
 	return entries;
 }

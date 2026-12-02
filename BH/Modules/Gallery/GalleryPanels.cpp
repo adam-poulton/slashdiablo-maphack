@@ -2,6 +2,7 @@
 
 #include "GalleryPanels.h"
 #include <vector>
+#include "../Forge/TokenCompletions.h"
 #include "../Forge/MarkerList.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
@@ -23,7 +24,7 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 13;
+	const unsigned int kRowCount = 14;
 
 	// The last row carries an icon, and is as much taller than the rest as a
 	// box carrying one is, with a pixel clear above and below it.
@@ -188,6 +189,13 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 		box->SetEnabled(enabled);
 		Put(box, enabled ? kOnX : kOffX, row);
 	}
+
+	// Offering what a token being typed could be, as a Forge label does: type a
+	// percent sign in it.
+	Caption(++row, "Token box");
+	Inputhook* written = new Inputhook(tab, 0, 0, kBoxWidth, "%%GOLD%%%%NAME%% ");
+	written->SetCompact(true);
+	Put(TokenCompletions::OfferTokens(written, LabelTokens::InLabel), kOnX, row);
 
 	Caption(++row, "Dropdown");
 	const std::vector<std::string> difficulties = { "Normal", "Nightmare", "Hell" };

@@ -53,6 +53,7 @@
 #include "ItemDisplay.h"
 #include "ItemCapture.h"
 #include "ItemFactsLive.h"
+#include "SoundPlayer.h"
 #include "TooltipStatRange.h"
 #include "../Forge/ForgeFile.h"
 #include "../../MPQInit.h"
@@ -153,6 +154,9 @@ void Item::LoadConfig() {
 	BH::config->ReadToggle("Hide Redundant Scrolls", "None", false, Toggles["Hide Redundant Scrolls"]);
 	BH::config->ReadToggle("Hide Redundant Gold Piles", "None", false, Toggles["Hide Redundant Gold Piles"]);
 	RefreshFilterSources();
+	// Read again rather than remembered, as the filters are, so a sound dropped
+	// in the folder is there to be chosen after a reload.
+	SoundPlayer::FindFiles();
 	BH::config->ReadInt("Filter Level", filterLevelSetting, 0);
 	BH::config->ReadInt("Ping Level", pingLevelSetting, 0);
 	BH::config->ReadInt("Run Details Ping Level", trackerPingLevelSetting,
@@ -334,9 +338,15 @@ void Item::OnLoop() {
 	ForgetVerdictsIfWorldChanged();
 
 	// A sound is made here, on the game loop, wherever it was asked for.
+	// One of BH's own is played as loud as the game's own sound slider would
+	// play one of the game's.
 	unsigned int sound = ItemDisplay::TakeSoundDue(GetTickCount());
-	if (sound != 0 && D2CLIENT_GetPlayerUnit())
-		D2CLIENT_PlaySound((int)sound);
+	if (sound != 0 && D2CLIENT_GetPlayerUnit()) {
+		if (SoundPlayer::IsOwn(sound))
+			SoundPlayer::Play(sound, (unsigned int)D2SOUND_GetSoundVolume());
+		else
+			D2CLIENT_PlaySound((int)sound);
+	}
 
 	if (!D2CLIENT_GetUIState(0x01))
 		viewingUnit = NULL;

@@ -1,5 +1,6 @@
 #include "ItemPanel.h"
 #include "ForgeControls.h"
+#include "TokenCompletions.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -252,7 +253,8 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
 		ownSound(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
-		colorIndex(0), soundIndex(0), tracked(true), enabled(true), testForge(false),
+		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
+		testForge(false),
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
 		previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
@@ -436,7 +438,7 @@ void ItemPanel::BuildControls() {
 	};
 	labelRow = pageRow("Label");
 	ownLabelCheck = own(labelRow, &ownLabel);
-	labelBox = box(labelRow, "%NAME%");
+	labelBox = TokenCompletions::OfferTokens(box(labelRow, "%NAME%"), LabelTokens::InLabel);
 
 	std::vector<std::string> levels;
 	for (unsigned int level = 0; level <= MaxPingLevel; level++)
@@ -461,7 +463,8 @@ void ItemPanel::BuildControls() {
 	std::vector<std::string> sounds;
 	sounds.push_back(DropSounds::Label(0));
 	for (const DropSounds::Named& named : DropSounds::Offered())
-		sounds.push_back(named.label);
+		if (named.number < DropSounds::FirstFile)
+			sounds.push_back(named.label);
 	soundWidth = ComboWidth(sounds);
 	soundTrackerRow = pairRow();
 	line = field(soundTrackerRow, "Sound");
@@ -494,7 +497,8 @@ void ItemPanel::BuildControls() {
 	}
 
 	descriptionRow = pageRow("Description");
-	descriptionBox = box(descriptionRow, "Added to the item's properties");
+	descriptionBox = TokenCompletions::OfferTokens(
+		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
 
 	// What a name part does, with what, and what it adds to the description.
 	std::vector<std::string> changes(ChangeLabels, ChangeLabels + NameChangeCount);
@@ -502,11 +506,13 @@ void ItemPanel::BuildControls() {
 	partDoesRow = pageRow("Does");
 	changeBox = combo(partDoesRow, changeWidth, &changeIndex, changes);
 	partWithRow = pageRow("With");
-	textBox = box(partWithRow, "");
+	textBox = TokenCompletions::OfferTokens(box(partWithRow, ""), LabelTokens::InLabel);
 	colorWidth = ComboWidth(ColorNames());
 	colorBox = combo(partWithRow, colorWidth, &colorIndex, ColorNames());
 	partDescriptionRow = pageRow("Description");
-	partDescriptionBox = box(partDescriptionRow, "Added to the item's properties");
+	partDescriptionBox = TokenCompletions::OfferTokens(
+		box(partDescriptionRow, "Added to the item's properties"),
+		LabelTokens::InDescription);
 
 	// A group asks nothing, so its page only says what it holds.
 	groupRows[0] = editPage->MakeRow();
@@ -590,23 +596,32 @@ void ItemPanel::FillNotifyOptions(int held) {
 }
 
 // The sounds the box offers, and after them the one held where it is one with
-// no name here.
+// no name here or a file the folder does not hold.
 void ItemPanel::FillSoundOptions(unsigned int held) {
+	unsigned int frame = ComboWidth({ "" });
+	unsigned int room = lookWidth > frame ? lookWidth - frame : 0;
+	auto named = [room](unsigned int sound) {
+		std::string label = DropSounds::Label(sound);
+		if (sound < DropSounds::FirstFile)
+			return label;
+		return Texthook::Fit(label, room, Tokens::Type::Body);
+	};
 	std::vector<std::string> options;
 	soundValues.clear();
-	options.push_back(DropSounds::Label(0));
+	options.push_back(named(0));
 	soundValues.push_back(0);
-	for (const DropSounds::Named& named : DropSounds::Offered()) {
-		options.push_back(named.label);
-		soundValues.push_back(named.number);
+	for (const DropSounds::Named& offered : DropSounds::Offered()) {
+		options.push_back(named(offered.number));
+		soundValues.push_back(offered.number);
 	}
 	std::vector<unsigned int>::iterator found =
 		std::find(soundValues.begin(), soundValues.end(), held);
 	if (found == soundValues.end()) {
-		options.push_back(DropSounds::Label(held));
+		options.push_back(named(held));
 		soundValues.push_back(held);
 		found = soundValues.end() - 1;
 	}
+	soundRevision = DropSounds::FolderRevision();
 	soundIndex = (unsigned int)(found - soundValues.begin());
 	soundBox->SetOptions(options);
 }
@@ -621,12 +636,22 @@ void ItemPanel::FillTierOptions() {
 	SizeLookChoices();
 }
 
-// The look's dropdowns of a name end in one column, at the widest of them.
+// The look's dropdowns of a name end in one column, at the widest of them. The
+// files' names are cut to it, so that a long one does not push the look's
+// fields out of their two columns.
 void ItemPanel::SizeLookChoices() {
-	lookWidth = (std::max)(tierWidth, (std::max)(notifyWidth, soundWidth));
+	unsigned int width = (std::max)(tierWidth, (std::max)(notifyWidth, soundWidth));
+	if (width == lookWidth)
+		return;
+	lookWidth = width;
 	Combohook* boxes[] = { tierBox, notifyBox, soundBox };
 	for (Combohook* box : boxes)
 		box->SetXSize(lookWidth);
+	FillSoundOptions(HeldSound());
+}
+
+unsigned int ItemPanel::HeldSound() {
+	return soundIndex < soundValues.size() ? soundValues[soundIndex] : 0;
 }
 
 // The filter as something else left it: a revert, or a reload.
@@ -836,7 +861,8 @@ void ItemPanel::ShowLook(const Look& look, unsigned int parts) {
 	if (parts & NoTracking)
 		tracked = !look.noTracking;
 	if (parts & ItemForge::Sound) {
-		if (soundIndex >= soundValues.size() || soundValues[soundIndex] != look.sound)
+		if (soundRevision != DropSounds::FolderRevision() || soundIndex >= soundValues.size() ||
+				soundValues[soundIndex] != look.sound)
 			FillSoundOptions(look.sound);
 	}
 }
@@ -1891,10 +1917,15 @@ std::string ItemPanel::GetStatus() {
 	if (editingKind == RuleKind && !rule.enabled)
 		return "Off: switch it on once it asks what you want";
 	// A sound that will not be heard, said to whoever has just picked one.
-	bool sounds = (editingKind == TierKind && tier.look.sound != 0) ||
-		(editingKind == RuleKind && !rule.hide && Resolve(model, rule).sound != 0);
-	if (sounds && !ItemDisplay::DropSoundsEnabled())
+	unsigned int sound = 0;
+	if (editingKind == TierKind)
+		sound = tier.look.sound;
+	else if (editingKind == RuleKind && !rule.hide)
+		sound = Resolve(model, rule).sound;
+	if (sound != 0 && !ItemDisplay::DropSoundsEnabled())
 		return "Silent while Drop sounds is off, on the Filter tab";
+	if (sound >= DropSounds::FirstFile && !DropSounds::InFolder(sound))
+		return "Silent: " + DropSounds::FileFor(sound) + " is not in the sounds folder";
 	if (editingKind == RuleKind && !model.groups[editingGroup].enabled)
 		return "Not used while its group is off";
 	if (editingKind == PartKind && !part.enabled)

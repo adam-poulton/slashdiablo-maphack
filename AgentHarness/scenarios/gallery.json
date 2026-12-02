@@ -23,6 +23,17 @@
      "drawn": {"text": "Apply", "color": 7, "column_of": {"text": "Enabled"}}},
     {"shot": "controls-button-hovered", "crop": [0, 0, 670, 410]},
 
+    {"do": [{"click": {"contains": "%NAME%", "row_of": {"text": "Token box"}}}, "wait:0.3",
+            "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right",
+            "text:%da", "wait:0.5", "move:900,560"]},
+    {"check": "a box written in tokens offers those that hold what is typed after a percent sign",
+     "drawn": {"text": "%DARK_GREEN%", "below": {"text": "Token box"}, "column_of": {"text": "Enabled"}}},
+    {"shot": "controls-tokens-open", "crop": [0, 0, 670, 410]},
+    {"do": ["key:enter", "wait:0.4"]},
+    {"check": "and Enter finishes the token",
+     "drawn": {"contains": "%DARK_GREEN%", "row_of": {"text": "Token box"}, "column_of": {"text": "Enabled"}}},
+    {"do": ["key:esc", "wait:0.3"]},
+
     {"do": [{"click": {"text": "Nightmare", "row_of": {"text": "Dropdown"}, "column_of": {"text": "Enabled"}}},
             "wait:0.5", "move:900,560"]},
     {"check": "a dropdown opens its list over the rows below it",

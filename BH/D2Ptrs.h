@@ -637,6 +637,14 @@ VARPTR(D2WIN, FocusedControl, Control*, 0x214B0, 0x8DB44) // unused, but we ough
 
 FUNCPTR(D2MCPCLIENT, ParseGameListPacket, VOID __fastcall, (BYTE* pPacket), 0x6E30, 0x6640)
 
+////////////////////////////////////////////////////////////////////////////////////////////////
+// D2Sound Functions
+////////////////////////////////////////////////////////////////////////////////////////////////
+
+// The sound slider in the game's options, 0 to 100, which the game scales every
+// sound it plays by. Saved as "Master Volume".
+FUNCPTR(D2SOUND, GetSoundVolume, int __stdcall, (void), -10001, -10001)
+
 #undef FUNCPTR
 #undef ASMPTR
 #undef VARPTR
