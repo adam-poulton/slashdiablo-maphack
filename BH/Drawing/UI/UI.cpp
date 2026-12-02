@@ -82,6 +82,7 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	searchBox = NULL;
 	searchButton = NULL;
 	searchExtraHeight = 0;
+	currentTab = markedTab = NULL;
 	footerLeft = footerRight = footerAction = NULL;
 	chromeWidth = chromeHeight = 0;
 	chrome = new UIChrome(this);
@@ -549,7 +550,7 @@ void UI::DrawCloseButton() {
 		Boxhook::Draw(left, top, TITLE_BUTTON_SIZE, TITLE_BUTTON_SIZE,
 			closePressed ? Tokens::Fill::Band : Tokens::Fill::Hover, BTNormal);
 	const unsigned int inset = (TITLE_BUTTON_SIZE - TITLE_BUTTON_MARK) / 2;
-	Icons::Draw(Icons::Close, left + inset, top + inset, TITLE_BUTTON_MARK - 1,
+	Icons::Draw(Icons::Close, left + inset, top + inset, TITLE_BUTTON_MARK,
 		over ? Tokens::Fill::Lit : Tokens::Fill::Mark);
 }
 
@@ -672,7 +673,9 @@ void UI::OnDraw() {
 			// while the window is dragged, and kept inside the window's edge.
 			UITab* front = GetActiveTab();
 			const unsigned int width = front->GetTabSize() > 2 ? front->GetTabSize() - 2 : 0;
-			const int at = tabMark.Toward((int)(front->GetTabX() - GetX()) + 1);
+			const int place = (int)(front->GetTabX() - GetX()) + 1;
+			const int at = front != markedTab ? tabMark.Toward(place) : tabMark.Follow(place);
+			markedTab = front;
 			Boxhook::Draw(GetX() + (unsigned int)at, front->GetTabY() + TAB_HEIGHT - UI_TAB_MARK, width,
 				UI_TAB_MARK, Tokens::Fill::Accent, BTNormal);
 		}

@@ -90,7 +90,7 @@
     <ClCompile Include="RuleFixture.cpp" />
     <ClCompile Include="RuleWalkTests.cpp" />
     <ClCompile Include="ConditionTreeTests.cpp" />
-    <ClCompile Include="ConditionTreeEditTests.cpp" />
+    <ClCompile Include="ConditionBuilderTests.cpp" />
     <ClCompile Include="ItemForgeTests.cpp" />
     <ClCompile Include="ItemForgeMatchTests.cpp" />
     <ClCompile Include="ConditionRowsTests.cpp" />
@@ -222,7 +222,7 @@
     <ClCompile Include="..\BH\Catalogue\BaseItemCatalogue.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemFilter.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ConditionTree.cpp" />
-    <ClCompile Include="..\BH\Modules\Item\ConditionTreeEdit.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ConditionBuilder.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForge.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeMatch.cpp" />

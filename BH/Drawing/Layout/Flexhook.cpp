@@ -41,7 +41,8 @@ Flexhook::Flexhook(HookGroup* group, Direction direction) :
 	Hook(group, 0, 0), direction(direction), xSize(0), ySize(0), sized(false), gap(0),
 	padLeft(0), padTop(0), padRight(0), padBottom(0),
 	align(direction == Row ? Flex::AlignText : Flex::AlignStretch),
-	justify(Flex::JustifyStart), surfaceFill(-1), surfaceEdge(-1), textLine(0) {
+	justify(Flex::JustifyStart), surfaceFill(-1), surfaceEdge(-1), textLine(0), wraps(false),
+	lineLeast(0) {
 	content = new FlexContent(this);
 }
 
@@ -142,6 +143,21 @@ Flex::Item Flexhook::ItemFor(const Child& child, bool wide) const {
 	return Flex::Item(basis, child.rule.grow, child.rule.shrink, floor, child.rule.most);
 }
 
+// The item the solver is given for a child of a column. One as tall as it
+// measures is measured at the width the column gives it, since a row that wraps
+// is taller the narrower it is.
+Flex::Item Flexhook::TallItem(const Child& child, int inside) const {
+	Flex::Item item = ItemFor(child, false);
+	if (child.hook && child.rule.basis == -1) {
+		const int wide = AlignOf(child) == Flex::AlignStretch ? inside :
+			(int)child.hook->GetNaturalXSize();
+		item.basis = (int)child.hook->GetHeightFor((unsigned int)wide);
+		if (child.rule.least < 0 && child.rule.grow == 0 && child.rule.shrink == 0)
+			item.least = item.basis;
+	}
+	return item;
+}
+
 int Flexhook::TextLine() const {
 	int line = textLine;
 	for (const Child& child : children) {
@@ -151,12 +167,97 @@ int Flexhook::TextLine() const {
 	return line;
 }
 
-// Along the axis the children are laid on: what the solver makes of them.
+int Flexhook::TextLine(const Line& line) const {
+	int down = textLine;
+	for (const Child* child : line.laid) {
+		if (child->hook && AlignOf(*child) == Flex::AlignText)
+			down = (std::max)(down, (int)child->hook->GetTextInset());
+	}
+	return down;
+}
+
+std::vector<Flexhook::Line> Flexhook::Lines(int inside) const {
+	Line all;
+	for (const Child& child : children) {
+		if (!Lays(child))
+			continue;
+		all.laid.push_back(&child);
+		all.items.push_back(ItemFor(child, true));
+	}
+	std::vector<Line> lines;
+	if (!wraps) {
+		lines.push_back(all);
+		return lines;
+	}
+	size_t at = 0;
+	for (int count : Flex::Wrap(all.items, inside, gap)) {
+		Line line;
+		line.laid.assign(all.laid.begin() + at, all.laid.begin() + at + count);
+		line.items.assign(all.items.begin() + at, all.items.begin() + at + count);
+		lines.push_back(line);
+		at += count;
+	}
+	if (lines.empty())
+		lines.push_back(all);
+	return lines;
+}
+
+int Flexhook::LineHeight(const Line& line, const std::vector<Flex::Span>& spans) const {
+	const int down = TextLine(line);
+	int most = wraps ? lineLeast : 0;
+	for (size_t i = 0; i < line.laid.size(); i++) {
+		Hook* hook = line.laid[i]->hook;
+		if (!hook)
+			continue;
+		int size = (int)hook->GetHeightFor((unsigned int)spans[i].size);
+		if (AlignOf(*line.laid[i]) == Flex::AlignText)
+			size += down - (int)hook->GetTextInset();
+		most = (std::max)(most, size);
+	}
+	return most;
+}
+
+unsigned int Flexhook::GetHeightFor(unsigned int width) {
+	Lock();
+	const int inside = (std::max)(0, (int)width - padLeft - padRight);
+	int height = 0;
+	if (direction == Row) {
+		const std::vector<Line> lines = Lines(inside);
+		for (size_t i = 0; i < lines.size(); i++) {
+			height += LineHeight(lines[i], Flex::Distribute(lines[i].items, inside, gap, justify));
+		}
+	} else {
+		int count = 0;
+		for (const Child& child : children) {
+			if (!Lays(child))
+				continue;
+			const Flex::Item item = TallItem(child, inside);
+			const int size = Flex::Bounded(item, item.basis);
+			if (direction == Stack)
+				height = (std::max)(height, size);
+			else
+				height += size + (count > 0 ? gap : 0);
+			count++;
+		}
+	}
+	height += padTop + padBottom;
+	Unlock();
+	return (unsigned int)height;
+}
+
+// Along the axis the children are laid on: what the solver makes of them. The
+// least a row that wraps can be is its longest child, on a line of its own.
 unsigned int Flexhook::Along(bool wide, bool least) const {
 	std::vector<Flex::Item> items;
 	for (const Child& child : children)
 		if (Lays(child))
 			items.push_back(ItemFor(child, wide));
+	if (wraps && wide && least) {
+		int longest = 0;
+		for (const Flex::Item& item : items)
+			longest = (std::max)(longest, item.shrink > 0 ? item.least : Flex::Bounded(item, item.basis));
+		return (unsigned int)longest;
+	}
 	const int size = least ? Flex::MinimumSize(items, gap) : Flex::NaturalSize(items, gap);
 	return size > 0 ? (unsigned int)size : 0;
 }
@@ -202,7 +303,7 @@ void Flexhook::Arrange() {
 		if (!Lays(child))
 			continue;
 		laid.push_back(&child);
-		items.push_back(ItemFor(child, row));
+		items.push_back(direction == Column ? TallItem(child, insideWidth) : ItemFor(child, row));
 	}
 
 	if (direction == Stack) {
@@ -219,19 +320,40 @@ void Flexhook::Arrange() {
 		return;
 	}
 
+	// A row on one line has the whole of the row's height. One that wraps has
+	// each line as tall as what is on it, one under another.
+	if (row) {
+		const std::vector<Line> lines = Lines(insideWidth);
+		int top = 0;
+		for (const Line& each : lines) {
+			const std::vector<Flex::Span> spans = Flex::Distribute(each.items, insideWidth, gap, justify);
+			const int height = lines.size() == 1 ? insideHeight : LineHeight(each, spans);
+			const int down = TextLine(each);
+			for (size_t i = 0; i < each.laid.size(); i++) {
+				Hook* hook = each.laid[i]->hook;
+				if (!hook)
+					continue;
+				const int own = (int)hook->GetHeightFor((unsigned int)spans[i].size);
+				const Flex::Span over = Flex::Across(own, height, AlignOf(*each.laid[i]),
+					(int)hook->GetTextInset(), down);
+				hook->Resize((unsigned int)spans[i].size, (unsigned int)over.size);
+				hook->SetBaseX((unsigned int)(padLeft + spans[i].at));
+				hook->SetBaseY((unsigned int)(padTop + top + over.at));
+			}
+			top += height;
+		}
+		return;
+	}
+
 	const std::vector<Flex::Span> spans = Flex::Distribute(items, along, gap, justify);
-	const int line = TextLine();
 	for (size_t i = 0; i < laid.size(); i++) {
 		Hook* hook = laid[i]->hook;
 		if (!hook)
 			continue;
-		const Flex::Align place = AlignOf(*laid[i]);
-		const int own = (int)(row ? hook->GetNaturalYSize() : hook->GetNaturalXSize());
-		Flex::Span over = Flex::Across(own, across, place, (int)hook->GetTextInset(), line);
-		hook->Resize((unsigned int)(row ? spans[i].size : over.size),
-			(unsigned int)(row ? over.size : spans[i].size));
-		hook->SetBaseX((unsigned int)(padLeft + (row ? spans[i].at : over.at)));
-		hook->SetBaseY((unsigned int)(padTop + (row ? over.at : spans[i].at)));
+		const Flex::Span over = Flex::Across((int)hook->GetNaturalXSize(), across, AlignOf(*laid[i]));
+		hook->Resize((unsigned int)over.size, (unsigned int)spans[i].size);
+		hook->SetBaseX((unsigned int)(padLeft + over.at));
+		hook->SetBaseY((unsigned int)(padTop + spans[i].at));
 	}
 }
 

@@ -12,12 +12,16 @@
 #include "../../BH.h"
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
+#include "../../Drawing/Atoms/Dividerhook.h"
+#include "../../Drawing/Atoms/Framehook/Framehook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
+#include "../../Drawing/Molecules/Choicehook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
+#include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
 
@@ -45,17 +49,21 @@ using namespace ItemForge;
 #define IP_OWN_GAP			Tokens::Space::M
 #define IP_INPUT_MIN		150
 
-// The lines the preview takes: what it is of, the label and the description.
+// The two previews under the page: what each is of, over its box. In the box
+// an item's name is previewed in, the pitch of its lines and how far in from
+// the sides they stop.
+#define IP_PREVIEW_HEIGHT	(MAP_ICON_PREVIEW_LABEL_HEIGHT + MAP_ICON_PREVIEW_HEIGHT)
 #define IP_PREVIEW_LINE		(MM_TEXT_HEIGHT + 4)
-#define IP_PREVIEW_HEIGHT	(3 * IP_PREVIEW_LINE)
+#define IP_PREVIEW_PAD		Tokens::Space::S
+#define IP_HIDDEN_TEXT		"\377c5Hidden"
 
-// The rows each editor takes, its name's among them, and the rows that say what
-// something matches.
-#define IP_CONDITION_ROWS	7
-#define IP_TIER_ROWS		6
-#define IP_RULE_MATCH_ROWS	(5 + IP_CONDITION_ROWS)
-#define IP_RULE_LOOK_ROWS	9
-#define IP_PART_ROWS		(5 + IP_CONDITION_ROWS)
+// The rows of its page an editor is least shown with, under its name.
+#define IP_PAGE_ROWS		18
+
+// The widest the editor's column is laid out: room for two fields of a look
+// side by side, a gap between them.
+#define IP_DETAIL_MAX		640
+#define IP_FIELD_GAP		Tokens::Space::XL
 
 
 // A rule's row is numbered clear of every group's.
@@ -65,16 +73,9 @@ using namespace ItemForge;
 #define IP_NEW_GROUP_NAME	"New group"
 #define IP_RULES_GROUP		"Rules"
 
-// The rows of a condition's tree shown before it scrolls, and how far each is
-// set in for every step down, in spaces.
-#define IP_TREE_ROWS		5
-#define IP_TREE_HEIGHT		(IP_TREE_ROWS * MM_ROW_HEIGHT)
-#define IP_TREE_INDENT		"    "
-
-// The most of a line the tester writes before it cuts it short.
-// The rows of the form shown for describing a made-up item before it scrolls.
+// The rows of the form shown for describing a made-up item before it scrolls,
+// and the most of a line the tester writes before it cuts it short.
 #define IP_TEST_FORM_ROWS	6
-
 #define IP_TEST_CHARS		32
 
 #define IP_TEST_HINT		"Point at an item in your inventory, stash or a shop."
@@ -85,14 +86,12 @@ using namespace ItemForge;
 #define IP_SEARCH_EMPTY		"No rules match"
 
 namespace {
-	// In the order of ItemPanel's views and of its pages.
+	// In the order of ItemPanel's views.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
-	const char* const PageLabels[] = { "Matches", "Tree", "Look" };
 
 	const char* const TestSourceLabels[] = { "Item last pointed at", "A made-up item" };
 	const char* const TestLineLabels[] = { "Item", "Decided by", "Tier", "Name parts",
 		"Shown as", "Description" };
-	const char* const GroupKindLabels[] = { "All of these", "Any of these" };
 
 	// What a part of the filter with nothing in it says in the editor's place.
 	const char* const EmptyHints[] = {
@@ -112,7 +111,7 @@ namespace {
 	};
 	const int NotifyColorCount = sizeof(NotifyColorLabels) / sizeof(NotifyColorLabels[0]);
 
-	const char* const DoesLabels[] = { "Shows the item", "Hides the item" };
+	const char* const DoesLabels[] = { "Shows", "Hides" };
 
 	// What a name part does, in the order of ItemForge::NameChange.
 	const char* const ChangeLabels[NameChangeCount] = {
@@ -181,27 +180,87 @@ namespace {
 	// rule by its place among all the rules.
 	int PlaceId(int index) { return 1000 + index; }
 	int RuleId(int flat) { return 1000 + IP_RULE_ID_OFFSET + flat; }
+
+	// A line cut to a width, as Texthook::Fit() cuts it, without leaving half
+	// of one of the game's colour codes at the cut.
+	std::string FitColoured(const std::string& text, unsigned int width) {
+		std::string cut = Texthook::Fit(text, width, Tokens::Type::Body);
+		const size_t dots = sizeof(TEXT_ELLIPSIS) - 1;
+		if (cut == text || cut.length() < dots)
+			return cut;
+		std::string kept = cut.substr(0, cut.length() - dots);
+		if (kept.length() >= 2 && kept.compare(kept.length() - 2, 2, "\377c") == 0)
+			kept.erase(kept.length() - 2);
+		else if (!kept.empty() && kept.back() == '\377')
+			kept.erase(kept.length() - 1);
+		return kept + TEXT_ELLIPSIS;
+	}
 }
+
+// An item's name as a game shows it: its label and, under that, what its look
+// adds to its properties, each in the colours it is written in, in the middle
+// of a box framed as the marker's preview is. A line too long for the box is
+// cut short.
+class ItemNamePreview : public Hook {
+	private:
+		std::string label, description;
+		unsigned int xSize, ySize;
+	public:
+		ItemNamePreview(HookGroup* group) : Hook(group, 0, 0), xSize(0), ySize(0) {};
+
+		void SetLines(const std::string& newLabel, const std::string& newDescription) {
+			Lock();
+			label = newLabel;
+			description = newDescription;
+			Unlock();
+		};
+
+		unsigned int GetXSize() { return xSize; };
+		unsigned int GetYSize() { return ySize; };
+		unsigned int GetNaturalXSize() { return 0; };
+		unsigned int GetNaturalYSize() { return MAP_ICON_PREVIEW_HEIGHT; };
+		void Resize(unsigned int width, unsigned int height) {
+			Lock();
+			xSize = width;
+			ySize = height;
+			Unlock();
+		};
+
+		void OnDraw() {
+			if (!IsActive() || xSize <= 2 * IP_PREVIEW_PAD || ySize == 0)
+				return;
+			Lock();
+			int left = (int)GetX();
+			int top = (int)GetY();
+			Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
+			const std::string* lines[] = { &label, &description };
+			int count = description.empty() ? 1 : 2;
+			int y = top + ((int)ySize - (count - 1) * IP_PREVIEW_LINE - MM_TEXT_HEIGHT) / 2;
+			for (int i = 0; i < count; i++) {
+				Texthook::Draw(left + (int)xSize / 2, y + i * IP_PREVIEW_LINE, Center,
+					Tokens::Type::Body, Tokens::Text::Body, "%s",
+					FitColoured(*lines[i], xSize - 2 * IP_PREVIEW_PAD).c_str());
+			}
+			Unlock();
+		};
+};
 
 ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		MarkerPanel(ui, name, Settings::Category::Items), shared(shared), seenRevision(0),
 		modelStamp(1), built(false), view(RulesView), importing(false), importPicked(-1),
-		editingKind(NoKind), editingIndex(-1), editingGroup(-1), page(MatchesPage),
+		editingKind(NoKind), editingIndex(-1), editingGroup(-1),
+		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
-		ownSound(false), soundIndex(0), wantPlay(false), soundWidth(0),
-		ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged), pingIndex(0),
-		notifyIndex(0), tierIndex(0), doesIndex(0),
-		itemEntriesFrom(0), form(NULL),
-		treeRead(true), leafShown(-1), nodeGroupIndex(0),
-		changeIndex(Prefix), colorIndex(0), tracked(true), enabled(true), testForge(false),
+		ownSound(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
+		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
+		colorIndex(0), soundIndex(0), tracked(true), enabled(true), testForge(false),
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
 		previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantRemove(false), wantNodeInside(false), wantNodeAfter(false),
-		wantNodeNot(false), wantNodeRemove(false), wantGoToRule(false), wantMove(0),
+		wantImport(false), wantRemove(false), wantGoToRule(false), wantPlay(false), wantMove(0),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
-		doesWidth(0), changeWidth(0), colorWidth(0), ownWidth(0) {
+		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
 	static_assert(ExtraIdBase == 1000, "the rows are numbered from where a panel's own start");
 	for (int& each : picked)
 		each = -1;
@@ -276,7 +335,7 @@ void ItemPanel::BuildControls() {
 	importResult = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
 	importAdvice = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
 
-	// The tester: the rows a made-up item is described by, or what to point
+	// The tester: the room a made-up item is described in, or what to point
 	// at, then what was decided about the item, a line for each thing there is
 	// to say.
 	testerForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
@@ -293,80 +352,81 @@ void ItemPanel::BuildControls() {
 	testGoRow = AddFormRow(testerForm, "");
 	testGoAction = link(testGoRow, "Go to the rule", [this]() { wantGoToRule = true; });
 
-	// What edits the one picked. What is the same on every page comes ahead of
-	// the pages, so they do not move as they are turned.
+	// What edits the one picked. Its name and whether it is used stay where
+	// they are, over the page, which scrolls in the room the column has left.
 	editForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column), Rule::Grow());
-	nameBox = box(AddFormRow(editForm, "Name"), "");
+	Flexhook* head = AddFormRow(editForm, "Name");
+	nameBox = box(head, "");
 	nameBox->SetSelectOnFocus(true);
-	enabledRow = AddFormRow(editForm, "Enabled");
-	enabledToggle = enabledRow->Add(new Togglehook(enabledRow->GetContent(), 0, 0, &enabled));
+	// The switch and the gap before it are one child, so a page without the
+	// switch has its name box end where its rows do.
+	enabledSlot = head->Add(new Flexhook(head->GetContent(), Flexhook::Row),
+		Rule().Aligned(Flex::AlignStretch));
+	enabledSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
+	enabledSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	enabledToggle = enabledSlot->Add(new Togglehook(enabledSlot->GetContent(), 0, 0, &enabled));
+	editForm->AddSpace(Tokens::Space::XS);
+	pageRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 
-	// What a name part does, with what, and what it adds to the description.
-	partForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
-	std::vector<std::string> changes(ChangeLabels, ChangeLabels + NameChangeCount);
-	changeWidth = ComboWidth(changes);
-	changeBox = combo(AddFormRow(partForm, "Does"), changeWidth, &changeIndex, changes);
-	line = AddFormRow(partForm, "With");
-	textBox = TokenCompletions::OfferTokens(box(line, ""), LabelTokens::InLabel);
-	colorWidth = ComboWidth(ColorNames());
-	colorBox = combo(line, colorWidth, &colorIndex, ColorNames());
-	partDescriptionBox = TokenCompletions::OfferTokens(
-		box(AddFormRow(partForm, "Description"), "Added to the item's properties"),
-		LabelTokens::InDescription);
+	// The rows of the page. One starts with its label, in the column every
+	// label shares. One that holds two fields lays them side by side where both
+	// fit, and one under the other where they do not.
+	// What is over and under the page ends where the page's rows do, short of
+	// its scrollbar.
+	editPage = new FormPage(tab);
+	head->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	auto pageRow = [&](const char* text) {
+		Flexhook* row = editPage->MakeRow();
+		Texthook* name = row->Add(FieldLabel(row->GetContent(), text));
+		on(name);
+		pageLabels.push_back({ row, name });
+		return row;
+	};
+	auto pairRow = [&]() {
+		Flexhook* row = editPage->MakeRow();
+		row->SetWrap(true, MAP_ICON_ROW_HEIGHT);
+		row->SetGap(IP_FIELD_GAP);
+		return row;
+	};
+	auto field = [&](Flexhook* pair, const char* text) {
+		Flexhook* made = pair->Add(new Flexhook(pair->GetContent(), Flexhook::Row),
+			Rule::Grow().Aligned(Flex::AlignStart));
+		made->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+		Texthook* name = made->Add(FieldLabel(made->GetContent(), text));
+		on(name);
+		pageLabels.push_back({ made, name });
+		fields.push_back({ pair, made });
+		return made;
+	};
+	// What a part of the page is of, with a line from it to the far edge.
+	auto section = [&](const char* text) {
+		Flexhook* row = editPage->MakeRow();
+		label(row, text, Tokens::Text::Muted);
+		row->AddSpace(Tokens::Space::M);
+		row->Add(new Dividerhook(row->GetContent(), false),
+			Rule::Grow().Aligned(Flex::AlignCenter));
+		return row;
+	};
+	lookSection = section("Look");
+	nameSection = section("Name");
+	matchSection = section("Matches");
 
-	// The pages something is edited on: what it matches as rows, the same as a
-	// tree, and for a rule how it looks.
-	pagesRow = AddPlainRow(editForm);
-	pageTabs = pagesRow->Add(new Tabhook(pagesRow->GetContent(), 0, 0,
-		std::vector<std::string>(PageLabels, PageLabels + 3)), Rule::Grow());
-	pageTabs->SetOnPicked([this](unsigned int tab) { wantPage = (int)tab; });
-
-	std::vector<std::string> does(DoesLabels, DoesLabels + 2);
-	doesWidth = ComboWidth(does);
-	doesRow = AddFormRow(editForm, "Does");
-	doesBox = combo(doesRow, doesWidth, &doesIndex, does);
-
-	// The condition as text and as a tree, the node picked, what is done to
-	// it, and what is wrong.
-	treeForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
-	rawBox = box(AddFormRow(treeForm, "As text"), "Every item");
-	treeList = treeForm->Add(new MarkerListhook(treeForm->GetContent(), 0, 0),
-		Rule::Fixed(IP_TREE_HEIGHT));
-	line = AddFormRow(treeForm, "Picked");
-	leafBox = box(line, "One condition, as BH.cfg writes it");
-	std::vector<std::string> groupKinds(GroupKindLabels, GroupKindLabels + 2);
-	nodeGroupBox = combo(line, ComboWidth(groupKinds), &nodeGroupIndex, groupKinds);
-	line = AddFormRow(treeForm, "");
-	nodeInsideAction = link(line, "+ Inside", [this]() { wantNodeInside = true; });
-	line->AddSpace(IP_ACTION_GAP);
-	nodeAfterAction = link(line, "+ After", [this]() { wantNodeAfter = true; });
-	line->AddSpace(IP_ACTION_GAP);
-	nodeNotAction = link(line, "Not", [this]() { wantNodeNot = true; });
-	line->AddSpace(IP_ACTION_GAP);
-	nodeRemoveAction = link(line, "Take out", [this]() { wantNodeRemove = true; });
-	problemText = label(AddFormRow(treeForm, ""), "", Tokens::Text::Danger);
-
-	// The rows a condition is asked in are the form's own to lay out. They are
-	// given what room the column has left, and a rule's description is under
-	// them: the look's page has no room for it.
-	form = new ConditionForm(tab);
-	doesWidth = (std::max)(doesWidth, form->ChoiceWidth());
-	form->SetChoiceWidth(doesWidth);
-	doesBox->SetXSize(doesWidth);
-	formRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
-	descriptionRow = AddFormRow(editForm, "Description");
-	descriptionBox = TokenCompletions::OfferTokens(
-		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
-
-	// How something looks. A rule in a tier starts each row with the tick that
-	// makes the row its own.
-	lookForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
+	// Whether a rule shows its item or hides it, and for one that shows it the
+	// tier its look starts from.
+	doesRow = pairRow();
+	line = field(doesRow, "Does");
+	line->Add(new Segmentedhook(line->GetContent(), 0, 0, &doesIndex,
+		std::vector<std::string>(DoesLabels, DoesLabels + 2)));
 	std::vector<std::string> none;
 	none.push_back("None");
-	tierRow = AddFormRow(lookForm, "Tier");
+	tierField = field(doesRow, "Tier");
 	tierWidth = IP_INPUT_MIN;
-	tierBox = combo(tierRow, tierWidth, &tierIndex, none);
+	tierBox = combo(tierField, tierWidth, &tierIndex, none);
+	hiddenRow = pageRow("");
+	label(hiddenRow, "A hidden item has no look to set.", Tokens::Text::Muted);
 
+	// How something looks. A rule in a tier starts each field with the tick
+	// that makes the field its own.
 	auto own = [&](Flexhook* row, bool* value) {
 		Checkhook* tick = Check(row->GetContent(), value, "Own");
 		on(tick);
@@ -375,15 +435,16 @@ void ItemPanel::BuildControls() {
 		row->AddChild(tick, Rule::Fixed((int)ownWidth));
 		return tick;
 	};
-	line = AddFormRow(lookForm, "Label");
-	ownLabelCheck = own(line, &ownLabel);
-	labelBox = TokenCompletions::OfferTokens(box(line, "%NAME%"), LabelTokens::InLabel);
+	labelRow = pageRow("Label");
+	ownLabelCheck = own(labelRow, &ownLabel);
+	labelBox = TokenCompletions::OfferTokens(box(labelRow, "%NAME%"), LabelTokens::InLabel);
 
 	std::vector<std::string> levels;
 	for (unsigned int level = 0; level <= MaxPingLevel; level++)
 		levels.push_back(std::to_string(level));
 	pingWidth = ComboWidth(levels);
-	line = AddFormRow(lookForm, "Ping level");
+	pingNotifyRow = pairRow();
+	line = field(pingNotifyRow, "Ping level");
 	ownPingCheck = own(line, &ownPing);
 	pingBox = combo(line, pingWidth, &pingIndex, levels);
 
@@ -393,22 +454,18 @@ void ItemPanel::BuildControls() {
 	for (const char* color : NotifyColorLabels)
 		notifies.push_back(color);
 	notifyWidth = ComboWidth(notifies);
-	line = AddFormRow(lookForm, "Announced");
+	line = field(pingNotifyRow, "Announced");
 	ownNotifyCheck = own(line, &ownNotify);
 	notifyBox = combo(line, notifyWidth, &notifyIndex, notifies);
 	FillNotifyOptions(NotifyDefault);
-
-	line = AddFormRow(lookForm, "Tracker");
-	ownTrackingCheck = own(line, &ownTracking);
-	trackedCheck = line->Add(Check(line->GetContent(), &tracked, "Counted as a drop"));
-	on(trackedCheck);
 
 	std::vector<std::string> sounds;
 	sounds.push_back(DropSounds::Label(0));
 	for (const DropSounds::Named& named : DropSounds::Offered())
 		sounds.push_back(named.label);
 	soundWidth = ComboWidth(sounds);
-	line = AddFormRow(lookForm, "Sound");
+	soundTrackerRow = pairRow();
+	line = field(soundTrackerRow, "Sound");
 	ownSoundCheck = own(line, &ownSound);
 	soundBox = combo(line, soundWidth, &soundIndex, sounds);
 	line->AddSpace(IP_OWN_GAP);
@@ -416,33 +473,85 @@ void ItemPanel::BuildControls() {
 	FillSoundOptions(0);
 	SizeLookChoices();
 
-	lookForm->AddSpace(IP_SECTION_GAP);
+	line = field(soundTrackerRow, "Tracker");
+	ownTrackingCheck = own(line, &ownTracking);
+	trackedCheck = line->Add(Check(line->GetContent(), &tracked, "Counted as a drop"));
+	on(trackedCheck);
+
 	std::vector<MapIcon::Icon> icons;
 	for (int icon = 0; icon < MapIcon::IconCount; icon++)
 		if (icon != MapIcon::Chest)
 			icons.push_back((MapIcon::Icon)icon);
 	MapIconOptions options(icons, true, true);
-	HookGroup* looks = lookForm->GetContent();
-	tierEditor = lookForm->Add(new MapIconhook(looks, 0, 0, &tier.look.marker, options));
-	ruleEditor = lookForm->Add(new MapIconhook(looks, 0, 0, &ruleStyle, options,
-		MapIconOverride(&ruleSetsIcon, &ruleLine, &ruleBase)));
-	loneEditor = lookForm->Add(new MapIconhook(looks, 0, 0, &ruleStyle, options));
-
-	// What the one in hand comes to in a game, over what acts on it, at the
-	// foot of the column whichever page is showing so neither moves as the
-	// pages are turned. What acts on it is on the line of what adds to the
-	// list, so the two read as one row across the tab.
-	filler = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
-	previewForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
-	previewForm->SetPadding(0, IP_SECTION_GAP, 0, 0);
-	Texthook** lines[] = { &previewLabel, &previewText, &previewDescription };
-	for (Texthook** each : lines) {
-		*each = previewForm->Add(FieldLabel(previewForm->GetContent(), ""), Rule::Fixed(IP_PREVIEW_LINE));
-		(*each)->SetColor(Tokens::Text::Body);
-		on(*each);
+	options.preview = false;
+	HookGroup* looks = editPage->Content();
+	tierEditor = new MapIconhook(looks, 0, 0, &tier.look.marker, options);
+	ruleEditor = new MapIconhook(looks, 0, 0, &ruleStyle, options,
+		MapIconOverride(&ruleSetsIcon, &ruleLine, &ruleBase));
+	loneEditor = new MapIconhook(looks, 0, 0, &ruleStyle, options);
+	for (MapIconhook* editor : { tierEditor, ruleEditor, loneEditor }) {
+		editor->SetCompact(true);
+		editPage->Keep(editor);
 	}
-	previewLabel->SetText("In game");
-	previewLabel->SetColor(Tokens::Text::Muted);
+
+	descriptionRow = pageRow("Description");
+	descriptionBox = TokenCompletions::OfferTokens(
+		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
+
+	// What a name part does, with what, and what it adds to the description.
+	std::vector<std::string> changes(ChangeLabels, ChangeLabels + NameChangeCount);
+	changeWidth = ComboWidth(changes);
+	partDoesRow = pageRow("Does");
+	changeBox = combo(partDoesRow, changeWidth, &changeIndex, changes);
+	partWithRow = pageRow("With");
+	textBox = TokenCompletions::OfferTokens(box(partWithRow, ""), LabelTokens::InLabel);
+	colorWidth = ComboWidth(ColorNames());
+	colorBox = combo(partWithRow, colorWidth, &colorIndex, ColorNames());
+	partDescriptionRow = pageRow("Description");
+	partDescriptionBox = TokenCompletions::OfferTokens(
+		box(partDescriptionRow, "Added to the item's properties"),
+		LabelTokens::InDescription);
+
+	// A group asks nothing, so its page only says what it holds.
+	groupRows[0] = editPage->MakeRow();
+	groupSaid = label(groupRows[0], "", Tokens::Text::Body);
+	groupRows[1] = editPage->MakeRow();
+	label(groupRows[1], "Switching the group off switches them all off.", Tokens::Text::Muted);
+
+	// What it matches: the things asked, which are the form's own rows, then
+	// the same as it is written, and what is wrong with it.
+	form = new ConditionForm(tab, editPage, ConditionForm::Asks);
+	asTextRow = pageRow("As text");
+	rawBox = box(asTextRow, "Every item");
+	problemRow = pageRow("");
+	problemText = label(problemRow, "", Tokens::Text::Danger);
+
+	// What the one in hand comes to in a game, at the foot of the column
+	// however far the page is scrolled: the item as it would be named and,
+	// beside that, its marker as the map would draw it. Under them is what
+	// acts on the one in hand, on the line of what adds to the list, so the
+	// two read as one row across the tab.
+	previewForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
+	previewForm->SetPadding(0, IP_SECTION_GAP, (int)editPage->Gutter(), 0);
+	previewForm->SetGap(IP_FIELD_GAP);
+	previewForm->SetAlign(Flex::AlignStart);
+	auto previewColumn = [&](const char* text, Texthook** caption) {
+		Flexhook* made = previewForm->Add(
+			new Flexhook(previewForm->GetContent(), Flexhook::Column), Rule::Grow());
+		*caption = made->Add(FieldLabel(made->GetContent(), text),
+			Rule::Fixed(MAP_ICON_PREVIEW_LABEL_HEIGHT).Aligned(Flex::AlignStretch));
+		(*caption)->SetFitted(true);
+		on(*caption);
+		return made;
+	};
+	Rule boxed = Rule::Fixed(MAP_ICON_PREVIEW_HEIGHT).Aligned(Flex::AlignStretch);
+	namePreviewColumn = previewColumn("In game", &previewLabel);
+	namePreview = namePreviewColumn->Add(
+		new ItemNamePreview(namePreviewColumn->GetContent()), boxed);
+	Texthook* markerLabel;
+	markerColumn = previewColumn("On the map", &markerLabel);
+	markerPreview = markerColumn->Add(
+		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
 
 	line = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
 	line->SetGap(IP_ACTION_GAP);
@@ -451,8 +560,12 @@ void ItemPanel::BuildControls() {
 	downAction = link(line, "Move down", [this]() { wantMove = 1; });
 	removeAction = link(line, "Remove", [this]() { wantRemove = true; });
 
-	// Last, so its lists are drawn over everything else in the tab.
+	testPage = new FormPage(tab);
+	testForm = new ConditionForm(tab, testPage, ConditionForm::Describes);
+
+	// Last, so their lists are drawn over everything else in the tab.
 	form->BuildPicker();
+	testForm->BuildPicker();
 
 	Measure();
 }
@@ -514,10 +627,10 @@ void ItemPanel::FillTierOptions() {
 
 // The look's dropdowns of a name end in one column, at the widest of them.
 void ItemPanel::SizeLookChoices() {
-	unsigned int width = (std::max)(tierWidth, (std::max)(notifyWidth, soundWidth));
+	lookWidth = (std::max)(tierWidth, (std::max)(notifyWidth, soundWidth));
 	Combohook* boxes[] = { tierBox, notifyBox, soundBox };
 	for (Combohook* box : boxes)
-		box->SetXSize(width);
+		box->SetXSize(lookWidth);
 }
 
 // The filter as something else left it: a revert, or a reload.
@@ -637,31 +750,30 @@ void ItemPanel::CloseFoldGap(int removed) {
 }
 
 void ItemPanel::DropFocus() {
-	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, partDescriptionBox, textBox, importBox, rawBox,
-		leafBox };
+	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, partDescriptionBox, textBox,
+		importBox, rawBox };
 	for (Inputhook* box : boxes)
 		box->SetFocused(false);
 	form->Close();
+	testForm->Close();
 }
 
+// Whatever is taken up next is read from the top of its page.
 void ItemPanel::LoadNothing() {
 	DropFocus();
 	editingKind = NoKind;
 	editingIndex = editingGroup = -1;
 	previewStamp = 0;
 	conditionProblem.clear();
-	// Whatever is taken up next has its tree read afresh.
-	treeCondition = "\n";
+	editPage->ToTop();
 }
 
-// Fills the rows that say what something matches from its condition.
+// Fills the rows that say what something matches from its condition, and the
+// box that holds it as it is written.
 void ItemPanel::LoadCondition(const std::string& condition) {
-	rows = loadedRows = ConditionRows::Read(condition);
-	form->Load(rows);
-}
-
-void ItemPanel::ReadRows(ConditionRows::Rows& into) {
-	form->Read(into);
+	form->Load(condition);
+	FillBox(rawBox, condition);
+	CheckCondition(condition);
 }
 
 // Every item the game has and every kind of item, by name. Listed again when
@@ -677,108 +789,31 @@ void ItemPanel::EnsureItemEntries() {
 	itemEntries = ItemNames::Build(items);
 }
 
-// Reads back what the one in hand matches, from whichever page is showing it.
-// From the rows the condition is written again only when a row has changed, so
-// one that was pasted in is not put in the rows' order just for being looked at.
+// Reads back what the one in hand matches. While it is being written out, what
+// is written is the condition and the rows follow it. Otherwise the rows are,
+// and they write it again only when one of them has changed, so a condition
+// that was pasted in is not put in the rows' order just for being looked at.
 bool ItemPanel::CollectCondition(std::string& condition) {
-	if (page == TreePage)
-		return CollectTree(condition);
-	ReadRows(rows);
-	if (rows == loadedRows)
-		return false;
-	condition = ConditionRows::Write(rows);
-	loadedRows = rows;
-	return true;
-}
-
-void ItemPanel::PickNode(const ConditionTree::Path& path) {
-	treeRows = ConditionTree::Rows(treeRoot);
-	for (unsigned int i = 0; i < treeRows.size(); i++)
-		if (treeRows[i].path == path)
-			treeList->SetSelected((int)i);
-	leafShown = -1;
-}
-
-// The condition as a tree and as it is written, each of which can be changed.
-// A change to the text is read into the tree as the panel next draws.
-bool ItemPanel::CollectTree(std::string& condition) {
-	typedef ConditionTree::Node Node;
-	typedef ConditionTree::Path NodePath;
-
-	// Read again whenever the condition is not the one the tree was last in
-	// step with: something else was taken up, or it was changed as text.
-	if (condition != treeCondition) {
-		treeRead = ConditionTree::ReadForEdit(condition, treeRoot);
-		treeCondition = condition;
-		PickNode(NodePath());
-		ShowText(rawBox, condition);
-	}
-	std::string before = condition;
-
 	if (rawBox->IsFocused()) {
 		std::string typed = Trim(rawBox->GetText());
-		if (typed != condition)
-			condition = typed;
-	} else if (treeRead) {
-		int row = treeList->GetSelected();
-		if (row < 0 || row >= (int)treeRows.size())
-			row = 0;
-		NodePath path = treeRows.empty() ? NodePath() : treeRows[row].path;
-		Node* node = ConditionTree::At(treeRoot, path);
-
-		// The box under the tree holds the condition picked, and the dropdown
-		// what the group picked asks of what is in it.
-		if (row != leafShown) {
-			leafShown = row;
-			leafBox->SetFocused(false);
-			FillBox(leafBox, node && node->kind == Node::Leaf ? node->text : std::string());
-			nodeGroupIndex = node && node->kind == Node::Or ? 1 : 0;
-		}
-		if (node && node->kind == Node::Leaf)
-			node->text = Trim(leafBox->GetText());
-		else if (node && !path.empty() && (node->kind == Node::And || node->kind == Node::Or))
-			ConditionTree::SetGroup(treeRoot, path, nodeGroupIndex == 1 ? Node::Or : Node::And);
-
-		// A condition added is there to be written straight away.
-		if (wantNodeInside || wantNodeAfter) {
-			NodePath added = wantNodeInside ? ConditionTree::AddInside(treeRoot, path, Node(std::string())) :
-				ConditionTree::AddAfter(treeRoot, path, Node(std::string()));
-			PickNode(added);
-			leafShown = treeList->GetSelected();
-			FillBox(leafBox, "");
-			leafBox->SetFocused(true);
-		} else if (wantNodeNot) {
-			PickNode(ConditionTree::ToggleNot(treeRoot, path));
-		} else if (wantNodeRemove) {
-			PickNode(ConditionTree::Remove(treeRoot, path));
-		}
-		treeRows = ConditionTree::Rows(treeRoot);
-
-		std::string written = ConditionTree::Written(treeRoot);
-		if (written != condition) {
-			condition = written;
-			treeCondition = written;
-			ShowText(rawBox, written);
-		}
+		if (typed == condition)
+			return false;
+		condition = typed;
+		form->Load(condition);
+		editPage->Reveal(asTextRow);
+		return true;
 	}
-	wantNodeInside = wantNodeAfter = wantNodeNot = wantNodeRemove = false;
-
-	if (condition == before)
-		return false;
-	// The rows are kept in step, for when their page is turned to.
-	LoadCondition(condition);
-	return true;
+	bool asked = form->Collect(condition);
+	ShowText(rawBox, condition);
+	return asked;
 }
 
-// Reads a condition the way the game will, under its group's where it has one,
-// to say what is wrong with it where something is. Where the game can read it,
-// a range on the rows shown that runs backwards is what is wrong: the rows are
-// the rule's, or the group's for a group.
-void ItemPanel::CheckCondition(const std::string& condition,
-		const std::string& groupCondition) {
+// Reads a condition the way the game will, to say what is wrong with it where
+// something is. Where the game can read it, a range that runs backwards is
+// what is wrong.
+void ItemPanel::CheckCondition(const std::string& condition) {
 	Filter one;
 	ItemForge::Group holder;
-	holder.condition = groupCondition;
 	ItemForge::Rule asked;
 	asked.condition = condition;
 	holder.rules.push_back(asked);
@@ -787,8 +822,7 @@ void ItemPanel::CheckCondition(const std::string& condition,
 	conditionProblem = compiled.Problems().empty() ? std::string() :
 		compiled.Problems()[0].message;
 	if (conditionProblem.empty())
-		conditionProblem = ItemNames::Backwards(ConditionRows::Read(
-			condition.empty() ? groupCondition : condition));
+		conditionProblem = ItemNames::Backwards(ConditionRows::Read(condition));
 }
 
 // Writes a look into the controls that show one, for the parts named: all of
@@ -830,8 +864,6 @@ void ItemPanel::LoadGroup(int index) {
 	group.rules.clear();
 	enabled = group.enabled;
 	FillBox(nameBox, group.name);
-	LoadCondition(group.condition);
-	CheckCondition("", group.condition);
 }
 
 void ItemPanel::LoadPart(int index) {
@@ -851,7 +883,6 @@ void ItemPanel::LoadPart(int index) {
 		if (part.change == Colour && colors[i] == part.text)
 			colorIndex = i;
 	LoadCondition(part.condition);
-	CheckCondition(part.condition, "");
 }
 
 void ItemPanel::LoadRule(int inGroup, int index) {
@@ -866,7 +897,6 @@ void ItemPanel::LoadRule(int inGroup, int index) {
 	FillBox(nameBox, rule.name);
 	FillBox(descriptionBox, rule.description);
 	LoadCondition(rule.condition);
-	CheckCondition(rule.condition, model.groups[inGroup].condition);
 
 	FillTierOptions();
 	tierIndex = 0;
@@ -927,7 +957,6 @@ void ItemPanel::CollectGroup() {
 	ItemForge::Group kept = model.groups[editingIndex];
 	kept.name = Trim(nameBox->GetText());
 	kept.enabled = enabled;
-	bool asked = CollectCondition(kept.condition);
 
 	Filter candidate = model;
 	candidate.groups[editingIndex] = kept;
@@ -938,8 +967,6 @@ void ItemPanel::CollectGroup() {
 	}
 	group = model.groups[editingIndex];
 	group.rules.clear();
-	if (asked)
-		CheckCondition("", group.condition);
 }
 
 void ItemPanel::CollectPart() {
@@ -969,7 +996,7 @@ void ItemPanel::CollectPart() {
 	}
 	part = model.nameParts[editingIndex];
 	if (asked)
-		CheckCondition(part.condition, "");
+		CheckCondition(part.condition);
 }
 
 void ItemPanel::CollectRule() {
@@ -1059,7 +1086,7 @@ void ItemPanel::CollectRule() {
 	} else {
 		rule = model.groups[editingGroup].rules[editingIndex];
 		if (asked)
-			CheckCondition(rule.condition, model.groups[editingGroup].condition);
+			CheckCondition(rule.condition);
 	}
 
 	// What the rule leaves to its tier follows the tier, and cannot be set.
@@ -1114,18 +1141,13 @@ void ItemPanel::DoImport() {
 	ClearSearch();
 	int index = (int)model.groups[into].rules.size() - 1;
 	Pick(RuleId(FlatIndex(into, index)));
-	page = MatchesPage;
 	LoadRule(into, index);
 }
 
 void ItemPanel::DoRequests() {
 	if (wantView >= 0)
 		ShowView((unsigned int)wantView);
-	if (wantPage >= 0) {
-		page = (unsigned int)wantPage;
-		DropFocus();
-	}
-	wantView = wantPage = -1;
+	wantView = -1;
 
 	// Heard as the game loop next comes round, which is where a sound is made.
 	if (wantPlay) {
@@ -1141,7 +1163,6 @@ void ItemPanel::DoRequests() {
 			ShowView(RulesView);
 			ClearSearch();
 			Pick(RuleId(flat));
-			page = MatchesPage;
 		}
 	}
 
@@ -1205,7 +1226,6 @@ void ItemPanel::DoRequests() {
 		ClearSearch();
 		int index = (int)model.groups[into].rules.size() - 1;
 		Pick(RuleId(FlatIndex(into, index)));
-		page = MatchesPage;
 		LoadRule(into, index);
 	}
 
@@ -1378,26 +1398,21 @@ void ItemPanel::UpdateActions() {
 	downAction->SetEnabled(down);
 
 	viewTabs->SetSelected(view);
-	// Only a rule has a look, so anything else on that page is on the first.
-	if (page == LookPage && editingKind != RuleKind)
-		page = MatchesPage;
-	pageTabs->SetSelected(page);
-
-	// The tree's rows, each set in under what it belongs to.
-	std::vector<MarkerListRow> nodes;
-	for (unsigned int i = 0; i < treeRows.size(); i++) {
-		std::string label;
-		for (unsigned int step = 0; step < treeRows[i].depth; step++)
-			label += IP_TREE_INDENT;
-		label += treeRows[i].kind == ConditionTree::Node::Leaf && treeRows[i].label.empty() ?
-			"(write it below)" : treeRows[i].label;
-		nodes.push_back(MarkerListRow::Plain((int)i, label));
-	}
-	treeList->SetRows(nodes);
 
 	if (problemText->GetText() != conditionProblem)
 		problemText->SetText("%s", conditionProblem.c_str());
-	form->SetProblem(conditionProblem);
+
+	if (editingKind == GroupKind) {
+		const std::vector<ItemForge::Rule>& held = model.groups[editingIndex].rules;
+		size_t used = 0;
+		for (const ItemForge::Rule& each : held)
+			used += each.enabled ? 1 : 0;
+		std::string said = held.empty() ? std::string("No rules yet. + Rule adds one here.") :
+			std::to_string(held.size()) + (held.size() == 1 ? " rule, " : " rules, ") +
+			std::to_string(used) + " switched on.";
+		if (groupSaid->GetText() != said)
+			groupSaid->SetText("%s", said.c_str());
+	}
 	// What is wrong on one line and what to do about it on the next, which is
 	// how the reason is worded: the two either side of a colon.
 	size_t colon = importSaid.find(": ");
@@ -1437,10 +1452,10 @@ void ItemPanel::UpdatePreview() {
 		shownRule.tier = model.tiers[editingIndex].name;
 		shownRule.sets = 0;
 	} else if (editingKind == PartKind) {
-		shownRows = rows;
+		shownRows = ConditionRows::Read(part.condition);
 	} else {
 		shownRule = rule;
-		shownRows = rows;
+		shownRows = ConditionRows::Read(rule.condition);
 	}
 
 	// A name part is shown at work, whether or not the item made up for it is
@@ -1457,13 +1472,10 @@ void ItemPanel::UpdatePreview() {
 
 	std::string heading = sample.Known() ? "In game, on " + sample.Name() : "In game";
 	previewLabel->SetText("%s", heading.c_str());
-	if (shownRule.hide) {
-		previewText->SetText("%s", "\377c5Hidden");
-		previewDescription->SetText("%s", "");
-	} else {
-		previewText->SetText("%s", OneLine(shown.label).c_str());
-		previewDescription->SetText("%s", OneLine(shown.description).c_str());
-	}
+	if (shownRule.hide)
+		namePreview->SetLines(IP_HIDDEN_TEXT, "");
+	else
+		namePreview->SetLines(OneLine(shown.label), OneLine(shown.description));
 }
 
 // What the tester says of the item its list has picked: the one last pointed
@@ -1476,9 +1488,7 @@ void ItemPanel::UpdateTester() {
 
 	ItemTrace trace;
 	if (source == MadeUp) {
-		ConditionRows::Rows asked;
-		ReadRows(asked);
-		asked.more.clear();
+		ConditionRows::Rows asked = testForm->Rows();
 		unsigned int generation = ItemVerdictsGeneration();
 		if (testSource == MadeUp && asked == testRows && testStamp == modelStamp &&
 				testGeneration == generation)
@@ -1598,6 +1608,7 @@ void ItemPanel::Sync() {
 		}
 	}
 	form->Sync(itemEntries);
+	testForm->Sync(itemEntries);
 	if (view == TesterView)
 		UpdateTester();
 	UpdatePreview();
@@ -1630,8 +1641,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	unsigned int flat = 0;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
-		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each),
-			each.condition).Switched(each.enabled));
+		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
+			.Switched(each.enabled));
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
@@ -1649,43 +1660,39 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	if (!built)
 		return;
 
-	labelWidth = (std::max)(labelWidth, form->NaturalLabelWidth());
+	labelWidth = (std::max)(labelWidth,
+		(std::max)(form->NaturalLabelWidth(), testForm->NaturalLabelWidth()));
+	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
+		labelWidth = (std::max)(labelWidth, each.second->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 
 	MapIconhook* editors[] = { tierEditor, ruleEditor, loneEditor };
-	unsigned int editorWidth = 0, editorHeight = 0;
+	unsigned int editorWidth = 0;
 	for (MapIconhook* editor : editors)
 		labelWidth = (std::max)(labelWidth, editor->GetNaturalLabelWidth());
 	for (MapIconhook* editor : editors) {
 		editor->SetLabelWidth(labelWidth);
 		editorWidth = (std::max)(editorWidth, editor->GetMinXSize());
-		editorHeight = (std::max)(editorHeight, editor->GetYSize());
 	}
 
-	unsigned int widest = (std::max)((std::max)(notifyWidth, tierWidth),
-		(std::max)(doesWidth, (std::max)(changeWidth, (unsigned int)IP_INPUT_MIN)));
+	// The widest single field: a sound a rule has as its own, with what plays it.
+	unsigned int widest = (std::max)((std::max)(lookWidth, changeWidth), (unsigned int)IP_INPUT_MIN);
+	unsigned int fieldWidth = labelWidth + ownWidth + widest + IP_OWN_GAP + playAction->GetXSize();
 	detailMinWidth = (std::max)(detailMinWidth,
-		(std::max)(editorWidth, labelWidth + ownWidth + widest));
+		(std::max)(editorWidth, fieldWidth) + editPage->Gutter());
 
-	// The tallest of the editors, then the preview and what acts on the one in
-	// hand.
-	unsigned int tierHeight = IP_TIER_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP +
-		editorHeight;
-	unsigned int lookHeight = IP_RULE_LOOK_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP +
-		editorHeight;
-	unsigned int rowsHeight = (std::max)(IP_RULE_MATCH_ROWS, IP_PART_ROWS) *
-		MAP_ICON_ROW_HEIGHT;
-	// A name part's rows over its tree: its name, whether it is used, what it
-	// does, with what and its description, the pages, the condition as text,
-	// the tree, the node picked, what acts on it and what is wrong.
-	rowsHeight = (std::max)(rowsHeight,
-		(unsigned int)(10 * MAP_ICON_ROW_HEIGHT + IP_TREE_HEIGHT));
-	detailHeight = (std::max)(detailHeight,
-		(std::max)(rowsHeight, (std::max)(tierHeight, lookHeight)) + IP_SECTION_GAP +
-		IP_PREVIEW_HEIGHT + IP_SECTION_GAP + MM_TEXT_HEIGHT);
+	// The name, the least of the page, the preview and what acts on the one
+	// in hand.
+	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
+		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT +
+		IP_FOOTER_GAP + MM_TEXT_HEIGHT + IP_FOOTER_FOOT));
 }
 
-// Which of the tab's parts the row picked, the view and the page have a use
-// for. Everything else is put away, and the containers close up over it.
+unsigned int ItemPanel::DetailMaxWidth() {
+	return IP_DETAIL_MAX;
+}
+
+// Which of the tab's parts the row picked and the view have a use for.
+// Everything else is put away, and the containers close up over it.
 void ItemPanel::ShowExtra(int selectedId) {
 	if (!built)
 		return;
@@ -1701,16 +1708,8 @@ void ItemPanel::ShowExtra(int selectedId) {
 	bool editing = editingKind != NoKind && !importing && !testing;
 	bool onTier = editing && editingKind == TierKind;
 	bool onRule = editing && editingKind == RuleKind;
-	bool onGroup = editing && editingKind == GroupKind;
 	bool onPart = editing && editingKind == PartKind;
-	bool paged = onRule || onGroup || onPart;
-	bool tree = paged && page == TreePage;
-	bool rulesLook = onRule && page == LookPage;
-	bool look = onTier || rulesLook;
-	bool tiered = onRule && !rule.tier.empty();
 	bool madeUp = testing && testSource == MadeUp;
-	bool asks = paged && page == MatchesPage;
-	bool colours = onPart && changeIndex == Colour;
 
 	// Only where the list has nothing in it to pick.
 	bool empty = view == TiersView ? model.tiers.empty() :
@@ -1727,36 +1726,46 @@ void ItemPanel::ShowExtra(int selectedId) {
 		testLines[i]->SetActive(tested && !testSaid[i].empty());
 	testGoRow->SetActive(tested && testForge);
 
+	// A tier is always in use, so only its name is over its page.
 	editForm->SetActive(editing);
-	enabledRow->SetActive(paged);
-	partForm->SetActive(onPart);
-	textBox->SetActive(!colours);
-	colorBox->SetActive(colours);
-	pagesRow->SetActive(paged);
-	pageTabs->SetShown(LookPage, onRule);
-	doesRow->SetActive(onRule && page != LookPage);
+	enabledSlot->SetActive(editing && !onTier);
+	previewForm->SetActive(onTier || onRule || onPart);
 
-	treeForm->SetActive(tree);
-	int nodeRow = treeList->GetSelected();
-	ConditionTree::Node::Kind nodeKind = nodeRow >= 0 && nodeRow < (int)treeRows.size() ?
-		treeRows[nodeRow].kind : ConditionTree::Node::And;
-	bool onTop = nodeRow <= 0;
-	leafBox->SetActive(nodeKind == ConditionTree::Node::Leaf);
-	nodeGroupBox->SetActive(!onTop && (nodeKind == ConditionTree::Node::And ||
-		nodeKind == ConditionTree::Node::Or));
-	nodeNotAction->SetEnabled(!onTop);
-	nodeRemoveAction->SetEnabled(!onTop);
+	if (editing || madeUp)
+		LayOutNow();
+	ShowPage(editing);
 
-	formRegion->SetActive(asks);
-	filler->SetActive(!asks);
-	descriptionRow->SetActive(onRule && page == MatchesPage);
+	bool described = testPage->Place(madeUp, testRegion->GetX() - tab->GetX(),
+		testRegion->GetY() - tab->GetY(), testRegion->GetXSize(), testRegion->GetYSize(),
+		std::to_string(LabelWidth()) + "/" + testForm->LayoutKey());
+	if (described) {
+		testForm->AddRows(LabelWidth());
+		testPage->End();
+	}
+	testForm->PlaceOverlays(madeUp);
+}
 
-	lookForm->SetActive(look);
-	tierRow->SetActive(rulesLook);
+// Gives the page the rows what is in hand has a use for, in the room the column
+// has just been laid out to leave it.
+void ItemPanel::ShowPage(bool editing) {
+	typedef Flexhook::Rule Rule;
+	bool onTier = editing && editingKind == TierKind;
+	bool onRule = editing && editingKind == RuleKind;
+	bool onGroup = editing && editingKind == GroupKind;
+	bool onPart = editing && editingKind == PartKind;
+	bool tiered = onRule && !rule.tier.empty();
+	bool hides = onRule && doesIndex == 1;
+	bool colours = onPart && changeIndex == Colour;
+
+	// What is on a row comes and goes with what the row is for, whether or
+	// not the rows are given again.
 	Checkhook* owns[] = { ownLabelCheck, ownPingCheck, ownNotifyCheck, ownTrackingCheck,
 		ownSoundCheck };
 	for (Checkhook* each : owns)
 		each->SetActive(tiered);
+	tierField->SetActive(!hides);
+	textBox->SetActive(!colours);
+	colorBox->SetActive(colours);
 	playAction->SetEnabled(soundIndex < soundValues.size() && soundValues[soundIndex] != 0);
 	// A tier's controls can always be set; a rule's are greyed where they
 	// follow its tier, which CollectRule() sees to.
@@ -1767,26 +1776,97 @@ void ItemPanel::ShowExtra(int selectedId) {
 		trackedCheck->SetEnabled(true);
 		soundBox->SetEnabled(true);
 	}
-	tierEditor->SetActive(onTier);
-	ruleEditor->SetActive(rulesLook && tiered);
-	loneEditor->SetActive(rulesLook && !tiered);
-	MapIconhook* editors[] = { tierEditor, ruleEditor, loneEditor };
-	for (MapIconhook* editor : editors)
+
+	// The marker's editor is as tall as the rows its style has a use for.
+	MapIconhook* editor = onTier ? tierEditor : !onRule || hides ? NULL :
+		tiered ? ruleEditor : loneEditor;
+	if (editor)
+		editor->Refresh();
+	// A name part has no marker, and a rule that hides its item draws none.
+	markerShown = editor ? editor->GetShown() : MapIconStyle();
+	if (!editor)
+		markerShown.icon = MapIcon::None;
+	markerColumn->SetActive(onTier || onRule);
+
+	std::string key = std::to_string((int)editingKind) + (tiered ? "t" : "-") + (hides ? "h" : "-") +
+		(conditionProblem.empty() ? "-" : "p") + "/" + std::to_string(LabelWidth()) + "/" +
+		std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
+		std::to_string(editor ? editor->GetBandCount() : 0) + "/" +
+		std::to_string(editor ? editor->GetYSize() : 0);
+	bool given = editPage->Place(editing, pageRegion->GetX() - tab->GetX(),
+		pageRegion->GetY() - tab->GetY(), pageRegion->GetXSize(), pageRegion->GetYSize(), key);
+	form->PlaceOverlays(onRule || onPart);
+	if (!given)
+		return;
+
+	// Every label is given the one column.
+	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
+		each.first->SetRule(each.second, Rule::Fixed((int)LabelWidth()));
+
+	// The pairs of fields share two columns, so the second field of every row
+	// starts under the one above it: half the page each where each column's
+	// widest field fits in a half, and the first column as wide as its widest
+	// where it does not. A page without the room for both columns lays every
+	// pair one field under the other, and none of them side by side.
+	unsigned int columns[2] = { 0, 0 };
+	for (size_t i = 0; i < fields.size(); i++)
+		columns[i % 2] = (std::max)(columns[i % 2], fields[i].second->GetNaturalXSize());
+	unsigned int width = editPage->Width();
+	bool beside = columns[0] + IP_FIELD_GAP + columns[1] <= width;
+	unsigned int first = width;
+	if (beside) {
+		unsigned int half = (width - IP_FIELD_GAP) / 2;
+		first = columns[1] <= half ? (std::max)(columns[0], half) : columns[0];
+	}
+	for (size_t i = 0; i < fields.size(); i++) {
+		Rule rule = !beside || i % 2 == 0 ? Rule::Fixed((int)first) : Rule::Grow(1, (int)columns[1]);
+		fields[i].first->SetRule(fields[i].second, rule.Aligned(Flex::AlignStart));
+	}
+	// The marker's preview starts where the second column does.
+	previewForm->SetRule(namePreviewColumn,
+		beside && (onTier || onRule) ? Rule::Fixed((int)first) : Rule::Grow());
+	if (editor)
 		editor->SetLabelWidth(LabelWidth());
 
-	previewForm->SetActive(onTier || onRule || onPart);
+	auto look = [&]() {
+		editPage->Add(labelRow);
+		editPage->Add(pingNotifyRow);
+		editPage->Add(soundTrackerRow);
+		editPage->Add(editor);
+	};
+	auto matches = [&]() {
+		editPage->AddGap(IP_SECTION_GAP);
+		editPage->Add(matchSection);
+		form->AddRows(LabelWidth());
+		editPage->Add(asTextRow);
+		if (!conditionProblem.empty())
+			editPage->Add(problemRow);
+	};
 
-	// The form is shown by whichever of the two ways through here has a use for
-	// it, in the room the column has just been laid out to leave it, and put
-	// away by the rest.
-	Flexhook* room = madeUp ? testRegion : asks ? formRegion : NULL;
-	if (!room) {
-		form->Layout(false, 0, 0, 0, 0, 0, 0);
-		return;
+	if (onTier) {
+		editPage->Add(lookSection);
+		look();
+	} else if (onRule) {
+		editPage->Add(lookSection);
+		editPage->Add(doesRow);
+		if (hides) {
+			editPage->Add(hiddenRow);
+		} else {
+			look();
+			editPage->Add(descriptionRow);
+		}
+		matches();
+	} else if (onPart) {
+		editPage->Add(nameSection);
+		editPage->Add(partDoesRow);
+		editPage->Add(partWithRow);
+		editPage->Add(partDescriptionRow);
+		matches();
+	} else if (onGroup) {
+		editPage->Add(groupRows[0]);
+		editPage->Add(groupRows[1]);
 	}
-	LayOutNow();
-	form->Layout(true, room->GetX() - tab->GetX(), room->GetY() - tab->GetY(), room->GetXSize(),
-		room->GetYSize(), LabelWidth(), madeUp ? ConditionForm::ItemRows : ConditionForm::AllRows);
+	editPage->End();
 }
 
 void ItemPanel::OnClose() {
@@ -1816,7 +1896,7 @@ std::string ItemPanel::GetStatus() {
 		return "Off: switch it on once it asks what you want";
 	// A sound that will not be heard, said to whoever has just picked one.
 	bool sounds = (editingKind == TierKind && tier.look.sound != 0) ||
-		(editingKind == RuleKind && page == LookPage && Resolve(model, rule).sound != 0);
+		(editingKind == RuleKind && !rule.hide && Resolve(model, rule).sound != 0);
 	if (sounds && !ItemDisplay::DropSoundsEnabled())
 		return "Silent while Drop sounds is off, on the Filter tab";
 	if (editingKind == RuleKind && !model.groups[editingGroup].enabled)

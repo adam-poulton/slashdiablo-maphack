@@ -191,6 +191,10 @@ class MarkerPanel : public UIPanel {
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight) {};
 
+		// The widest the editor's column is laid out. Past it a marker's preview
+		// only gets emptier; a panel that lays fields side by side says more.
+		virtual unsigned int DetailMaxWidth() { return 360; };
+
 		// Says which of its controls the row picked has a use for, and puts the
 		// rest away. The containers place whatever is left.
 		virtual void ShowExtra(int selectedId) {};

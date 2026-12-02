@@ -6,6 +6,18 @@
 namespace Drawing {
 	class Scrollhook;
 
+	// Something too tall to be one row of a scrolling box, which can show part
+	// of itself: bands one under another, each of which the box scrolls by as it
+	// does a row.
+	class Banded {
+		public:
+			virtual unsigned int GetBandCount() = 0;
+			virtual unsigned int GetBandHeight(unsigned int band) = 0;
+
+			// Shows so many bands from the one given, and puts the rest away.
+			virtual void ShowBands(unsigned int first, unsigned int count) = 0;
+	};
+
 	// The origin the contents of a scrolling box measure themselves from: the top
 	// left of the box, less however far it has been scrolled. Scrolling is
 	// therefore only a matter of the group reporting a different origin, and
@@ -42,6 +54,9 @@ namespace Drawing {
 	// can never be half clickable. Rows may be of different heights, which a row
 	// carrying wrapped text needs.
 	//
+	// A hook taller than a row would be is given to the box in bands (Banded),
+	// each of which is a row, and shows whichever of them are in view.
+	//
 	// Whoever builds the contents decides what goes in which row; the box only
 	// needs telling, so that it knows what to show and what to switch off. Note
 	// that the box drives the active flag of everything in it, so a caller cannot
@@ -57,8 +72,16 @@ namespace Drawing {
 				Row() : height(0), y(0) {};
 			};
 
+			// A hook that takes several rows, a band of it to each.
+			struct Spanning {
+				Hook* hook;
+				Banded* bands;
+				unsigned int first, count;
+			};
+
 			unsigned int xSize, ySize;
 			std::vector<Row> rows;
+			std::vector<Spanning> spanning;
 
 			// Everything ever added to a row. Rows are forgotten and rebuilt as
 			// the contents are laid out again, so this is what the box has to
@@ -118,6 +141,15 @@ namespace Drawing {
 			void ClearContents();
 			unsigned int AddRow(unsigned int height);
 			void AddToRow(unsigned int row, Hook* hook);
+
+			// Adds a row for each band of a hook that shows itself in bands, and
+			// answers the first of them, which is where the hook's own top goes.
+			// The box shows the bands whose rows are in view.
+			unsigned int AddBanded(Hook* hook, Banded* bands);
+
+			// Destroys one hook built into the box, and takes it out of whatever
+			// row it is in: for contents that come and go a row at a time.
+			void Destroy(Hook* hook);
 
 			unsigned int GetRowCount() { return (unsigned int)rows.size(); };
 			unsigned int GetRowY(unsigned int row);

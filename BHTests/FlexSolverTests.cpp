@@ -126,3 +126,26 @@ TEST_CASE("Items aligned by their text share one line of text") {
 	CHECK(Across(10, 22, AlignText, 0, 3).at == 3);
 	CHECK(Across(18, 22, AlignText, 5, 3).at == 0);
 }
+
+TEST_CASE("A line that wraps takes as many items as fit, and breaks before the one that does not") {
+	// 50 + 6 + 50 fits in 110, and a third would not.
+	CHECK(Wrap({ Item(50), Item(50), Item(50) }, 110, 6) == std::vector<int>({ 2, 1 }));
+	CHECK(Wrap({ Item(50), Item(50), Item(50) }, 200, 6) == std::vector<int>({ 3 }));
+	CHECK(Wrap({ Item(50), Item(50), Item(50) }, 105, 6) == std::vector<int>({ 1, 1, 1 }));
+	CHECK(Wrap({}, 100, 6).empty());
+}
+
+TEST_CASE("An item longer than the room has a line to itself") {
+	CHECK(Wrap({ Item(300), Item(20), Item(20) }, 100, 6) == std::vector<int>({ 1, 2 }));
+	CHECK(Wrap({ Item(20), Item(300) }, 100, 6) == std::vector<int>({ 1, 1 }));
+}
+
+TEST_CASE("An item that grows from nothing is counted at its least when lines are broken") {
+	// Two halves of a row, each at least 120 wide: side by side in 250, and one
+	// under the other in 240.
+	const std::vector<Item> halves = { Item(0, 1, 0, 120), Item(0, 1, 0, 120) };
+	CHECK(Wrap(halves, 250, 10) == std::vector<int>({ 2 }));
+	CHECK(Wrap(halves, 240, 10) == std::vector<int>({ 1, 1 }));
+	// And one that gives room up at the least it can be drawn at.
+	CHECK(Wrap({ Item(200, 0, 1, 80), Item(100) }, 190, 10) == std::vector<int>({ 2 }));
+}

@@ -10,7 +10,7 @@ namespace Drawing {
 Tabhook::Tabhook(HookGroup* group, unsigned int x, unsigned int y,
 		const std::vector<std::string>& labels) :
 	Hook(group, x, y), labels(labels), shown(labels.size(), true), width(0), fill(false), selected(0),
-	pressed(-1) {}
+	pressed(-1), marked(0) {}
 
 std::vector<TabSpan> Tabhook::Spans() {
 	std::vector<unsigned int> widths;
@@ -83,8 +83,11 @@ void Tabhook::OnDraw() {
 	}
 
 	if (selected < spans.size() && spans[selected].width > 0) {
-		const int at = markAt.Toward((int)spans[selected].x);
-		const int wide = markWidth.Toward((int)spans[selected].width);
+		const bool sent = selected != marked;
+		marked = selected;
+		const int at = sent ? markAt.Toward((int)spans[selected].x) : markAt.Follow((int)spans[selected].x);
+		const int wide = sent ? markWidth.Toward((int)spans[selected].width) :
+			markWidth.Follow((int)spans[selected].width);
 		Boxhook::Draw(x + (unsigned int)at, y + body, (unsigned int)wide, TAB_MARK_HEIGHT,
 			TAB_MARK_COLOR, BTNormal);
 	}

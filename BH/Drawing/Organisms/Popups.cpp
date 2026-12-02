@@ -39,6 +39,23 @@ void Menuhook::Open(unsigned int x, unsigned int y, const std::vector<MenuItem>&
 	Overlays::Open(this);
 }
 
+void Menuhook::OpenBy(Hook* anchor, unsigned int gap, const std::vector<MenuItem>& choices,
+		std::function<void(unsigned int)> picked) {
+	Lock();
+	items = choices;
+	Unlock();
+	const unsigned int height = GetYSize();
+	const unsigned int top = anchor->GetY(), foot = top + anchor->GetYSize() + gap;
+	unsigned int x = anchor->GetX(), y = foot;
+	if (foot + height > Hook::GetScreenHeight()) {
+		if (top >= height + gap)
+			y = top - gap - height;
+		else
+			x += anchor->GetXSize() + gap;
+	}
+	Open(x, y, choices, picked);
+}
+
 void Menuhook::Close() {
 	Lock();
 	open = false;

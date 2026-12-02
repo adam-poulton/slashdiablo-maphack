@@ -33,7 +33,7 @@ NEAR_BGRA = b"\x00\xff\xff\xff"
 STEP_KINDS = {
     "do": {"do"},
     "wait": {"wait", "timeout"},
-    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout"},
+    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout", "renderer"},
     "drop": {"drop", "offset"},
     "session": {"session"},
     "shot": {"shot", "crop"},
@@ -41,7 +41,7 @@ STEP_KINDS = {
     "leave": {"leave"},
     "enter": {"enter"},
 }
-MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "rect", "inside"}
+MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside"}
 DRAWN_KINDS = ("text", "box", "frame", "line")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
 BASELINE_FIELDS = ("kind", "text", "rect", "from", "to", "color", "font", "trans", "alpha")
@@ -78,6 +78,8 @@ def validate_matcher(where, matcher):
             fail(where, f'"{field}" is a number')
     if "alpha" in matcher and (not is_count(matcher["alpha"]) or matcher["alpha"] > OPAQUE_ALPHA):
         fail(where, f'"alpha" is a line\'s alpha, 0 to {OPAQUE_ALPHA}')
+    if "trans" in matcher and not is_count(matcher["trans"]):
+        fail(where, '"trans" is a box\'s mode, as D2GFX_DrawRectangle takes it')
     for field in ("rect", "inside"):
         if field in matcher and not is_rect(matcher[field]):
             fail(where, f'"{field}" is [x, y, width, height]')
@@ -169,6 +171,8 @@ def validate_step(index, step):
                 fail(where, 'a "baseline" is of what is drawn "inside": [x, y, width, height]')
         elif "inside" in step:
             fail(where, '"inside" says what a "baseline" is of')
+        if "renderer" in step and step["renderer"] not in bhctl.RENDERERS:
+            fail(where, f'"renderer" is one of {", ".join(bhctl.RENDERERS)}, the one the check is for')
         if "state" in step and (not isinstance(step["state"], dict) or not step["state"]):
             fail(where, '"state" is an object of paths to the values expected there')
         if "drawn" in step:
@@ -257,7 +261,9 @@ def load_scenario(data):
     baselines = [step["baseline"] for step in steps if "baseline" in step]
     if len(set(baselines)) != len(baselines):
         fail("top", "two baselines have the same name, and so the same file")
-    if baselines and renderer == "d2gl":
+    # A check for another renderer is left out, as if it were not written.
+    steps = [step for step in steps if step.get("renderer", renderer) == renderer]
+    if renderer == "d2gl" and any("baseline" in step for step in steps):
         fail("top", 'a "baseline" is of what the GDI renderer draws: D2GL measures text otherwise')
     return {"title": data["title"], "start": start, "name": name, "character": character,
             "difficulty": difficulty, "settings": settings, "renderer": renderer, "window": window,
@@ -321,6 +327,8 @@ def matches(matcher, item):
         if field in matcher and item.get(field) != matcher[field]:
             return False
     if "alpha" in matcher and (item["kind"] != "line" or item.get("alpha", OPAQUE_ALPHA) != matcher["alpha"]):
+        return False
+    if "trans" in matcher and (item["kind"] != "box" or item.get("trans") != matcher["trans"]):
         return False
     if "rect" in matcher and bounds(item) != matcher["rect"]:
         return False
@@ -386,7 +394,7 @@ def describe_item(item):
 
 def describe_matcher(matcher, count):
     parts = []
-    for field in ("kind", "text", "contains", "font", "color", "alpha", "rect", "inside"):
+    for field in ("kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside"):
         if field in matcher:
             value = matcher[field]
             parts.append(f'{field} {json.dumps(value) if isinstance(value, str) else value}')

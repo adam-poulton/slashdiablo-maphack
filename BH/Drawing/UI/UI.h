@@ -129,8 +129,10 @@ namespace Drawing {
 			UITab* currentTab;//Current tab open at the time.
 
 			// How far in from the window's left the accent under the tab in front
-			// is drawn: it slides from the tab that was in front to the one that is.
+			// is drawn: it slides from the tab that was in front to the one that is,
+			// and keeps to that tab as the window is resized.
 			Tween tabMark;
+			UITab* markedTab;//The tab the accent was last drawn under, never read through
 
 			// Whether the tab row is drawn while the window has a single tab.
 			bool loneTabShown;

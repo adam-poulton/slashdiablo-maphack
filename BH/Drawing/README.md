@@ -111,6 +111,12 @@ root->Resize(tab->GetXSize(), tab->GetYSize());
 - A responsive panel is one whose rules follow the room: the Codex puts its
   description pane away below a width, and the list takes the room. There are
   no breakpoints anywhere else.
+- `SetWrap(true, lineHeight)` makes a row put its children on a further line
+  where they do not all fit on one: two fields given `Grow(1, least)` sit side
+  by side in a wide panel and one under the other in a narrow one. Such a row
+  is as tall as its lines come to in the width it has, which a column works out
+  for itself and `GetHeightFor(width)` answers for anything else that lays the
+  row out.
 
 Text is measured only on the thread that draws. Build a panel's hooks in its
 constructor without asking the game how wide anything is, and do whatever
@@ -118,9 +124,14 @@ measures (a list's columns, a width worked out from labels) on the first draw.
 
 Inside a `Scrollhook` a row is the unit of scrolling, so each row is a
 container of its own, handed to the box with `AddToRow`. The Settings panel
-and the Forge's `ConditionForm` are the worked examples. A scrolling box that
-is one part of a tab is given its room by an empty container: the tab is laid
-out with `LayOut()`, and the box is told where that container came to.
+and the Forge's `FormPage` are the worked examples: `FormPage` is a page of
+rows that are made once and given again, in order, whenever what is shown
+changes, each as tall as it comes to in the page's width. A hook taller than a
+row that is not made of rows, as `MapIconhook` is, is `Banded`: it says how
+tall each band of it is and shows the bands it is told to, and goes in with
+`AddBanded`. A scrolling box that is one part of a tab is given its room by an
+empty container: the tab is laid out with `LayOut()`, and the box is told where
+that container came to.
 
 ## Buttons and actions
 
@@ -224,8 +235,9 @@ first, hides what is under it from the mouse, and sends it away at a press
 anywhere else or at Escape, which undoes one thing a press. A modal one takes
 every click and key while it is up.
 
-- `Menuhook`: a short list of things to do, opened at a point. For a right
-  click.
+- `Menuhook`: a short list of things to do. `Open` puts it at a point, for a
+  right click; `OpenBy` puts it under the button or link it was asked for
+  from, or over it where the screen has no room under.
 - `Dialoghook`: a question that has to be answered, in the middle of the
   screen with everything behind it dimmed.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
@@ -258,7 +270,9 @@ cost a press until it is clicked into or typed in.
 `Tween` moves a position or a size toward where it should be, in at most 120
 milliseconds: a switch's knob, the mark under a tab, a toast rising. Colour
 does not fade. Everything else answers on the frame the input arrives.
-`Animate interface` in the settings turns all of it off, and a `Tween` then
+`Toward` is for where it is sent, and `Follow` for where its place has moved
+to, as a tab's does while its window is resized, so a resize is never seen as
+a slide. `Animate interface` in the settings turns all of it off, and a `Tween` then
 jumps.
 
 ## Windows and panels

@@ -100,14 +100,31 @@ namespace Drawing {
 			Flex::Justify justify;
 			int surfaceFill, surfaceEdge;	// palette colours, or -1 for none
 			int textLine;					// the least a row's line of text is below its top
+			bool wraps;						// a row whose children go on to further lines
+			int lineLeast;					// the least such a line is tall
+
+			// The children laid on one line of a row, with what the solver is
+			// given for each.
+			struct Line {
+				std::vector<const Child*> laid;
+				std::vector<Flex::Item> items;
+			};
 
 			bool Lays(const Child& child) const;
 			Flex::Item ItemFor(const Child& child, bool wide) const;
+			Flex::Item TallItem(const Child& child, int inside) const;
 			Flex::Align AlignOf(const Child& child) const;
 
 			// The line of text a row's children share, as far down the row as the
 			// deepest of their own.
 			int TextLine() const;
+			int TextLine(const Line& line) const;
+
+			// A row's children as the lines they are laid on in a width: all on
+			// one, unless the row wraps. How tall a line then is, with each child
+			// as wide as it was given.
+			std::vector<Line> Lines(int inside) const;
+			int LineHeight(const Line& line, const std::vector<Flex::Span>& spans) const;
 
 			// What the children come to along one axis and across the other, at
 			// their own sizes or at their least, without the padding.
@@ -162,6 +179,13 @@ namespace Drawing {
 			// rows something else lays out.
 			void SetTextLine(int down) { Lock(); textLine = down; Unlock(); };
 
+			// Makes a row one whose children go on to a further line where they
+			// do not all fit on one, each line at least as tall as is said. Such
+			// a row is as tall as its lines come to in the width it has, which
+			// GetHeightFor() answers, so whoever lays it out gives it that
+			// height. Every line shares the row's rule for its own line of text.
+			void SetWrap(bool wrap, int lineHeight = 0) { Lock(); wraps = wrap; lineLeast = lineHeight; Unlock(); };
+
 			// The room the container has been given, or what its children come
 			// to where nothing has given it any.
 			unsigned int GetXSize();
@@ -171,6 +195,7 @@ namespace Drawing {
 			unsigned int GetNaturalYSize() { return Extent(false, false); };
 			unsigned int GetMinXSize() { return Extent(true, true); };
 			unsigned int GetMinYSize() { return Extent(false, true); };
+			unsigned int GetHeightFor(unsigned int width);
 			void Resize(unsigned int width, unsigned int height);
 
 			// Places the children now, and has each of them place its own. The

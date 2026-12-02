@@ -59,6 +59,28 @@ inline int MinimumSize(const std::vector<Item>& items, int gap) {
 	return size;
 }
 
+// Breaks the items into lines no longer than the room there is, in order. A
+// line takes as many as fit at the least each can be laid at, a gap between each
+// and the next, and always at least one, so an item longer than the room has a
+// line to itself. Answers how many items each line holds.
+inline std::vector<int> Wrap(const std::vector<Item>& items, int available, int gap) {
+	std::vector<int> lines;
+	int count = 0, used = 0;
+	for (const Item& item : items) {
+		const int size = item.shrink > 0 ? item.least : Bounded(item, item.basis);
+		if (count > 0 && used + gap + size > available) {
+			lines.push_back(count);
+			count = 0;
+			used = 0;
+		}
+		used += (count > 0 ? gap : 0) + size;
+		count++;
+	}
+	if (count > 0)
+		lines.push_back(count);
+	return lines;
+}
+
 // Lays the items along a line of the given length, in order, a gap between each
 // and the next.
 //

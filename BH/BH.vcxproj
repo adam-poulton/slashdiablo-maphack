@@ -224,7 +224,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\TooltipStatRange.cpp" />
     <ClCompile Include="Modules\Item\ItemFilter.cpp" />
     <ClCompile Include="Modules\Item\ConditionTree.cpp" />
-    <ClCompile Include="Modules\Item\ConditionTreeEdit.cpp" />
+    <ClCompile Include="Modules\Item\ConditionBuilder.cpp" />
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeMatch.cpp" />
@@ -239,6 +239,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Forge\ItemPanel.cpp" />
     <ClCompile Include="Modules\Forge\TokenCompletions.cpp" />
     <ClCompile Include="Modules\Forge\ConditionForm.cpp" />
+    <ClCompile Include="Modules\Forge\FormPage.cpp" />
     <ClCompile Include="Modules\Item\ItemDisplay.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemMover.cpp" />
     <ClCompile Include="Modules\ItemMover\ItemGrid.cpp" />
@@ -436,7 +437,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\TooltipStatRange.h" />
     <ClInclude Include="Modules\Item\ItemFilter.h" />
     <ClInclude Include="Modules\Item\ConditionTree.h" />
-    <ClInclude Include="Modules\Item\ConditionTreeEdit.h" />
+    <ClInclude Include="Modules\Item\ConditionBuilder.h" />
     <ClInclude Include="Modules\Item\ItemForge.h" />
     <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
     <ClInclude Include="Modules\Item\ItemForgeMatch.h" />
@@ -452,6 +453,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Forge\TokenCompletions.h" />
     <ClInclude Include="Modules\Forge\ConditionForm.h" />
     <ClInclude Include="Modules\Forge\ForgeControls.h" />
+    <ClInclude Include="Modules\Forge\FormPage.h" />
     <ClInclude Include="Modules\Item\ItemDisplay.h" />
     <ClInclude Include="Modules\ItemMover\ItemMover.h" />
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />

@@ -26,8 +26,6 @@ using namespace Drawing;
 // Either side of the line between the list and the editor.
 #define MM_DIVIDER_GAP		Tokens::Space::M
 
-// The widest the editor is laid out. Past it the preview only gets emptier.
-#define MM_DETAIL_MAX		360
 
 // A list setting under the editor, as wide as the settings window draws one.
 #define MM_ATTACHED_WIDTH	120
@@ -228,7 +226,7 @@ void MarkerPanel::Measure() {
 	// most the editor's column grows to, and the column every label is given.
 	root->SetRule(listColumn, Flexhook::Rule::Fixed((int)listWidth));
 	root->SetRule(detail, Flexhook::Rule::Grow().AtMost(
-		(int)(std::max)((unsigned int)MM_DETAIL_MAX, detailMinWidth)));
+		(int)(std::max)(DetailMaxWidth(), detailMinWidth)));
 	for (const FormRow& row : formRows)
 		row.line->SetRule(row.label, Flexhook::Rule::Fixed((int)labelWidth));
 

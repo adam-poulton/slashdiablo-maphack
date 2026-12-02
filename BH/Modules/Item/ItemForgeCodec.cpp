@@ -1,5 +1,6 @@
 #include "ItemForgeCodec.h"
 #include "../Forge/ForgeCodec.h"
+#include "ConditionTree.h"
 
 typedef ForgeCodec::Json Json;
 
@@ -244,8 +245,6 @@ namespace ItemForge {
 			entry["name"] = group.name;
 			if (!group.enabled)
 				entry["enabled"] = false;
-			if (!group.condition.empty())
-				entry["condition"] = group.condition;
 			Json rules = Json::array();
 			for (const Rule& rule : group.rules)
 				rules.push_back(Encode(rule));
@@ -253,16 +252,42 @@ namespace ItemForge {
 			return entry;
 		}
 
+		// One condition that asks what two do. Text that cannot be read is put
+		// side by side as it is, which leaves the whole unreadable.
+		std::string Both(const std::string& first, const std::string& second) {
+			using ConditionTree::Node;
+			Node a, b;
+			if (!ConditionTree::Parse(first, a) || !ConditionTree::Parse(second, b))
+				return first + " " + second;
+			std::vector<Node> asked;
+			for (const Node* each : { &a, &b }) {
+				if (each->kind == Node::And)
+					asked.insert(asked.end(), each->children.begin(), each->children.end());
+				else
+					asked.push_back(*each);
+			}
+			return ConditionTree::Print(asked.size() == 1 ? asked[0] : Node(Node::And, asked));
+		}
+
+		// A group once asked a condition of its own, of every rule in it. One
+		// that a file still holds is asked by each of its rules instead.
 		Group DecodeGroup(const Json& entry) {
 			Group group;
 			ReadText(entry, "name", group.name);
 			ReadFlag(entry, "enabled", group.enabled);
-			ReadText(entry, "condition", group.condition);
+			std::string asked;
+			ReadText(entry, "condition", asked);
+			asked = ForgeCodec::Trimmed(asked);
 			const Json* rules = Member(entry, "rules");
-			if (rules && rules->is_array())
-				for (const Json& rule : *rules)
-					if (rule.is_object())
-						group.rules.push_back(DecodeRule(rule));
+			if (rules && rules->is_array()) {
+				for (const Json& rule : *rules) {
+					if (!rule.is_object())
+						continue;
+					group.rules.push_back(DecodeRule(rule));
+					if (!asked.empty())
+						group.rules.back().condition = Both(asked, group.rules.back().condition);
+				}
+			}
 			return group;
 		}
 

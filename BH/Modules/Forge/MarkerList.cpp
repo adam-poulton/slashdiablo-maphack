@@ -609,8 +609,10 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 	} else if (row.plain) {
 		// Nothing stands ahead of its name.
 	} else if (!row.style.DrawsIcon()) {
-		D2GFX_DrawLine(iconX - ML_ROW_NONE_HALF, centreY, iconX + ML_ROW_NONE_HALF,
-			centreY, ML_ROW_NONE_COLOR, -1);
+		// A box, which every renderer draws to the same pixels, as it does not
+		// a line.
+		Boxhook::Draw(iconX - ML_ROW_NONE_HALF, centreY, 2 * ML_ROW_NONE_HALF + 1, 1,
+			ML_ROW_NONE_COLOR, BTNormal);
 	} else {
 		unsigned int size = (std::min)(row.style.size, (unsigned int)ML_ROW_ICON_SIZE);
 		MapIcon::Draw(row.style.Icon(), size, iconX, centreY, row.style.Look());

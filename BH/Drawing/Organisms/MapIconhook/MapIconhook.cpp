@@ -6,6 +6,7 @@
 #include "../../Atoms/Linehook/Linehook.h"
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
+#include "../../Molecules/Buttonhook/Buttonhook.h"
 #include "../../Molecules/Checkhook/Checkhook.h"
 #include "../Colorhook/Colorhook.h"
 #include "../../Molecules/Sliderhook/Sliderhook.h"
@@ -38,23 +39,20 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 // marker, so there is still something to choose between: a grey outline.
 #define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, Tokens::Fill::Mark, 1)
 
-// The preview across the top, under its name, and the gap under it.
+// The editor's preview across its top, under its name, and the gap under it.
 #define MIH_PREVIEW_LABEL_TEXT	"Preview"
-#define MIH_PREVIEW_LABEL_HEIGHT	16
-#define MIH_PREVIEW_HEIGHT		56
 #define MIH_PREVIEW_GAP			Tokens::Space::M
 
-// A shape is shown twice, in two boxes that split the preview evenly: at the
-// size the map draws it, and beside that magnified, where its border and fill
-// can be made out. Each box says how many times life size it is in its bottom
-// left corner. The shape keeps clear of the frame and of that caption, and a
-// preview with less than the least room for two boxes shows the marker at the
-// map's size alone.
-#define MIH_PREVIEW_BOX_MIN			64
+// A shape is drawn at the size the map draws it, or up to so many times that,
+// where its border and fill can be made out, for as long as it keeps clear of
+// the frame. Along the foot of the box are how many times life size it is, at
+// the left, and the two buttons that change that, at the right.
 #define MIH_PREVIEW_MAGNIFY_MOST	6
 #define MIH_PREVIEW_PAD				4
 #define MIH_PREVIEW_CAPTION_INSET	4
 #define MIH_PREVIEW_CAPTION_COLOR	Tokens::Text::Muted
+#define MIH_PREVIEW_ZOOM_SIDE		Tokens::Size::Control
+#define MIH_PREVIEW_ZOOM_INSET		2
 
 // Where the line in the preview starts: in from the bottom, and no further to
 // the left of the icon than this, so it keeps one slope however wide the preview.
@@ -140,8 +138,10 @@ void MapIconCombohook::OnSelected(unsigned int option) {
 void MapIconCombohook::DrawIcon(MapIcon::Icon shown, const MapIcon::Look& look,
 		int cx, int cy) {
 	if (shown == MapIcon::None) {
-		D2GFX_DrawLine(cx - MIH_NONE_HALF_WIDTH, cy, cx + MIH_NONE_HALF_WIDTH, cy,
-			MIH_NONE_COLOR, -1);
+		// A box, which every renderer draws to the same pixels, as it does not
+		// a line.
+		Boxhook::Draw(cx - MIH_NONE_HALF_WIDTH, cy, 2 * MIH_NONE_HALF_WIDTH + 1, 1,
+			MIH_NONE_COLOR, BTNormal);
 		return;
 	}
 	MapIcon::Draw(shown, MIH_CELL_ICON_SIZE, cx, cy, look.Draws() ? look : MIH_BARE_LOOK);
@@ -183,7 +183,22 @@ void MapIconCombohook::OnDraw() {
 /* MapIconPreviewhook
  */
 MapIconPreviewhook::MapIconPreviewhook(HookGroup* group, unsigned int x, unsigned int y,
-		MapIconStyle* style) : Hook(group, x, y), style(style), xSize(0), ySize(0) {
+		MapIconStyle* style) : Hook(group, x, y), style(style), xSize(0), ySize(0),
+		zoom(1), scale(1) {
+	// After the preview in its group, so they are drawn over it.
+	zoomOut = new Buttonhook(group, x, y, MIH_PREVIEW_ZOOM_SIDE, Icons::Minus);
+	zoomIn = new Buttonhook(group, x, y, MIH_PREVIEW_ZOOM_SIDE, Icons::Plus);
+	zoomOut->SetOnClick([this]() { Zoom(-1); });
+	zoomIn->SetOnClick([this]() { Zoom(1); });
+	for (Buttonhook* button : { zoomOut, zoomIn }) {
+		button->SetVariant(Buttonhook::Tertiary);
+		button->SetActive(false);
+	}
+}
+
+MapIconPreviewhook::~MapIconPreviewhook() {
+	delete zoomOut;
+	delete zoomIn;
 }
 
 void MapIconPreviewhook::SetSize(unsigned int width, unsigned int height) {
@@ -193,59 +208,71 @@ void MapIconPreviewhook::SetSize(unsigned int width, unsigned int height) {
 	Unlock();
 }
 
-void MapIconPreviewhook::OnDraw() {
-	if (!IsActive() || xSize == 0 || ySize == 0)
-		return;
+// From what is drawn, which is what the buttons are lit for.
+void MapIconPreviewhook::Zoom(int by) {
 	Lock();
-	int left = (int)GetX();
-	int top = (int)GetY();
-	if (!style->Draws()) {
-		Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
-		Texthook::Draw(left + (int)xSize / 2, top + ((int)ySize - MIH_TEXT_HEIGHT) / 2,
-			Center, Tokens::Type::Body, MIH_PREVIEW_EMPTY_COLOR, MIH_PREVIEW_EMPTY_TEXT);
-		Unlock();
-		return;
-	}
-
-	// The game's sprite is big enough to read as it is, and a preview too narrow
-	// for two boxes keeps the one that is true to the map.
-	bool magnified = MapIcon::IsShape(style->Icon()) && style->Look().Draws() &&
-		xSize >= 2 * MIH_PREVIEW_BOX_MIN;
-	if (!magnified) {
-		Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
-		DrawPane(left, top, (int)xSize, (int)ySize, 1);
-		Unlock();
-		return;
-	}
-
-	// A frame is drawn on its box's outermost pixels and the pixel outside them,
-	// so where the two boxes meet their frames land on the same two columns and
-	// the line between them is the frame's own.
-	int actualWidth = (int)xSize / 2;
-	int magnifiedLeft = left + actualWidth;
-	int magnifiedWidth = (int)xSize - actualWidth;
-	int roomHeight = (int)ySize - MIH_PREVIEW_CAPTION_INSET - MIH_TEXT_HEIGHT;
-
-	bool bordered = style->borderColor != MapIcon::NoColor;
-	MapIcon::Rect bounds = MapIcon::Extent(MapIcon::Rasterize(style->Icon(),
-		style->size, bordered ? style->borderWidth : 0));
-	unsigned int scale = MapIcon::FitScale(bounds,
-		magnifiedWidth - 2 * MIH_PREVIEW_PAD, roomHeight - MIH_PREVIEW_PAD,
-		MIH_PREVIEW_MAGNIFY_MOST);
-
-	DrawBox(left, top, actualWidth, 1);
-	DrawBox(magnifiedLeft, top, magnifiedWidth, scale);
+	zoom = (unsigned int)(std::max)(1, (int)scale + by);
 	Unlock();
 }
 
-// One of the two boxes: its frame, the marker in what the caption leaves of it,
-// and the caption.
-void MapIconPreviewhook::DrawBox(int left, int top, int width, unsigned int scale) {
-	int captionTop = top + (int)ySize - MIH_PREVIEW_CAPTION_INSET - MIH_TEXT_HEIGHT;
-	Framehook::Draw(left, top, width, ySize, Tokens::Fill::Base, BTNormal);
-	DrawPane(left, top, width, captionTop - top, scale);
-	Texthook::Draw(left + MIH_PREVIEW_CAPTION_INSET, captionTop, None, Tokens::Type::Body,
+// The buttons in the bottom right corner, each lit while there is further to go
+// its way, or put away where there is nothing to magnify.
+void MapIconPreviewhook::ShowZoom(bool shown, unsigned int most) {
+	for (Buttonhook* button : { zoomOut, zoomIn })
+		button->SetActive(shown);
+	if (!shown)
+		return;
+	unsigned int top = GetBaseY() + ySize - MIH_PREVIEW_ZOOM_INSET - MIH_PREVIEW_ZOOM_SIDE;
+	unsigned int right = GetBaseX() + xSize - MIH_PREVIEW_ZOOM_INSET;
+	zoomIn->SetBaseX(right - MIH_PREVIEW_ZOOM_SIDE);
+	zoomOut->SetBaseX(right - 2 * MIH_PREVIEW_ZOOM_SIDE);
+	zoomOut->SetEnabled(scale > 1);
+	zoomIn->SetEnabled(scale < most);
+	zoomOut->SetBaseY(top);
+	zoomIn->SetBaseY(top);
+}
+
+void MapIconPreviewhook::OnDraw() {
+	if (!IsActive() || xSize < 2 * MIH_PREVIEW_ZOOM_SIDE + 2 * MIH_PREVIEW_ZOOM_INSET ||
+			ySize < MIH_PREVIEW_ZOOM_SIDE + 2 * MIH_PREVIEW_ZOOM_INSET) {
+		ShowZoom(false, 1);
+		return;
+	}
+	Lock();
+	int left = (int)GetX();
+	int top = (int)GetY();
+	Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
+	if (!style->Draws()) {
+		Texthook::Draw(left + (int)xSize / 2, top + ((int)ySize - MIH_TEXT_HEIGHT) / 2,
+			Center, Tokens::Type::Body, MIH_PREVIEW_EMPTY_COLOR, MIH_PREVIEW_EMPTY_TEXT);
+		Unlock();
+		ShowZoom(false, 1);
+		return;
+	}
+
+	// The game's sprite is big enough to read as it is, and a line has nothing
+	// to make out.
+	if (!MapIcon::IsShape(style->Icon()) || !style->Look().Draws()) {
+		DrawPane(left, top, (int)xSize, (int)ySize, 1);
+		Unlock();
+		ShowZoom(false, 1);
+		return;
+	}
+
+	int footTop = top + (int)ySize - MIH_PREVIEW_ZOOM_INSET - MIH_PREVIEW_ZOOM_SIDE;
+	bool bordered = style->borderColor != MapIcon::NoColor;
+	MapIcon::Rect bounds = MapIcon::Extent(MapIcon::Rasterize(style->Icon(),
+		style->size, bordered ? style->borderWidth : 0));
+	unsigned int most = MapIcon::FitScale(bounds, xSize - 2 * MIH_PREVIEW_PAD,
+		footTop - top - MIH_PREVIEW_PAD, MIH_PREVIEW_MAGNIFY_MOST);
+	scale = (std::min)(zoom, most);
+
+	DrawPane(left, top, (int)xSize, footTop - top, scale);
+	Texthook::Draw(left + MIH_PREVIEW_CAPTION_INSET,
+		footTop + (MIH_PREVIEW_ZOOM_SIDE - MIH_TEXT_HEIGHT) / 2, None, Tokens::Type::Body,
 		MIH_PREVIEW_CAPTION_COLOR, "%ux", scale);
+	Unlock();
+	ShowZoom(true, most);
 }
 
 // The marker in the middle of a patch of the preview, each of its pixels drawn
@@ -343,8 +370,10 @@ MapIconhook::MapIconhook(HookGroup* group, unsigned int x, unsigned int y,
 
 void MapIconhook::Build() {
 	content = new MapIconContent(this);
-	previewLabel = Label(content, 0, MIH_PREVIEW_LABEL_TEXT);
-	preview = new MapIconPreviewhook(content, 0, 0, &shown);
+	if (options.preview) {
+		previewLabel = Label(content, 0, MIH_PREVIEW_LABEL_TEXT);
+		preview = new MapIconPreviewhook(content, 0, 0, &shown);
+	}
 	if (!options.icons.empty()) {
 		iconLabel = Label(content, 0, "Icon");
 		icon = new MapIconCombohook(content, 0, 0, style, options.icons,
@@ -458,13 +487,28 @@ void MapIconhook::SetLabelWidth(unsigned int newWidth) {
 	Layout();
 }
 
-// Row by row from the top. Only where things are placed depends on the width;
-// nothing in it depends on the style's values.
+// The rows the style in hand has a use for, as bits of Row. All of them, unless
+// the editor leaves out what has none.
+unsigned int MapIconhook::Applicable() {
+	if (!compact)
+		return ~0u;
+	const bool shape = MapIcon::IsShape(style->Icon()) && (!overrides || *partial.setsIcon);
+	const bool lined = overrides ? *partial.line == MapIconOverride::LineOn : style->line;
+	unsigned int rows = (1u << PreviewRow) | (1u << IconRow) | (1u << LineRow);
+	if (shape)
+		rows |= (1u << SizeRow) | (1u << FillRow) | (1u << BorderRow);
+	if (shape && style->borderColor != MapIcon::NoColor)
+		rows |= 1u << WidthRow;
+	if (lined)
+		rows |= 1u << LineColorRow;
+	return rows;
+}
+
+// Row by row from the top, each a band. Where things are placed depends on the
+// width, and on the style only in which rows there are.
 void MapIconhook::Layout() {
-	previewLabel->SetBaseY(0);
-	preview->SetBaseX(0);
-	preview->SetBaseY(MIH_PREVIEW_LABEL_HEIGHT);
-	preview->SetSize(xSize, MIH_PREVIEW_HEIGHT);
+	laidFor = Applicable();
+	bands.clear();
 
 	// One rail for both sliders, cut short only by an editor too narrow for it.
 	unsigned int readout = ReadoutRoom();
@@ -473,8 +517,16 @@ void MapIconhook::Layout() {
 	if (rail < MIH_RAIL_MIN)
 		rail = MIH_RAIL_MIN;
 
-	unsigned int row = MIH_PREVIEW_LABEL_HEIGHT + MIH_PREVIEW_HEIGHT + MIH_PREVIEW_GAP;
-	if (icon) {
+	unsigned int row = 0;
+	if (AddBand(PreviewRow, MAP_ICON_PREVIEW_LABEL_HEIGHT + MAP_ICON_PREVIEW_HEIGHT +
+			MIH_PREVIEW_GAP, previewLabel, preview)) {
+		previewLabel->SetBaseY(0);
+		preview->SetBaseX(0);
+		preview->SetBaseY(MAP_ICON_PREVIEW_LABEL_HEIGHT);
+		preview->SetSize(xSize, MAP_ICON_PREVIEW_HEIGHT);
+		row += bands.back().height;
+	}
+	if (AddBand(IconRow, MIH_ICON_ROW_HEIGHT, iconLabel, icon)) {
 		// A row of its own height, its label centred on it as the others are.
 		unsigned int textTop = TextInset(Tokens::Type::Body, MIH_ICON_ROW_HEIGHT);
 		iconLabel->SetBaseY(row + textTop);
@@ -482,23 +534,30 @@ void MapIconhook::Layout() {
 		icon->SetBaseY(row + textTop - icon->GetTextInset());
 		row += MIH_ICON_ROW_HEIGHT;
 	}
-	if (size) {
+	if (AddBand(SizeRow, MAP_ICON_ROW_HEIGHT, sizeLabel, size)) {
 		size->SetXSize(rail + size->ReadoutWidth() + SLIDER_READOUT_GAP);
 		sizeLabel->SetBaseY(RowY(row, sizeLabel));
 		size->SetBaseX(labelWidth);
 		size->SetBaseY(RowY(row, size));
 		row += MAP_ICON_ROW_HEIGHT;
 	}
-	fill->SetBaseY(RowY(row, fill));
-	row += MAP_ICON_ROW_HEIGHT;
-	border->SetBaseY(RowY(row, border));
-	row += MAP_ICON_ROW_HEIGHT;
-	width->SetXSize(rail + width->ReadoutWidth() + SLIDER_READOUT_GAP);
-	widthLabel->SetBaseY(RowY(row, widthLabel));
-	width->SetBaseX(labelWidth);
-	width->SetBaseY(RowY(row, width));
-	row += MAP_ICON_ROW_HEIGHT;
-	if (lineColor) {
+	if (AddBand(FillRow, MAP_ICON_ROW_HEIGHT, fill)) {
+		fill->SetBaseY(RowY(row, fill));
+		row += MAP_ICON_ROW_HEIGHT;
+	}
+	if (AddBand(BorderRow, MAP_ICON_ROW_HEIGHT, border)) {
+		border->SetBaseY(RowY(row, border));
+		row += MAP_ICON_ROW_HEIGHT;
+	}
+	if (AddBand(WidthRow, MAP_ICON_ROW_HEIGHT, widthLabel, width)) {
+		width->SetXSize(rail + width->ReadoutWidth() + SLIDER_READOUT_GAP);
+		widthLabel->SetBaseY(RowY(row, widthLabel));
+		width->SetBaseX(labelWidth);
+		width->SetBaseY(RowY(row, width));
+		row += MAP_ICON_ROW_HEIGHT;
+	}
+	if (AddBand(LineRow, MAP_ICON_ROW_HEIGHT, lineChange ? (Hook*)lineLabel : (Hook*)line,
+			lineChange)) {
 		if (lineChange) {
 			lineLabel->SetBaseY(RowY(row, lineLabel));
 			lineChange->SetBaseX(labelWidth);
@@ -507,13 +566,56 @@ void MapIconhook::Layout() {
 			line->SetBaseY(RowY(row, line));
 		}
 		row += MAP_ICON_ROW_HEIGHT;
+	}
+	if (AddBand(LineColorRow, MAP_ICON_ROW_HEIGHT, lineColor)) {
 		lineColor->SetBaseY(RowY(row, lineColor));
 		row += MAP_ICON_ROW_HEIGHT;
 	}
 	ySize = row;
+	ShowBands(shownFirst, shownCount);
+}
+
+// Makes a band of a row the editor has and the style has a use for, and puts
+// away the controls of one that is left out.
+bool MapIconhook::AddBand(Row row, unsigned int height, Hook* first, Hook* second) {
+	if (!first)
+		return false;
+	if (!(laidFor & (1u << row))) {
+		first->SetActive(false);
+		if (second)
+			second->SetActive(false);
+		return false;
+	}
+	Band band = { height, { first, second } };
+	bands.push_back(band);
+	return true;
+}
+
+void MapIconhook::ShowBands(unsigned int first, unsigned int count) {
+	shownFirst = first;
+	shownCount = count;
+	for (unsigned int i = 0; i < bands.size(); i++) {
+		for (Hook* hook : bands[i].hooks) {
+			if (hook)
+				hook->SetActive(i >= first && i - first < count);
+		}
+	}
+}
+
+void MapIconhook::SetCompact(bool leavesOut) {
+	if (leavesOut == compact)
+		return;
+	compact = leavesOut;
+	Layout();
 }
 
 void MapIconhook::Refresh() {
+	if (Applicable() != laidFor)
+		Layout();
+	Update();
+}
+
+void MapIconhook::Update() {
 	shown = overrides ? partial.Over(*style) : *style;
 	bool shape = MapIcon::IsShape(style->Icon()) && (!overrides || *partial.setsIcon);
 	bool bordered = shape && style->borderColor != MapIcon::NoColor;
@@ -534,7 +636,10 @@ void MapIconhook::Refresh() {
 void MapIconhook::OnDraw() {
 	if (!IsActive())
 		return;
-	Refresh();
+	if (compact)
+		Update();
+	else
+		Refresh();
 	for (HookIterator it = content->Hooks.begin(); it != content->Hooks.end(); ++it)
 		(*it)->OnDraw();
 }
