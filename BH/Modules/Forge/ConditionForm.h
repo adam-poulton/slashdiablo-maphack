@@ -1,82 +1,84 @@
 #pragma once
-#include <set>
 #include <string>
 #include <vector>
+#include "../Item/ConditionBuilder.h"
 #include "../Item/ConditionRows.h"
 #include "../Item/ItemNames.h"
 #include "../../Drawing/Hook.h"
 
 namespace Drawing {
-	class Checkhook;
 	class Combohook;
 	class Flexhook;
 	class Inputhook;
 	class Listhook;
-	class Scrollhook;
+	class Menuhook;
 	class Texthook;
 }
+class FormPage;
 
-// What a rule, a group or a name part matches, as a form: a row for each thing
-// a condition commonly asks, in a box that scrolls, since there are more of
-// them than a window has room for.
+// What a rule or a name part matches, built up a piece at a time: a list of the
+// things asked, each on a row of its own, to which another is added from a menu
+// of the kinds there are. Only what is asked is on the page.
 //
-// The form holds the rows as its controls have them. It is filled from rows
-// read out of a condition and read back into rows, and knows nothing of the
-// condition itself or of what the rows belong to.
+// A list asks for all of what is in it or for any of it, which its head says and
+// changes, and can hold another list, set in under it. A piece of a condition
+// that no kind holds is a row of its own, kept as it is written.
+//
+// The rows are the form's own, made in a page it is given and handed to that
+// page among the owner's other rows. The form is filled from a condition and
+// writes one back, and knows nothing of what the condition belongs to.
 //
 // Items are picked by name from a list that hangs under their box while it is
-// typed in, as are the skills a stat row names. A stat row asks a number of one
-// stat, and there are as many of them as are added; each is asked as well as
-// the row before it, or as an alternative to it.
+// typed in, as are the skills a stat names and the stats a sum adds.
 class ConditionForm {
 	public:
-		// The rows there are, in the groups they can be shown in.
-		enum Section {
-			ItemRows = 1 << 0,		// what the item is
-			StatRows = 1 << 1,		// the numbers asked of it
-			GameRows = 1 << 2,		// the game it drops in
-			MoreRow = 1 << 3,		// whatever else, as it is written
-			AllRows = (1 << 4) - 1
-		};
+		// What the form is for: a condition, of lists within lists; or one item
+		// described, by at most one thing of each kind that says what an item is.
+		enum Use { Asks, Describes };
 
-		// Built on the thread that can measure text. The controls are made in the
-		// tab, in a box of their own.
-		explicit ConditionForm(Drawing::HookGroup* tab);
+		// Built on the thread that can measure text. The list the pickers share
+		// is made in the tab, and the rows in the page.
+		ConditionForm(Drawing::HookGroup* tab, FormPage* page, Use use);
 
 		// Makes the list the pickers share. Called once everything else in the
 		// tab has been made, so the list is drawn over all of it.
 		void BuildPicker();
 
-		void Load(const ConditionRows::Rows& rows);
-		void Read(ConditionRows::Rows& into);
+		void Load(const std::string& condition);
+
+		// Writes the condition the rows now amount to, where they ask something
+		// other than they did when they were last loaded or collected. A
+		// condition that is only looked at is left as it was written.
+		bool Collect(std::string& condition);
+
+		// The rows as they are now, as rows of the old form: for making up an
+		// item that fits them.
+		ConditionRows::Rows Rows();
 
 		// Called every frame: does what was clicked for, and keeps the lists
 		// under the boxes that open them in step with what is typed. entries is
 		// every item and kind of item there is to pick.
 		void Sync(const std::vector<ItemNames::Entry>& entries);
 
-		// The column the form's labels need, so whoever lays it out can share
-		// one column with rows of its own.
-		unsigned int NaturalLabelWidth();
+		// The column the rows' labels need, for sharing one with the owner's rows.
+		unsigned int NaturalLabelWidth() const { return labelWidth; };
 
-		// The width its dropdowns of one choice share, which is the widest of
-		// them, so they end in one column. Whoever lays the form out can widen
-		// it to match dropdowns of its own over the form.
-		unsigned int ChoiceWidth() const { return choiceWidth; };
-		void SetChoiceWidth(unsigned int width);
+		// Changes whenever the rows have to be given to the page again.
+		std::string LayoutKey() const { return std::to_string(generation); };
 
-		// Shows the form in the box given, or puts it away.
-		void Layout(bool shown, unsigned int x, unsigned int y, unsigned int width,
-			unsigned int height, unsigned int labelWidth, unsigned int sections);
+		// Gives the page the rows, their labels in a column so wide. Between the
+		// page's Place() and End().
+		void AddRows(unsigned int labelWidth);
 
-		// What is wrong with the condition the rows amount to, said under them.
-		void SetProblem(const std::string& problem);
+		// Called every frame once the page is laid out: puts the open list under
+		// its box, or with the page put away shuts whatever is open.
+		void PlaceOverlays(bool shown);
 
-		// Takes the caret out of every box and shuts the list.
+		// Takes the caret out of every box and shuts the list and the menu.
 		void Close();
 
-		// Whether a list is open over the tab.
-		bool OverlayOpen() const { return pickerOpen; };
+		// Whether a list or the menu is open over the tab.
+		bool OverlayOpen() const;
 
 		// What the game calls a skill, or nothing where it has none.
 		static std::string SkillName(int skill);
@@ -85,38 +87,61 @@ class ConditionForm {
 		ConditionForm(const ConditionForm&);
 		ConditionForm& operator=(const ConditionForm&);
 
-		// One stat row's controls and what they hold.
-		struct StatWidget {
+		// One row: the head of a list, or one thing asked, with the controls
+		// that say what and what they hold.
+		struct Line {
 			ConditionForm* form;
-			unsigned int index;
+			Line* parent;
+			std::vector<Line*> children;	// a list's
+			bool list;
+			unsigned int inset;				// how many lists its row is set in under
+			ConditionBuilder::Kind kind;	// a term's
 
-			// Its rows: the stat and what takes it out, which of them for a stat
-			// there are several of, and how much of it.
-			Drawing::Flexhook* head;
-			Drawing::Flexhook* param;
-			Drawing::Flexhook* amount;
+			Drawing::Flexhook* row;
+			Drawing::Texthook* label;
+			std::vector<Drawing::Inputhook*> boxes;
 
-			Drawing::Texthook* join;		// "Has", then "and" or "or", which is clicked to change
-			Drawing::Combohook* kind;
-			Drawing::Texthook* remove;
+			// A list's head: all of or any of, and what adds to it.
+			unsigned int anyIndex;
+			Drawing::Texthook* addLink;
+
+			// Items picked by name.
+			Drawing::Inputhook* wordsBox;
+			std::vector<std::string> words;
+			std::string wordsShown;			// what the box says while its list is shut
+
+			unsigned int choiceIndex;		// one of a few things
+			bool grade[3];
+
+			// Two numbers something lies between, or two named steps, where each
+			// dropdown's index is the step's number and 0 is no bound.
+			Drawing::Inputhook* minBox;
+			Drawing::Inputhook* maxBox;
+			Drawing::Combohook* minStep;
+			Drawing::Combohook* maxStep;
+			unsigned int minIndex, maxIndex;
+			unsigned int seenMin, seenMax;	// as they were last brought into step
+
+			// A number asked of a stat: the stat, which of them for a stat there
+			// are several of, and how much of it.
 			Drawing::Combohook* tab;
 			Drawing::Combohook* classes;
 			Drawing::Inputhook* skillBox;
 			Drawing::Inputhook* numberBox;
 			Drawing::Inputhook* sumBox;
 			Drawing::Inputhook* rawBox;
-			Drawing::Combohook* op;
 			Drawing::Inputhook* value;
-
 			unsigned int kindIndex, opIndex, tabIndex, classIndex;
 			int skill;
 			std::vector<std::string> sumWords;	// the stats added together, for a sum
 			std::string sumShown;				// what its box says while its list is shut
-			bool orPrevious;
+			unsigned int paramShown;			// what the stat's row was last laid out to ask besides
+
+			Drawing::Inputhook* textBox;	// as the filter writes it
 		};
 
-		// A box whose list of names is picked from, and what is picked there.
-		enum Target { NoTarget, ItemsTarget, NotItemsTarget, SkillTarget, SumTarget };
+		// A box whose list of names is picked from.
+		enum Target { NoTarget, WordsTarget, SkillTarget, SumTarget };
 
 		struct Skill {
 			int number;
@@ -125,152 +150,71 @@ class ConditionForm {
 		};
 
 		Drawing::HookGroup* tab;
-		Drawing::Scrollhook* box;
-		Drawing::HookGroup* content;
-		std::vector<Drawing::Hook*> all;		// every control in the box
+		FormPage* page;
+		Use use;
 
-		// Every row of the form, a container built into the scrolling box, with
-		// what stands in the labels' column on each row that has something
-		// there, and the rows that start past that column with nothing in it.
-		std::vector<Drawing::Flexhook*> rows;
-		std::vector<std::pair<Drawing::Flexhook*, Drawing::Hook*>> labelled;
-		std::vector<Drawing::Flexhook*> indented;
+		Line* top;
+		std::vector<Line*> lines;			// every row there is
+		Drawing::Flexhook* emptyRow;		// what the page says while nothing is asked
+		ConditionBuilder::Node loaded;		// what the rows asked when last loaded or collected
+		unsigned int generation;
+		Line* reveal;						// brought into view as the rows are next given
 
-		Drawing::Flexhook* itemsRow;
-		Drawing::Flexhook* notItemsRow;
-		Drawing::Flexhook* qualityRow;
-		Drawing::Flexhook* gradeRow;
-		Drawing::Flexhook* etherealRow;
-		Drawing::Flexhook* identifiedRow;
-		Drawing::Flexhook* runewordRow;
-		Drawing::Flexhook* makeRow;
-		Drawing::Flexhook* gemTypeRow;
-		Drawing::Flexhook* gameRow;
-		Drawing::Flexhook* difficultyRow;
-		Drawing::Flexhook* moreRow;
-		Drawing::Flexhook* problemRow;
-		Drawing::Flexhook* addStatRow;
-		std::string laidOut;					// what the rows were last laid out for
-		unsigned int laidOutSections;			// and which of them were shown
+		unsigned int labelWidth;
+		unsigned int choiceWidth;			// the dropdowns of one choice share the widest
 
-		Drawing::Texthook* itemsLabel;
-		Drawing::Inputhook* itemsBox;
-		Drawing::Texthook* notItemsLabel;
-		Drawing::Inputhook* notItemsBox;
-		Drawing::Texthook* qualityLabel;
-		Drawing::Combohook* qualityBox;
-		Drawing::Texthook* gradeLabel;
-		Drawing::Checkhook* gradeChecks[3];
-		Drawing::Texthook* etherealLabel;
-		Drawing::Combohook* etherealBox;
-		Drawing::Texthook* identifiedLabel;
-		Drawing::Combohook* identifiedBox;
-		Drawing::Texthook* runewordLabel;
-		Drawing::Combohook* runewordBox;
-		Drawing::Texthook* makeLabel;
-		Drawing::Combohook* makeBox;
-		Drawing::Texthook* gemTypeLabel;
-		Drawing::Combohook* gemTypeBox;
-		Drawing::Texthook* gameLabel;
-		Drawing::Combohook* gameBox;
-		Drawing::Texthook* difficultyLabel;
-		Drawing::Combohook* difficultyBox;
-		Drawing::Texthook* moreLabel;
-		Drawing::Inputhook* moreBox;
-		Drawing::Texthook* problemText;
-		Drawing::Texthook* addStat;
+		// Asked for by a click, and done as the form is next brought into step.
+		Line* wantMenu;
+		Line* wantAddTo;
+		int wantAddKind;					// a ConditionBuilder::Kind, or -1
+		Line* wantAddList;
+		Line* wantRemove;
 
-		std::vector<Drawing::Combohook*> choices;	// the dropdowns of one choice
-		unsigned int choiceWidth;
-
-		// A row of two numbers something lies between.
-		struct Bounds {
-			Drawing::Flexhook* row;
-			Drawing::Texthook* label;
-			Drawing::Inputhook* min;
-			Drawing::Texthook* to;
-			Drawing::Inputhook* max;
-			unsigned int digits;
-		};
-		Bounds sockets, level, filter, character;
-
-		// A row of two named steps something lies between, such as runes. Each
-		// dropdown's index is the step's number, 0 for no bound.
-		struct Steps {
-			Drawing::Flexhook* row;
-			Drawing::Texthook* label;
-			Drawing::Combohook* min;
-			Drawing::Texthook* to;
-			Drawing::Combohook* max;
-			unsigned int minIndex, maxIndex;
-			unsigned int seenMin, seenMax;	// as they were last brought into step
-		};
-		Steps rune, gem;
-
-		unsigned int qualityIndex, etherealIndex, identifiedIndex, runewordIndex, makeIndex,
-			gemTypeIndex, gameIndex, difficultyIndex;
-		bool grade[3];
-		std::string problem;
-
-		std::vector<std::string> itemWords, notItemWords;
-		std::string itemsShown, notItemsShown;		// what each box says while its list is shut
-
-		std::vector<StatWidget*> stats;				// made as they are needed, and kept
-		unsigned int statCount;						// how many of them are rows now
-
-		// Asked for by a click, which is not on the thread the rows are changed
-		// on, and done as the form is next brought into step.
-		bool wantAddStat;
-		int wantRemoveStat, wantJoinStat;
+		Drawing::Menuhook* menu;
+		std::vector<ConditionBuilder::Kind> menuKinds;	// what each of its rows adds
 
 		const std::vector<ItemNames::Entry>* entries;
 		std::vector<Skill> skills;
 
 		Drawing::Listhook* picker;
 		bool pickerOpen;
-		int pickClicked = -1;	// the row of it clicked and not yet acted on
+		int pickClicked;					// the row of it clicked and not yet acted on
 		Target target;
-		unsigned int targetStat;					// the stat row, for a skill or a sum
+		Line* targetLine;
 		Drawing::Inputhook* targetBox;
 		std::string pickerText;						// what the list was last filled for
 		std::vector<std::string> pickerWords;		// the word each row stands for, empty for none
 		std::vector<int> pickerSkills;				// or the skill, -1 for none
 
-		Bounds MakeBounds(const char* label, unsigned int digits);
-		void LoadBounds(Bounds& bounds, int min, int max);
-		void ReadBounds(Bounds& bounds, int& min, int& max);
-		void MakeSteps(Steps& steps, const char* label, unsigned int count,
-			const char* (*name)(unsigned int));
-		static void LoadSteps(Steps& steps, int min, int max);
-		static void ReadSteps(const Steps& steps, int& min, int& max);
-		static void KeepInOrder(Steps& steps);
-		static void MarkBackwards(Drawing::Texthook* label, int min, int max);
-		Drawing::Hook* Own(Drawing::Hook* hook);
+		bool Alive(const Line* line) const;
+		Line* NewLine(Line* parent, bool list);
+		Line* MakeList(Line* parent, bool any);
+		Line* MakeTerm(Line* parent, ConditionBuilder::Kind kind);
+		void AddGuides(Line& line);
+		void AddRemove(Line& line);
+		void Free(Line* line);
+		Line* Build(Line* parent, const ConditionBuilder::Node& node);
+		void LoadTerm(Line& line, const ConditionBuilder::Node& node);
+		ConditionBuilder::Node ReadLine(Line& line);
+		void AddLine(Line& line, unsigned int labelWidth);
+		void OpenMenu(Line& list);
+		void DoRequests();
 
-		// A row of the form: one starting with a label in the labels' column,
-		// and one starting past that column.
-		Drawing::Flexhook* MakeRow();
-		Drawing::Flexhook* MakeLabelled(const char* label, Drawing::Texthook** made);
-		Drawing::Flexhook* MakeIndented();
-
-		StatWidget* MakeStat(unsigned int index);
-		void EnsureStats(unsigned int count);
-		void LoadStat(StatWidget& widget, const ConditionRows::StatRow& row);
-		bool ReadStat(StatWidget& widget, ConditionRows::StatRow& row);
-		void CopyStat(StatWidget& onto, StatWidget& from);
-		void ClearStat(StatWidget& widget);
-		unsigned int ParamOf(const StatWidget& widget) const;
+		void LoadStat(Line& line, const ConditionRows::StatRow& row);
+		bool ReadStat(Line& line, ConditionRows::StatRow& row);
+		void ClearStat(Line& line);
+		unsigned int ParamOf(const Line& line) const;
+		void ShowParam(Line& line);
+		static void KeepInOrder(Line& line);
 
 		void EnsureSkills();
 		std::vector<std::string>& WordsOf(Target which);
-		std::string Summary(Target which);
 		void ShowSummaries();
-		void OpenPicker(Target which, unsigned int stat, Drawing::Inputhook* box);
+		void OpenPicker(Target which, Line* line, Drawing::Inputhook* box);
 		void FillPicker();
 		void TakePick(int row);
 		void ClosePicker();
 		bool PickerHasMouse();
 		void UpdatePicker();
 		void PlacePicker();
-
 };

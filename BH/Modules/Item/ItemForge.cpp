@@ -242,7 +242,6 @@ namespace ItemForge {
 
 		for (Group& group : filter.groups) {
 			group.name = Trimmed(group.name);
-			group.condition = Trimmed(group.condition);
 			for (Rule& rule : group.rules) {
 				rule.name = Trimmed(rule.name);
 				rule.condition = Trimmed(rule.condition);
@@ -503,7 +502,6 @@ namespace ItemForge {
 		Filter source;
 		std::vector<Problem> problems;
 
-		std::vector<ReadingPtr> groups;
 		std::vector<std::vector<ReadingPtr>> rules;		// by group
 		std::vector<std::vector<Look>> looks;			// by group, as Resolve() gives them
 		std::vector<ReadingPtr> nameParts;
@@ -526,8 +524,6 @@ namespace ItemForge {
 
 		for (unsigned int g = 0; g < source.groups.size(); g++) {
 			const Group& group = source.groups[g];
-			impl->groups.push_back(impl->Read(group.condition, settings,
-				Problem::InGroup, g, 0));
 			impl->rules.push_back(std::vector<ReadingPtr>());
 			impl->looks.push_back(std::vector<Look>());
 			for (unsigned int r = 0; r < group.rules.size(); r++) {
@@ -557,7 +553,7 @@ namespace ItemForge {
 
 		for (unsigned int g = 0; g < source.groups.size() && !verdict.claimed; g++) {
 			const Group& group = source.groups[g];
-			if (!group.enabled || !impl->groups[g]->Matches(facts, context))
+			if (!group.enabled)
 				continue;
 			for (unsigned int r = 0; r < group.rules.size(); r++) {
 				if (!group.rules[r].enabled || !impl->rules[g][r]->Matches(facts, context))

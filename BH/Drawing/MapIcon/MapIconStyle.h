@@ -104,8 +104,9 @@ struct MapIconOptions {
 	std::vector<MapIcon::Icon> icons;	// the icons offered, in order; none for a fixed icon
 	bool size;
 	bool line;
+	bool preview;		// whether the editor shows the style over its controls
 
-	MapIconOptions() : size(false), line(false) {};
+	MapIconOptions() : size(false), line(false), preview(true) {};
 	MapIconOptions(std::vector<MapIcon::Icon> icons, bool size, bool line) :
-		icons(icons), size(size), line(line) {};
+		icons(icons), size(size), line(line), preview(true) {};
 };

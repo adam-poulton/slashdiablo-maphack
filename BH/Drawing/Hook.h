@@ -156,6 +156,10 @@ namespace Drawing {
 			virtual unsigned int GetMinXSize() { return GetNaturalXSize(); };
 			virtual unsigned int GetMinYSize() { return GetNaturalYSize(); };
 
+			//How tall it would be at a width, for a hook whose height follows the
+			//width it is given, as a row that wraps does.
+			virtual unsigned int GetHeightFor(unsigned int width) { return GetNaturalYSize(); };
+
 			//Told the room it has been given by whatever lays it out. A hook drawn
 			//at a size of its own takes no notice.
 			virtual void Resize(unsigned int width, unsigned int height) {};

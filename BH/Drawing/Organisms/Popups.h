@@ -60,6 +60,13 @@ namespace Drawing {
 			// off the screen. Measures text, so from the draw thread.
 			void Open(unsigned int x, unsigned int y, const std::vector<MenuItem>& choices,
 				std::function<void(unsigned int)> picked);
+
+			// Opens by whatever it was asked for from, without covering it: under
+			// it, a gap clear, with their left edges in line; over it where the
+			// screen has no room under; and beside it where there is room for
+			// neither. From the draw thread, as Open() is.
+			void OpenBy(Hook* anchor, unsigned int gap, const std::vector<MenuItem>& choices,
+				std::function<void(unsigned int)> picked);
 			void Close();
 			bool IsOpen() { return open; };
 

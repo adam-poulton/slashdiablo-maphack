@@ -1,4 +1,5 @@
 #include "Scrollhook.h"
+#include <algorithm>
 #include "../../Atoms/Scrollbar/Scrollbar.h"
 #include "../../../D2Ptrs.h"
 
@@ -91,6 +92,7 @@ void Scrollhook::SetSize(unsigned int newXSize, unsigned int newYSize) {
 void Scrollhook::ClearRows() {
 	Lock();
 	rows.clear();
+	spanning.clear();
 	Unlock();
 }
 
@@ -104,6 +106,7 @@ void Scrollhook::ClearContents() {
 	while (!content->Hooks.empty())
 		delete content->Hooks.front();
 	rows.clear();
+	spanning.clear();
 	scrollRow = 0;
 	Unlock();
 }
@@ -132,6 +135,33 @@ void Scrollhook::AddToRow(unsigned int row, Hook* hook) {
 			owned.push_back(hook);
 	}
 	Unlock();
+}
+
+unsigned int Scrollhook::AddBanded(Hook* hook, Banded* bands) {
+	Lock();
+	Spanning added = { hook, bands, (unsigned int)rows.size(), bands->GetBandCount() };
+	for (unsigned int band = 0; band < added.count; band++)
+		AddRow(bands->GetBandHeight(band));
+	spanning.push_back(added);
+	bool known = false;
+	for (unsigned int i = 0; i < owned.size() && !known; i++)
+		known = (owned[i] == hook);
+	if (!known)
+		owned.push_back(hook);
+	Unlock();
+	return added.first;
+}
+
+void Scrollhook::Destroy(Hook* hook) {
+	Lock();
+	for (Row& row : rows)
+		row.hooks.erase(std::remove(row.hooks.begin(), row.hooks.end(), hook), row.hooks.end());
+	for (size_t i = spanning.size(); i-- > 0; )
+		if (spanning[i].hook == hook)
+			spanning.erase(spanning.begin() + i);
+	owned.erase(std::remove(owned.begin(), owned.end(), hook), owned.end());
+	Unlock();
+	delete hook;
 }
 
 unsigned int Scrollhook::GetRowY(unsigned int row) {
@@ -231,6 +261,12 @@ void Scrollhook::ApplyRowVisibility() {
 		for (unsigned int h = 0; h < rows[r].hooks.size(); h++)
 			rows[r].hooks[h]->SetActive(visible);
 	}
+	for (const Spanning& each : spanning) {
+		unsigned int from = (std::max)(each.first, scrollRow);
+		unsigned int to = (std::min)(each.first + each.count, scrollRow + shown);
+		each.hook->SetActive(to > from);
+		each.bands->ShowBands(to > from ? from - each.first : 0, to > from ? to - from : 0);
+	}
 }
 
 unsigned int Scrollhook::ThumbHeight() {
@@ -318,6 +354,8 @@ void Scrollhook::OnDraw() {
 		for (unsigned int h = 0; h < rows[r].hooks.size(); h++)
 			rows[r].hooks[h]->OnDraw();
 	}
+	for (const Spanning& each : spanning)
+		each.hook->OnDraw();
 
 	// Only when there is something to scroll, so a short panel is left clean.
 	if (GetMaxScrollRow() > 0) {
