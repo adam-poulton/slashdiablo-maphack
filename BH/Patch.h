@@ -5,7 +5,7 @@
 
 class Patch;
 
-enum Dll { D2CLIENT=0,D2COMMON,D2GFX,D2LANG,D2WIN,D2NET,D2GAME,D2LAUNCH,FOG,BNCLIENT, STORM, D2CMP, D2MULTI, D2MCPCLIENT};
+enum Dll { D2CLIENT=0,D2COMMON,D2GFX,D2LANG,D2WIN,D2NET,D2GAME,D2LAUNCH,FOG,BNCLIENT, STORM, D2CMP, D2MULTI, D2MCPCLIENT, D2SOUND};
 // Bytes writes the low length bytes (at most four) of the patch's value, for a
 // constant operand in the game's code rather than a jump into BH's.
 enum PatchType { Jump=0xE9, Call=0xE8, NOP=0x90, Push=0x6A, Bytes=0 };
