@@ -216,12 +216,16 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	switchedOff->SetSwitch(Flag(false));
 	Put(switchedOff, kOnX2, row);
 
+	// On, then disabled, then with an opacity, whose picker has a slider for it.
 	Caption(++row, "Color");
 	for (bool enabled : { true, false }) {
 		Colorhook* color = new Colorhook(tab, 0, 0, Number(Tokens::Fill::Success), "Fill color");
 		color->SetEnabled(enabled);
 		Put(color, enabled ? kOnX : kOffX, row);
 	}
+	Colorhook* faded = new Colorhook(tab, 0, 0, Number(Tokens::Fill::Success), "Faded");
+	faded->SetOpacity(Number(40), Opacity::Smooth);
+	Put(faded, kOnX2, row);
 
 	Caption(++row, "Tabs");
 	const std::vector<std::string> sections = { "Rules", "Tiers", "Names" };
