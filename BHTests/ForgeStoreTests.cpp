@@ -93,6 +93,40 @@ TEST_CASE("A value that cannot be used is the default, and one out of range is c
 	CHECK(style.lineColor == 0x20);
 }
 
+TEST_CASE("A marker without opacities is drawn at full opacity") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "chests": { "locked": { "fill": "0x97" } } })"));
+	MapIconStyle style;
+	store.BindStyle("chests", "locked", &style, Defaults());
+	CHECK(style.fillOpacity == 100);
+	CHECK(style.borderOpacity == 100);
+	CHECK(style.lineOpacity == 100);
+	CHECK_FALSE(store.HasChanges());
+}
+
+TEST_CASE("An opacity is read onto a step its colour can be drawn at") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "chests": { "locked": {
+		"fillOpacity": 60, "borderOpacity": 300, "lineOpacity": 42 } } })"));
+	MapIconStyle style;
+	store.BindStyle("chests", "locked", &style, Defaults());
+	// The icon is boxes, drawn in quarters; the line is a line.
+	CHECK(style.fillOpacity == 50);
+	CHECK(style.borderOpacity == 100);
+	CHECK(style.lineOpacity == 40);
+}
+
+TEST_CASE("An opacity that is not a number is full") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "chests": { "locked": {
+		"fillOpacity": "half", "lineOpacity": -20 } } })"));
+	MapIconStyle style;
+	store.BindStyle("chests", "locked", &style, Defaults());
+	CHECK(style.fillOpacity == 100);
+	// Below zero is below any opacity, and so the least the line takes.
+	CHECK(style.lineOpacity == 10);
+}
+
 TEST_CASE("A changed marker is written whole, and an untouched one not at all") {
 	ForgeStore store;
 	REQUIRE(store.Load(""));
@@ -113,10 +147,13 @@ TEST_CASE("A changed marker is written whole, and an untouched one not at all") 
 		"      \"icon\": \"star\",\n"
 		"      \"size\": 1,\n"
 		"      \"fill\": \"0x00\",\n"
+		"      \"fillOpacity\": 100,\n"
 		"      \"border\": \"none\",\n"
+		"      \"borderOpacity\": 100,\n"
 		"      \"borderWidth\": 1,\n"
 		"      \"line\": false,\n"
 		"      \"lineColor\": \"0xFF\",\n"
+		"      \"lineOpacity\": 100,\n"
 		"      \"scope\": \"lower kurast\"\n"
 		"    }\n"
 		"  }\n"
@@ -136,6 +173,8 @@ TEST_CASE("What was read and is saved again reads back the same") {
 	style.borderWidth = 3;
 	style.line = true;
 	style.lineColor = 0x69;
+	style.borderOpacity = 50;
+	style.lineOpacity = 35;
 	scope = 1;
 	std::string text = Saved(first);
 

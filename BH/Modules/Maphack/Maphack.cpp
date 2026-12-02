@@ -166,9 +166,10 @@ static std::vector<std::pair<unsigned int, unsigned int>> NumberedEntries(
 // outline is drawn as lines: there is one for every monster on the map.
 static void DrawMonsterMarker(const MapIconStyle& style, POINT at, POINT player) {
 	if (style.line)
-		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor);
+		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor, style.lineOpacity);
 	if (MonsterMarks::IsOutlineOnly(style))
-		MapIcon::DrawOutline(style.Icon(), style.size, at.x, at.y, style.borderColor);
+		MapIcon::DrawOutline(style.Icon(), style.size, at.x, at.y, style.borderColor,
+			style.borderOpacity);
 	else
 		MapIcon::Draw(style.Icon(), style.size, at.x, at.y, style.Look());
 }
@@ -177,7 +178,7 @@ static void DrawChestMarker(const MapIconStyle& style, int x, int y, POINT playe
 	if (style.line) {
 		POINT at;
 		Hook::ScreenToAutomap(&at, x, y);
-		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor);
+		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor, style.lineOpacity);
 	}
 	MapIcon::DrawAt(style.Icon(), style.size, x, y, style.Look());
 }

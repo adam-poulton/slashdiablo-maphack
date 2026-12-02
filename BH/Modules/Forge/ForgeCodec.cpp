@@ -69,6 +69,15 @@ namespace ForgeCodec {
 		return false;
 	}
 
+	bool DecodeOpacity(const Json& stored, Drawing::Opacity::Steps steps,
+			unsigned int& percent) {
+		unsigned int read = 0;
+		if (!DecodeCount(stored, 0, Drawing::Opacity::Full, read))
+			return false;
+		percent = Drawing::Opacity::Snap(read, steps);
+		return true;
+	}
+
 	Json EncodeIcon(unsigned int icon) {
 		return MapIcon::Name(icon < MapIcon::IconCount ? (MapIcon::Icon)icon : MapIcon::None);
 	}

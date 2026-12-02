@@ -995,13 +995,16 @@ void ItemPanel::CollectRule() {
 				look.marker.icon = ruleStyle.icon;
 				look.marker.size = ruleStyle.size;
 				look.marker.fillColor = ruleStyle.fillColor;
+				look.marker.fillOpacity = ruleStyle.fillOpacity;
 				look.marker.borderColor = ruleStyle.borderColor;
+				look.marker.borderOpacity = ruleStyle.borderOpacity;
 				look.marker.borderWidth = ruleStyle.borderWidth;
 			}
 			if (ruleLine == MapIconOverride::LineOn) {
 				sets |= Line;
 				look.marker.line = true;
 				look.marker.lineColor = ruleStyle.lineColor;
+				look.marker.lineOpacity = ruleStyle.lineOpacity;
 			} else if (ruleLine == MapIconOverride::LineOff) {
 				sets |= Line;
 				look.marker.line = false;

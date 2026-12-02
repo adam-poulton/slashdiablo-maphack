@@ -36,8 +36,8 @@ class ForgeStore {
 		// says where in the text it went wrong.
 		bool Load(const std::string& text, std::string* error = NULL);
 
-		// A marker's style, as fields named icon, size, fill, border,
-		// borderWidth, line and lineColor.
+		// A marker's style, as fields named icon, size, fill, fillOpacity,
+		// border, borderOpacity, borderWidth, line, lineColor and lineOpacity.
 		void BindStyle(const std::string& tab, const std::string& marker,
 			MapIconStyle* style, const MapIconStyle& defaults);
 

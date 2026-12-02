@@ -261,6 +261,9 @@ namespace Settings {
 					snapshot.numbers.push_back(style.borderWidth);
 					snapshot.numbers.push_back(style.line ? 1 : 0);
 					snapshot.numbers.push_back(style.lineColor);
+					snapshot.numbers.push_back(style.fillOpacity);
+					snapshot.numbers.push_back(style.borderOpacity);
+					snapshot.numbers.push_back(style.lineOpacity);
 				}
 				break;
 			case KindText:
@@ -318,6 +321,9 @@ namespace Settings {
 					style.borderWidth = snapshot.At(4);
 					style.line = (snapshot.At(5) != 0);
 					style.lineColor = snapshot.At(6);
+					style.fillOpacity = snapshot.At(7);
+					style.borderOpacity = snapshot.At(8);
+					style.lineOpacity = snapshot.At(9);
 				}
 				break;
 			case KindText:

@@ -136,6 +136,15 @@ namespace {
 			});
 	}
 
+	Field OpacityField(const std::string& name, unsigned int* value,
+			unsigned int defaultValue, Drawing::Opacity::Steps steps) {
+		return MakeField<unsigned int>(name, value, defaultValue,
+			[](unsigned int percent) { return Json(percent); },
+			[steps](const Json& stored, unsigned int& percent) {
+				return ForgeCodec::DecodeOpacity(stored, steps, percent);
+			});
+	}
+
 	Field BoolField(const std::string& name, bool* value, bool defaultValue) {
 		return MakeField<bool>(name, value, defaultValue,
 			[](bool on) { return Json(on); },
@@ -259,11 +268,17 @@ void ForgeStore::BindStyle(const std::string& tab, const std::string& marker,
 	impl->Bind(tab, marker, CountField("size", &style->size, defaults.size,
 		MapIcon::MinSize, MapIcon::MaxSize));
 	impl->Bind(tab, marker, ColorField("fill", &style->fillColor, defaults.fillColor, true));
+	impl->Bind(tab, marker, OpacityField("fillOpacity", &style->fillOpacity,
+		defaults.fillOpacity, MapIconStyle::IconOpacitySteps));
 	impl->Bind(tab, marker, ColorField("border", &style->borderColor, defaults.borderColor, true));
+	impl->Bind(tab, marker, OpacityField("borderOpacity", &style->borderOpacity,
+		defaults.borderOpacity, MapIconStyle::IconOpacitySteps));
 	impl->Bind(tab, marker, CountField("borderWidth", &style->borderWidth,
 		defaults.borderWidth, MapIcon::MinBorder, MapIcon::MaxBorder));
 	impl->Bind(tab, marker, BoolField("line", &style->line, defaults.line));
 	impl->Bind(tab, marker, ColorField("lineColor", &style->lineColor, defaults.lineColor, false));
+	impl->Bind(tab, marker, OpacityField("lineOpacity", &style->lineOpacity,
+		defaults.lineOpacity, MapIconStyle::LineOpacitySteps));
 }
 
 void ForgeStore::BindNamed(const std::string& tab, const std::string& marker,

@@ -127,17 +127,26 @@ namespace MonsterMarks {
 				entry["minLevel"] = rule.minLevel;
 			if (rule.maxLevel > 0)
 				entry["maxLevel"] = rule.maxLevel;
+			// An opacity is written only where it is not full, so a rule that
+			// leaves them alone is written as it was before there were any.
 			if (rule.setsIcon) {
 				entry["icon"] = ForgeCodec::EncodeIcon(rule.style.icon);
 				entry["size"] = rule.style.size;
 				entry["fill"] = ForgeCodec::EncodeColor(rule.style.fillColor);
+				if (rule.style.fillOpacity != Drawing::Opacity::Full)
+					entry["fillOpacity"] = rule.style.fillOpacity;
 				entry["border"] = ForgeCodec::EncodeColor(rule.style.borderColor);
+				if (rule.style.borderOpacity != Drawing::Opacity::Full)
+					entry["borderOpacity"] = rule.style.borderOpacity;
 				entry["borderWidth"] = rule.style.borderWidth;
 			}
 			if (rule.line == LineOff || rule.line == LineOn)
 				entry["line"] = LineKeys[rule.line];
-			if (rule.line == LineOn)
+			if (rule.line == LineOn) {
 				entry["lineColor"] = ForgeCodec::EncodeColor(rule.style.lineColor);
+				if (rule.style.lineOpacity != Drawing::Opacity::Full)
+					entry["lineOpacity"] = rule.style.lineOpacity;
+			}
 			return entry;
 		}
 
@@ -205,8 +214,14 @@ namespace MonsterMarks {
 						rule.style.size);
 				if (const Json* fill = Member(entry, "fill"))
 					ForgeCodec::DecodeColor(*fill, true, rule.style.fillColor);
+				if (const Json* opacity = Member(entry, "fillOpacity"))
+					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
+						rule.style.fillOpacity);
 				if (const Json* border = Member(entry, "border"))
 					ForgeCodec::DecodeColor(*border, true, rule.style.borderColor);
+				if (const Json* opacity = Member(entry, "borderOpacity"))
+					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
+						rule.style.borderOpacity);
 				if (const Json* width = Member(entry, "borderWidth"))
 					ForgeCodec::DecodeCount(*width, MapIcon::MinBorder, MapIcon::MaxBorder,
 						rule.style.borderWidth);
@@ -222,6 +237,9 @@ namespace MonsterMarks {
 			}
 			if (const Json* lineColor = Member(entry, "lineColor"))
 				ForgeCodec::DecodeColor(*lineColor, false, rule.style.lineColor);
+			if (const Json* opacity = Member(entry, "lineOpacity"))
+				ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::LineOpacitySteps,
+					rule.style.lineOpacity);
 			rule.Normalize();
 			return rule;
 		}
@@ -370,11 +388,15 @@ namespace MonsterMarks {
 			style.icon = fresh.icon;
 			style.size = fresh.size;
 			style.fillColor = fresh.fillColor;
+			style.fillOpacity = fresh.fillOpacity;
 			style.borderColor = fresh.borderColor;
+			style.borderOpacity = fresh.borderOpacity;
 			style.borderWidth = fresh.borderWidth;
 		}
-		if (line != LineOn)
+		if (line != LineOn) {
 			style.lineColor = fresh.lineColor;
+			style.lineOpacity = fresh.lineOpacity;
+		}
 		style.line = false;
 	}
 
@@ -412,7 +434,9 @@ namespace MonsterMarks {
 			style.icon = rule.style.icon;
 			style.size = rule.style.size;
 			style.fillColor = rule.style.fillColor;
+			style.fillOpacity = rule.style.fillOpacity;
 			style.borderColor = rule.style.borderColor;
+			style.borderOpacity = rule.style.borderOpacity;
 			style.borderWidth = rule.style.borderWidth;
 		}
 		if (rule.line == LineOff) {
@@ -420,6 +444,7 @@ namespace MonsterMarks {
 		} else if (rule.line == LineOn) {
 			style.line = true;
 			style.lineColor = rule.style.lineColor;
+			style.lineOpacity = rule.style.lineOpacity;
 		}
 	}
 

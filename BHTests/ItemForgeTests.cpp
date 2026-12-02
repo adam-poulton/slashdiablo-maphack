@@ -510,6 +510,36 @@ TEST_CASE("A rule is written with only the parts of its look it sets") {
 	CHECK(groups[0].rules[0].look.notify == NotifyOff);
 }
 
+TEST_CASE("A tier's opacities are written only where they are not full, and read back") {
+	Tier tier;
+	tier.name = "Faded";
+	tier.look.marker.icon = MapIcon::Square;
+	tier.look.marker.fillOpacity = 75;
+	tier.look.marker.line = true;
+	tier.look.marker.lineOpacity = 45;
+	std::string json = TiersToJson({ tier });
+	CHECK(json.find("\"fillOpacity\":75") != std::string::npos);
+	CHECK(json.find("borderOpacity") == std::string::npos);
+	CHECK(json.find("\"lineOpacity\":45") != std::string::npos);
+
+	std::vector<Tier> read;
+	REQUIRE(TiersFromJson(json, read));
+	REQUIRE(read.size() == 1);
+	CHECK(read[0].look.marker == tier.look.marker);
+}
+
+TEST_CASE("A rule takes its opacities from the parts it sets") {
+	Look from;
+	from.marker.fillOpacity = 50;
+	from.marker.lineOpacity = 30;
+	Look onto;
+	CopyParts(from, Line, onto);
+	CHECK(onto.marker.fillOpacity == 100);
+	CHECK(onto.marker.lineOpacity == 30);
+	CopyParts(from, Icon, onto);
+	CHECK(onto.marker.fillOpacity == 50);
+}
+
 TEST_CASE("Text that is not a list reads as nothing") {
 	std::vector<Tier> tiers(1);
 	CHECK_FALSE(TiersFromJson("{\"name\":\"T1\"}", tiers));

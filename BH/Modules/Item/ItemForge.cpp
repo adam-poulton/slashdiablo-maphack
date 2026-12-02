@@ -40,6 +40,12 @@ namespace ItemForge {
 				marker.borderColor = MapIcon::NoColor;
 			if (marker.lineColor >= MapIcon::PaletteSize)
 				marker.lineColor = Look().marker.lineColor;
+			marker.fillOpacity = Drawing::Opacity::Snap(marker.fillOpacity,
+				MapIconStyle::IconOpacitySteps);
+			marker.borderOpacity = Drawing::Opacity::Snap(marker.borderOpacity,
+				MapIconStyle::IconOpacitySteps);
+			marker.lineOpacity = Drawing::Opacity::Snap(marker.lineOpacity,
+				MapIconStyle::LineOpacitySteps);
 
 			bool isColor = look.notify >= 0 && look.notify < (int)NotifyColors;
 			if (!isColor && look.notify != NotifyOff)
@@ -179,12 +185,15 @@ namespace ItemForge {
 			onto.marker.icon = from.marker.icon;
 			onto.marker.size = from.marker.size;
 			onto.marker.fillColor = from.marker.fillColor;
+			onto.marker.fillOpacity = from.marker.fillOpacity;
 			onto.marker.borderColor = from.marker.borderColor;
+			onto.marker.borderOpacity = from.marker.borderOpacity;
 			onto.marker.borderWidth = from.marker.borderWidth;
 		}
 		if (parts & Line) {
 			onto.marker.line = from.marker.line;
 			onto.marker.lineColor = from.marker.lineColor;
+			onto.marker.lineOpacity = from.marker.lineOpacity;
 		}
 		if (parts & Notify)
 			onto.notify = from.notify;

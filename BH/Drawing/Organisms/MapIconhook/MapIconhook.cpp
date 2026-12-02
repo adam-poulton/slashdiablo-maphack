@@ -267,7 +267,8 @@ void MapIconPreviewhook::DrawPane(int left, int top, int width, int height,
 		for (int i = 0; i < (int)scale; i++) {
 			int offset = i - (int)scale / 2;
 			int dx = shallow ? 0 : offset, dy = shallow ? offset : 0;
-			Linehook::Draw(fromX + dx, fromY + dy, cx + dx, cy + dy, style->lineColor);
+			Linehook::Draw(fromX + dx, fromY + dy, cx + dx, cy + dy, style->lineColor,
+				style->lineOpacity);
 		}
 	}
 	if (scale > 1)
@@ -356,8 +357,10 @@ void MapIconhook::Build() {
 	}
 	fill = new Colorhook(content, 0, 0, &style->fillColor, "Fill color");
 	fill->SetAllowNone(true);
+	fill->SetOpacity(&style->fillOpacity, MapIconStyle::IconOpacitySteps);
 	border = new Colorhook(content, 0, 0, &style->borderColor, "Border color");
 	border->SetAllowNone(true);
+	border->SetOpacity(&style->borderOpacity, MapIconStyle::IconOpacitySteps);
 	widthLabel = Label(content, MIH_INDENT, "Width");
 	width = new Sliderhook(content, 0, 0, MIH_RAIL_WIDTH, &style->borderWidth,
 		MapIcon::MinBorder, MapIcon::MaxBorder, 1, MIH_BORDER_UNIT);
@@ -379,6 +382,7 @@ void MapIconhook::Build() {
 			line->SetHoverColor(Tokens::Text::ActionHover);
 		}
 		lineColor = new Colorhook(content, MIH_INDENT, 0, &style->lineColor, "Line color");
+		lineColor->SetOpacity(&style->lineOpacity, MapIconStyle::LineOpacitySteps);
 	}
 	labelWidth = GetNaturalLabelWidth();
 	xSize = GetMinXSize();

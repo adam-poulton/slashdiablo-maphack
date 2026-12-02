@@ -9,25 +9,35 @@
 // A colour of MapIcon::NoColor leaves that part of the icon out. The line keeps
 // its colour while it is off, so turning it back on does not lose the colour that
 // was chosen for it.
+//
+// Each colour has an opacity, in percent. The icon's are chosen in the quarters a
+// box can be drawn at, and the line's finely, since it is drawn as a line.
 struct MapIconStyle {
+	static const Drawing::Opacity::Steps IconOpacitySteps = Drawing::Opacity::Quarters;
+	static const Drawing::Opacity::Steps LineOpacitySteps = Drawing::Opacity::Smooth;
+
 	unsigned int icon;		// a MapIcon::Icon, held as the number the config reads into
 	unsigned int size;
 	unsigned int fillColor;
+	unsigned int fillOpacity;
 	unsigned int borderColor;
+	unsigned int borderOpacity;
 	unsigned int borderWidth;
 	bool line;
 	unsigned int lineColor;
+	unsigned int lineOpacity;
 
 	MapIconStyle() : icon(MapIcon::Square), size(1), fillColor(0xFF),
-		borderColor(MapIcon::NoColor), borderWidth(MapIcon::MinBorder), line(false),
-		lineColor(0xFF) {};
+		fillOpacity(Drawing::Opacity::Full), borderColor(MapIcon::NoColor),
+		borderOpacity(Drawing::Opacity::Full), borderWidth(MapIcon::MinBorder), line(false),
+		lineColor(0xFF), lineOpacity(Drawing::Opacity::Full) {};
 
 	MapIcon::Icon Icon() const {
 		return icon < MapIcon::IconCount ? (MapIcon::Icon)icon : MapIcon::None;
 	};
 
 	MapIcon::Look Look() const {
-		return MapIcon::Look(fillColor, borderColor, borderWidth);
+		return MapIcon::Look(fillColor, borderColor, borderWidth, fillOpacity, borderOpacity);
 	};
 
 	// Whether the icon puts anything at the marker: the game's sprite always does,
@@ -42,9 +52,10 @@ struct MapIconStyle {
 
 	bool operator==(const MapIconStyle& other) const {
 		return icon == other.icon && size == other.size &&
-			fillColor == other.fillColor && borderColor == other.borderColor &&
+			fillColor == other.fillColor && fillOpacity == other.fillOpacity &&
+			borderColor == other.borderColor && borderOpacity == other.borderOpacity &&
 			borderWidth == other.borderWidth && line == other.line &&
-			lineColor == other.lineColor;
+			lineColor == other.lineColor && lineOpacity == other.lineOpacity;
 	};
 	bool operator!=(const MapIconStyle& other) const { return !(*this == other); };
 };
@@ -71,7 +82,9 @@ struct MapIconOverride {
 			shown.icon = style.icon;
 			shown.size = style.size;
 			shown.fillColor = style.fillColor;
+			shown.fillOpacity = style.fillOpacity;
 			shown.borderColor = style.borderColor;
+			shown.borderOpacity = style.borderOpacity;
 			shown.borderWidth = style.borderWidth;
 		}
 		if (line && *line == LineOff) {
@@ -79,6 +92,7 @@ struct MapIconOverride {
 		} else if (line && *line == LineOn) {
 			shown.line = true;
 			shown.lineColor = style.lineColor;
+			shown.lineOpacity = style.lineOpacity;
 		}
 		return shown;
 	};
