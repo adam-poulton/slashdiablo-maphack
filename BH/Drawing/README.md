@@ -78,6 +78,7 @@ actions->SetAlign(Flex::AlignCenter);
 actions->AddSpace(0, 1);    // takes what is left, so the button is at the far end
 done = actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::Control,
     std::string("Done")));
+done->SetVariant(Buttonhook::Primary);
 ```
 
 and once a frame, from the panel's `OnDraw`:
@@ -131,6 +132,35 @@ out with `LayOut()`, and the box is told where that container came to.
 - `Danger`: edged and lettered in red, for an action that destroys something.
 
 A square button carries an icon from `Icons` in place of a label.
+
+### Where the buttons go
+
+Buttons that finish a view stand in a row at its far end, against the right
+edge. The way forward is last:
+
+```
+                              [ Cancel ]  [ Done ]
+```
+
+- The `Primary` is the last button, at the far right. A `Danger` confirm, as
+  in a dialog that deletes, takes the same place.
+- Every other action goes ahead of it, the one that backs out (`Cancel`)
+  nearest. Of two buttons that undo each other, such as the Race window's
+  `Stop` and `Start`, the one that moves on is last.
+- `Tokens::Space::S` between two buttons of a row.
+- In an overlay that has to be answered (a dialog, the colour picker), Enter
+  does what the last button does and Escape what `Cancel` does.
+- Tab walks a row left to right, so a panel builds its buttons in the order
+  they are drawn.
+- A row whose buttons take turns, as the accounts panel's `Save this account`
+  and `Done` do, keeps whichever is showing at the far end.
+- A button that acts on one thing beside it, such as a row's remove icon or a
+  `Save` at the end of a name box, is not a row of actions and stands where it
+  acts.
+
+`Dialoghook`, the colour picker and the Race window are drawn this way; a new
+view follows them. The Gallery's `More` tab lays the four variants side by side
+to show them, and is not a row of actions.
 
 A run of small actions on one line (`Move up`, `Move down`, `Remove`) is
 `Texthook`s in `Tokens::Text::Action` with `SetOnClick`. Anything that cannot

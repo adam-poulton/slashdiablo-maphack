@@ -116,12 +116,12 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	head->SetGap(kButtonGap);
 	routeName = head->Add(AddText(head->GetContent(), Tokens::Text::Body, ""), Rule::Grow());
 	routeName->SetFitted(true);
+	stop = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Stop"));
+	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
 	// Starting a run is what the page is for.
 	start = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Start"));
 	start->SetVariant(Buttonhook::Primary);
 	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
-	stop = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Stop"));
-	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
 	table = detail->Add(new Listhook(detail->GetContent(), 0, 0, 0, 0), Rule::Grow());
 	autoBox = detail->Add(new Checkhook(detail->GetContent(), 0, 0, &autoTicked,
 		"Start a run when a new character joins its first game"));

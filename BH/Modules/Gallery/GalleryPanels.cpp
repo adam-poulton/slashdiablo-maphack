@@ -523,7 +523,9 @@ GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(f
 	actions->SetGap(Tokens::Space::S);
 	actions->SetJustify(Flex::JustifyEnd);
 	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")));
-	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Apply")));
+	Buttonhook* apply = actions->Add(new Buttonhook(actions->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Apply")));
+	apply->SetVariant(Buttonhook::Primary);
 }
 
 void GalleryLayoutPanel::OnDraw() {

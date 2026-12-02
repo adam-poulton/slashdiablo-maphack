@@ -36,7 +36,7 @@
      "drawn": {"text": "Act 1 (Andariel)", "font": 6, "inside": [1150, 280, 194, 140]}},
     {"shot": "finished", "crop": [0, 0, 680, 420]},
 
-    {"do": ["click:578,25", "move:700,450"]},
+    {"do": ["click:630,25", "move:700,450"]},
     {"check": "Start begins another run on the route",
      "drawn": {"text": "> Andariel", "inside": [205, 48, 455, 320]}},
     {"do": ["key:enter", "wait:0.3", "text:.run split", "key:enter", "move:700,450"]},
