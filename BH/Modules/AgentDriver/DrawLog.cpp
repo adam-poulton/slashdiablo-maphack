@@ -27,6 +27,8 @@ nlohmann::json ToJson(const DrawRecord& record) {
 		json["font"] = record.font;
 	if (record.trans >= 0)
 		json["trans"] = record.trans;
+	if (record.alpha >= 0)
+		json["alpha"] = record.alpha;
 	if (record.kind == "text")
 		json["text"] = ToUtf8(record.text);
 	return json;
@@ -79,7 +81,9 @@ void Box(int x1, int y1, int x2, int y2, unsigned int color, int trans) {
 	records.push_back(std::move(record));
 }
 
-void Line(int x1, int y1, int x2, int y2, unsigned int color) {
+// The renderer reads the alpha's low byte, and draws 0xFF opaque. An opaque line
+// is recorded without one, as every line was before lines could be see-through.
+void Line(int x1, int y1, int x2, int y2, unsigned int color, unsigned int alpha) {
 	if (!recording)
 		return;
 	DrawRecord record;
@@ -89,6 +93,8 @@ void Line(int x1, int y1, int x2, int y2, unsigned int color) {
 	record.x2 = x2;
 	record.y2 = y2;
 	record.color = color;
+	if ((alpha & 0xFF) != 0xFF)
+		record.alpha = (int)(alpha & 0xFF);
 	records.push_back(std::move(record));
 }
 

@@ -79,7 +79,7 @@ the route picked, `Edit` changes the route picked, and `Delete` asks to be
 clicked again. Once one of the routes BH comes with is gone, `Restore presets`
 returns the missing ones and leaves the rest alone.
 
-**The route picked**, on the right. Its name, with `Start` and `Stop` against
+**The route picked**, on the right. Its name, with `Stop` and `Start` against
 the far edge, over its splits:
 
 * While a run is going on it, the run: when each split was reached, how far

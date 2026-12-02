@@ -336,11 +336,22 @@ TEST_CASE("a frame is reported by the box its art covers, with no colour") {
 
 TEST_CASE("a line is reported by its ends") {
 	Agent::DrawLog::Begin();
-	Agent::DrawLog::Line(3, 4, 30, 40, 1);
+	Agent::DrawLog::Line(3, 4, 30, 40, 1, 0xFFFFFFFF);
 	nlohmann::json json = Agent::ToJson(Agent::DrawLog::End()[0]);
 	CHECK(json["from"] == nlohmann::json({3, 4}));
 	CHECK(json["to"] == nlohmann::json({30, 40}));
 	CHECK_FALSE(json.contains("rect"));
+}
+
+TEST_CASE("an opaque line is reported without an alpha, and a see-through one with it") {
+	Agent::DrawLog::Begin();
+	Agent::DrawLog::Line(3, 4, 30, 40, 1, 0xFFFFFFFF);
+	Agent::DrawLog::Line(3, 4, 30, 40, 1, 0xFF);
+	Agent::DrawLog::Line(3, 4, 30, 40, 1, 0x66);
+	std::vector<Agent::DrawRecord> drawn = Agent::DrawLog::End();
+	CHECK_FALSE(Agent::ToJson(drawn[0]).contains("alpha"));
+	CHECK_FALSE(Agent::ToJson(drawn[1]).contains("alpha"));
+	CHECK(Agent::ToJson(drawn[2])["alpha"] == 0x66);
 }
 
 /*

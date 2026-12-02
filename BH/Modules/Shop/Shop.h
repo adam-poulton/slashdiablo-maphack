@@ -36,9 +36,10 @@ public:
 	void OnRightClick(bool up, unsigned int x, unsigned int y, bool* block);
 	void OnGamePacketRecv(BYTE* packet, bool* block);
 
-	// The palette colour to draw an item's backdrop in, or -1 to leave it as the
-	// game drew it. Asked once per grid cell per frame, so it only looks up.
-	static int BackdropColorFor(UnitAny* item);
+	// How to draw an item's backdrop: the palette colour, and the rectangle's mode
+	// or -1 to keep the game's. False to leave the backdrop as the game drew it.
+	// Asked once per grid cell per frame, so it only looks up.
+	static bool BackdropFor(UnitAny* item, BYTE& color, int& mode);
 
 private:
 	// Settings.
@@ -46,11 +47,13 @@ private:
 	Toggle highlights;
 	unsigned int highlightSource;
 	unsigned int highlightColor;
+	unsigned int highlightOpacity;
 	bool markTabs;
 	bool announceMatches;
 	unsigned int markKey;
 	unsigned int clearMarksKey;
 	unsigned int markColor;
+	unsigned int markOpacity;
 	bool markTiers;
 	bool rememberMarks;
 	std::string marksText;

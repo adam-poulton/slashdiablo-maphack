@@ -41,11 +41,12 @@ namespace MapIcon {
 		}
 
 		void DrawRects(const std::vector<Rect>& rects, int x, int y, unsigned int color,
-				int scale) {
+				unsigned int opacity, int scale) {
+			DWORD mode = Drawing::Opacity::BoxMode(opacity, Drawing::BTHighlight);
 			for (const Rect& rect : rects)
 				D2GFX_DrawRectangle(x + rect.x * scale, y + rect.y * scale,
 					x + (rect.x + rect.width) * scale, y + (rect.y + rect.height) * scale,
-					color, Drawing::BTHighlight);
+					color, mode);
 		}
 
 		void DrawShape(Icon icon, unsigned int size, int x, int y, const Look& look,
@@ -57,9 +58,9 @@ namespace MapIcon {
 			bool bordered = look.border != NoColor;
 			const Raster& raster = Cached(icon, size, bordered ? look.borderWidth : 0);
 			if (look.fill != NoColor)
-				DrawRects(raster.fill, x, y, look.fill, scale);
+				DrawRects(raster.fill, x, y, look.fill, look.fillOpacity, scale);
 			if (bordered)
-				DrawRects(raster.border, x, y, look.border, scale);
+				DrawRects(raster.border, x, y, look.border, look.borderOpacity, scale);
 		}
 
 		// A cell is drawn from the bottom left of its frame. The super chest's
@@ -106,13 +107,15 @@ namespace MapIcon {
 	}
 
 	// Kept as the rasters are, for the monster X drawn for every monster.
-	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color) {
+	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color,
+			unsigned int opacity) {
 		static std::map<std::pair<int, unsigned int>, std::vector<Line>> cache;
 		std::pair<int, unsigned int> key((int)icon, size);
 		auto found = cache.find(key);
 		if (found == cache.end())
 			found = cache.emplace(key, Outline(icon, size)).first;
+		DWORD alpha = Drawing::Opacity::LineAlpha(opacity);
 		for (const Line& line : found->second)
-			D2GFX_DrawLine(x + line.x1, y + line.y1, x + line.x2, y + line.y2, color, -1);
+			D2GFX_DrawLine(x + line.x1, y + line.y1, x + line.x2, y + line.y2, color, alpha);
 	}
 }

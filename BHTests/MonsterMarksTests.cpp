@@ -336,6 +336,46 @@ TEST_CASE("Rules read back as they were written") {
 	CHECK(read == written);
 }
 
+TEST_CASE("A rule's opacities are written only where they are not full") {
+	Rule rule = Colour(0x9B);
+	rule.style.borderOpacity = 50;
+	rule.line = LineOn;
+	rule.style.lineColor = 0x84;
+	rule.style.lineOpacity = 35;
+	CHECK(ToJson({ rule }) ==
+		R"([{"icon":"cross","size":4,"fill":"none","border":"0x9B","borderOpacity":50,)"
+		R"("borderWidth":1,"line":"drawn","lineColor":"0x84","lineOpacity":35}])");
+
+	std::vector<Rule> read;
+	REQUIRE(FromJson(ToJson({ rule }), read));
+	REQUIRE(read.size() == 1);
+	CHECK(read[0].style.fillOpacity == 100);
+	CHECK(read[0].style.borderOpacity == 50);
+	CHECK(read[0].style.lineOpacity == 35);
+}
+
+TEST_CASE("An opacity a rule does not change is held at full, as a new rule has it") {
+	Rule rule;
+	rule.style.fillOpacity = 25;
+	rule.style.lineOpacity = 40;
+	rule.Normalize();
+	CHECK(rule == Rule());
+}
+
+TEST_CASE("A rule that changes the icon or the line brings their opacities with it") {
+	MapIconStyle base;
+	base.borderOpacity = 75;
+	base.lineOpacity = 60;
+	Rule rule = Colour(0x9B);
+	rule.style.borderOpacity = 25;
+	rule.line = LineOn;
+	rule.style.lineOpacity = 20;
+	MapIconStyle style = base;
+	Apply(rule, style);
+	CHECK(style.borderOpacity == 25);
+	CHECK(style.lineOpacity == 20);
+}
+
 TEST_CASE("A rule is read by names in any case, by numbers, and around what it cannot read") {
 	std::vector<Rule> rules;
 	REQUIRE(FromJson(R"([

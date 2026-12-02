@@ -31,7 +31,7 @@
     {"check": "and the first clicked again is picked again",
      "drawn": {"text": "Act bosses (Normal)", "color": 0, "inside": [205, 14, 340, 22]}},
 
-    {"do": ["click:578,25", "move:700,450"]},
+    {"do": ["click:630,25", "move:700,450"]},
     {"check": "Start begins a run on the route picked, on its first split",
      "drawn": {"text": "> Andariel", "inside": [205, 48, 455, 320]}},
     {"check": "with a clock of its own",
@@ -54,7 +54,7 @@
     {"check": "going back to the run's route shows the run again",
      "drawn": {"text": "> Andariel", "inside": [205, 48, 455, 320]}},
 
-    {"do": ["click:632,25", "move:700,450"]},
+    {"do": ["click:578,25", "move:700,450"]},
     {"check": "Stop gives the run up, and it is listed under the route's splits",
      "drawn": {"text": "Stopped after 0 of 5", "inside": [205, 48, 455, 320]}},
     {"check": "no split is the one a run is on",

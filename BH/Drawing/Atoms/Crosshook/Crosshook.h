@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Hook.h"
+#include "../../Opacity/Opacity.h"
 
 namespace Drawing {
 	// The size of MapIcon::Cross that is the X monsters are marked with.
@@ -28,7 +29,8 @@ namespace Drawing {
 			//Draw the text.
 			void OnDraw();
 
-			//Static Cross Draw
-			static bool Draw(unsigned int x, unsigned int y, unsigned int color);
+			//Static Cross Draw. The opacity is in percent (see Opacity.h).
+			static bool Draw(unsigned int x, unsigned int y, unsigned int color,
+				unsigned int opacity = Opacity::Full);
 	};
 };

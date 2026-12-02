@@ -41,10 +41,12 @@ STEP_KINDS = {
     "leave": {"leave"},
     "enter": {"enter"},
 }
-MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "rect", "inside"}
+MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "rect", "inside"}
 DRAWN_KINDS = ("text", "box", "frame", "line")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
-BASELINE_FIELDS = ("kind", "text", "rect", "from", "to", "color", "font", "trans")
+BASELINE_FIELDS = ("kind", "text", "rect", "from", "to", "color", "font", "trans", "alpha")
+# A line is drawn see-through at an alpha below this, and is logged with one only then.
+OPAQUE_ALPHA = 255
 ITEM_FIELDS = {"code", "name", "contains", "id"}
 DROP_FIELDS = {"packet", "capture", "code", "name", "nth"}
 
@@ -74,6 +76,8 @@ def validate_matcher(where, matcher):
     for field in ("font", "color"):
         if field in matcher and (not isinstance(matcher[field], int) or isinstance(matcher[field], bool)):
             fail(where, f'"{field}" is a number')
+    if "alpha" in matcher and (not is_count(matcher["alpha"]) or matcher["alpha"] > OPAQUE_ALPHA):
+        fail(where, f'"alpha" is a line\'s alpha, 0 to {OPAQUE_ALPHA}')
     for field in ("rect", "inside"):
         if field in matcher and not is_rect(matcher[field]):
             fail(where, f'"{field}" is [x, y, width, height]')
@@ -316,6 +320,8 @@ def matches(matcher, item):
     for field in ("font", "color"):
         if field in matcher and item.get(field) != matcher[field]:
             return False
+    if "alpha" in matcher and (item["kind"] != "line" or item.get("alpha", OPAQUE_ALPHA) != matcher["alpha"]):
+        return False
     if "rect" in matcher and bounds(item) != matcher["rect"]:
         return False
     if "inside" in matcher and not inside(bounds(item), matcher["inside"]):
@@ -371,7 +377,8 @@ def describe_item(item):
                 f'font {item.get("font")}, colour {item.get("color")}')
     if item["kind"] == "line":
         (x1, y1), (x2, y2) = item["from"], item["to"]
-        return f"line {x1},{y1} to {x2},{y2}, colour {item.get('color')}"
+        alpha = f", alpha {item['alpha']}" if "alpha" in item else ""
+        return f"line {x1},{y1} to {x2},{y2}, colour {item.get('color')}{alpha}"
     if item["kind"] == "frame":
         return f"frame around {x},{y} {w}x{h}"
     return f"box at {x},{y} {w}x{h}, colour {item.get('color')}, trans {item.get('trans')}"
@@ -379,7 +386,7 @@ def describe_item(item):
 
 def describe_matcher(matcher, count):
     parts = []
-    for field in ("kind", "text", "contains", "font", "color", "rect", "inside"):
+    for field in ("kind", "text", "contains", "font", "color", "alpha", "rect", "inside"):
         if field in matcher:
             value = matcher[field]
             parts.append(f'{field} {json.dumps(value) if isinstance(value, str) else value}')

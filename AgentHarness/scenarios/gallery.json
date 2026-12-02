@@ -51,7 +51,7 @@
     {"shot": "controls-focus", "crop": [0, 0, 670, 410]},
     {"do": ["key:tab", "key:tab", "key:tab", "key:tab", "wait:0.2", "key:space", "wait:0.3"]},
     {"check": "four more reach the first check box, which the space bar ticks",
-     "drawn": {"kind": "box", "color": 14, "inside": [128, 96, 18, 18]}},
+     "drawn": {"kind": "box", "color": 14, "inside": [128, 98, 18, 18]}},
     {"do": ["down:ctrl", "key:tab", "up:ctrl", "wait:0.5"]},
     {"check": "Ctrl with Tab turns to the next panel",
      "drawn": {"text": "Area", "inside": [0, 28, 400, 24]}},

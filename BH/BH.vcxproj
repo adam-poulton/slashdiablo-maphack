@@ -465,6 +465,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Molecules\Tabhook\TabLayout.h" />
     <ClInclude Include="Drawing\Molecules\Sliderhook\Sliderhook.h" />
     <ClInclude Include="Drawing\Molecules\Sliderhook\SliderRange.h" />
+    <ClInclude Include="Drawing\Opacity\Opacity.h" />
     <ClInclude Include="Modules\Window\UIPanel.h" />
     <ClInclude Include="Modules\ModuleManager.h" />
     <ClInclude Include="Modules\Party\Party.h" />

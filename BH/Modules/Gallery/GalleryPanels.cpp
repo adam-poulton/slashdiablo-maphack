@@ -216,12 +216,16 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	switchedOff->SetSwitch(Flag(false));
 	Put(switchedOff, kOnX2, row);
 
+	// On, then disabled, then with an opacity, whose picker has a slider for it.
 	Caption(++row, "Color");
 	for (bool enabled : { true, false }) {
 		Colorhook* color = new Colorhook(tab, 0, 0, Number(Tokens::Fill::Success), "Fill color");
 		color->SetEnabled(enabled);
 		Put(color, enabled ? kOnX : kOffX, row);
 	}
+	Colorhook* faded = new Colorhook(tab, 0, 0, Number(Tokens::Fill::Success), "Faded");
+	faded->SetOpacity(Number(40), Opacity::Smooth);
+	Put(faded, kOnX2, row);
 
 	Caption(++row, "Tabs");
 	const std::vector<std::string> sections = { "Rules", "Tiers", "Names" };
@@ -519,7 +523,9 @@ GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(f
 	actions->SetGap(Tokens::Space::S);
 	actions->SetJustify(Flex::JustifyEnd);
 	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")));
-	actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Apply")));
+	Buttonhook* apply = actions->Add(new Buttonhook(actions->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Apply")));
+	apply->SetVariant(Buttonhook::Primary);
 }
 
 void GalleryLayoutPanel::OnDraw() {

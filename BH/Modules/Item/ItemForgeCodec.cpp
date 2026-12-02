@@ -65,16 +65,24 @@ namespace ItemForge {
 		void EncodeLook(const Look& look, unsigned int parts, Json& entry) {
 			if (parts & Label)
 				entry["label"] = look.label;
+			// An opacity is written only where it is not full, so a look that
+			// leaves them alone is written as it was before there were any.
 			if (parts & Icon) {
 				entry["icon"] = ForgeCodec::EncodeIcon(look.marker.icon);
 				entry["size"] = look.marker.size;
 				entry["fill"] = ForgeCodec::EncodeColor(look.marker.fillColor);
+				if (look.marker.fillOpacity != Drawing::Opacity::Full)
+					entry["fillOpacity"] = look.marker.fillOpacity;
 				entry["border"] = ForgeCodec::EncodeColor(look.marker.borderColor);
+				if (look.marker.borderOpacity != Drawing::Opacity::Full)
+					entry["borderOpacity"] = look.marker.borderOpacity;
 				entry["borderWidth"] = look.marker.borderWidth;
 			}
 			if (parts & Line) {
 				entry["line"] = look.marker.line ? LineDrawn : LineNone;
 				entry["lineColor"] = ForgeCodec::EncodeColor(look.marker.lineColor);
+				if (look.marker.lineOpacity != Drawing::Opacity::Full)
+					entry["lineOpacity"] = look.marker.lineOpacity;
 			}
 			if (parts & Notify)
 				entry["notify"] = EncodeNotify(look.notify);
@@ -106,8 +114,14 @@ namespace ItemForge {
 						look.marker.size);
 				if (const Json* fill = Member(entry, "fill"))
 					ForgeCodec::DecodeColor(*fill, true, look.marker.fillColor);
+				if (const Json* opacity = Member(entry, "fillOpacity"))
+					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
+						look.marker.fillOpacity);
 				if (const Json* border = Member(entry, "border"))
 					ForgeCodec::DecodeColor(*border, true, look.marker.borderColor);
+				if (const Json* opacity = Member(entry, "borderOpacity"))
+					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
+						look.marker.borderOpacity);
 				if (const Json* width = Member(entry, "borderWidth"))
 					ForgeCodec::DecodeCount(*width, MapIcon::MinBorder, MapIcon::MaxBorder,
 						look.marker.borderWidth);
@@ -121,6 +135,9 @@ namespace ItemForge {
 					parts |= Line;
 					if (const Json* lineColor = Member(entry, "lineColor"))
 						ForgeCodec::DecodeColor(*lineColor, false, look.marker.lineColor);
+					if (const Json* opacity = Member(entry, "lineOpacity"))
+						ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::LineOpacitySteps,
+							look.marker.lineOpacity);
 				}
 			}
 

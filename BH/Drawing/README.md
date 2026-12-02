@@ -3,12 +3,14 @@
 How BH's windows are built: what they are drawn in, what they are made of, how
 a panel is laid out, and how a click gets from the mouse to your code. For
 whoever adds a window or a control. ADR 0016 says why the windows look as they
-do, and ADR 0017 why they are laid out and answered as they are.
+do, ADR 0017 why they are laid out and answered as they are, and ADR 0018 what
+can be drawn see-through.
 
 Everything here is drawn every frame from the game's own primitives: a filled
 rectangle in a colour of the game's palette, a line, and text in one of the
-game's fonts. There is no clipping, no alpha beyond the game's fixed blends, and
-no font but the game's. The system is shaped to that.
+game's fonts. There is no clipping and no font but the game's. A rectangle can
+be drawn a quarter, a half or three quarters opaque, and a line at any opacity
+(`Opacity/Opacity.h`). The system is shaped to that.
 
 ## Tiers
 
@@ -20,6 +22,7 @@ no font but the game's. The system is shaped to that.
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook` |
 | `Layout/` | `Flexhook`, the container, and the solver under it |
 | `Motion/` | `Tween`, and the switch that turns motion off |
+| `Opacity/` | What an opacity is drawn as, for a line and for a box |
 | `UI/` | The window, its tabs and its chrome |
 
 `Hook.h` is the base of all of it, `Overlay.h` is the layer drawn over a
@@ -75,6 +78,7 @@ actions->SetAlign(Flex::AlignCenter);
 actions->AddSpace(0, 1);    // takes what is left, so the button is at the far end
 done = actions->Add(new Buttonhook(actions->GetContent(), 0, 0, Tokens::Size::Control,
     std::string("Done")));
+done->SetVariant(Buttonhook::Primary);
 ```
 
 and once a frame, from the panel's `OnDraw`:
@@ -128,6 +132,35 @@ out with `LayOut()`, and the box is told where that container came to.
 - `Danger`: edged and lettered in red, for an action that destroys something.
 
 A square button carries an icon from `Icons` in place of a label.
+
+### Where the buttons go
+
+Buttons that finish a view stand in a row at its far end, against the right
+edge. The way forward is last:
+
+```
+                              [ Cancel ]  [ Done ]
+```
+
+- The `Primary` is the last button, at the far right. A `Danger` confirm, as
+  in a dialog that deletes, takes the same place.
+- Every other action goes ahead of it, the one that backs out (`Cancel`)
+  nearest. Of two buttons that undo each other, such as the Race window's
+  `Stop` and `Start`, the one that moves on is last.
+- `Tokens::Space::S` between two buttons of a row.
+- In an overlay that has to be answered (a dialog, the colour picker), Enter
+  does what the last button does and Escape what `Cancel` does.
+- Tab walks a row left to right, so a panel builds its buttons in the order
+  they are drawn.
+- A row whose buttons take turns, as the accounts panel's `Save this account`
+  and `Done` do, keeps whichever is showing at the far end.
+- A button that acts on one thing beside it, such as a row's remove icon or a
+  `Save` at the end of a name box, is not a row of actions and stands where it
+  acts.
+
+`Dialoghook`, the colour picker and the Race window are drawn this way; a new
+view follows them. The Gallery's `More` tab lays the four variants side by side
+to show them, and is not a row of actions.
 
 A run of small actions on one line (`Move up`, `Move down`, `Remove`) is
 `Texthook`s in `Tokens::Text::Action` with `SetOnClick`. Anything that cannot

@@ -110,6 +110,7 @@
     <ClCompile Include="AccountRowsTests.cpp" />
     <ClCompile Include="StampedCacheTests.cpp" />
     <ClCompile Include="SliderRangeTests.cpp" />
+    <ClCompile Include="OpacityTests.cpp" />
     <ClCompile Include="CaretStopsTests.cpp" />
     <ClCompile Include="RoomFrontierTests.cpp" />
     <ClCompile Include="ChestKindTests.cpp" />

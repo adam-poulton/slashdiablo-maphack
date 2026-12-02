@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "../Opacity/Opacity.h"
 
 // The shapes a marker on the automap can be drawn as, and the geometry of each.
 //
@@ -104,15 +105,22 @@ namespace MapIcon {
 	const unsigned int ChestHeight = 23;
 
 	// What a shape is drawn in. Either colour can be NoColor; with no border the
-	// fill takes the whole shape.
+	// fill takes the whole shape. A shape is drawn as boxes, so each colour's
+	// opacity is drawn at the quarter nearest it.
 	struct Look {
 		unsigned int fill;
 		unsigned int border;
 		unsigned int borderWidth;
+		unsigned int fillOpacity;
+		unsigned int borderOpacity;
 
-		Look() : fill(NoColor), border(NoColor), borderWidth(MinBorder) {};
-		Look(unsigned int fill, unsigned int border, unsigned int borderWidth) :
-			fill(fill), border(border), borderWidth(borderWidth) {};
+		Look() : fill(NoColor), border(NoColor), borderWidth(MinBorder),
+			fillOpacity(Drawing::Opacity::Full), borderOpacity(Drawing::Opacity::Full) {};
+		Look(unsigned int fill, unsigned int border, unsigned int borderWidth,
+				unsigned int fillOpacity = Drawing::Opacity::Full,
+				unsigned int borderOpacity = Drawing::Opacity::Full) :
+			fill(fill), border(border), borderWidth(borderWidth),
+			fillOpacity(fillOpacity), borderOpacity(borderOpacity) {};
 
 		bool Draws() const { return fill != NoColor || border != NoColor; };
 	};
@@ -138,5 +146,6 @@ namespace MapIcon {
 		const Look& look);
 
 	// Draws Outline() centred on a point on screen.
-	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color);
+	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color,
+		unsigned int opacity = Drawing::Opacity::Full);
 }

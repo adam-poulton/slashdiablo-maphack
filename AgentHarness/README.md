@@ -211,10 +211,10 @@ Whatever the outcome, its screenshot goes in the report.
   an index: `"size.0": 1344`.
 - `"drawn": {FIELD: VALUE, ...}`: BH drew an item with every field given. The
   fields are `kind` (`text`, `box`, `frame` or `line`), `text` (all of it, colour
-  codes aside), `contains` (part of it), `font`, `color`, `rect` (exactly
-  `[x, y, w, h]`; a line's is the box around it) and `inside` (wholly within
-  `[x, y, w, h]`). With `"count": N` exactly N items match, and `"count": 0`
-  means nothing like it was drawn.
+  codes aside), `contains` (part of it), `font`, `color`, `alpha` (a line's,
+  255 for an opaque one), `rect` (exactly `[x, y, w, h]`; a line's is the box
+  around it) and `inside` (wholly within `[x, y, w, h]`). With `"count": N`
+  exactly N items match, and `"count": 0` means nothing like it was drawn.
 - `"item": {FIELD: VALUE, ...}`: an item on the ground has every field given:
   `code`, `name` (all of it as the game shows it, colour codes aside),
   `contains` (part of the name) and `id`. `count` works as for `drawn`, so

@@ -89,57 +89,114 @@ unsigned int Sliderhook::ReadoutWidth() {
 	return (off > number) ? off : number;
 }
 
-unsigned int Sliderhook::GetYSize() {
-	unsigned int text = BaselineOffset(GetFont()) + SLIDER_PADDING_TOP + SLIDER_PADDING_BOTTOM;
-	return (text > SLIDER_THUMB_HEIGHT) ? text : SLIDER_THUMB_HEIGHT;
-}
-
-unsigned int Sliderhook::RailWidth() {
-	unsigned int taken = ReadoutWidth() + SLIDER_READOUT_GAP;
-	// A hook too narrow for both keeps a rail wide enough to hold the thumb: a
+unsigned int SliderLayout::RailWidth() const {
+	unsigned int taken = readoutWidth + SLIDER_READOUT_GAP;
+	// A slider too narrow for both keeps a rail wide enough to hold the thumb: a
 	// rail shorter than its own thumb has nowhere to draw it.
-	if (xSize <= taken + SLIDER_THUMB_WIDTH)
+	if (width <= taken + SLIDER_THUMB_WIDTH)
 		return SLIDER_THUMB_WIDTH;
-	return xSize - taken;
+	return width - taken;
 }
 
-// Centred on the hook, so the rail sits on the line of text rather than above or
-// below it however tall the row turned out.
-unsigned int Sliderhook::RailTop() {
-	return GetY() + ((GetYSize() - SLIDER_RAIL_HEIGHT) / 2);
+// Centred on the slider, so the rail sits on the line of text rather than above
+// or below it however tall the row turned out.
+unsigned int SliderLayout::RailTop() const {
+	return y + ((height - SLIDER_RAIL_HEIGHT) / 2);
 }
 
-unsigned int Sliderhook::Travel() {
+unsigned int SliderLayout::Travel() const {
 	unsigned int rail = RailWidth();
 	return (rail > SLIDER_THUMB_WIDTH) ? (rail - SLIDER_THUMB_WIDTH) : 0;
 }
 
-unsigned int Sliderhook::ThumbLeft() {
+unsigned int SliderLayout::ThumbLeft(const SliderRange& range, unsigned int value) const {
 	unsigned int steps = range.StepCount();
 	if (steps == 0)
-		return RailLeft();
-	return RailLeft() + ((Travel() * range.IndexForValue(GetValue())) / steps);
+		return x;
+	return x + ((Travel() * range.IndexForValue(value)) / steps);
+}
+
+unsigned int SliderLayout::ThumbTop() const {
+	return y + ((height - SLIDER_THUMB_HEIGHT) / 2);
+}
+
+bool SliderLayout::Contains(unsigned int px, unsigned int py) const {
+	unsigned int top = ThumbTop();
+	return px >= x && px < x + RailWidth() && py >= top && py < top + SLIDER_THUMB_HEIGHT;
+}
+
+unsigned int SliderLayout::ValueAt(const SliderRange& range, unsigned int mouseX) const {
+	int along = (int)mouseX - (int)x - (int)(SLIDER_THUMB_WIDTH / 2);
+	return range.ValueForIndex(range.IndexForTravel(along, Travel()));
+}
+
+unsigned int Sliderhook::HeightFor(unsigned int font) {
+	unsigned int text = BaselineOffset(font) + SLIDER_PADDING_TOP + SLIDER_PADDING_BOTTOM;
+	return (text > SLIDER_THUMB_HEIGHT) ? text : SLIDER_THUMB_HEIGHT;
+}
+
+void Sliderhook::Paint(const SliderLayout& at, const SliderRange& range,
+		unsigned int value, const std::string& readout, unsigned int font,
+		bool live, bool lit) {
+	unsigned int railTop = at.RailTop();
+	unsigned int thumbLeft = at.ThumbLeft(range, value);
+	Boxhook::Draw(at.x, railTop, at.RailWidth(), SLIDER_RAIL_HEIGHT,
+		SLIDER_RAIL_COLOR, BTNormal);
+	// Filled up to the far edge of the thumb, so how far along the rail the value
+	// sits reads without having to read the number after it - and so the rail is
+	// exactly full at the maximum and exactly a thumb's worth at the minimum.
+	if (live) {
+		unsigned int filled = (thumbLeft - at.x) + SLIDER_THUMB_WIDTH;
+		Boxhook::Draw(at.x, railTop, filled, SLIDER_RAIL_HEIGHT,
+			SLIDER_FILL_COLOR, BTNormal);
+	}
+	Boxhook::Draw(thumbLeft, at.ThumbTop(), SLIDER_THUMB_WIDTH, SLIDER_THUMB_HEIGHT,
+		live && lit ? SLIDER_THUMB_LIT : SLIDER_THUMB_COLOR, BTNormal);
+
+	// Against the right edge, so the number stays in its column whatever it says
+	// and however wide the row is.
+	Texthook::Draw(at.x + at.width, at.y + SLIDER_PADDING_TOP, Right, font,
+		live ? Tokens::Text::Value : Tokens::Text::Disabled, "%s", readout.c_str());
+}
+
+SliderLayout Sliderhook::Layout() {
+	return SliderLayout(GetX(), GetY(), xSize, GetYSize(), ReadoutWidth());
+}
+
+unsigned int Sliderhook::GetYSize() {
+	return HeightFor(GetFont());
+}
+
+unsigned int Sliderhook::RailWidth() {
+	return Layout().RailWidth();
+}
+
+unsigned int Sliderhook::RailTop() {
+	return Layout().RailTop();
+}
+
+unsigned int Sliderhook::Travel() {
+	return Layout().Travel();
+}
+
+unsigned int Sliderhook::ThumbLeft() {
+	return Layout().ThumbLeft(range, GetValue());
 }
 
 unsigned int Sliderhook::ThumbTop() {
-	return GetY() + ((GetYSize() - SLIDER_THUMB_HEIGHT) / 2);
+	return Layout().ThumbTop();
 }
 
 bool Sliderhook::InHook(unsigned int nx, unsigned int ny) {
-	unsigned int top = ThumbTop();
-	return nx >= RailLeft() && nx < RailLeft() + RailWidth() &&
-		ny >= top && ny < top + SLIDER_THUMB_HEIGHT;
+	return Layout().Contains(nx, ny);
 }
 
 void Sliderhook::DragTo(unsigned int mouseX) {
 	if (!value)
 		return;
-	// The cursor holds the middle of the thumb rather than wherever on it the drag
-	// started: the thumb is a few pixels wide, so an offset would only ever put
-	// the value one step away from the one being pointed at.
-	int along = (int)mouseX - (int)RailLeft() - (int)(SLIDER_THUMB_WIDTH / 2);
+	unsigned int dragged = Layout().ValueAt(range, mouseX);
 	Lock();
-	*value = range.ValueForIndex(range.IndexForTravel(along, Travel()));
+	*value = dragged;
 	Unlock();
 }
 
@@ -197,34 +254,13 @@ void Sliderhook::OnDraw() {
 	// behind the rail through between one frame and the next.
 	Snap();
 
-	unsigned int rail = RailWidth();
-	unsigned int railTop = RailTop();
-	unsigned int thumbLeft = ThumbLeft();
+	SliderLayout at = Layout();
 	// A slider its switch has turned off is as inert as one the panel has greyed
 	// out, and is drawn the same way.
-	bool enabled = IsEnabled();
-	bool live = enabled && IsOn();
-	bool lit = live && (dragging ||
-		InHook((*p_D2CLIENT_MouseX), (*p_D2CLIENT_MouseY)));
-
-	Boxhook::Draw(RailLeft(), railTop, rail, SLIDER_RAIL_HEIGHT,
-		SLIDER_RAIL_COLOR, BTNormal);
-	// Filled up to the far edge of the thumb, so how far along the rail the value
-	// sits reads without having to read the number after it - and so the rail is
-	// exactly full at the maximum and exactly a thumb's worth at the minimum.
-	if (live) {
-		unsigned int filled = (thumbLeft - RailLeft()) + SLIDER_THUMB_WIDTH;
-		Boxhook::Draw(RailLeft(), railTop, filled, SLIDER_RAIL_HEIGHT,
-			SLIDER_FILL_COLOR, BTNormal);
-	}
-	Boxhook::Draw(thumbLeft, ThumbTop(), SLIDER_THUMB_WIDTH, SLIDER_THUMB_HEIGHT,
-		lit ? SLIDER_THUMB_LIT : SLIDER_THUMB_COLOR, BTNormal);
-
-	// Against the right edge of the hook, so the number stays in its column
-	// whatever it says and however wide the row is.
-	Texthook::Draw(GetX() + xSize, GetY() + SLIDER_PADDING_TOP, Right, GetFont(),
-		live ? Tokens::Text::Value : Tokens::Text::Disabled,
-		"%s", (IsOn() ? Readout(GetValue()) : std::string(SLIDER_OFF_TEXT)).c_str());
+	bool live = IsEnabled() && IsOn();
+	bool lit = dragging || at.Contains((*p_D2CLIENT_MouseX), (*p_D2CLIENT_MouseY));
+	Paint(at, range, GetValue(), IsOn() ? Readout(GetValue()) : std::string(SLIDER_OFF_TEXT),
+		GetFont(), live, lit);
 	Unlock();
 }
 

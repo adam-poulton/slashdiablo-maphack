@@ -452,6 +452,9 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 				row.control = new Colorhook(on, 0, 0, setting->intValue,
 					"%s", setting->label.c_str());
 				((Colorhook*)row.control)->SetSwatch(setting->swatch);
+				if (setting->opacityValue)
+					((Colorhook*)row.control)->SetOpacity(setting->opacityValue,
+						setting->opacitySteps);
 				break;
 
 			case Settings::KindNumber: {

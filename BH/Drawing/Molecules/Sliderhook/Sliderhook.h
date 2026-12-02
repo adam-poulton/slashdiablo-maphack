@@ -36,6 +36,36 @@ namespace Drawing {
 	// reads as the value in force.
 	#define SLIDER_OFF_TEXT			"Off"
 
+	// Where a slider's parts fall, for one laid out at a place and a width: the
+	// rail from the left, and the value written against the right edge. Shared by
+	// the hook and by whatever paints a slider it does not own as a hook, as the
+	// colour picker does its opacity, so none of them can disagree about where a
+	// value sits.
+	struct SliderLayout {
+		unsigned int x, y, width, height;
+		unsigned int readoutWidth;	// the widest the value will ever be written
+
+		SliderLayout() : x(0), y(0), width(0), height(0), readoutWidth(0) {};
+		SliderLayout(unsigned int x, unsigned int y, unsigned int width,
+				unsigned int height, unsigned int readoutWidth) :
+			x(x), y(y), width(width), height(height), readoutWidth(readoutWidth) {};
+
+		unsigned int RailWidth() const;
+		unsigned int RailTop() const;
+		unsigned int Travel() const;
+		unsigned int ThumbLeft(const SliderRange& range, unsigned int value) const;
+		unsigned int ThumbTop() const;
+
+		// The rail's full width and the thumb's height standing over it, so the
+		// whole of what is drawn takes the click rather than the rail alone.
+		bool Contains(unsigned int px, unsigned int py) const;
+
+		// The value with the middle of the thumb under the cursor. The thumb is a
+		// few pixels wide, so holding it wherever the drag started would only ever
+		// put the value one step away from the one being pointed at.
+		unsigned int ValueAt(const SliderRange& range, unsigned int mouseX) const;
+	};
+
 	class Sliderhook : public Hook {
 		private:
 			unsigned int* value;
@@ -54,7 +84,19 @@ namespace Drawing {
 			void Init(unsigned int width, unsigned int* target,
 				const std::string& suffix);
 
+			SliderLayout Layout();
+
 		public:
+			// How tall a slider is whose value is written in the font.
+			static unsigned int HeightFor(unsigned int font);
+
+			// A slider drawn at a place, for something that is not made of hooks to
+			// offer one. Live is whether the value is in force and can be moved;
+			// lit is whether the thumb is held or under the mouse.
+			static void Paint(const SliderLayout& at, const SliderRange& range,
+				unsigned int value, const std::string& readout, unsigned int font,
+				bool live, bool lit);
+
 			Sliderhook(HookVisibility visibility, unsigned int x, unsigned int y,
 				unsigned int xSize, unsigned int* value, unsigned int min,
 				unsigned int max, unsigned int step, std::string unit = "");
@@ -115,8 +157,7 @@ namespace Drawing {
 			unsigned int GetYSize();
 			unsigned int GetTextInset() { return SLIDER_PADDING_TOP; };
 
-			// The rail and the thumb on it. Shared by drawing, hit testing and
-			// dragging, so none of them can disagree about where a value sits.
+			// The rail and the thumb on it, as Layout() places them.
 			unsigned int RailLeft() { return GetX(); };
 			unsigned int RailWidth();
 			unsigned int RailTop();
@@ -136,8 +177,6 @@ namespace Drawing {
 			bool OnFocusKey(bool up, BYTE key);
 			void OnDraw();
 
-			// The rail's full height plus the thumb standing over it, so the whole
-			// of what is drawn takes the click rather than the rail alone.
 			bool InHook(unsigned int nx, unsigned int ny);
 	};
 };

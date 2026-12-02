@@ -303,6 +303,16 @@ class DrawnChecks(unittest.TestCase):
         _, found = scenario.check_drawn({"kind": "line", "rect": [10, 40, 20, 5]}, None, FRAME)
         self.assertEqual(found, [PATH_LINE])
 
+    def test_a_line_logged_without_an_alpha_is_opaque(self):
+        faded = dict(PATH_LINE, alpha=102)
+        _, found = scenario.check_drawn({"alpha": 255}, None, FRAME + [faded])
+        self.assertEqual(found, [PATH_LINE])
+        _, found = scenario.check_drawn({"alpha": 102}, None, FRAME + [faded])
+        self.assertEqual(found, [faded])
+
+    def test_only_a_line_has_an_alpha(self):
+        self.assertFalse(scenario.check_drawn({"kind": "box", "alpha": 255}, None, FRAME)[0])
+
     def test_count_is_exact_and_zero_means_not_drawn(self):
         self.assertTrue(scenario.check_drawn({"font": 0}, 2, FRAME)[0])
         self.assertFalse(scenario.check_drawn({"font": 0}, 1, FRAME)[0])
@@ -318,6 +328,8 @@ class DrawnChecks(unittest.TestCase):
         self.assertEqual(scenario.describe_item(LEVEL_NAME),
                          'text "Den of Evil" at 1042,560 60x7, font 6, colour 4')
         self.assertEqual(scenario.describe_item(PATH_LINE), "line 30,40 to 10,45, colour 132")
+        self.assertEqual(scenario.describe_item(dict(PATH_LINE, alpha=102)),
+                         "line 30,40 to 10,45, colour 132, alpha 102")
         self.assertEqual(scenario.describe_item({"kind": "frame", "rect": [0, 0, 460, 400]}),
                          "frame around 0,0 460x400")
         self.assertEqual(scenario.describe_matcher({"text": "Codex", "font": 0}, None),

@@ -43,6 +43,10 @@
 
 #define DEFAULT_HIGHLIGHT_COLOR	0x84
 
+// The game draws an item's backdrop a quarter opaque (mode 0, pushed at D2Client
+// 0x8C66D), so a highlight or a mark starts at that.
+#define DEFAULT_BACKDROP_OPACITY	25
+
 // The shortened buy cooldown, in milliseconds. The Slashdiablo server drops a
 // trade sent about 200 ms or less after the last one without answering it.
 #define BUY_COOLDOWN			250
@@ -76,10 +80,15 @@ static Patch* itemBackdropPatch = new Patch(Call, D2CLIENT, { 0x8C678, 0 },
 #define GRID_BACKDROP_RETURN	0x95B59
 static DWORD gridBackdropReturn = 0;
 
-// The colour each of the open window's items is drawn in, by unit id and in id
-// order. Written on the game loop and read by the drawing, both on the game's
-// main thread.
-static std::vector<std::pair<DWORD, BYTE>> backdrops;
+// How each of the open window's items is drawn, in id order: its colour, and the
+// rectangle's mode or -1 for the game's. Written on the game loop and read by the
+// drawing, both on the game's main thread.
+struct Backdrop {
+	DWORD unitId;
+	BYTE color;
+	int mode;
+};
+static std::vector<Backdrop> backdrops;
 static DWORD backdropOwner = 0;
 
 static int settingsGeneration = 0;
@@ -136,7 +145,8 @@ void Shop::OnLoad() {
 	Settings::AddKey(GetName(), Settings::Category::Input, "Gamble Clear Marks",
 		"Clear gamble marks", &clearMarksKey);
 	Settings::AddColor(GetName(), Settings::Category::Input, "Gamble Mark Color", "Mark color",
-		&markColor);
+		&markColor, "", "", MapIcon::Square,
+		Settings::ColorOpacity(&markOpacity, Drawing::Opacity::Quarters));
 	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Mark Tiers", "Match base tiers",
 		&markTiers, "Marking a base also marks its exceptional and elite versions.");
 	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Remember Marks", "Remember marks",
@@ -152,7 +162,8 @@ void Shop::OnLoad() {
 		"Highlight color", &highlightSource, { "Rule's map color", "Fixed color" }, "",
 		"Shop Highlights");
 	Settings::AddColor(GetName(), Settings::Category::Filter, "Shop Highlight Color", "Fixed color",
-		&highlightColor, "", "Shop Highlights");
+		&highlightColor, "", "Shop Highlights", MapIcon::Square,
+		Settings::ColorOpacity(&highlightOpacity, Drawing::Opacity::Quarters));
 	Settings::AddBool(GetName(), Settings::Category::Filter, "Shop Highlight Tabs",
 		"Mark tabs with matches", &markTabs, "", "Shop Highlights");
 	Settings::AddBool(GetName(), Settings::Category::Filter, "Shop Highlight Announce",
@@ -171,6 +182,8 @@ void Shop::LoadConfig() {
 	if (highlightSource > ShopHighlights::ColorFixed)
 		highlightSource = ShopHighlights::ColorFromRule;
 	BH::config->ReadInt("Shop Highlight Color", highlightColor, DEFAULT_HIGHLIGHT_COLOR);
+	BH::config->ReadInt("Shop Highlight Opacity", highlightOpacity, DEFAULT_BACKDROP_OPACITY);
+	highlightOpacity = Drawing::Opacity::Snap(highlightOpacity, Drawing::Opacity::Quarters);
 	markTabs = true;
 	BH::config->ReadBoolean("Shop Highlight Tabs", markTabs);
 	announceMatches = false;
@@ -179,6 +192,8 @@ void Shop::LoadConfig() {
 	BH::config->ReadKey("Gamble Mark", "VK_F2", markKey);
 	BH::config->ReadKey("Gamble Clear Marks", "None", clearMarksKey);
 	BH::config->ReadInt("Gamble Mark Color", markColor, DEFAULT_HIGHLIGHT_COLOR);
+	BH::config->ReadInt("Gamble Mark Opacity", markOpacity, DEFAULT_BACKDROP_OPACITY);
+	markOpacity = Drawing::Opacity::Snap(markOpacity, Drawing::Opacity::Quarters);
 	markTiers = true;
 	BH::config->ReadBoolean("Gamble Mark Tiers", markTiers);
 	rememberMarks = false;
@@ -654,6 +669,7 @@ void Shop::Rebuild(UnitAny* npc) {
 	for (UnitAny* item = npc->pInventory->pFirstItem; item && item->pItemData;
 			item = item->pItemData->pNextInvItem) {
 		unsigned int color;
+		int mode;
 		bool announce = false;
 		if (trade) {
 			LiveItem live(item);
@@ -671,21 +687,27 @@ void Shop::Rebuild(UnitAny* npc) {
 			}
 			color = ShopHighlights::BackdropColor(shown,
 				(ShopHighlights::ColorSource)highlightSource, highlightColor);
+			// The opacity is the fixed colour's, chosen in its picker. A rule's
+			// colour is drawn as the game draws the backdrop.
+			mode = highlightSource == ShopHighlights::ColorFixed ?
+				(int)Drawing::Opacity::BoxMode(highlightOpacity, Drawing::BTNormal) : -1;
 			announce = match.color != DEAD_COLOR;
 		} else {
 			if (markedCodes.find(CodeOf(item)) == markedCodes.end())
 				continue;
 			color = markColor;
+			mode = (int)Drawing::Opacity::BoxMode(markOpacity, Drawing::BTNormal);
 		}
 
-		backdrops.push_back(std::make_pair(item->dwUnitId, (BYTE)color));
+		backdrops.push_back(Backdrop{ item->dwUnitId, (BYTE)color, mode });
 		BYTE tab = item->pItemData->ItemLocation;
 		if (tab < SHOP_TABS && tabColor[tab] < 0)
 			tabColor[tab] = color;
 		if (announce)
 			matchNames.push_back(ItemDescription::NameLine(GetItemName(item)) + "\377c0");
 	}
-	std::sort(backdrops.begin(), backdrops.end());
+	std::sort(backdrops.begin(), backdrops.end(),
+		[](const Backdrop& a, const Backdrop& b) { return a.unitId < b.unitId; });
 }
 
 void Shop::Announce(UnitAny* npc) {
@@ -699,19 +721,22 @@ void Shop::Announce(UnitAny* npc) {
 	}
 }
 
-int Shop::BackdropColorFor(UnitAny* item) {
+bool Shop::BackdropFor(UnitAny* item, BYTE& color, int& mode) {
 	if (backdrops.empty() || !item || item->dwType != UNIT_ITEM || !item->pItemData)
-		return -1;
+		return false;
 	Inventory* inventory = item->pItemData->pOwnerInventory;
 	if (!inventory || !inventory->pOwner || inventory->pOwner->dwType != UNIT_MONSTER ||
 			inventory->pOwner->dwUnitId != backdropOwner)
-		return -1;
+		return false;
 
-	std::vector<std::pair<DWORD, BYTE>>::const_iterator found = std::lower_bound(
-		backdrops.begin(), backdrops.end(), std::make_pair(item->dwUnitId, (BYTE)0));
-	if (found == backdrops.end() || found->first != item->dwUnitId)
-		return -1;
-	return found->second;
+	std::vector<Backdrop>::const_iterator found = std::lower_bound(
+		backdrops.begin(), backdrops.end(), item->dwUnitId,
+		[](const Backdrop& backdrop, DWORD unitId) { return backdrop.unitId < unitId; });
+	if (found == backdrops.end() || found->unitId != item->dwUnitId)
+		return false;
+	color = found->color;
+	mode = found->mode;
+	return true;
 }
 
 void Shop::OnDraw() {
@@ -833,10 +858,12 @@ void __declspec(naked) BuyCooldown_Interception() {
 
 static void __stdcall DrawItemBackdrop(DWORD gridReturn, UnitAny* item,
 		int x1, int y1, int x2, int y2, DWORD color, DWORD trans) {
-	if (gridReturn == gridBackdropReturn) {
-		int custom = Shop::BackdropColorFor(item);
-		if (custom >= 0)
-			color = custom;
+	BYTE custom;
+	int mode;
+	if (gridReturn == gridBackdropReturn && Shop::BackdropFor(item, custom, mode)) {
+		color = custom;
+		if (mode >= 0)
+			trans = (DWORD)mode;
 	}
 	D2GFX_DrawRectangle(x1, y1, x2, y2, color, trans);
 }
