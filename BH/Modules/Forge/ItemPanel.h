@@ -3,9 +3,9 @@
 #include <utility>
 #include <vector>
 #include "ConditionForm.h"
+#include "FormPage.h"
 #include "MarkerPanel.h"
 #include "../Item/ConditionRows.h"
-#include "../Item/ConditionTreeEdit.h"
 #include "../Item/ItemForge.h"
 #include "../Item/ItemForgeShared.h"
 #include "../Item/ItemNames.h"
@@ -16,30 +16,35 @@ namespace Drawing {
 	class Emptyhook;
 	class Inputhook;
 	class Listhook;
+	class MapIconPreviewhook;
 	class Tabhook;
 	class Togglehook;
 	class Texthook;
 }
 
+class ItemNamePreview;
+
 // The Forge's Items tab, where the item filter is made. Over the list are its
 // parts, one of which the list shows at a time:
 //
 //   Rules   which items are shown, in which tier, and which are hidden, kept
-//           in groups that can ask something of every rule in them. The list
-//           shows each group as a heading that folds, over its rules, and can
-//           be searched by name
+//           in groups that are switched on and off together. The list shows
+//           each group as a heading that folds, over its rules, and can be
+//           searched by name
 //   Tiers   the looks a rule's item takes: what it is called, how it is marked
 //           on the map, how it is announced
 //   Names   what is done to an item's name before a rule's label goes round it
 //   Tester  which rule, or which line of the filter source, decides about an
 //           item, and what the item comes to be called
 //
-// A rule is edited on pages: what it matches, and then how it looks, where each
-// part of the look is the tier's unless the rule is ticked as having its own.
-// What something matches is edited as rows read out of its condition, with
-// whatever the rows cannot hold left beside them as text, or on a page of its
-// own as the whole condition, a node at a time or as it is written. Under the
-// editor is the item as the game would name it, shown on an item made up to fit.
+// What is picked is edited under its name, on one page that scrolls. A rule's
+// page says how its item looks, where each part of the look is the tier's
+// unless the rule is ticked as having its own, and then what the rule matches:
+// a list of the things asked, added to one at a time, which is also there as
+// the text it is written as. Fields that fit side by side are laid so, and one
+// under the other where the tab is narrow. Under the page, however far it is
+// scrolled, are the item as the game would name it, on an item made up to fit,
+// and beside that its marker as the map would draw it.
 //
 // A rule can also be made from a line of a BH.cfg filter, pasted in.
 //
@@ -50,7 +55,6 @@ class ItemPanel : public MarkerPanel {
 	private:
 		enum View { RulesView, TiersView, NamesView, TesterView, ViewCount };
 		enum Kind { NoKind, TierKind, RuleKind, GroupKind, PartKind };
-		enum Page { MatchesPage, TreePage, LookPage };
 
 		// What the tester's list offers to test.
 		enum TestSource { PointedAt, MadeUp, TestSourceCount };
@@ -75,16 +79,12 @@ class ItemPanel : public MarkerPanel {
 		Kind editingKind;
 		int editingIndex;
 		int editingGroup;
-		unsigned int page;				// a Page
 
 		ItemForge::Tier tier;
 		ItemForge::Rule rule;
 		ItemForge::Group group;			// without its rules
 		ItemForge::NamePart part;
 
-		// What the one in hand matches, as rows. loadedRows is what its condition
-		// was read into when it was taken up.
-		ConditionRows::Rows rows, loadedRows;
 		std::string conditionProblem;
 
 		// Every item and kind of item there is to name, for the form to offer and
@@ -92,18 +92,13 @@ class ItemPanel : public MarkerPanel {
 		std::vector<ItemNames::Entry> itemEntries;
 		size_t itemEntriesFrom;				// how many items the game had when they were listed
 
-		// The rows what is in hand matches by, in a box that scrolls.
+		// The page what is picked is edited on, with the rows that say what it
+		// matches, and the tester's page of the rows a made-up item is described
+		// by.
+		FormPage* editPage;
 		ConditionForm* form;
-
-		// The same condition as a tree, while its page is showing. treeCondition
-		// is the condition the tree was last read from or written as, which is
-		// how a change made anywhere else is told from one made here.
-		ConditionTree::Node treeRoot;
-		std::string treeCondition;
-		bool treeRead;					// false where the condition could not be read as one
-		std::vector<ConditionTree::Row> treeRows;
-		int leafShown;					// the row the leaf's box was last filled for
-		unsigned int nodeGroupIndex;	// all of, or any of
+		FormPage* testPage;
+		ConditionForm* testForm;
 
 		// The rule's look, as the controls hold it. Its style keeps what was last
 		// chosen for a part that is handed back to the tier.
@@ -130,9 +125,8 @@ class ItemPanel : public MarkerPanel {
 		// What is laid down the editor's column, each part of it put away whole
 		// while the tab has no use for it: what to do with a list that has
 		// nothing in it, in the middle of the column, the line being pasted in,
-		// the tester, and what edits the one picked. Within the last, the rows
-		// only a name part has, the tree, the rows of the look, the preview, and
-		// the room the form that asks a condition is laid in.
+		// the tester, and what edits the one picked. Within the last, the room
+		// its page is laid in, and the preview.
 		Drawing::Emptyhook* emptyHint;
 		Drawing::Flexhook* importForm;
 		Drawing::Flexhook* testerForm;
@@ -142,25 +136,42 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* testLines[TestLineCount];
 		Drawing::Flexhook* testGoRow;
 		Drawing::Flexhook* editForm;
-		Drawing::Flexhook* enabledRow;
-		Drawing::Flexhook* partForm;
-		Drawing::Flexhook* pagesRow;
-		Drawing::Flexhook* doesRow;
-		Drawing::Flexhook* treeForm;
-		Drawing::Flexhook* formRegion;
-		Drawing::Flexhook* descriptionRow;
-		Drawing::Flexhook* lookForm;
-		Drawing::Flexhook* tierRow;
-		Drawing::Flexhook* filler;			// takes the room the form does not
+		Drawing::Flexhook* pageRegion;
 		Drawing::Flexhook* previewForm;
 
 		Drawing::Inputhook* nameBox;
+		Drawing::Flexhook* enabledSlot;
 		Drawing::Togglehook* enabledToggle;
 
-		Drawing::Tabhook* pageTabs;
-		Drawing::Combohook* doesBox;
+		// The rows of the page, of which whatever is picked is given those it
+		// has a use for: what heads each part of it, a rule's look or a tier's,
+		// what a name part does, what a group holds, and the condition as it is
+		// written with what is wrong with it.
+		Drawing::Flexhook* lookSection;
+		Drawing::Flexhook* nameSection;
+		Drawing::Flexhook* matchSection;
+		Drawing::Flexhook* doesRow;
+		Drawing::Flexhook* tierField;
+		Drawing::Flexhook* hiddenRow;
+		Drawing::Flexhook* labelRow;
+		Drawing::Flexhook* pingNotifyRow;
+		Drawing::Flexhook* soundTrackerRow;
+		Drawing::Flexhook* descriptionRow;
+		Drawing::Flexhook* partDoesRow;
+		Drawing::Flexhook* partWithRow;
+		Drawing::Flexhook* partDescriptionRow;
+		Drawing::Flexhook* groupRows[2];
+		Drawing::Flexhook* asTextRow;
+		Drawing::Flexhook* problemRow;
+
+		// Each label of the page with the row it starts, which is given the
+		// column every label shares; and each field of a row that holds two
+		// side by side, with that row, a row's first field and then its second.
+		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> pageLabels;
+		std::vector<std::pair<Drawing::Flexhook*, Drawing::Flexhook*>> fields;
 
 		Drawing::Texthook* problemText;
+		Drawing::Texthook* groupSaid;
 
 		Drawing::Combohook* tierBox;
 		Drawing::Checkhook* ownLabelCheck;
@@ -175,8 +186,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Combohook* soundBox;
 		Drawing::Texthook* playAction;
 
-		// A rule's description is under what it matches, and a name part's with
-		// the rest of what the part is, so each has a box where it goes.
 		Drawing::Inputhook* descriptionBox;
 		Drawing::Inputhook* partDescriptionBox;
 		Drawing::MapIconhook* tierEditor;
@@ -187,14 +196,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Inputhook* textBox;
 		Drawing::Combohook* colorBox;
 
-		Drawing::Inputhook* rawBox;
-		MarkerListhook* treeList;
-		Drawing::Inputhook* leafBox;
-		Drawing::Combohook* nodeGroupBox;
-		Drawing::Texthook* nodeInsideAction;
-		Drawing::Texthook* nodeAfterAction;
-		Drawing::Texthook* nodeNotAction;
-		Drawing::Texthook* nodeRemoveAction;
+		Drawing::Inputhook* rawBox;				// the condition as it is written
 
 		Drawing::Texthook* testHint;
 		Drawing::Texthook* testLabels[TestLineCount];
@@ -213,9 +215,14 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importAdvice;		// and what to do about it
 		std::string importSaid;
 
+		// The two previews: what the item's is of, and its box; the marker's,
+		// which is put away for what has no marker, and the style it draws.
 		Drawing::Texthook* previewLabel;
-		Drawing::Texthook* previewText;
-		Drawing::Texthook* previewDescription;
+		Drawing::Flexhook* namePreviewColumn;
+		ItemNamePreview* namePreview;
+		Drawing::Flexhook* markerColumn;
+		Drawing::MapIconPreviewhook* markerPreview;
+		MapIconStyle markerShown;
 		unsigned int previewStamp;		// the model the preview was last worked out for
 
 		Drawing::Texthook* addRuleAction;
@@ -230,10 +237,10 @@ class ItemPanel : public MarkerPanel {
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.
 		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport, wantRemove;
-		bool wantNodeInside, wantNodeAfter, wantNodeNot, wantNodeRemove, wantGoToRule;
+		bool wantGoToRule;
 		bool wantPlay;
 		int wantMove;
-		int wantView = -1, wantPage = -1;	// the tab clicked on either strip
+		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;		// Enter was pressed on a pasted line
 
 		// What the dialog was asked to remove, and whether it was answered yes.
@@ -247,8 +254,9 @@ class ItemPanel : public MarkerPanel {
 		unsigned int labelsStamp;
 		size_t labelsFrom;			// the items there were to name them by
 
-		unsigned int pingWidth, notifyWidth, tierWidth, doesWidth, changeWidth, colorWidth,
-			soundWidth, ownWidth;
+		unsigned int pingWidth, notifyWidth, tierWidth, changeWidth, colorWidth, soundWidth,
+			ownWidth;
+		unsigned int lookWidth;		// the width the look's dropdowns of a name share
 
 		void BuildControls();
 		void AskToRemoveEditing();
@@ -274,27 +282,24 @@ class ItemPanel : public MarkerPanel {
 		void LoadPart(int index);
 		void LoadCondition(const std::string& condition);
 		bool CollectCondition(std::string& condition);
-		void ReadRows(ConditionRows::Rows& into);
 		void EnsureItemEntries();
-		bool CollectTree(std::string& condition);
-		void PickNode(const ConditionTree::Path& path);
 		void UpdateTester();
 		void DropFocus();
 		void CollectTier();
 		void CollectRule();
 		void CollectGroup();
 		void CollectPart();
-		void CheckCondition(const std::string& condition, const std::string& groupCondition);
+		void CheckCondition(const std::string& condition);
 		void DoRequests();
 		void DoImport();
 		void UpdateActions();
 		void UpdatePreview();
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);
+		void ShowPage(bool editing);
 
 		void FillNotifyOptions(int held);
 		void FillSoundOptions(unsigned int held);
 		void FillTierOptions();
-
 
 	protected:
 		void Sync();
@@ -303,7 +308,8 @@ class ItemPanel : public MarkerPanel {
 		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 			unsigned int& detailMinWidth, unsigned int& detailHeight,
 			unsigned int& listMinHeight);
-		bool OverlayOpen() { return form && form->OverlayOpen(); };
+		unsigned int DetailMaxWidth();
+		bool OverlayOpen() { return built && (form->OverlayOpen() || testForm->OverlayOpen()); };
 		void ShowExtra(int selectedId);
 
 	public:

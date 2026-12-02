@@ -150,16 +150,33 @@ TEST_CASE("A rule that is switched off is passed over, as is a whole group") {
 	CHECK_FALSE(Judge(filter, ring.facts).claimed);
 }
 
-TEST_CASE("A group's condition is asked of every rule in it") {
-	Item low("rin", ITEM_QUALITY_UNIQUE, 30);
-	Item high("rin", ITEM_QUALITY_UNIQUE, 90);
+TEST_CASE("A condition a file holds for a group is asked by each of its rules") {
+	std::vector<Group> groups;
+	REQUIRE(GroupsFromJson(R"([{"name": "High", "condition": "ILVL>85 OR UNI", "rules": [
+		{"condition": "rin"}, {"condition": "amu OR jew"}, {}]}])", groups));
+	REQUIRE(groups.size() == 1);
+	REQUIRE(groups[0].rules.size() == 3);
+	CHECK(groups[0].rules[0].condition == "(ILVL>85 OR UNI) rin");
+	CHECK(groups[0].rules[1].condition == "(ILVL>85 OR UNI) (amu OR jew)");
+	CHECK(groups[0].rules[2].condition == "ILVL>85 OR UNI");
 
+	// Written again it is the rules', and reads back as it was.
+	Filter held, again;
+	held.groups = groups;
+	Normalize(held);
+	REQUIRE(GroupsFromJson(GroupsToJson(held.groups), again.groups));
+	Normalize(again);
+	CHECK(again == held);
+
+	// One that cannot be read leaves its rules unreadable, as it left them
+	// matching nothing.
+	REQUIRE(GroupsFromJson(R"([{"name": "Broken", "condition": "(UNI", "rules": [
+		{"condition": "rin"}]}])", groups));
 	Filter filter;
-	filter.groups.push_back(GroupOf("High", { For("rin") }));
-	filter.groups[0].condition = "ILVL>85";
-
-	CHECK_FALSE(Judge(filter, low.facts).claimed);
-	CHECK(Judge(filter, high.facts).claimed);
+	filter.groups = groups;
+	Compiled compiled(filter, Settings());
+	REQUIRE(compiled.Problems().size() == 1);
+	CHECK(compiled.Problems()[0].where == Problem::InRule);
 }
 
 TEST_CASE("A rule can hide what it claims") {
@@ -312,20 +329,6 @@ TEST_CASE("A condition that cannot be read matches nothing and is said") {
 	CHECK(problems[3].message == "Nothing follows OR");
 }
 
-TEST_CASE("A group whose condition cannot be read has no rule that matches") {
-	Item ring("rin", ITEM_QUALITY_UNIQUE, 30);
-
-	Filter filter;
-	filter.groups.push_back(GroupOf("Broken", { For("UNI") }));
-	filter.groups[0].condition = "NOTAWORD";
-
-	Compiled compiled(filter, Settings());
-	FilterContext context = {};
-	CHECK_FALSE(compiled.Judge(ring.facts, context).claimed);
-	REQUIRE(compiled.Problems().size() == 1);
-	CHECK(compiled.Problems()[0].where == Problem::InGroup);
-}
-
 TEST_CASE("Renaming a tier renames every rule's mention of it") {
 	Filter filter;
 	filter.tiers.push_back(TierNamed("T1", "%NAME%", 0));
@@ -471,7 +474,6 @@ TEST_CASE("The lists are written to the file and read back as they were") {
 	hidden.enabled = false;
 
 	filter.groups.push_back(GroupOf("Runes", { inherits }));
-	filter.groups[0].condition = "!CLASSIC";
 	filter.groups.push_back(GroupOf("Rest", { own, hidden }));
 	filter.groups[1].enabled = false;
 	filter.nameParts[0].enabled = false;

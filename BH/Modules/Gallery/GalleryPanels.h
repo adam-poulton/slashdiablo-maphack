@@ -82,7 +82,7 @@ class GalleryTokensPanel : public UIPanel {
 // Containers laying a panel out: rows in a column, each sharing its width
 // between a label, something that grows and something at the far end, so
 // that dragging the window's corner shows what follows the window and what
-// keeps its size.
+// keeps its size, and which fields come to sit side by side.
 class GalleryLayoutPanel : public UIPanel {
 	private:
 		Drawing::Flexhook* root;

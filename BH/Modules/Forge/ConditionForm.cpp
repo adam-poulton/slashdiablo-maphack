@@ -1,24 +1,35 @@
 #include "ConditionForm.h"
 #include <algorithm>
 #include "ForgeControls.h"
+#include "FormPage.h"
 #include "../Item/ConditionStats.h"
 #include "../../StatDescriptions.h"
 #include "../../StringUtil.h"
+#include "../../Drawing/Atoms/Dividerhook.h"
 #include "../../Drawing/Layout/Flexhook.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
+#include "../../Drawing/Molecules/Choicehook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
-#include "../../Drawing/Organisms/Scrollhook/Scrollhook.h"
+#include "../../Drawing/Organisms/Popups.h"
 
 using namespace Drawing;
 using namespace ForgeControls;
-
-// The pitch the rows are laid out on, which is the marker editor's, so a form
-// beside one reads to the same rhythm.
-#define CF_ROW_HEIGHT		MAP_ICON_ROW_HEIGHT
+using ConditionBuilder::Kind;
+using ConditionBuilder::Node;
 
 #define CF_GAP				Tokens::Space::S
 #define CF_CHECK_GAP		Tokens::Space::M
-#define CF_INPUT_MIN		150
+#define CF_LINK_GAP			Tokens::Space::L
+#define CF_INPUT_MIN		130
+
+// How far the rows of a list are set in under its head, and where in that the
+// line down them is drawn.
+#define CF_INSET			Tokens::Space::L
+#define CF_GUIDE_AT			5
+
+// How far under what opens it the menu of kinds hangs.
+#define CF_MENU_DROP		2
 
 // How many names a list under a box shows before it scrolls, how far under the
 // box it hangs, clear of the panel it draws itself on, and how much taller than
@@ -35,8 +46,7 @@ using namespace ForgeControls;
 
 namespace {
 	const char* const GradeLabels[3] = { "Normal", "Exceptional", "Elite" };
-	const char* const IdentifiedLabels[] = { "Either", "Identified", "Unidentified" };
-	const char* const RunewordLabels[] = { "Either", "Runeword", "Not a runeword" };
+	const char* const ListLabels[] = { "All", "Any" };
 
 	// How a stat's number is asked for. The filter has no "at least": it is
 	// written as more than one less.
@@ -52,6 +62,30 @@ namespace {
 	// ConditionStats::Param for these two.
 	const unsigned int SumParam = ConditionStats::NumberParam + 1;
 	const unsigned int WrittenParam = ConditionStats::NumberParam + 2;
+	const unsigned int NoParamShown = (unsigned int)-1;
+
+	// The kinds the menu offers, the commonest first: of a condition, and of an
+	// item being described, which is not asked what game it is in.
+	const Kind AskKinds[] = {
+		ConditionBuilder::Items, ConditionBuilder::NotItems, ConditionBuilder::Quality,
+		ConditionBuilder::Stat, ConditionBuilder::Grade, ConditionBuilder::Ethereal,
+		ConditionBuilder::Sockets, ConditionBuilder::Identified, ConditionBuilder::ItemLevel,
+		ConditionBuilder::Runeword, ConditionBuilder::Make, ConditionBuilder::Rune,
+		ConditionBuilder::GemGrade, ConditionBuilder::GemType, ConditionBuilder::GameType,
+		ConditionBuilder::Difficulty, ConditionBuilder::CharLevel, ConditionBuilder::FilterLevel,
+		ConditionBuilder::Written,
+	};
+	const Kind DescribeKinds[] = {
+		ConditionBuilder::Items, ConditionBuilder::Quality, ConditionBuilder::Grade,
+		ConditionBuilder::Ethereal, ConditionBuilder::Sockets, ConditionBuilder::Identified,
+		ConditionBuilder::ItemLevel, ConditionBuilder::Runeword, ConditionBuilder::Make,
+		ConditionBuilder::Rune, ConditionBuilder::GemGrade, ConditionBuilder::GemType,
+	};
+
+	const char* const EmptyText[] = {
+		"Every item. Add a condition to narrow it down.",
+		"Any item. Add what the item is.",
+	};
 
 	// The names of the stats a sum adds, with plus signs between them, or as
 	// many of them as there is room for and a count of the rest.
@@ -72,173 +106,43 @@ namespace {
 	std::vector<std::string> Labels(const char* const* labels, unsigned int count) {
 		return std::vector<std::string>(labels, labels + count);
 	}
-}
 
-// The factories make a control put away. A control of the form is always
-// there, and the row it is on is what comes and goes.
-Hook* ConditionForm::Own(Hook* hook) {
-	hook->SetActive(true);
-	all.push_back(hook);
-	return hook;
-}
-
-Flexhook* ConditionForm::MakeRow() {
-	Flexhook* row = new Flexhook(content, Flexhook::Row);
-	row->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
-	row->SetActive(false);
-	rows.push_back(row);
-	return row;
-}
-
-Flexhook* ConditionForm::MakeLabelled(const char* label, Texthook** made) {
-	Flexhook* row = MakeRow();
-	*made = row->Add((Texthook*)Own(FieldLabel(row->GetContent(), label)));
-	labelled.push_back(std::make_pair(row, (Hook*)*made));
-	return row;
-}
-
-Flexhook* ConditionForm::MakeIndented() {
-	Flexhook* row = MakeRow();
-	indented.push_back(row);
-	return row;
-}
-
-ConditionForm::Bounds ConditionForm::MakeBounds(const char* label, unsigned int digits) {
-	typedef Flexhook::Rule Rule;
-	Bounds bounds;
-	unsigned int width = NumberWidth(digits, "Any");
-	bounds.row = MakeLabelled(label, &bounds.label);
-	HookGroup* on = bounds.row->GetContent();
-	bounds.min = bounds.row->Add((Inputhook*)Own(Box(on, width, "Any")), Rule::Kept());
-	bounds.min->SetSelectOnFocus(true);
-	bounds.row->AddSpace(CF_GAP);
-	bounds.to = bounds.row->Add((Texthook*)Own(FieldLabel(on, "to")));
-	bounds.to->SetColor(Tokens::Text::Muted);
-	bounds.row->AddSpace(CF_GAP);
-	bounds.max = bounds.row->Add((Inputhook*)Own(Box(on, width, "Any")), Rule::Kept());
-	bounds.max->SetSelectOnFocus(true);
-	bounds.digits = digits;
-	return bounds;
-}
-
-// Made in place, as the dropdowns hold on to the indexes they set.
-void ConditionForm::MakeSteps(Steps& steps, const char* label, unsigned int count,
-		const char* (*name)(unsigned int)) {
-	typedef Flexhook::Rule Rule;
-	std::vector<std::string> options;
-	for (unsigned int i = 0; i <= count; i++)
-		options.push_back(name(i));
-	unsigned int width = ComboWidth(options);
-	steps.minIndex = steps.maxIndex = steps.seenMin = steps.seenMax = 0;
-	steps.row = MakeLabelled(label, &steps.label);
-	HookGroup* on = steps.row->GetContent();
-	steps.min = steps.row->Add((Combohook*)Own(Combo(on, width, &steps.minIndex, options)),
-		Rule::Kept());
-	steps.row->AddSpace(CF_GAP);
-	steps.to = steps.row->Add((Texthook*)Own(FieldLabel(on, "to")));
-	steps.to->SetColor(Tokens::Text::Muted);
-	steps.row->AddSpace(CF_GAP);
-	steps.max = steps.row->Add((Combohook*)Own(Combo(on, width, &steps.maxIndex, options)),
-		Rule::Kept());
-}
-
-ConditionForm::ConditionForm(HookGroup* tab) : tab(tab), qualityIndex(0), etherealIndex(0),
-		identifiedIndex(0), runewordIndex(0), makeIndex(0), gemTypeIndex(0), gameIndex(0),
-		difficultyIndex(0), laidOutSections(0), statCount(0), wantAddStat(false), wantRemoveStat(-1),
-		wantJoinStat(-1), choiceWidth(0), entries(NULL), picker(NULL), pickerOpen(false),
-		target(NoTarget), targetStat(0), targetBox(NULL) {
-	typedef Flexhook::Rule Rule;
-	for (bool& each : grade)
-		each = false;
-
-	box = new Scrollhook(tab, 0, 0, 0, 0);
-	box->SetActive(false);
-	content = box->GetContent();
-
-	// A box that names things takes what its row has past the labels' column,
-	// and a dropdown is as wide as the widest of them.
-	auto named = [&](Flexhook* row, const char* hint) {
-		return row->Add((Inputhook*)Own(Box(row->GetContent(), CF_INPUT_MIN, hint)), Rule::Grow());
-	};
-	auto choice = [&](Flexhook* row, unsigned int* index, const std::vector<std::string>& options) {
-		Combohook* made = row->Add((Combohook*)Own(Combo(row->GetContent(), ComboWidth(options),
-			index, options)), Rule::Kept());
-		choices.push_back(made);
-		choiceWidth = (std::max)(choiceWidth, made->GetXSize());
-		return made;
-	};
-
-	itemsRow = MakeLabelled("Items", &itemsLabel);
-	itemsBox = named(itemsRow, "Any item");
-	notItemsRow = MakeLabelled("But not", &notItemsLabel);
-	notItemsBox = named(notItemsRow, "No item left out");
-	// What they show at rest is what was picked, not something to search for.
-	itemsBox->SetClearOnFocus(true);
-	notItemsBox->SetClearOnFocus(true);
-
-	std::vector<std::string> qualities, ethereals, makes, gems, games, difficulties;
-	for (unsigned int i = 0; i < ConditionRows::QualityCount; i++)
-		qualities.push_back(ConditionRows::QualityLabel(i));
-	for (unsigned int i = 0; i < ConditionRows::EtherealCount; i++)
-		ethereals.push_back(ConditionRows::EtherealLabel(i));
-	for (unsigned int i = 0; i < ConditionRows::MakeCount; i++)
-		makes.push_back(ConditionRows::MakeLabel(i));
-	for (unsigned int i = 0; i <= ConditionRows::GemTypes; i++)
-		gems.push_back(ConditionRows::GemTypeLabel(i));
-	for (unsigned int i = 0; i < ConditionRows::GameTypeCount; i++)
-		games.push_back(ConditionRows::GameTypeLabel(i));
-	for (unsigned int i = 0; i <= ConditionRows::Difficulties; i++)
-		difficulties.push_back(ConditionRows::DifficultyLabel(i));
-
-	qualityRow = MakeLabelled("Quality", &qualityLabel);
-	qualityBox = choice(qualityRow, &qualityIndex, qualities);
-	gradeRow = MakeLabelled("Grade", &gradeLabel);
-	for (int i = 0; i < 3; i++) {
-		if (i > 0)
-			gradeRow->AddSpace(CF_CHECK_GAP);
-		gradeChecks[i] = gradeRow->Add((Checkhook*)Own(Check(gradeRow->GetContent(), &grade[i],
-			GradeLabels[i])));
+	// The factories make a control put away. A control of the form is always
+	// there, and the row it is on is what comes and goes.
+	template <class Control> Control* Shown(Control* control) {
+		control->SetActive(true);
+		return control;
 	}
-	etherealRow = MakeLabelled("Ethereal", &etherealLabel);
-	etherealBox = choice(etherealRow, &etherealIndex, ethereals);
-	identifiedRow = MakeLabelled("Identified", &identifiedLabel);
-	identifiedBox = choice(identifiedRow, &identifiedIndex, Labels(IdentifiedLabels, 3));
-	runewordRow = MakeLabelled("Runeword", &runewordLabel);
-	runewordBox = choice(runewordRow, &runewordIndex, Labels(RunewordLabels, 3));
-	makeRow = MakeLabelled("Make", &makeLabel);
-	makeBox = choice(makeRow, &makeIndex, makes);
 
-	sockets = MakeBounds("Sockets", 1);
-	level = MakeBounds("Item level", 2);
-	MakeSteps(rune, "Rune", ConditionRows::Runes, ConditionRows::RuneLabel);
-	MakeSteps(gem, "Gem grade", ConditionRows::GemGrades, ConditionRows::GemGradeLabel);
-	gemTypeRow = MakeLabelled("Gem type", &gemTypeLabel);
-	gemTypeBox = choice(gemTypeRow, &gemTypeIndex, gems);
-
-	addStatRow = MakeIndented();
-	addStat = addStatRow->Add((Texthook*)Own(Link(addStatRow->GetContent(), "+ Stat",
-		[this]() { wantAddStat = true; })));
-
-	gameRow = MakeLabelled("Game", &gameLabel);
-	gameBox = choice(gameRow, &gameIndex, games);
-	filter = MakeBounds("Filter level", 1);
-	character = MakeBounds("Char level", 2);
-	difficultyRow = MakeLabelled("Difficulty", &difficultyLabel);
-	difficultyBox = choice(difficultyRow, &difficultyIndex, difficulties);
-
-	moreRow = MakeLabelled("And", &moreLabel);
-	moreBox = named(moreRow, "Anything else, as BH.cfg writes it");
-	problemRow = MakeIndented();
-	problemText = problemRow->Add((Texthook*)Own(FieldLabel(problemRow->GetContent(), "")));
-	problemText->SetColor(Tokens::Text::Danger);
-
-	SetChoiceWidth(choiceWidth);
+	// The label of a row whose range runs backwards is in the colour of a
+	// problem, which the panel's status line names.
+	void MarkBackwards(Texthook* label, int min, int max) {
+		TextColor wanted = ConditionRows::Backwards(min, max) ? Tokens::Text::Danger :
+			Tokens::Text::Label;
+		if (label->GetColor() != wanted)
+			label->SetColor(wanted);
+	}
 }
 
-void ConditionForm::SetChoiceWidth(unsigned int width) {
-	choiceWidth = width;
-	for (Combohook* each : choices)
-		each->SetXSize(width);
+ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use) : tab(tab), page(page),
+		use(use), top(NULL), emptyRow(NULL), generation(1), reveal(NULL), labelWidth(0),
+		choiceWidth(0), wantMenu(NULL), wantAddTo(NULL), wantAddKind(-1), wantAddList(NULL),
+		wantRemove(NULL), menu(NULL), entries(NULL), picker(NULL), pickerOpen(false),
+		pickClicked(-1), target(NoTarget), targetLine(NULL), targetBox(NULL) {
+	for (int kind = 0; kind < ConditionBuilder::KindCount; kind++) {
+		labelWidth = (std::max)(labelWidth, (unsigned int)Texthook::GetTextSize(
+			ConditionBuilder::KindLabel((Kind)kind), Tokens::Type::Body).x + MAP_ICON_LABEL_GAP);
+		if (ConditionBuilder::ShapeOf((Kind)kind) == ConditionBuilder::OneOf)
+			choiceWidth = (std::max)(choiceWidth, ComboWidth(ConditionBuilder::Options((Kind)kind)));
+	}
+
+	emptyRow = page->MakeRow();
+	Texthook* said = emptyRow->Add(Shown(FieldLabel(emptyRow->GetContent(), EmptyText[use])));
+	said->SetColor(Tokens::Text::Muted);
+
+	menu = new Menuhook(tab->GetVisibility());
+	top = MakeList(NULL, false);
+	loaded = ReadLine(*top);
 }
 
 void ConditionForm::BuildPicker() {
@@ -264,118 +168,271 @@ std::string ConditionForm::SkillName(int skill) {
 }
 
 // ---------------------------------------------------------------------------
-// Stat rows
+// Rows
 
-ConditionForm::StatWidget* ConditionForm::MakeStat(unsigned int index) {
-	StatWidget* widget = new StatWidget();
-	widget->form = this;
-	widget->index = index;
-	widget->kindIndex = widget->opIndex = widget->tabIndex = widget->classIndex = 0;
-	widget->skill = 0;
-	widget->orPrevious = false;
+bool ConditionForm::Alive(const Line* line) const {
+	return line && std::find(lines.begin(), lines.end(), line) != lines.end();
+}
 
-	std::vector<std::string> kinds, tabs, classes;
-	for (const ConditionStats::Kind& kind : ConditionStats::Kinds())
-		kinds.push_back(kind.label);
-	kinds.push_back(SumLabel);
-	kinds.push_back(AsWrittenLabel);
-	for (const ConditionStats::Choice& choice : ConditionStats::Tabs())
-		tabs.push_back(choice.label);
-	for (const ConditionStats::Choice& choice : ConditionStats::Classes())
-		classes.push_back(choice.label);
+ConditionForm::Line* ConditionForm::NewLine(Line* parent, bool list) {
+	Line* line = new Line();
+	line->form = this;
+	line->parent = parent;
+	line->list = list;
+	// The rows of the list at the top start where its head does.
+	line->inset = !parent ? 0 : parent->inset + (parent->parent ? 1 : 0);
+	line->kind = ConditionBuilder::Written;
+	line->row = page->MakeRow();
+	line->label = NULL;
+	line->anyIndex = 0;
+	line->addLink = NULL;
+	line->wordsBox = NULL;
+	line->wordsShown = "\n";
+	line->choiceIndex = 0;
+	for (bool& each : line->grade)
+		each = false;
+	line->minBox = line->maxBox = NULL;
+	line->minStep = line->maxStep = NULL;
+	line->minIndex = line->maxIndex = line->seenMin = line->seenMax = 0;
+	line->tab = line->classes = NULL;
+	line->skillBox = line->numberBox = line->sumBox = line->rawBox = line->value = NULL;
+	line->kindIndex = line->opIndex = line->tabIndex = line->classIndex = 0;
+	line->skill = 0;
+	line->sumShown = "\n";
+	line->paramShown = NoParamShown;
+	line->textBox = NULL;
+	lines.push_back(line);
+	AddGuides(*line);
+	return line;
+}
 
+// A line down the left of the row for each list it is set in under, which the
+// rows of one list carry on from one to the next.
+void ConditionForm::AddGuides(Line& line) {
+	for (unsigned int i = 0; i < line.inset; i++) {
+		line.row->AddSpace(CF_GUIDE_AT);
+		line.row->AddDivider();
+		line.row->AddSpace(CF_INSET - CF_GUIDE_AT - DIVIDER_WIDTH);
+	}
+}
+
+void ConditionForm::AddRemove(Line& line) {
+	Line* removed = &line;
+	Buttonhook* button = line.row->Add(new Buttonhook(line.row->GetContent(), 0, 0,
+		Tokens::Size::Control, Icons::Close));
+	button->SetVariant(Buttonhook::Tertiary);
+	button->SetOnClick([this, removed]() { wantRemove = removed; });
+}
+
+// The head of a list: whether all of it is asked or any of it, and what adds
+// to it. The list at the top cannot be taken out, and starts with what the rows
+// under it are of; one that describes an item is only ever all of what it says.
+ConditionForm::Line* ConditionForm::MakeList(Line* parent, bool any) {
+	Line* line = NewLine(parent, true);
+	line->anyIndex = any ? 1 : 0;
+	Flexhook* row = line->row;
+	HookGroup* on = row->GetContent();
+	if (!parent)
+		line->label = row->Add(Shown(FieldLabel(on, use == Describes ? "Item" : "Match")));
+	if (use == Asks) {
+		row->Add(new Segmentedhook(on, 0, 0, &line->anyIndex, Labels(ListLabels, 2)));
+		row->AddSpace(CF_LINK_GAP);
+	}
+	line->addLink = row->Add(Shown(Link(on, "+ Condition", [this, line]() { wantMenu = line; })));
+	if (use == Asks) {
+		row->AddSpace(CF_LINK_GAP);
+		row->Add(Shown(Link(on, "+ Group", [this, line]() { wantAddList = line; })));
+	}
+	if (parent) {
+		row->AddSpace(CF_GAP, 1);
+		AddRemove(*line);
+	}
+	return line;
+}
+
+ConditionForm::Line* ConditionForm::MakeTerm(Line* parent, Kind kind) {
 	typedef Flexhook::Rule Rule;
+	Line* line = NewLine(parent, false);
+	line->kind = kind;
+	Flexhook* row = line->row;
+	HookGroup* on = row->GetContent();
+	line->label = row->Add(Shown(FieldLabel(on, ConditionBuilder::KindLabel(kind))));
 
-	// The stat, with what takes the row out at the end of its line.
-	widget->head = MakeRow();
-	HookGroup* on = widget->head->GetContent();
-	widget->join = widget->head->Add((Texthook*)Own(Link(on, "Has",
-		[widget]() { widget->form->wantJoinStat = (int)widget->index; })));
-	labelled.push_back(std::make_pair(widget->head, (Hook*)widget->join));
-	widget->kind = widget->head->Add((Combohook*)Own(Combo(on, CF_INPUT_MIN, &widget->kindIndex,
-		kinds)), Rule::Grow());
-	widget->head->AddSpace(CF_GAP);
-	widget->remove = widget->head->Add((Texthook*)Own(Link(on, "Remove",
-		[widget]() { widget->form->wantRemoveStat = (int)widget->index; })));
+	auto box = [&](Flexhook* in, unsigned int width, const char* hint, Rule rule) {
+		Inputhook* made = in->Add(Shown(Box(in->GetContent(), width, hint)), rule);
+		line->boxes.push_back(made);
+		return made;
+	};
+	auto between = [&]() {
+		row->AddSpace(CF_GAP);
+		Texthook* to = row->Add(Shown(FieldLabel(on, "to")));
+		to->SetColor(Tokens::Text::Muted);
+		row->AddSpace(CF_GAP);
+	};
 
-	// Which of them, for a stat there are several of: whichever of these the
-	// stat picked asks for, the rest being put away.
-	widget->param = MakeIndented();
-	on = widget->param->GetContent();
-	widget->tab = widget->param->Add((Combohook*)Own(Combo(on, ComboWidth(tabs), &widget->tabIndex,
-		tabs)), Rule::Kept());
-	widget->classes = widget->param->Add((Combohook*)Own(Combo(on, ComboWidth(classes),
-		&widget->classIndex, classes)), Rule::Kept());
-	widget->skillBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "Which skill")),
-		Rule::Grow());
-	widget->skillBox->SetClearOnFocus(true);
-	widget->numberBox = widget->param->Add((Inputhook*)Own(Box(on,
-		NumberWidth(CF_NUMBER_DIGITS, "Number"), "Number")), Rule::Kept());
-	widget->numberBox->SetSelectOnFocus(true);
-	widget->sumBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "Which stats")),
-		Rule::Grow());
-	widget->sumBox->SetClearOnFocus(true);
-	widget->rawBox = widget->param->Add((Inputhook*)Own(Box(on, CF_INPUT_MIN, "As BH.cfg names it")),
-		Rule::Grow());
+	// What takes the row out is at its far end, past whatever room is left.
+	bool fills = false;
+	switch (ConditionBuilder::ShapeOf(kind)) {
+	case ConditionBuilder::Names:
+		line->wordsBox = box(row, CF_INPUT_MIN,
+			kind == ConditionBuilder::NotItems ? "No item left out" : "Any item", Rule::Grow());
+		// What it shows at rest is what was picked, not something to search for.
+		line->wordsBox->SetClearOnFocus(true);
+		fills = true;
+		break;
+	case ConditionBuilder::OneOf:
+		row->Add(Shown(Combo(on, choiceWidth, &line->choiceIndex, ConditionBuilder::Options(kind))),
+			Rule::Kept());
+		break;
+	case ConditionBuilder::Grades:
+		for (int i = 0; i < 3; i++) {
+			if (i > 0)
+				row->AddSpace(CF_CHECK_GAP);
+			row->Add(Shown(Check(on, &line->grade[i], GradeLabels[i])));
+		}
+		break;
+	case ConditionBuilder::Range: {
+		unsigned int width = NumberWidth(ConditionBuilder::Digits(kind), "Any");
+		line->minBox = box(row, width, "Any", Rule::Kept());
+		line->minBox->SetSelectOnFocus(true);
+		between();
+		line->maxBox = box(row, width, "Any", Rule::Kept());
+		line->maxBox->SetSelectOnFocus(true);
+		break;
+	}
+	case ConditionBuilder::Steps: {
+		std::vector<std::string> steps = ConditionBuilder::StepLabels(kind);
+		unsigned int width = ComboWidth(steps);
+		line->minStep = row->Add(Shown(Combo(on, width, &line->minIndex, steps)), Rule::Kept());
+		between();
+		line->maxStep = row->Add(Shown(Combo(on, width, &line->maxIndex, steps)), Rule::Kept());
+		break;
+	}
+	case ConditionBuilder::Number: {
+		std::vector<std::string> kinds, tabs, classes;
+		for (const ConditionStats::Kind& each : ConditionStats::Kinds())
+			kinds.push_back(each.label);
+		kinds.push_back(SumLabel);
+		kinds.push_back(AsWrittenLabel);
+		for (const ConditionStats::Choice& choice : ConditionStats::Tabs())
+			tabs.push_back(choice.label);
+		for (const ConditionStats::Choice& choice : ConditionStats::Classes())
+			classes.push_back(choice.label);
 
-	// And how much of it.
-	widget->amount = MakeIndented();
-	on = widget->amount->GetContent();
-	widget->op = widget->amount->Add((Combohook*)Own(Combo(on, ComboWidth(Labels(OpLabels, 3)),
-		&widget->opIndex, Labels(OpLabels, 3))), Rule::Kept());
-	widget->amount->AddSpace(CF_GAP);
-	widget->value = widget->amount->Add((Inputhook*)Own(Box(on,
-		NumberWidth(CF_VALUE_DIGITS, "How many"), "How many")), Rule::Kept());
-	widget->value->SetSelectOnFocus(true);
-	return widget;
+		// The stat, which of them for a stat there are several of, and how much
+		// of it: side by side where the page is wide enough, and otherwise each
+		// under the last. Whichever of the middle ones the stat picked asks for
+		// is shown, the rest being put away.
+		Flexhook* stat = row->Add(new Flexhook(on, Flexhook::Row),
+			Rule::Grow().Aligned(Flex::AlignStart));
+		stat->SetWrap(true, MAP_ICON_ROW_HEIGHT);
+		stat->SetGap(CF_GAP);
+		stat->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+		HookGroup* in = stat->GetContent();
+		stat->Add(Shown(Combo(in, CF_INPUT_MIN, &line->kindIndex, kinds)),
+			Rule::Grow(1, CF_INPUT_MIN));
+		line->tab = stat->Add(Combo(in, ComboWidth(tabs), &line->tabIndex, tabs), Rule::Kept());
+		line->classes = stat->Add(Combo(in, ComboWidth(classes), &line->classIndex, classes),
+			Rule::Kept());
+		line->skillBox = box(stat, CF_INPUT_MIN, "Which skill", Rule::Grow(1, CF_INPUT_MIN));
+		line->skillBox->SetClearOnFocus(true);
+		line->numberBox = box(stat, NumberWidth(CF_NUMBER_DIGITS, "Number"), "Number", Rule::Kept());
+		line->numberBox->SetSelectOnFocus(true);
+		line->sumBox = box(stat, CF_INPUT_MIN, "Which stats", Rule::Grow(1, CF_INPUT_MIN));
+		line->sumBox->SetClearOnFocus(true);
+		line->rawBox = box(stat, CF_INPUT_MIN, "As BH.cfg names it", Rule::Grow(1, CF_INPUT_MIN));
+		stat->Add(Shown(Combo(in, ComboWidth(Labels(OpLabels, 3)), &line->opIndex,
+			Labels(OpLabels, 3))), Rule::Kept());
+		line->value = box(stat, NumberWidth(CF_VALUE_DIGITS, "How many"), "How many", Rule::Kept());
+		line->value->SetSelectOnFocus(true);
+		ShowParam(*line);
+		fills = true;
+		break;
+	}
+	default:
+		line->textBox = box(row, CF_INPUT_MIN, "As BH.cfg writes it", Rule::Grow());
+		fills = true;
+		break;
+	}
+	row->AddSpace(CF_GAP, fills ? 0 : 1);
+	AddRemove(*line);
+	return line;
 }
 
-void ConditionForm::EnsureStats(unsigned int count) {
-	while (stats.size() < count)
-		stats.push_back(MakeStat((unsigned int)stats.size()));
+void ConditionForm::Free(Line* line) {
+	if (targetLine == line)
+		ClosePicker();
+	while (!line->children.empty()) {
+		Free(line->children.back());
+		line->children.pop_back();
+	}
+	lines.erase(std::remove(lines.begin(), lines.end(), line), lines.end());
+	if (reveal == line)
+		reveal = NULL;
+	page->Destroy(line->row);
+	delete line;
 }
+
+// ---------------------------------------------------------------------------
+// Stats
 
 // What the stat's row needs said besides the stat: a ConditionStats::Param, or
 // one of the two that come after them.
-unsigned int ConditionForm::ParamOf(const StatWidget& widget) const {
+unsigned int ConditionForm::ParamOf(const Line& line) const {
 	const std::vector<ConditionStats::Kind>& kinds = ConditionStats::Kinds();
-	if (widget.kindIndex == kinds.size())
+	if (line.kindIndex == kinds.size())
 		return SumParam;
-	if (widget.kindIndex > kinds.size())
+	if (line.kindIndex > kinds.size())
 		return WrittenParam;
-	return kinds[widget.kindIndex].param;
+	return kinds[line.kindIndex].param;
 }
 
-void ConditionForm::ClearStat(StatWidget& widget) {
-	widget.kindIndex = widget.tabIndex = widget.classIndex = 0;
-	widget.opIndex = AtLeast;
-	widget.skill = 0;
-	widget.sumWords.clear();
-	widget.sumShown = "\n";
-	widget.orPrevious = false;
-	widget.value->Clear();
-	widget.numberBox->Clear();
-	widget.rawBox->Clear();
+void ConditionForm::ShowParam(Line& line) {
+	unsigned int param = ParamOf(line);
+	if (param == line.paramShown)
+		return;
+	line.paramShown = param;
+	bool written = param != ConditionStats::NoParam && param != ConditionStats::TabParam &&
+		param != ConditionStats::ClassParam && param != ConditionStats::SkillParam &&
+		param != ConditionStats::NumberParam && param != SumParam;
+	line.tab->SetActive(param == ConditionStats::TabParam);
+	line.classes->SetActive(param == ConditionStats::ClassParam);
+	line.skillBox->SetActive(param == ConditionStats::SkillParam);
+	line.numberBox->SetActive(param == ConditionStats::NumberParam);
+	line.sumBox->SetActive(param == SumParam);
+	line.rawBox->SetActive(written);
+	generation++;
 }
 
-void ConditionForm::LoadStat(StatWidget& widget, const ConditionRows::StatRow& row) {
-	ClearStat(widget);
-	widget.orPrevious = row.orPrevious;
+void ConditionForm::ClearStat(Line& line) {
+	line.kindIndex = line.tabIndex = line.classIndex = 0;
+	line.opIndex = AtLeast;
+	line.skill = 0;
+	line.sumWords.clear();
+	line.sumShown = "\n";
+	line.value->Clear();
+	line.numberBox->Clear();
+	line.rawBox->Clear();
+}
 
+void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
+	ClearStat(line);
+
+	const unsigned int asWritten = (unsigned int)ConditionStats::Kinds().size() + 1;
 	unsigned int kind = 0;
 	int param = 0;
 	if (ConditionStats::Split(row.what, kind, param)) {
-		widget.kindIndex = kind;
+		line.kindIndex = kind;
 		switch (ConditionStats::Kinds()[kind].param) {
 		case ConditionStats::TabParam: {
 			const std::vector<ConditionStats::Choice>& tabs = ConditionStats::Tabs();
 			for (unsigned int i = 0; i < tabs.size(); i++)
 				if (tabs[i].number == param)
-					widget.tabIndex = i;
+					line.tabIndex = i;
 			// A tab with no name here is kept as it was written.
-			if (tabs[widget.tabIndex].number != param) {
-				widget.kindIndex = (unsigned int)ConditionStats::Kinds().size() + 1;
-				FillBox(widget.rawBox, row.what);
+			if (tabs[line.tabIndex].number != param) {
+				line.kindIndex = asWritten;
+				FillBox(line.rawBox, row.what);
 			}
 			break;
 		}
@@ -383,85 +440,85 @@ void ConditionForm::LoadStat(StatWidget& widget, const ConditionRows::StatRow& r
 			const std::vector<ConditionStats::Choice>& classes = ConditionStats::Classes();
 			for (unsigned int i = 0; i < classes.size(); i++)
 				if (classes[i].number == param)
-					widget.classIndex = i;
-			if (classes[widget.classIndex].number != param) {
-				widget.kindIndex = (unsigned int)ConditionStats::Kinds().size() + 1;
-				FillBox(widget.rawBox, row.what);
+					line.classIndex = i;
+			if (classes[line.classIndex].number != param) {
+				line.kindIndex = asWritten;
+				FillBox(line.rawBox, row.what);
 			}
 			break;
 		}
 		case ConditionStats::SkillParam:
-			widget.skill = param;
+			line.skill = param;
 			break;
 		case ConditionStats::NumberParam:
-			WriteNumber(widget.numberBox, param, -1);
+			WriteNumber(line.numberBox, param, -1);
 			break;
 		default:
 			break;
 		}
-	} else if (ConditionStats::SplitSum(row.what, widget.sumWords)) {
-		widget.kindIndex = (unsigned int)ConditionStats::Kinds().size();
+	} else if (ConditionStats::SplitSum(row.what, line.sumWords)) {
+		line.kindIndex = (unsigned int)ConditionStats::Kinds().size();
 	} else {
-		widget.kindIndex = (unsigned int)ConditionStats::Kinds().size() + 1;
-		FillBox(widget.rawBox, row.what);
+		line.kindIndex = asWritten;
+		FillBox(line.rawBox, row.what);
 	}
 
 	// More than nineteen is shown as at least twenty.
 	if (row.op == '>') {
-		widget.opIndex = AtLeast;
-		WriteNumber(widget.value, row.value + 1, -1);
+		line.opIndex = AtLeast;
+		WriteNumber(line.value, row.value + 1, -1);
 	} else {
-		widget.opIndex = row.op == '=' ? Exactly : LessThan;
-		WriteNumber(widget.value, row.value, -1);
+		line.opIndex = row.op == '=' ? Exactly : LessThan;
+		WriteNumber(line.value, row.value, -1);
 	}
 }
 
 // False for a row that does not say enough yet to be asked: no number, or no
 // stat written out.
-bool ConditionForm::ReadStat(StatWidget& widget, ConditionRows::StatRow& row) {
-	int value = ReadNumber(widget.value, CF_VALUE_DIGITS, -1);
+bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
+	int value = ReadNumber(line.value, CF_VALUE_DIGITS, -1);
 	if (value < 0)
 		return false;
 
 	const std::vector<ConditionStats::Kind>& kinds = ConditionStats::Kinds();
 	std::string what;
-	if (widget.kindIndex == kinds.size()) {
+	if (line.kindIndex == kinds.size()) {
 		// One stat is not a sum.
-		if (widget.sumWords.size() < 2)
+		if (line.sumWords.size() < 2)
 			return false;
-		for (const std::string& word : widget.sumWords)
+		for (const std::string& word : line.sumWords)
 			what += (what.empty() ? "" : "+") + word;
-	} else if (widget.kindIndex > kinds.size()) {
-		what = Trim(widget.rawBox->GetText());
+	} else if (line.kindIndex > kinds.size()) {
+		what = Trim(line.rawBox->GetText());
 		ConditionRows::StatRow asked;
 		if (!ConditionRows::IsComparison(what + "=0", asked))
 			return false;
 	} else {
 		int param = 0;
-		switch (kinds[widget.kindIndex].param) {
+		switch (kinds[line.kindIndex].param) {
 		case ConditionStats::TabParam:
-			param = ConditionStats::Tabs()[widget.tabIndex].number;
+			param = ConditionStats::Tabs()[line.tabIndex].number;
 			break;
 		case ConditionStats::ClassParam:
-			param = ConditionStats::Classes()[widget.classIndex].number;
+			param = ConditionStats::Classes()[line.classIndex].number;
 			break;
 		case ConditionStats::SkillParam:
-			param = widget.skill;
+			param = line.skill;
 			break;
 		case ConditionStats::NumberParam:
-			param = ReadNumber(widget.numberBox, CF_NUMBER_DIGITS, -1);
+			param = ReadNumber(line.numberBox, CF_NUMBER_DIGITS, -1);
 			if (param < 0)
 				return false;
 			break;
 		default:
 			break;
 		}
-		what = ConditionStats::Join(widget.kindIndex, param);
+		what = ConditionStats::Join(line.kindIndex, param);
 	}
 
 	row.what = what;
-	row.orPrevious = widget.orPrevious && widget.index > 0;
-	switch (widget.opIndex) {
+	row.orPrevious = false;
+	switch (line.opIndex) {
 	case AtLeast:
 		// At least nothing is asked of everything, so it is at least one.
 		row.op = '>';
@@ -479,147 +536,155 @@ bool ConditionForm::ReadStat(StatWidget& widget, ConditionRows::StatRow& row) {
 	return true;
 }
 
-void ConditionForm::CopyStat(StatWidget& onto, StatWidget& from) {
-	onto.kindIndex = from.kindIndex;
-	onto.opIndex = from.opIndex;
-	onto.tabIndex = from.tabIndex;
-	onto.classIndex = from.classIndex;
-	onto.skill = from.skill;
-	onto.sumWords = from.sumWords;
-	onto.sumShown = "\n";
-	onto.orPrevious = from.orPrevious;
-	FillBox(onto.value, from.value->GetText());
-	FillBox(onto.numberBox, from.numberBox->GetText());
-	FillBox(onto.rawBox, from.rawBox->GetText());
+// A range loaded backwards is shown as it was written, and put in order as soon
+// as either end of it is picked.
+void ConditionForm::KeepInOrder(Line& line) {
+	unsigned int min = line.minStep->GetSelectedIndex(), max = line.maxStep->GetSelectedIndex();
+	if (min != line.seenMin || max != line.seenMax) {
+		ConditionRows::KeepInOrder(min, max, min != line.seenMin);
+		line.minStep->SetSelectedIndex(min);
+		line.maxStep->SetSelectedIndex(max);
+	}
+	line.seenMin = min;
+	line.seenMax = max;
 }
 
 // ---------------------------------------------------------------------------
 // Filling and reading
 
-void ConditionForm::LoadBounds(Bounds& bounds, int min, int max) {
-	WriteNumber(bounds.min, min, ConditionRows::NoBound);
-	WriteNumber(bounds.max, max, ConditionRows::NoBound);
-}
-
-void ConditionForm::ReadBounds(Bounds& bounds, int& min, int& max) {
-	min = ReadNumber(bounds.min, bounds.digits, ConditionRows::NoBound);
-	max = ReadNumber(bounds.max, bounds.digits, ConditionRows::NoBound);
-}
-
-void ConditionForm::LoadSteps(Steps& steps, int min, int max) {
-	steps.minIndex = steps.seenMin = min == ConditionRows::NoBound ? 0 : (unsigned int)min;
-	steps.maxIndex = steps.seenMax = max == ConditionRows::NoBound ? 0 : (unsigned int)max;
-}
-
-void ConditionForm::ReadSteps(const Steps& steps, int& min, int& max) {
-	min = steps.minIndex == 0 ? ConditionRows::NoBound : (int)steps.minIndex;
-	max = steps.maxIndex == 0 ? ConditionRows::NoBound : (int)steps.maxIndex;
-}
-
-// A range loaded backwards is shown as it was written, and put in order as soon
-// as either end of it is picked.
-void ConditionForm::KeepInOrder(Steps& steps) {
-	unsigned int min = steps.min->GetSelectedIndex(), max = steps.max->GetSelectedIndex();
-	if (min != steps.seenMin || max != steps.seenMax) {
-		ConditionRows::KeepInOrder(min, max, min != steps.seenMin);
-		steps.min->SetSelectedIndex(min);
-		steps.max->SetSelectedIndex(max);
-	}
-	steps.seenMin = min;
-	steps.seenMax = max;
-}
-
-// The label of a row whose range runs backwards is in the colour of a problem,
-// which the panel's status line names.
-void ConditionForm::MarkBackwards(Texthook* label, int min, int max) {
-	TextColor wanted = ConditionRows::Backwards(min, max) ? Tokens::Text::Danger :
-		Tokens::Text::Label;
-	if (label->GetColor() != wanted)
-		label->SetColor(wanted);
-}
-
-void ConditionForm::Load(const ConditionRows::Rows& rows) {
-	Close();
-	itemWords = ItemNames::Words(rows.items);
-	notItemWords = ItemNames::Words(rows.notItems);
-	qualityIndex = rows.quality;
-	for (int i = 0; i < 3; i++)
-		grade[i] = (rows.grades & (1u << i)) != 0;
-	makeIndex = rows.make;
-	etherealIndex = rows.ethereal;
-	identifiedIndex = rows.identified;
-	runewordIndex = rows.runeword;
-	LoadBounds(sockets, rows.minSockets, rows.maxSockets);
-	LoadBounds(level, rows.minLevel, rows.maxLevel);
-	LoadSteps(rune, rows.minRune, rows.maxRune);
-	LoadSteps(gem, rows.minGem, rows.maxGem);
-	gemTypeIndex = rows.gemType;
-	gameIndex = rows.gameType;
-	LoadBounds(filter, rows.minFilter, rows.maxFilter);
-	LoadBounds(character, rows.minChar, rows.maxChar);
-	difficultyIndex = rows.difficulty;
-	FillBox(moreBox, rows.more);
-
-	statCount = (unsigned int)rows.stats.size();
-	EnsureStats(statCount);
-	for (unsigned int i = 0; i < statCount; i++)
-		LoadStat(*stats[i], rows.stats[i]);
-
-	itemsShown = notItemsShown = "\n";
-	ShowSummaries();
-	box->SetScrollRow(0);
-}
-
-void ConditionForm::Read(ConditionRows::Rows& into) {
-	into.items = ItemNames::Joined(itemWords);
-	into.notItems = ItemNames::Joined(notItemWords);
-	into.quality = qualityIndex;
-	into.grades = 0;
-	for (int i = 0; i < 3; i++)
-		if (grade[i])
-			into.grades |= 1u << i;
-	into.make = makeIndex;
-	into.ethereal = etherealIndex;
-	into.identified = identifiedIndex;
-	into.runeword = runewordIndex;
-	ReadBounds(sockets, into.minSockets, into.maxSockets);
-	ReadBounds(level, into.minLevel, into.maxLevel);
-	ReadSteps(rune, into.minRune, into.maxRune);
-	ReadSteps(gem, into.minGem, into.maxGem);
-	into.gemType = gemTypeIndex;
-	into.gameType = gameIndex;
-	ReadBounds(filter, into.minFilter, into.maxFilter);
-	ReadBounds(character, into.minChar, into.maxChar);
-	into.difficulty = difficultyIndex;
-	into.more = Trim(moreBox->GetText());
-
-	// A row that does not say enough yet is left out, and the row after it is
-	// then an alternative to nothing, so it is asked in its own right.
-	into.stats.clear();
-	bool previous = false;
-	for (unsigned int i = 0; i < statCount; i++) {
-		ConditionRows::StatRow row;
-		bool said = ReadStat(*stats[i], row);
-		if (said) {
-			row.orPrevious = row.orPrevious && previous;
-			into.stats.push_back(row);
+void ConditionForm::LoadTerm(Line& line, const Node& node) {
+	Node asked = node;
+	int* min = NULL;
+	int* max = NULL;
+	switch (ConditionBuilder::ShapeOf(line.kind)) {
+	case ConditionBuilder::Names:
+		line.words = ItemNames::Words(ConditionBuilder::Words(asked));
+		break;
+	case ConditionBuilder::OneOf:
+		line.choiceIndex = ConditionBuilder::Chosen(asked);
+		break;
+	case ConditionBuilder::Grades:
+		for (int i = 0; i < 3; i++)
+			line.grade[i] = (asked.asks.grades & (1u << i)) != 0;
+		break;
+	case ConditionBuilder::Range:
+		if (ConditionBuilder::Ends(asked, min, max)) {
+			WriteNumber(line.minBox, *min, ConditionRows::NoBound);
+			WriteNumber(line.maxBox, *max, ConditionRows::NoBound);
 		}
-		previous = said;
+		break;
+	case ConditionBuilder::Steps:
+		if (ConditionBuilder::Ends(asked, min, max)) {
+			line.minIndex = line.seenMin = *min == ConditionRows::NoBound ? 0 : (unsigned int)*min;
+			line.maxIndex = line.seenMax = *max == ConditionRows::NoBound ? 0 : (unsigned int)*max;
+		}
+		break;
+	case ConditionBuilder::Number:
+		if (!asked.asks.stats.empty())
+			LoadStat(line, asked.asks.stats[0]);
+		ShowParam(line);
+		break;
+	default:
+		FillBox(line.textBox, asked.asks.more);
+		break;
 	}
 }
 
-void ConditionForm::SetProblem(const std::string& said) {
-	problem = said;
+ConditionForm::Line* ConditionForm::Build(Line* parent, const Node& node) {
+	if (node.type == Node::Term) {
+		Line* term = MakeTerm(parent, node.kind);
+		LoadTerm(*term, node);
+		return term;
+	}
+	Line* list = MakeList(parent, node.type == Node::Any);
+	for (const Node& child : node.children)
+		list->children.push_back(Build(list, child));
+	return list;
+}
+
+Node ConditionForm::ReadLine(Line& line) {
+	if (line.list) {
+		Node list = ConditionBuilder::NewList(line.anyIndex == 1 ? Node::Any : Node::All);
+		for (Line* child : line.children)
+			list.children.push_back(ReadLine(*child));
+		return list;
+	}
+
+	Node term = ConditionBuilder::NewTerm(line.kind);
+	int* min = NULL;
+	int* max = NULL;
+	switch (ConditionBuilder::ShapeOf(line.kind)) {
+	case ConditionBuilder::Names:
+		ConditionBuilder::Words(term) = ItemNames::Joined(line.words);
+		break;
+	case ConditionBuilder::OneOf:
+		ConditionBuilder::Choose(term, line.choiceIndex);
+		break;
+	case ConditionBuilder::Grades:
+		for (int i = 0; i < 3; i++)
+			if (line.grade[i])
+				term.asks.grades |= 1u << i;
+		break;
+	case ConditionBuilder::Range:
+		if (ConditionBuilder::Ends(term, min, max)) {
+			unsigned int digits = ConditionBuilder::Digits(line.kind);
+			*min = ReadNumber(line.minBox, digits, ConditionRows::NoBound);
+			*max = ReadNumber(line.maxBox, digits, ConditionRows::NoBound);
+		}
+		break;
+	case ConditionBuilder::Steps:
+		if (ConditionBuilder::Ends(term, min, max)) {
+			*min = line.minIndex == 0 ? ConditionRows::NoBound : (int)line.minIndex;
+			*max = line.maxIndex == 0 ? ConditionRows::NoBound : (int)line.maxIndex;
+		}
+		break;
+	case ConditionBuilder::Number: {
+		ConditionRows::StatRow row;
+		if (ReadStat(line, row))
+			term.asks.stats.push_back(row);
+		break;
+	}
+	default:
+		term.asks.more = Trim(line.textBox->GetText());
+		break;
+	}
+	return term;
+}
+
+void ConditionForm::Load(const std::string& condition) {
+	Close();
+	wantMenu = wantAddTo = wantAddList = wantRemove = NULL;
+	wantAddKind = -1;
+	Free(top);
+	top = Build(NULL, ConditionBuilder::Read(condition));
+	loaded = ReadLine(*top);
+	generation++;
+}
+
+bool ConditionForm::Collect(std::string& condition) {
+	Node now = ReadLine(*top);
+	if (now == loaded)
+		return false;
+	loaded = now;
+	condition = ConditionBuilder::Write(now);
+	return true;
+}
+
+ConditionRows::Rows ConditionForm::Rows() {
+	return ConditionRows::Read(ConditionBuilder::Write(ReadLine(*top)));
 }
 
 void ConditionForm::Close() {
 	if (picker)
 		ClosePicker();
-	for (Hook* hook : all) {
-		Inputhook* input = dynamic_cast<Inputhook*>(hook);
-		if (input)
-			input->SetFocused(false);
-	}
+	menu->Close();
+	for (Line* line : lines)
+		for (Inputhook* box : line->boxes)
+			box->SetFocused(false);
+}
+
+bool ConditionForm::OverlayOpen() const {
+	return pickerOpen || menu->IsOpen();
 }
 
 // ---------------------------------------------------------------------------
@@ -644,54 +709,46 @@ void ConditionForm::EnsureSkills() {
 }
 
 std::vector<std::string>& ConditionForm::WordsOf(Target which) {
-	if (which == SumTarget && targetStat < statCount)
-		return stats[targetStat]->sumWords;
-	return which == NotItemsTarget ? notItemWords : itemWords;
+	return which == SumTarget ? targetLine->sumWords : targetLine->words;
 }
 
-// What a box of items says while it is not being searched in: their names, or
-// as many of them as the box has room for and a count of the rest.
-std::string ConditionForm::Summary(Target which) {
-	static const std::vector<ItemNames::Entry> none;
-	Inputhook* shown = which == NotItemsTarget ? notItemsBox : itemsBox;
-	return ItemNames::Summary(entries ? *entries : none, WordsOf(which),
-		shown->GetCharacterLimit());
-}
-
+// What a box that names things says while it is not being searched in: the
+// names, or as many of them as the box has room for and a count of the rest.
 void ConditionForm::ShowSummaries() {
-	std::string items = Summary(ItemsTarget), notItems = Summary(NotItemsTarget);
-	if (items != itemsShown && !(pickerOpen && target == ItemsTarget)) {
-		itemsShown = items;
-		FillBox(itemsBox, items);
-	}
-	if (notItems != notItemsShown && !(pickerOpen && target == NotItemsTarget)) {
-		notItemsShown = notItems;
-		FillBox(notItemsBox, notItems);
-	}
-	// A skill's box says the skill it holds, by name once the game's tables
-	// are there to name it.
-	for (unsigned int i = 0; i < statCount; i++) {
-		StatWidget& widget = *stats[i];
-		if (!(pickerOpen && target == SkillTarget && targetStat == i)) {
-			std::string name = SkillName(widget.skill);
-			ShowText(widget.skillBox,
-				name.empty() ? "Skill " + std::to_string(widget.skill) : name);
+	static const std::vector<ItemNames::Entry> none;
+	for (Line* line : lines) {
+		bool open = pickerOpen && targetLine == line;
+		if (line->wordsBox && !open) {
+			std::string said = ItemNames::Summary(entries ? *entries : none, line->words,
+				line->wordsBox->GetCharacterLimit());
+			if (said != line->wordsShown) {
+				line->wordsShown = said;
+				FillBox(line->wordsBox, said);
+			}
+		}
+		if (!line->value)
+			continue;
+		// A skill's box says the skill it holds, by name once the game's tables
+		// are there to name it.
+		if (!(open && target == SkillTarget)) {
+			std::string name = SkillName(line->skill);
+			ShowText(line->skillBox, name.empty() ? "Skill " + std::to_string(line->skill) : name);
 		}
 		// And a sum's box the stats it adds.
-		if (!(pickerOpen && target == SumTarget && targetStat == i)) {
-			std::string sum = SumSaid(widget.sumWords, widget.sumBox->GetCharacterLimit());
-			if (sum != widget.sumShown) {
-				widget.sumShown = sum;
-				FillBox(widget.sumBox, sum);
+		if (!(open && target == SumTarget)) {
+			std::string sum = SumSaid(line->sumWords, line->sumBox->GetCharacterLimit());
+			if (sum != line->sumShown) {
+				line->sumShown = sum;
+				FillBox(line->sumBox, sum);
 			}
 		}
 	}
 }
 
-void ConditionForm::OpenPicker(Target which, unsigned int stat, Inputhook* opened) {
+void ConditionForm::OpenPicker(Target which, Line* line, Inputhook* opened) {
 	pickerOpen = true;
 	target = which;
-	targetStat = stat;
+	targetLine = line;
 	targetBox = opened;
 	FillPicker();
 }
@@ -722,10 +779,9 @@ void ConditionForm::FillPicker() {
 
 	if (target == SkillTarget) {
 		EnsureSkills();
-		int held = targetStat < statCount ? stats[targetStat]->skill : -1;
 		for (const Skill& skill : skills)
 			if (needle.empty() || skill.search.find(needle) != std::string::npos)
-				add(std::string(), skill.number, skill.name, skill.number == held);
+				add(std::string(), skill.number, skill.name, skill.number == targetLine->skill);
 	} else if (target == SumTarget) {
 		// Few enough to list whole, each where it always is.
 		std::vector<std::string>& words = WordsOf(target);
@@ -792,9 +848,9 @@ void ConditionForm::TakePick(int row) {
 	if (row < 0 || row >= (int)pickerWords.size())
 		return;
 	if (target == SkillTarget) {
-		if (pickerSkills[row] < 0 || targetStat >= statCount)
+		if (pickerSkills[row] < 0)
 			return;
-		stats[targetStat]->skill = pickerSkills[row];
+		targetLine->skill = pickerSkills[row];
 		ClosePicker();
 		return;
 	}
@@ -823,14 +879,11 @@ void ConditionForm::ClosePicker() {
 	picker->SetActive(false);
 	// Left holding a search, the box would read as though that were what is
 	// asked for.
-	if (targetBox) {
-		targetBox->SetFocused(false);
-		targetBox->Clear();
-	}
-	itemsShown = notItemsShown = "\n";
-	if (target == SumTarget && targetStat < statCount)
-		stats[targetStat]->sumShown = "\n";
+	targetBox->SetFocused(false);
+	targetBox->Clear();
+	targetLine->wordsShown = targetLine->sumShown = "\n";
 	target = NoTarget;
+	targetLine = NULL;
 	targetBox = NULL;
 }
 
@@ -849,24 +902,22 @@ bool ConditionForm::PickerHasMouse() {
 void ConditionForm::UpdatePicker() {
 	// The box whose list should be open: the one being typed in.
 	Target wanted = NoTarget;
-	unsigned int wantedStat = 0;
+	Line* wantedLine = NULL;
 	Inputhook* wantedBox = NULL;
-	if (itemsBox->IsActive() && itemsBox->IsFocused()) {
-		wanted = ItemsTarget;
-		wantedBox = itemsBox;
-	} else if (notItemsBox->IsActive() && notItemsBox->IsFocused()) {
-		wanted = NotItemsTarget;
-		wantedBox = notItemsBox;
-	}
-	for (unsigned int i = 0; i < statCount && wanted == NoTarget; i++) {
-		if (stats[i]->skillBox->IsActive() && stats[i]->skillBox->IsFocused()) {
+	auto typedIn = [](Inputhook* box) { return box && box->IsActive() && box->IsFocused(); };
+	for (Line* line : lines) {
+		if (wanted != NoTarget)
+			break;
+		wantedLine = line;
+		if (typedIn(line->wordsBox)) {
+			wanted = WordsTarget;
+			wantedBox = line->wordsBox;
+		} else if (typedIn(line->skillBox)) {
 			wanted = SkillTarget;
-			wantedStat = i;
-			wantedBox = stats[i]->skillBox;
-		} else if (stats[i]->sumBox->IsActive() && stats[i]->sumBox->IsFocused()) {
+			wantedBox = line->skillBox;
+		} else if (typedIn(line->sumBox)) {
 			wanted = SumTarget;
-			wantedStat = i;
-			wantedBox = stats[i]->sumBox;
+			wantedBox = line->sumBox;
 		}
 	}
 
@@ -880,7 +931,7 @@ void ConditionForm::UpdatePicker() {
 	} else if (wanted != NoTarget) {
 		if (!pickerOpen || wantedBox != targetBox) {
 			ClosePicker();
-			OpenPicker(wanted, wantedStat, wantedBox);
+			OpenPicker(wanted, wantedLine, wantedBox);
 		} else if (pickerText != targetBox->GetText()) {
 			FillPicker();
 		}
@@ -893,7 +944,7 @@ void ConditionForm::UpdatePicker() {
 // under. The box is somewhere in a scrolling box, so where it is on screen is
 // asked of it and brought back to the tab the list is in.
 void ConditionForm::PlacePicker() {
-	bool shown = pickerOpen && targetBox && targetBox->IsActive();
+	bool shown = pickerOpen && targetBox->IsActive();
 	picker->SetActive(shown);
 	if (!shown)
 		return;
@@ -912,170 +963,125 @@ void ConditionForm::PlacePicker() {
 	picker->SetSize(targetBox->GetXSize(), height);
 }
 
+void ConditionForm::PlaceOverlays(bool shown) {
+	if (shown) {
+		PlacePicker();
+		return;
+	}
+	ClosePicker();
+	menu->Close();
+}
+
 // ---------------------------------------------------------------------------
 // Each frame
 
+// The kinds there are to add, by what opens the menu. An item is described
+// by one thing of a kind, so a kind it already has is not offered again.
+void ConditionForm::OpenMenu(Line& list) {
+	std::vector<MenuItem> choices;
+	menuKinds.clear();
+	const Kind* offered = use == Describes ? DescribeKinds : AskKinds;
+	size_t count = use == Describes ? sizeof(DescribeKinds) / sizeof(DescribeKinds[0]) :
+		sizeof(AskKinds) / sizeof(AskKinds[0]);
+	for (size_t i = 0; i < count; i++) {
+		bool held = false;
+		if (use == Describes)
+			for (Line* child : list.children)
+				held = held || child->kind == offered[i];
+		choices.push_back(MenuItem(ConditionBuilder::KindLabel(offered[i]), !held));
+		menuKinds.push_back(offered[i]);
+	}
+	Line* into = &list;
+	menu->OpenBy(list.addLink, CF_MENU_DROP, choices, [this, into](unsigned int choice) {
+		if (choice < menuKinds.size()) {
+			wantAddTo = into;
+			wantAddKind = (int)menuKinds[choice];
+		}
+	});
+}
+
+// A row asked about may have gone since: the condition is loaded again whenever
+// something else changes it.
+void ConditionForm::DoRequests() {
+	Line* opened = wantMenu;
+	Line* into = wantAddTo;
+	Line* listIn = wantAddList;
+	Line* removed = wantRemove;
+	int kind = wantAddKind;
+	wantMenu = wantAddTo = wantAddList = wantRemove = NULL;
+	wantAddKind = -1;
+
+	if (Alive(opened) && opened->list)
+		OpenMenu(*opened);
+
+	Line* added = NULL;
+	if (Alive(into) && into->list && kind >= 0 && kind < ConditionBuilder::KindCount) {
+		added = MakeTerm(into, (Kind)kind);
+		into->children.push_back(added);
+	}
+	// A list in a list of everything is most often the alternatives, and the
+	// other way about.
+	if (Alive(listIn) && listIn->list) {
+		added = MakeList(listIn, listIn->anyIndex == 0);
+		listIn->children.push_back(added);
+	}
+	if (added) {
+		reveal = added;
+		generation++;
+	}
+
+	if (Alive(removed) && removed->parent) {
+		std::vector<Line*>& among = removed->parent->children;
+		among.erase(std::remove(among.begin(), among.end(), removed), among.end());
+		Free(removed);
+		generation++;
+	}
+}
+
 void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 	entries = &offered;
+	DoRequests();
 
-	if (wantAddStat) {
-		wantAddStat = false;
-		EnsureStats(statCount + 1);
-		ClearStat(*stats[statCount]);
-		statCount++;
+	for (Line* line : lines) {
+		if (line->list)
+			continue;
+		ConditionBuilder::Shape shape = ConditionBuilder::ShapeOf(line->kind);
+		if (shape == ConditionBuilder::Steps)
+			KeepInOrder(*line);
+		if (shape == ConditionBuilder::Steps || shape == ConditionBuilder::Range) {
+			Node term = ReadLine(*line);
+			int* min = NULL;
+			int* max = NULL;
+			if (ConditionBuilder::Ends(term, min, max))
+				MarkBackwards(line->label, *min, *max);
+		}
+		if (shape == ConditionBuilder::Number)
+			ShowParam(*line);
 	}
-	int removed = wantRemoveStat;
-	wantRemoveStat = -1;
-	if (removed >= 0 && removed < (int)statCount) {
-		ClosePicker();
-		for (unsigned int i = (unsigned int)removed; i + 1 < statCount; i++)
-			CopyStat(*stats[i], *stats[i + 1]);
-		statCount--;
-		// The row that is now first is an alternative to nothing.
-		if (statCount > 0)
-			stats[0]->orPrevious = false;
-	}
-	int joined = wantJoinStat;
-	wantJoinStat = -1;
-	if (joined > 0 && joined < (int)statCount)
-		stats[joined]->orPrevious = !stats[joined]->orPrevious;
-
-	for (unsigned int i = 0; i < statCount; i++) {
-		const char* said = i == 0 ? "Has" : stats[i]->orPrevious ? "or" : "and";
-		if (stats[i]->join->GetText().compare(said) != 0)
-			stats[i]->join->SetText("%s", said);
-	}
-	KeepInOrder(rune);
-	KeepInOrder(gem);
-	for (Bounds* bounds : { &sockets, &level, &filter, &character }) {
-		int min, max;
-		ReadBounds(*bounds, min, max);
-		MarkBackwards(bounds->label, min, max);
-	}
-	for (Steps* steps : { &rune, &gem }) {
-		int min, max;
-		ReadSteps(*steps, min, max);
-		MarkBackwards(steps->label, min, max);
-	}
-
-	if (problemText->GetText() != problem)
-		problemText->SetText("%s", problem.c_str());
 
 	UpdatePicker();
 	ShowSummaries();
 }
 
-unsigned int ConditionForm::NaturalLabelWidth() {
-	Texthook* labels[] = { itemsLabel, notItemsLabel, qualityLabel, gradeLabel, etherealLabel,
-		identifiedLabel, runewordLabel, makeLabel, sockets.label, level.label, rune.label,
-		gem.label, gemTypeLabel, gameLabel, filter.label, character.label, difficultyLabel,
-		moreLabel };
-	unsigned int width = 0;
-	for (Texthook* label : labels)
-		width = (std::max)(width, label->GetXSize() + MAP_ICON_LABEL_GAP);
-	return width;
+// A row set in under a list takes that much off its label's column, so that
+// what every row asks starts in the one column, for as long as the label fits.
+void ConditionForm::AddLine(Line& line, unsigned int width) {
+	if (line.label) {
+		unsigned int set = line.inset * CF_INSET;
+		unsigned int least = line.label->GetNaturalXSize() + CF_GAP;
+		line.row->SetRule(line.label, Flexhook::Rule::Fixed(
+			(int)(std::max)(width > set ? width - set : 0, least)));
+	}
+	page->Add(line.row);
+	for (Line* child : line.children)
+		AddLine(*child, width);
 }
 
-// The rows are laid out again only when what there is to lay out has changed:
-// the box switches what is in it on and off as it scrolls, and a row laid out
-// afresh every frame would be switched off under a click.
-void ConditionForm::Layout(bool shown, unsigned int x, unsigned int y, unsigned int width,
-		unsigned int height, unsigned int labelWidth, unsigned int sections) {
-	box->SetActive(shown);
-	if (!shown) {
-		ClosePicker();
-		return;
-	}
-	box->SetBaseX(x);
-	box->SetBaseY(y);
-	box->SetSize(width, height);
-
-	std::string wanted = std::to_string(width) + "/" + std::to_string(labelWidth) + "/" +
-		std::to_string(sections) + "/" + std::to_string(statCount);
-	for (unsigned int i = 0; i < statCount; i++)
-		wanted += ":" + std::to_string(ParamOf(*stats[i]));
-	if (wanted != laidOut) {
-		laidOut = wanted;
-
-		// Every row is put away, and the box brings back the ones it is given.
-		// What stands in the labels' column is given that column, and a row with
-		// nothing there starts past it.
-		unsigned int contentWidth = box->GetContentWidth();
-		box->ClearRows();
-		for (Flexhook* row : rows)
-			row->SetActive(false);
-		for (const std::pair<Flexhook*, Hook*>& each : labelled)
-			each.first->SetRule(each.second, Flexhook::Rule::Fixed((int)labelWidth));
-		for (Flexhook* row : indented)
-			row->SetPadding((int)labelWidth, 0, 0, 0);
-
-		auto show = [&](Flexhook* row) {
-			unsigned int index = box->AddRow(CF_ROW_HEIGHT);
-			row->SetBaseX(0);
-			row->SetBaseY(box->GetRowY(index));
-			row->Resize(contentWidth, CF_ROW_HEIGHT);
-			box->AddToRow(index, row);
-		};
-
-		if (sections & ItemRows) {
-			show(itemsRow);
-			show(notItemsRow);
-			show(qualityRow);
-			show(gradeRow);
-			show(etherealRow);
-			show(identifiedRow);
-			show(sockets.row);
-			show(level.row);
-		}
-
-		if (sections & StatRows) {
-			for (unsigned int i = 0; i < statCount; i++) {
-				StatWidget& widget = *stats[i];
-				show(widget.head);
-
-				unsigned int param = ParamOf(widget);
-				bool written = param != ConditionStats::NoParam && param != ConditionStats::TabParam &&
-					param != ConditionStats::ClassParam && param != ConditionStats::SkillParam &&
-					param != ConditionStats::NumberParam && param != SumParam;
-				widget.tab->SetActive(param == ConditionStats::TabParam);
-				widget.classes->SetActive(param == ConditionStats::ClassParam);
-				widget.skillBox->SetActive(param == ConditionStats::SkillParam);
-				widget.numberBox->SetActive(param == ConditionStats::NumberParam);
-				widget.sumBox->SetActive(param == SumParam);
-				widget.rawBox->SetActive(written);
-				if (param != ConditionStats::NoParam)
-					show(widget.param);
-
-				show(widget.amount);
-			}
-			show(addStatRow);
-		}
-
-		if (sections & ItemRows) {
-			show(runewordRow);
-			show(makeRow);
-			show(rune.row);
-			show(gem.row);
-			show(gemTypeRow);
-		}
-
-		if (sections & GameRows) {
-			show(gameRow);
-			show(filter.row);
-			show(character.row);
-			show(difficultyRow);
-		}
-
-		if (sections & MoreRow) {
-			show(moreRow);
-			show(problemRow);
-		}
-
-		// Shown for something else than it was, it starts from its top.
-		if (sections != laidOutSections) {
-			laidOutSections = sections;
-			box->SetScrollRow(0);
-		}
-	}
-	PlacePicker();
+void ConditionForm::AddRows(unsigned int width) {
+	AddLine(*top, width);
+	if (top->children.empty())
+		page->Add(emptyRow);
+	if (reveal)
+		page->Reveal(reveal->row);
+	reveal = NULL;
 }

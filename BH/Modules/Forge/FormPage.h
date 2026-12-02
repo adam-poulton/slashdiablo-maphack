@@ -1,0 +1,71 @@
+#pragma once
+#include <string>
+#include <utility>
+#include <vector>
+#include "../../Drawing/Hook.h"
+
+namespace Drawing {
+	class Flexhook;
+	class MapIconhook;
+	class Scrollhook;
+}
+
+// A page of a form that scrolls: rows one under another in a box, which shows
+// as many of them as it has room for.
+//
+// Whoever owns the page makes every row it might show once, and each time what
+// is shown changes says which of them are, in order. A row is as tall as its
+// contents come to in the page's width, so one that wraps on to a second line
+// in a narrow page is given the room for it.
+//
+// The rows are given again only when what there is to show has changed, which
+// the owner says with a key: the box switches what is in it on and off as it
+// scrolls, and a row laid out afresh every frame would be switched off under a
+// click.
+class FormPage {
+	private:
+		Drawing::Scrollhook* box;
+		std::vector<Drawing::Hook*> made;		// every row and editor of the page
+		std::vector<std::pair<Drawing::Hook*, unsigned int>> given;	// those shown, and the box's row each starts at
+		std::string laidOut;					// what the rows were last given for
+		Drawing::Hook* revealed;				// brought into view as the rows are next given
+
+		FormPage(const FormPage&);
+		FormPage& operator=(const FormPage&);
+
+	public:
+		// Built on the thread that can measure text, in the tab given.
+		explicit FormPage(Drawing::HookGroup* tab);
+
+		// What the rows and editors of the page are built into.
+		Drawing::HookGroup* Content();
+
+		// A row of the page, put away until it is given.
+		Drawing::Flexhook* MakeRow();
+
+		// Takes an editor built into Content() as part of the page.
+		void Keep(Drawing::MapIconhook* editor);
+
+		// Destroys a row made here, and everything on it.
+		void Destroy(Drawing::Flexhook* row);
+
+		// Shows the page in the room given, or puts it away. True where the rows
+		// have to be given again, with Add() and then End(): the key or the
+		// width is not what they were last given for.
+		bool Place(bool shown, unsigned int x, unsigned int y, unsigned int width,
+			unsigned int height, const std::string& key);
+
+		// The width a row is given, and what the page keeps clear beside the
+		// rows for its scrollbar.
+		unsigned int Width();
+		unsigned int Gutter();
+
+		void Add(Drawing::Flexhook* row);
+		void Add(Drawing::MapIconhook* editor);
+		void AddGap(unsigned int height);
+		void End();
+
+		// Scrolls a row into view, once the rows are next given.
+		void Reveal(Drawing::Hook* row) { revealed = row; };
+		void ToTop();
+};

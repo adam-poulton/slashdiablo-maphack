@@ -67,6 +67,7 @@ namespace {
 	const int kLayoutLabel = 80;		// the column the rows' labels share
 	const int kLayoutBoxMin = 100;		// the least a box that grows is drawn at
 	const int kLayoutPaneMin = 120;
+	const int kLayoutFieldMin = 340;	// the least a field of a pair is drawn at
 	const int kLayoutSplitMin = 80;		// the least the list and its details are tall
 	const int kMoreEmptyHeight = 44;	// the card an empty panel's words stand in
 
@@ -526,6 +527,22 @@ GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(f
 	for (const char* label : { "One", "Two", "Three" })
 		spread->Add(new Buttonhook(spread->GetContent(), 0, 0, kIconButton, std::string(label)));
 
+	// Two fields side by side where the window has room for both, and one
+	// under the other where it has not.
+	Flexhook* pair = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	pair->SetWrap(true, Tokens::Size::RowForm);
+	pair->SetGap(Tokens::Space::XL);
+	for (const char* label : { "First", "Second" }) {
+		Flexhook* field = pair->Add(new Flexhook(pair->GetContent(), Flexhook::Row),
+			Rule::Grow(1, kLayoutFieldMin).Aligned(Flex::AlignStart));
+		field->SetGap(Tokens::Space::S);
+		field->Add(Line(field->GetContent(), 0, 0, Tokens::Text::Label, label), Rule::Fixed(kLayoutLabel));
+		Inputhook* value = field->Add(new Inputhook(field->GetContent(), 0, 0, 0, ""),
+			Rule::Grow(1, kLayoutBoxMin));
+		value->SetCompact(true);
+		value->SetPlaceholder("Beside the other in a wider window");
+	}
+
 	// A list with two thirds of the width and what it describes with the rest,
 	// a rule between them, the row taking whatever height the others leave.
 	Flexhook* split = root->Add(new Flexhook(root->GetContent(), Flexhook::Row),
@@ -672,7 +689,7 @@ void GalleryMorePanel::OnDraw() {
 		items.push_back(MenuItem("Label"));
 		items.push_back(MenuItem("Sign in", false));
 		items.push_back(MenuItem("Forget", true, true));
-		menu->Open(menuButton->GetX(), menuButton->GetY() + menuButton->GetYSize(), items,
+		menu->OpenBy(menuButton, 0, items,
 			[](unsigned int picked) { Toasthook::Show(picked == 3 ? "Forgotten" : "Picked"); });
 	}
 	if (wantDialog)

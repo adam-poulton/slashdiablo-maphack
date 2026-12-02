@@ -97,19 +97,17 @@ namespace ItemForge {
 		bool operator!=(const Rule& other) const { return !(*this == other); }
 	};
 
-	// Rules kept together under a name, switched on and off together, and all
-	// asking whatever the group asks as well as what they ask themselves.
+	// Rules kept together under a name and switched on and off together. A group
+	// asks nothing of an item itself.
 	struct Group {
 		std::string name;
 		bool enabled;
-		std::string condition;
 		std::vector<Rule> rules;
 
 		Group() : enabled(true) {}
 
 		bool operator==(const Group& other) const {
-			return name == other.name && enabled == other.enabled &&
-				condition == other.condition && rules == other.rules;
+			return name == other.name && enabled == other.enabled && rules == other.rules;
 		}
 	};
 
@@ -191,10 +189,10 @@ namespace ItemForge {
 
 	// Something about a filter that stops part of it being used.
 	struct Problem {
-		enum Where { InGroup, InRule, InNamePart };
+		enum Where { InRule, InNamePart };
 
 		Where where;
-		unsigned int group;		// for a group or a rule
+		unsigned int group;		// the rule's group
 		unsigned int index;		// the rule in its group, or the name part
 		std::string message;	// in words, for whoever wrote the condition
 	};
