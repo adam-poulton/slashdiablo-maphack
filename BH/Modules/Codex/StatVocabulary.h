@@ -48,6 +48,13 @@ namespace StatVocabulary {
 	// player can type either. Empty text is carried by every entry.
 	std::vector<Entry> Matching(const std::string& kind, const std::string& text);
 
+	// Stats worded as the vocabulary words them, in the order given, with the
+	// stat's own name for one the tables give no words to. Two that read alike
+	// are told apart by which is a percentage, and with byName by their names
+	// after that, for a list that shows nothing else to tell them apart by.
+	// Asks the string tables, so it waits for them as For() does.
+	std::vector<Entry> Worded(const std::vector<std::string>& stats, bool byName);
+
 	// The label one stat reads as, or the stat's own name where the kind does
 	// not grant it - which is what a condition kept across a change of tab
 	// shows.

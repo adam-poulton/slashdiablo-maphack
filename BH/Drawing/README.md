@@ -19,7 +19,7 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 | `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
 | `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `Dividerhook`, `Badgehook`, `Scrollbar` |
 | `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook` |
-| `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook` |
+| `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
 | `Layout/` | `Flexhook`, the container, and the solver under it |
 | `Motion/` | `Tween`, and the switch that turns motion off |
 | `Opacity/` | What an opacity is drawn as, for a line and for a box |
@@ -231,6 +231,10 @@ every click and key while it is up.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
   by itself.
 - `Tooltiphook`: what something is, over it, while the mouse rests there.
+- `Completionhook`: what a word being typed in a text box could be, hung
+  under the box from where the word starts, as the Forge offers a label's
+  tokens. It is built with the box and a source that says, from the text and
+  the caret, what run of the text is being typed and what it could be.
 
 A menu and a dialog belong to a screen, not to a window, so they are made with
 the screen their window is drawn on (`ui->GetVisibility()`).

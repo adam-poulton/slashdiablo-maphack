@@ -1,5 +1,6 @@
 #include "ItemPanel.h"
 #include "ForgeControls.h"
+#include "TokenCompletions.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -306,10 +307,12 @@ void ItemPanel::BuildControls() {
 	changeWidth = ComboWidth(changes);
 	changeBox = combo(AddFormRow(partForm, "Does"), changeWidth, &changeIndex, changes);
 	line = AddFormRow(partForm, "With");
-	textBox = box(line, "");
+	textBox = TokenCompletions::OfferTokens(box(line, ""), LabelTokens::InLabel);
 	colorWidth = ComboWidth(ColorNames());
 	colorBox = combo(line, colorWidth, &colorIndex, ColorNames());
-	partDescriptionBox = box(AddFormRow(partForm, "Description"), "Added to the item's properties");
+	partDescriptionBox = TokenCompletions::OfferTokens(
+		box(AddFormRow(partForm, "Description"), "Added to the item's properties"),
+		LabelTokens::InDescription);
 
 	// The pages something is edited on: what it matches as rows, the same as a
 	// tree, and for a rule how it looks.
@@ -352,7 +355,8 @@ void ItemPanel::BuildControls() {
 	doesBox->SetXSize(doesWidth);
 	formRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 	descriptionRow = AddFormRow(editForm, "Description");
-	descriptionBox = box(descriptionRow, "Added to the item's properties");
+	descriptionBox = TokenCompletions::OfferTokens(
+		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
 
 	// How something looks. A rule in a tier starts each row with the tick that
 	// makes the row its own.
@@ -373,7 +377,7 @@ void ItemPanel::BuildControls() {
 	};
 	line = AddFormRow(lookForm, "Label");
 	ownLabelCheck = own(line, &ownLabel);
-	labelBox = box(line, "%NAME%");
+	labelBox = TokenCompletions::OfferTokens(box(line, "%NAME%"), LabelTokens::InLabel);
 
 	std::vector<std::string> levels;
 	for (unsigned int level = 0; level <= MaxPingLevel; level++)
