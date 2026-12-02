@@ -157,7 +157,12 @@ void Tooltiphook::PlaceAbove(unsigned int x, unsigned int y,
 }
 
 void Tooltiphook::OnDraw() {
-	if (!IsActive() || wrapped.empty())
+	if (IsActive())
+		Paint();
+}
+
+void Tooltiphook::Paint() {
+	if (wrapped.empty())
 		return;
 
 	Lock();

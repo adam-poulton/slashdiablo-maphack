@@ -73,6 +73,10 @@ namespace Drawing {
 			//Moves the cursor, and shows it if that moved it.
 			void MoveCursorTo(unsigned int stop);
 
+			//Brings text scrolled out to the left back into view where the box
+			//has room for it, as it does once text typed over is shorter.
+			void FillShownRun();
+
 			//Drops the selection and leaves the cursor at a position in the
 			//text, scrolled into view.
 			void CollapseSelection(unsigned int stop);
@@ -212,6 +216,15 @@ namespace Drawing {
 			void SetTextPos(unsigned int pos) { Lock(); textPos = pos; Unlock(); };
 
 			void OnDraw();
+
+			//Where a position in the text is drawn, on screen: at the left or the
+			//right edge of the run shown for one out of sight on that side.
+			unsigned int XOfPosition(unsigned int pos);
+
+			//Puts str in place of len characters from pos, as typing it over them
+			//would, and leaves the caret at caret in the text that results,
+			//scrolled into view.
+			void Splice(unsigned int pos, unsigned int len, const std::string& str, unsigned int caret);
 
 			void InputText(std::string newText);
 			void Backspace();

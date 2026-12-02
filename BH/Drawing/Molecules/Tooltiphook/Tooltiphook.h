@@ -69,5 +69,11 @@ namespace Drawing {
 				unsigned int width, unsigned int height);
 
 			void OnDraw();
+
+			// Draws the panel where it was last placed, whether or not it is
+			// active. For an overlay that shows a tooltip over itself: the hook
+			// is kept switched off so the screen's pass does not draw it again,
+			// under the overlay.
+			void Paint();
 	};
 };

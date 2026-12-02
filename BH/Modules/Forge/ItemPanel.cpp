@@ -1,5 +1,6 @@
 #include "ItemPanel.h"
 #include "ForgeControls.h"
+#include "TokenCompletions.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -436,7 +437,7 @@ void ItemPanel::BuildControls() {
 	};
 	labelRow = pageRow("Label");
 	ownLabelCheck = own(labelRow, &ownLabel);
-	labelBox = box(labelRow, "%NAME%");
+	labelBox = TokenCompletions::OfferTokens(box(labelRow, "%NAME%"), LabelTokens::InLabel);
 
 	std::vector<std::string> levels;
 	for (unsigned int level = 0; level <= MaxPingLevel; level++)
@@ -494,7 +495,8 @@ void ItemPanel::BuildControls() {
 	}
 
 	descriptionRow = pageRow("Description");
-	descriptionBox = box(descriptionRow, "Added to the item's properties");
+	descriptionBox = TokenCompletions::OfferTokens(
+		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
 
 	// What a name part does, with what, and what it adds to the description.
 	std::vector<std::string> changes(ChangeLabels, ChangeLabels + NameChangeCount);
@@ -502,11 +504,13 @@ void ItemPanel::BuildControls() {
 	partDoesRow = pageRow("Does");
 	changeBox = combo(partDoesRow, changeWidth, &changeIndex, changes);
 	partWithRow = pageRow("With");
-	textBox = box(partWithRow, "");
+	textBox = TokenCompletions::OfferTokens(box(partWithRow, ""), LabelTokens::InLabel);
 	colorWidth = ComboWidth(ColorNames());
 	colorBox = combo(partWithRow, colorWidth, &colorIndex, ColorNames());
 	partDescriptionRow = pageRow("Description");
-	partDescriptionBox = box(partDescriptionRow, "Added to the item's properties");
+	partDescriptionBox = TokenCompletions::OfferTokens(
+		box(partDescriptionRow, "Added to the item's properties"),
+		LabelTokens::InDescription);
 
 	// A group asks nothing, so its page only says what it holds.
 	groupRows[0] = editPage->MakeRow();
