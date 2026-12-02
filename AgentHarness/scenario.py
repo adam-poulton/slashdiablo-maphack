@@ -57,7 +57,7 @@ RELATIONS = ("left_of", "right_of", "above", "below", "row_of", "column_of", "wi
 SELECTOR_FIELDS = MATCHER_FIELDS | set(RELATIONS) | {"tolerance"}
 # What a do step can aim at something drawn, and what each takes besides.
 TARGET_ACTIONS = {"click": set(), "rclick": set(), "move": set(), "press": set(), "release": set(),
-                  "drag": {"by"}}
+                  "drag": {"by"}, "wheel": {"notches"}}
 NAME = re.compile(r"[A-Za-z0-9_-]+")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
 BASELINE_FIELDS = ("kind", "text", "icon", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
@@ -155,6 +155,10 @@ def validate_target(where, action):
         if not (isinstance(by, list) and len(by) == 2
                 and all(isinstance(v, int) and not isinstance(v, bool) for v in by)):
             fail(where, 'a drag is "by" [dx, dy] from where it starts')
+    if kind == "wheel":
+        notches = action.get("notches")
+        if not (isinstance(notches, int) and not isinstance(notches, bool) and notches != 0):
+            fail(where, 'a wheel turns "notches": N, up for more than 0 and down for less')
 
 
 def is_count(value):
@@ -642,6 +646,8 @@ def target_input(action, item):
     what follows the mouse a frame at a time sees it move."""
     kind = target_kind(action)
     x, y = point_of(item)
+    if kind == "wheel":
+        return [f"wheel:{x},{y},{action['notches']}"]
     if kind != "drag":
         return [f"{kind}:{x},{y}"]
     dx, dy = action["by"]
@@ -652,6 +658,8 @@ def target_input(action, item):
 def describe_target(action):
     kind = target_kind(action)
     by = f" by {action['by'][0]},{action['by'][1]}" if kind == "drag" else ""
+    if kind == "wheel":
+        by = f" {action['notches']} notches"
     return f"{kind} ({describe_selector(action[kind])}){by}"
 
 

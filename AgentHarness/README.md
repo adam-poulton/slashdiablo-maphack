@@ -306,7 +306,8 @@ then, and stands only where a relation takes a selector.
 
 An action in a `do` can be aimed at what BH drew rather than at a pixel:
 `{"click": SELECTOR}`, and likewise `rclick`, `move`, `press` and `release`,
-or `{"drag": SELECTOR, "by": [dx, dy]}`. When the step comes to it, the action
+or `{"drag": SELECTOR, "by": [dx, dy]}` and `{"wheel": SELECTOR, "notches": N}`
+(up for more than 0). When the step comes to it, the action
 waits (`"timeout"`, default 5 seconds) for exactly one item the selector picks,
 and lands in the middle of it. Finding none, or more than one, ends the run, and
 the frame's draw log is kept beside the report as `NN-aim.drawlog.json`. The

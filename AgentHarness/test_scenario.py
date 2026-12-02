@@ -568,6 +568,10 @@ class ReadingSelectors(unittest.TestCase):
         self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "by": [1, 1]}]}), "does not take by")
         self.assertRefused(scenario_with({"do": [{"drag": {"icon": "grip"}}]}), 'a drag is "by" [dx, dy]')
         self.assertRefused(scenario_with({"do": [{"drag": {"icon": "grip"}, "by": [1.5, 0]}]}), 'a drag is "by"')
+        self.assertRefused(scenario_with({"do": [{"wheel": {"text": "a"}}]}), 'a wheel turns "notches"')
+        self.assertRefused(scenario_with({"do": [{"wheel": {"text": "a"}, "notches": 0}]}), 'a wheel turns')
+        self.assertRefused(scenario_with({"do": [{"wheel": {"text": "a"}, "notches": True}]}), 'a wheel turns')
+        self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "notches": 1}]}), "does not take notches")
         self.assertRefused(scenario_with({"do": [{"click": {}}]}), '"click" is an object')
         self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "timeout": 0}]}), '"timeout" is')
         self.assertRefused(scenario_with({"do": [3]}), '"do" is a list of input actions')
@@ -585,10 +589,16 @@ class AimedActions(unittest.TestCase):
                          ["press:559,582", "move:709,600", "wait:0.3", "move:859,618", "wait:0.3",
                           "release:859,618"])
 
+    def test_a_wheel_turns_over_the_middle_of_the_item(self):
+        self.assertEqual(scenario.target_input({"wheel": {}, "notches": -3}, ICON_BOX), ["wheel:359,257,-3"])
+        scenario.load_scenario(scenario_with({"do": [{"wheel": {"text": "a"}, "notches": 2}]}))
+
     def test_an_aimed_action_is_described_by_what_it_looks_for(self):
         self.assertEqual(scenario.describe_target({"click": {"text": "+ Rule"}}), 'click (text "+ Rule")')
         self.assertEqual(scenario.describe_target({"drag": {"icon": "grip"}, "by": [300, -4]}),
                          'drag (icon "grip") by 300,-4')
+        self.assertEqual(scenario.describe_target({"wheel": {"text": "%ILVL%"}, "notches": -3}),
+                         'wheel (text "%ILVL%") -3 notches')
         step = {"do": ["key:f9", {"click": {"text": "Items"}}]}
         self.assertEqual(scenario.describe_step(step), 'do `key:f9` click (text "Items")')
 
