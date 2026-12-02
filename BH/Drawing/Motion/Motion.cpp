@@ -30,6 +30,16 @@ int Tween::Toward(int target) {
 	return Motion::Eased(from, to, (int)(now - started));
 }
 
+int Tween::Follow(int target) {
+	const int elapsed = (int)(GetTickCount() - started);
+	if (!placed || !Motion::IsOn() || elapsed >= Motion::Duration) {
+		Jump(target);
+		return target;
+	}
+	to = target;
+	return Motion::Eased(from, to, elapsed);
+}
+
 void Tween::Jump(int target) {
 	from = to = target;
 	started = GetTickCount() - Motion::Duration;
