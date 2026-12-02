@@ -354,6 +354,27 @@ TEST_CASE("an opaque line is reported without an alpha, and a see-through one wi
 	CHECK(Agent::ToJson(drawn[2])["alpha"] == 0x66);
 }
 
+TEST_CASE("an icon is reported by its name and the square it was drawn in") {
+	Agent::DrawLog::Begin();
+	Agent::DrawLog::Icon("plus", 539, 530, 7, 208);
+	nlohmann::json json = Agent::ToJson(Agent::DrawLog::End()[0]);
+	CHECK(json["kind"] == "icon");
+	CHECK(json["icon"] == "plus");
+	CHECK(json["rect"] == nlohmann::json({539, 530, 7, 7}));
+	CHECK(json["color"] == 208);
+}
+
+TEST_CASE("a window is reported by its title over the whole of it, with no colour") {
+	Agent::DrawLog::Begin();
+	Agent::DrawLog::Window(0, 0, 566, 589, "Forge");
+	nlohmann::json json = Agent::ToJson(Agent::DrawLog::End()[0]);
+	CHECK(json["kind"] == "window");
+	CHECK(json["window"] == "Forge");
+	CHECK(json["rect"] == nlohmann::json({0, 0, 566, 589}));
+	CHECK_FALSE(json.contains("color"));
+	CHECK_FALSE(json.contains("text"));
+}
+
 /*
  * Putting an item a session recorded down again in a sandboxed game.
  *

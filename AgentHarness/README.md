@@ -104,8 +104,9 @@ canvas, and one taken in a larger window is larger than the canvas.
 
 With D2GL's HD text on, the game measures text in D2GL's fonts. Text BH draws
 is then a pixel or two wider or narrower than under GDI, and the draw log says
-so: check such text by `text` and `inside`, and keep an exact `rect` for a
-scenario that runs under one renderer.
+so: check such text by `text` and where it stands against what is around it
+(see "Finding what is drawn" below), and keep an exact `rect` for a scenario
+that runs under one renderer.
 
 ## Characters and drops
 
@@ -168,7 +169,10 @@ under both.
   "settings": {"Show Settings": "True, VK_F10"},
   "steps": [
     {"do": ["key:f10"]},
-    {"check": "the window opens at the top left", "drawn": {"text": "Settings", "rect": [4, 3, 52, 10]}}
+    {"check": "the window opens", "drawn": {"window": "Settings"}},
+    {"do": [{"click": {"text": "Map"}}, "wait:0.5", "move:900,560"]},
+    {"check": "a setting is named at the left of its row, its binding at the right",
+     "drawn": {"text": "Not Set", "row_of": {"text": "Draw paths"}, "right_of": {"text": "Draw paths"}}}
   ]
 }
 ```
@@ -192,7 +196,7 @@ Each step names one kind:
 
 | Step | Does |
 |---|---|
-| `{"do": [ACTION, ...]}` | input, as `bhctl input` takes it |
+| `{"do": [ACTION, ...]}` | input, as `bhctl input` takes it, or aimed at what BH drew (below) |
 | `{"wait": SCREEN or [SCREEN, ...], "timeout": 60}` | until the game shows one |
 | `{"check": "what should be true", ...}` | a check, below |
 | `{"drop": {"capture": FILE, "code": CODE, "nth": N}, "offset": [dx, dy]}` | a recorded item lands, as `bhctl drop` lands it; `"name"` picks by name, and `{"packet": HEX}` gives the packet itself |
@@ -209,14 +213,10 @@ Whatever the outcome, its screenshot goes in the report.
 - `"state": {PATH: VALUE, ...}`: each dotted path into `bhctl state`'s answer
   equals its value, as in `{"screen": "game", "game.panels": []}`. A list takes
   an index: `"size.0": 1344`.
-- `"drawn": {FIELD: VALUE, ...}`: BH drew an item with every field given. The
-  fields are `kind` (`text`, `box`, `frame` or `line`), `text` (all of it, colour
-  codes aside), `contains` (part of it), `font`, `color`, `alpha` (a line's,
-  255 for an opaque one), `trans` (a box's mode as `D2GFX_DrawRectangle` takes
-  it: 0, 1 and 2 a quarter, half and three quarters opaque, 5 the usual opaque
-  one), `rect` (exactly `[x, y, w, h]`; a line's is the box
-  around it) and `inside` (wholly within `[x, y, w, h]`). With `"count": N`
-  exactly N items match, and `"count": 0` means nothing like it was drawn.
+- `"drawn": SELECTOR`: BH drew an item the selector picks out (see "Finding
+  what is drawn"). With `"count": N` exactly N items match, and `"count": 0`
+  means nothing like it was drawn. `"as": NAME` keeps the one item found, for a
+  later step to measure against; such a check finds exactly one.
 - `"item": {FIELD: VALUE, ...}`: an item on the ground has every field given:
   `code`, `name` (all of it as the game shows it, colour codes aside),
   `contains` (part of the name) and `id`. `count` works as for `drawn`, so
@@ -235,9 +235,11 @@ Whatever the outcome, its screenshot goes in the report.
   which only D2GL draws as a blended line. A run drawn by the other renderer
   leaves the check out, and its report does not count it.
 
-What a check matched is outlined in magenta on its screenshot. A text check
-that matched nothing lists what read most like it, outlined in yellow, which is
-usually the right text a pixel or a colour away. A baseline that does not hold
+What a check matched is outlined in magenta on its screenshot, and what it was
+measured against in cyan. A check that matched nothing lists what read most
+like it, outlined in yellow: for a check with relations, the items that have
+its own fields but stand wrong, and otherwise the right text a pixel or a
+colour away. A baseline that does not hold
 outlines what is drawn now and was not in magenta, and where what is gone was
 in yellow.
 
@@ -256,6 +258,90 @@ window and checks a baseline of it, record it with `--rebaseline` on the code
 as it was, make the change, and run the scenario again. No baseline is kept
 in the repository and no scenario there checks one: a change that is meant to
 alter how a window looks would only have to record it again.
+
+### Finding what is drawn
+
+The agent build logs everything BH draws in a frame, and a selector picks items
+out of that log. Its fields say what the item is:
+
+- `kind`: `text`, `box`, `frame`, `line`, `icon` or `window`.
+- `text` (all of it, colour codes aside), `contains` (part of it), `font`,
+  `color`, `alpha` (a line's, 255 for an opaque one) and `trans` (a box's mode
+  as `D2GFX_DrawRectangle` takes it: 0, 1 and 2 a quarter, half and three
+  quarters opaque, 5 the usual opaque one).
+- `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
+  `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
+  `search` or `grip`. Its rectangle is the square it was drawn in.
+- `window`: an open window, by its title. Its rectangle is the whole window,
+  frame and all.
+- `rect` (exactly `[x, y, w, h]`; a line's is the box around it) and `inside`
+  (wholly within `[x, y, w, h]`), in canvas pixels.
+
+Its relations say where the item is against others. Each takes a selector of
+its own, and holds when at least one other item that selector picks stands
+that way to the item. A list of selectors holds when each of them does, as in
+`"column_of": [{"text": "Draw paths"}, {"text": "Not Set"}]` for a band
+across both; a key given twice in one object is refused, since JSON would keep
+only the last.
+
+| Relation | The item |
+|---|---|
+| `left_of`, `right_of` | ends before the other starts, or starts after it ends |
+| `above`, `below` | likewise, up and down |
+| `row_of`, `column_of` | shares a row of pixels with it, or a column |
+| `within` | is wholly inside it |
+| `same_left`, `same_right`, `same_top`, `same_bottom` | has that edge where the other has it |
+| `set_in_from` | starts further right than it, as a row set in under a heading does |
+| `same_text` | is text that reads as the other does |
+
+`"tolerance": N` beside the relations lets each of them be N pixels out: edges N
+apart are the same, and things that overlap by N are still beside each other.
+`{"ref": NAME}` is the item an earlier check kept `"as"` NAME, as it was drawn
+then, and stands only where a relation takes a selector.
+
+```json
+{"check": "the second field of every such row starts in the one column",
+ "drawn": {"text": "Tracker", "row_of": {"text": "Sound"}, "same_left": {"text": "Announced"}}}
+```
+
+An action in a `do` can be aimed at what BH drew rather than at a pixel:
+`{"click": SELECTOR}`, and likewise `rclick`, `move`, `press` and `release`,
+or `{"drag": SELECTOR, "by": [dx, dy]}` and `{"wheel": SELECTOR, "notches": N}`
+(up for more than 0). When the step comes to it, the action
+waits (`"timeout"`, default 5 seconds) for exactly one item the selector picks,
+and lands in the middle of it. Finding none, or more than one, ends the run, and
+the frame's draw log is kept beside the report as `NN-aim.drawlog.json`. The
+report says what each action found and where it went.
+
+```json
+{"do": [{"click": {"icon": "chevron-down", "row_of": {"text": "Icon"}}}, "wait:0.6",
+        {"click": {"text": "Diamond"}}, "wait:0.6", "move:900,620"]}
+```
+
+### Writing a scenario that lasts
+
+A window's layout changes from one week to the next, and a scenario that names
+its pixels has to be written again each time. Name what the scenario is about
+instead, and leave the pixels to the window:
+
+- Click a thing by its text or its icon, and narrow it with a relation when the
+  same text is drawn twice: `{"text": "+ Group", "row_of": {"text": "+ Condition"}}`.
+  A coordinate is for a place, not a thing: the mouse moved off the window, a
+  click on empty ground.
+- Say where a thing is against what it belongs with: its label, its heading,
+  the other fields in its column. "Under its label" is `below` and `same_left`
+  of the label; a list's rows are `left_of` the editor beside it.
+- Keep what one step leaves for another with `"as"`, and check against it with
+  `same_text` or a relation to the `ref`, rather than writing down what the
+  earlier step happened to leave.
+- Keep `inside` for a place the canvas fixes and not a layout, such as a HUD at
+  the top of the screen, and `rect` for when the pixels are the claim, in a
+  scenario that runs under one renderer.
+- Give a `"count": 0` check fields only. A relation whose other item is gone
+  holds for nothing, so the check would hold whether or not the thing it is
+  about is drawn.
+- A crop is evidence for whoever reads the report, never a claim, so a fixed
+  one is fine.
 
 `AgentHarness\scenarios\` holds scenarios worth running again: `smoke.json`
 for BH loading and its settings, `item-drops.json` and

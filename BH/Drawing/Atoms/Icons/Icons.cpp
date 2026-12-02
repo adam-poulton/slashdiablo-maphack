@@ -1,5 +1,8 @@
 #include "Icons.h"
 #include "../Boxhook/Boxhook.h"
+#ifdef BH_AGENT
+#include "../../../Modules/AgentDriver/DrawLog.h"
+#endif
 
 using namespace Drawing;
 
@@ -67,11 +70,33 @@ void DrawChevron(Icons::Kind kind, unsigned int x, unsigned int y, unsigned int 
 	Diagonal(left + width - 1, ends, -1, toPoint, half, 1, 2, color);
 }
 
+#ifdef BH_AGENT
+// What a scenario calls each mark when it looks for one in the draw log.
+const char* NameOf(Icons::Kind kind) {
+	switch (kind) {
+		case Icons::Close: return "close";
+		case Icons::Filter: return "filter";
+		case Icons::ChevronDown: return "chevron-down";
+		case Icons::ChevronUp: return "chevron-up";
+		case Icons::ChevronRight: return "chevron-right";
+		case Icons::Plus: return "plus";
+		case Icons::Minus: return "minus";
+		case Icons::Check: return "check";
+		case Icons::Search: return "search";
+		case Icons::Grip: return "grip";
+	}
+	return "unknown";
+}
+#endif
+
 }	// namespace
 
 void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, int color) {
 	if (side == 0)
 		return;
+#ifdef BH_AGENT
+	Agent::DrawLog::Icon(NameOf(kind), (int)x, (int)y, (int)side, (unsigned int)color);
+#endif
 	const unsigned int band = (side >= 12) ? 2 : 1;
 	const unsigned int width = Odd(side);
 	const unsigned int inset = (side - width) / 2;

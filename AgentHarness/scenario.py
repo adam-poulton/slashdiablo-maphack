@@ -24,16 +24,20 @@ TOP_FIELDS = {"title", "start", "name", "character", "difficulty", "settings", "
 CHECK_TIMEOUT_SECONDS = 5
 CHECK_RETRY_SECONDS = 0.25
 NEAR_MISSES = 5
+RELATED_SHOWN = 10
 # Items are outlined one pixel outside their rectangle, so the outline never
-# covers what it marks: what a check matched in magenta, and for a check that
-# matched nothing, what read most like it in yellow.
+# covers what it marks: what a check matched in magenta, for a check that
+# matched nothing what read most like it in yellow, and what a check measured
+# against in cyan.
 MATCH_BGRA = b"\xff\x00\xff\xff"
 NEAR_BGRA = b"\x00\xff\xff\xff"
+RELATED_BGRA = b"\xff\xff\x00\xff"
 
 STEP_KINDS = {
     "do": {"do"},
     "wait": {"wait", "timeout"},
-    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout", "renderer"},
+    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout", "renderer",
+              "as"},
     "drop": {"drop", "offset"},
     "session": {"session"},
     "shot": {"shot", "crop"},
@@ -41,10 +45,22 @@ STEP_KINDS = {
     "leave": {"leave"},
     "enter": {"enter"},
 }
-MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside"}
-DRAWN_KINDS = ("text", "box", "frame", "line")
+MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside", "icon", "window"}
+DRAWN_KINDS = ("text", "box", "frame", "line", "icon", "window")
+# The marks Drawing::Icons draws, as the draw log names them.
+ICONS = ("close", "filter", "chevron-down", "chevron-up", "chevron-right", "plus", "minus", "check", "search",
+         "grip")
+# How an item stands to another, each a test of the item's rectangle against
+# the other's, given a tolerance in pixels. What each says is in README.md.
+RELATIONS = ("left_of", "right_of", "above", "below", "row_of", "column_of", "within",
+             "same_left", "same_right", "same_top", "same_bottom", "set_in_from", "same_text")
+SELECTOR_FIELDS = MATCHER_FIELDS | set(RELATIONS) | {"tolerance"}
+# What a do step can aim at something drawn, and what each takes besides.
+TARGET_ACTIONS = {"click": set(), "rclick": set(), "move": set(), "press": set(), "release": set(),
+                  "drag": {"by"}, "wheel": {"notches"}}
+NAME = re.compile(r"[A-Za-z0-9_-]+")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
-BASELINE_FIELDS = ("kind", "text", "rect", "from", "to", "color", "font", "trans", "alpha")
+BASELINE_FIELDS = ("kind", "text", "icon", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
 # A line is drawn see-through at an alpha below this, and is logged with one only then.
 OPAQUE_ALPHA = 255
 ITEM_FIELDS = {"code", "name", "contains", "id"}
@@ -62,27 +78,87 @@ def is_rect(value):
             and all(isinstance(v, int) and not isinstance(v, bool) for v in value))
 
 
-def validate_matcher(where, matcher):
-    if not isinstance(matcher, dict) or not matcher:
-        fail(where, '"drawn" is an object of fields to match')
-    for field in matcher:
-        if field not in MATCHER_FIELDS:
-            fail(where, f'"drawn" has no field {field!r}; it takes {", ".join(sorted(MATCHER_FIELDS))}')
-    if "kind" in matcher and matcher["kind"] not in DRAWN_KINDS:
+def validate_selector(where, selector, what='"drawn"', related=False):
+    """Refuses a selector that cannot be judged: an unknown field, a value of
+    the wrong sort, or a ref anywhere but where a relation names what it is
+    measured against."""
+    if not isinstance(selector, dict) or not selector:
+        fail(where, f'{what} is an object of fields to match')
+    if "ref" in selector:
+        if not related:
+            fail(where, f'{what} cannot be a "ref": a kept item is only what a relation is measured against')
+        if set(selector) != {"ref"} or not isinstance(selector["ref"], str) or not NAME.fullmatch(selector["ref"]):
+            fail(where, '{"ref": NAME} names an item a check kept with "as", and has nothing else')
+        return
+    for field in selector:
+        if field not in SELECTOR_FIELDS:
+            fail(where, f'{what} has no field {field!r}; it takes {", ".join(sorted(SELECTOR_FIELDS))}')
+    if "kind" in selector and selector["kind"] not in DRAWN_KINDS:
         fail(where, f'"kind" is one of {", ".join(DRAWN_KINDS)}')
-    for field in ("text", "contains"):
-        if field in matcher and not isinstance(matcher[field], str):
+    for field in ("text", "contains", "window"):
+        if field in selector and not isinstance(selector[field], str):
             fail(where, f'"{field}" is a string')
+    if "icon" in selector and selector["icon"] not in ICONS:
+        fail(where, f'"icon" is one of {", ".join(ICONS)}')
     for field in ("font", "color"):
-        if field in matcher and (not isinstance(matcher[field], int) or isinstance(matcher[field], bool)):
+        if field in selector and (not isinstance(selector[field], int) or isinstance(selector[field], bool)):
             fail(where, f'"{field}" is a number')
-    if "alpha" in matcher and (not is_count(matcher["alpha"]) or matcher["alpha"] > OPAQUE_ALPHA):
+    if "alpha" in selector and (not is_count(selector["alpha"]) or selector["alpha"] > OPAQUE_ALPHA):
         fail(where, f'"alpha" is a line\'s alpha, 0 to {OPAQUE_ALPHA}')
-    if "trans" in matcher and not is_count(matcher["trans"]):
+    if "trans" in selector and not is_count(selector["trans"]):
         fail(where, '"trans" is a box\'s mode, as D2GFX_DrawRectangle takes it')
     for field in ("rect", "inside"):
-        if field in matcher and not is_rect(matcher[field]):
+        if field in selector and not is_rect(selector[field]):
             fail(where, f'"{field}" is [x, y, width, height]')
+    if "tolerance" in selector:
+        if not is_count(selector["tolerance"]):
+            fail(where, '"tolerance" is a number of pixels, 0 or more')
+        if not any(relation in selector for relation in RELATIONS):
+            fail(where, '"tolerance" is how closely a relation holds, and there is none beside it')
+    for relation in RELATIONS:
+        if relation in selector:
+            if isinstance(selector[relation], list) and not selector[relation]:
+                fail(where, f'"{relation}" is a selector, or a list of them that all hold')
+            for target in targets(selector, relation):
+                validate_selector(where, target, f'"{relation}"', related=True)
+
+
+def targets(selector, relation):
+    """What a relation is measured against: one selector, or a list of them
+    that each hold."""
+    value = selector[relation]
+    return value if isinstance(value, list) else [value]
+
+
+def refs_in(selector):
+    """The names of the kept items a selector is measured against."""
+    if "ref" in selector:
+        return [selector["ref"]]
+    return [name for relation in RELATIONS if relation in selector
+            for target in targets(selector, relation) for name in refs_in(target)]
+
+
+def validate_target(where, action):
+    """An action of a do step aimed at something drawn, as {"click": SELECTOR}."""
+    kinds = [kind for kind in TARGET_ACTIONS if kind in action]
+    if len(kinds) != 1:
+        fail(where, f'an action aimed at something drawn names one of {", ".join(TARGET_ACTIONS)}')
+    kind = kinds[0]
+    extra = set(action) - {kind, "timeout"} - TARGET_ACTIONS[kind]
+    if extra:
+        fail(where, f'a {kind} does not take {", ".join(sorted(extra))}')
+    validate_selector(where, action[kind], f'"{kind}"')
+    if "timeout" in action and (not isinstance(action["timeout"], (int, float)) or action["timeout"] <= 0):
+        fail(where, '"timeout" is a number of seconds')
+    if kind == "drag":
+        by = action.get("by")
+        if not (isinstance(by, list) and len(by) == 2
+                and all(isinstance(v, int) and not isinstance(v, bool) for v in by)):
+            fail(where, 'a drag is "by" [dx, dy] from where it starts')
+    if kind == "wheel":
+        notches = action.get("notches")
+        if not (isinstance(notches, int) and not isinstance(notches, bool) and notches != 0):
+            fail(where, 'a wheel turns "notches": N, up for more than 0 and down for less')
 
 
 def is_count(value):
@@ -146,9 +222,12 @@ def validate_step(index, step):
 
     if kind == "do":
         actions = step["do"]
-        if not isinstance(actions, list) or not actions or not all(isinstance(a, str) for a in actions):
+        if not isinstance(actions, list) or not actions or not all(isinstance(a, (str, dict)) for a in actions):
             fail(where, '"do" is a list of input actions')
         for action in actions:
+            if isinstance(action, dict):
+                validate_target(where, action)
+                continue
             try:
                 bhctl.validate_action(action)
             except HarnessError as error:
@@ -176,7 +255,14 @@ def validate_step(index, step):
         if "state" in step and (not isinstance(step["state"], dict) or not step["state"]):
             fail(where, '"state" is an object of paths to the values expected there')
         if "drawn" in step:
-            validate_matcher(where, step["drawn"])
+            validate_selector(where, step["drawn"])
+        if "as" in step:
+            if "drawn" not in step:
+                fail(where, '"as" keeps the item "drawn" matched')
+            if not isinstance(step["as"], str) or not NAME.fullmatch(step["as"]):
+                fail(where, '"as" is a name of letters, digits, - and _')
+            if step.get("count", 1) != 1:
+                fail(where, '"as" keeps one item, so the check is of exactly one')
         if "item" in step:
             validate_item_matcher(where, step["item"])
         if "count" in step:
@@ -204,6 +290,31 @@ def validate_step(index, step):
             fail(where, '"crop" is [x, y, width, height]')
     elif step[kind] is not True:
         fail(where, f'"{kind}" is true')
+
+
+def step_selectors(step):
+    """Every selector a step judges or aims at."""
+    if "drawn" in step:
+        return [step["drawn"]]
+    if "do" in step:
+        return [next(action[kind] for kind in TARGET_ACTIONS if kind in action)
+                for action in step["do"] if isinstance(action, dict)]
+    return []
+
+
+def validate_refs(steps):
+    """Refuses a ref to an item no earlier step keeps, and a name kept twice,
+    among the steps a run takes: those of the renderer it is drawn with."""
+    kept = set()
+    for index, step in steps:
+        for selector in step_selectors(step):
+            for name in refs_in(selector):
+                if name not in kept:
+                    fail(f"step {index}", f'no step before this one keeps an item "as" {name!r}')
+        if "as" in step:
+            if step["as"] in kept:
+                fail(f"step {index}", f'an item is kept "as" {step["as"]!r} already')
+            kept.add(step["as"])
 
 
 def load_scenario(data):
@@ -262,9 +373,11 @@ def load_scenario(data):
     if len(set(baselines)) != len(baselines):
         fail("top", "two baselines have the same name, and so the same file")
     # A check for another renderer is left out, as if it were not written.
-    steps = [step for step in steps if step.get("renderer", renderer) == renderer]
+    kept = [(index, step) for index, step in enumerate(steps, 1) if step.get("renderer", renderer) == renderer]
+    steps = [step for _, step in kept]
     if renderer == "d2gl" and any("baseline" in step for step in steps):
         fail("top", 'a "baseline" is of what the GDI renderer draws: D2GL measures text otherwise')
+    validate_refs(kept)
     return {"title": data["title"], "start": start, "name": name, "character": character,
             "difficulty": difficulty, "settings": settings, "renderer": renderer, "window": window,
             "d2gl": d2gl, "steps": steps}
@@ -316,6 +429,8 @@ def inside(rect, area):
 
 
 def matches(matcher, item):
+    """Whether the item has every field the matcher gives, its relations
+    aside: those are of the item to others, which select() judges."""
     if "kind" in matcher and item["kind"] != matcher["kind"]:
         return False
     text = plain_text(item.get("text", ""))
@@ -323,6 +438,9 @@ def matches(matcher, item):
         return False
     if "contains" in matcher and (item["kind"] != "text" or matcher["contains"] not in text):
         return False
+    for field in ("icon", "window"):
+        if field in matcher and (item["kind"] != field or item.get(field) != matcher[field]):
+            return False
     for field in ("font", "color"):
         if field in matcher and item.get(field) != matcher[field]:
             return False
@@ -337,9 +455,87 @@ def matches(matcher, item):
     return True
 
 
+def spans_meet(start, size, other_start, other_size, tolerance):
+    """Whether two spans along one axis share a pixel, or come within the
+    tolerance of it. A span with no size is a pixel wide, as a line along the
+    other axis is drawn."""
+    return (start < other_start + max(other_size, 1) + tolerance
+            and other_start < start + max(size, 1) + tolerance)
+
+
+def relate(relation, item, other, tolerance):
+    """Whether the item stands to the other as the relation says, to within
+    the tolerance in pixels."""
+    x, y, w, h = bounds(item)
+    ox, oy, ow, oh = bounds(other)
+    if relation == "left_of":
+        return x + w <= ox + tolerance
+    if relation == "right_of":
+        return x >= ox + ow - tolerance
+    if relation == "above":
+        return y + h <= oy + tolerance
+    if relation == "below":
+        return y >= oy + oh - tolerance
+    if relation == "row_of":
+        return spans_meet(y, h, oy, oh, tolerance)
+    if relation == "column_of":
+        return spans_meet(x, w, ox, ow, tolerance)
+    if relation == "within":
+        return inside([x, y, w, h], [ox - tolerance, oy - tolerance, ow + 2 * tolerance, oh + 2 * tolerance])
+    if relation == "same_left":
+        return abs(x - ox) <= tolerance
+    if relation == "same_right":
+        return abs((x + w) - (ox + ow)) <= tolerance
+    if relation == "same_top":
+        return abs(y - oy) <= tolerance
+    if relation == "same_bottom":
+        return abs((y + h) - (oy + oh)) <= tolerance
+    if relation == "set_in_from":
+        return x > ox + tolerance
+    if relation == "same_text":
+        return item["kind"] == other["kind"] == "text" and plain_text(item["text"]) == plain_text(other["text"])
+    raise ValueError(relation)
+
+
+def select(selector, items, kept):
+    """The items drawn that the selector matches, in the order drawn: those
+    with its fields that stand as each of its relations says to at least one
+    item that relation's own selector matches. kept maps the names checks
+    kept items "as" to those items."""
+    if "ref" in selector:
+        return [kept[selector["ref"]]]
+    found = [item for item in items if matches(selector, item)]
+    tolerance = selector.get("tolerance", 0)
+    for relation in RELATIONS:
+        if relation in selector:
+            for target in targets(selector, relation):
+                others = select(target, items, kept)
+                found = [item for item in found
+                         if any(other is not item and relate(relation, item, other, tolerance) for other in others)]
+    return found
+
+
+def related_items(selector, items, kept):
+    """What the selector's relations are measured against, at most a few of
+    each, for the evidence: the other end of every relation."""
+    shown = []
+    for relation in RELATIONS:
+        if relation in selector:
+            for target in targets(selector, relation):
+                for other in select(target, items, kept)[:NEAR_MISSES]:
+                    if all(other is not seen for seen in shown):
+                        shown.append(other)
+    return shown[:RELATED_SHOWN]
+
+
 def near_misses(matcher, items):
-    """Text that reads like what was asked for, for a check that found none:
-    usually the right thing, a pixel or a colour away."""
+    """What reads like what was asked for, for a check that found none:
+    usually the right thing, a pixel or a colour away. For a selector with
+    relations, the items with its fields whose relations did not hold."""
+    if any(relation in matcher for relation in RELATIONS):
+        own = [item for item in items if matches(matcher, item)]
+        if own:
+            return own[:NEAR_MISSES]
     needle = matcher.get("text", matcher.get("contains"))
     if needle is None:
         return []
@@ -348,12 +544,18 @@ def near_misses(matcher, items):
             if item["kind"] == "text" and needle in plain_text(item["text"]).lower()][:NEAR_MISSES]
 
 
-def check_drawn(matcher, count, items):
+def check_drawn(matcher, count, items, kept=None):
     """Whether what BH drew matches: count items exactly, or at least one when
     count is None. Returns (ok, the matching items)."""
-    found = [item for item in items if matches(matcher, item)]
+    found = select(matcher, items, kept or {})
     ok = len(found) == count if count is not None else bool(found)
     return ok, found
+
+
+def point_of(item):
+    """Where an action aimed at an item lands: the middle of it."""
+    x, y, w, h = bounds(item)
+    return x + w // 2, y + h // 2
 
 
 def baseline_items(items, area):
@@ -389,22 +591,76 @@ def describe_item(item):
         return f"line {x1},{y1} to {x2},{y2}, colour {item.get('color')}{alpha}"
     if item["kind"] == "frame":
         return f"frame around {x},{y} {w}x{h}"
+    if item["kind"] == "icon":
+        return f'icon "{item.get("icon")}" at {x},{y} {w}x{h}, colour {item.get("color")}'
+    if item["kind"] == "window":
+        return f'window "{item.get("window")}" at {x},{y} {w}x{h}'
     return f"box at {x},{y} {w}x{h}, colour {item.get('color')}, trans {item.get('trans')}"
 
 
-def describe_matcher(matcher, count):
+RELATION_WORDS = {
+    "left_of": "left of", "right_of": "right of", "above": "above", "below": "below",
+    "row_of": "in the row of", "column_of": "in the column of", "within": "within",
+    "same_left": "with the same left edge as", "same_right": "with the same right edge as",
+    "same_top": "with the same top as", "same_bottom": "with the same bottom as",
+    "set_in_from": "set in from", "same_text": "with the same text as",
+}
+
+
+def describe_selector(selector):
+    """A selector as words: its fields, then each relation and what it is to."""
+    if "ref" in selector:
+        return f'the item kept as "{selector["ref"]}"'
     parts = []
-    for field in ("kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside"):
-        if field in matcher:
-            value = matcher[field]
+    for field in ("kind", "text", "contains", "icon", "window", "font", "color", "alpha", "trans", "rect", "inside"):
+        if field in selector:
+            value = selector[field]
             parts.append(f'{field} {json.dumps(value) if isinstance(value, str) else value}')
+    for relation in RELATIONS:
+        if relation in selector:
+            described = " and ".join(f"({describe_selector(target)})" for target in targets(selector, relation))
+            parts.append(f"{RELATION_WORDS[relation]} {described}")
+    if selector.get("tolerance"):
+        parts.append(f"to within {selector['tolerance']} px")
+    return ", ".join(parts)
+
+
+def describe_matcher(matcher, count):
     if count is None:
         quantity = "at least one item"
     elif count == 0:
         quantity = "no item"
     else:
         quantity = f"exactly {count} item{'s' if count > 1 else ''}"
-    return f"{quantity} with {', '.join(parts)}"
+    return f"{quantity} with {describe_selector(matcher)}"
+
+
+def target_kind(action):
+    return next(kind for kind in TARGET_ACTIONS if kind in action)
+
+
+def target_input(action, item):
+    """The input that carries out an action aimed at an item, as bhctl input
+    takes it. A drag presses in the middle of the item and lets go "by" the
+    distance asked, moving there in two steps with a pause after each, so that
+    what follows the mouse a frame at a time sees it move."""
+    kind = target_kind(action)
+    x, y = point_of(item)
+    if kind == "wheel":
+        return [f"wheel:{x},{y},{action['notches']}"]
+    if kind != "drag":
+        return [f"{kind}:{x},{y}"]
+    dx, dy = action["by"]
+    return [f"press:{x},{y}", f"move:{x + dx // 2},{y + dy // 2}", "wait:0.3",
+            f"move:{x + dx},{y + dy}", "wait:0.3", f"release:{x + dx},{y + dy}"]
+
+
+def describe_target(action):
+    kind = target_kind(action)
+    by = f" by {action['by'][0]},{action['by'][1]}" if kind == "drag" else ""
+    if kind == "wheel":
+        by = f" {action['notches']} notches"
+    return f"{kind} ({describe_selector(action[kind])}){by}"
 
 
 def item_matches(matcher, item):
@@ -525,6 +781,8 @@ class Runner:
         self.baselines = baselines
         self.rebaseline = rebaseline
         self.run_id = None
+        # The items checks have kept "as" a name, by that name.
+        self.kept = {}
 
     def judge_baseline(self, step, items, last):
         """What a baseline check makes of a frame: (whether it holds, what the
@@ -590,9 +848,11 @@ class Runner:
                     ok = ok and items_ok
                 if "drawn" in step:
                     frame = bhctl.drawlog(self.run_id)
-                    drawn_ok, found = check_drawn(step["drawn"], step.get("count"), frame["items"])
-                    record["looked_for"] = describe_matcher(step["drawn"], step.get("count"))
+                    count = 1 if "as" in step else step.get("count")
+                    drawn_ok, found = check_drawn(step["drawn"], count, frame["items"], self.kept)
+                    record["looked_for"] = describe_matcher(step["drawn"], count)
                     record["found"] = found
+                    record["related"] = related_items(step["drawn"], frame["items"], self.kept)
                     record["drawn_items"] = len(frame["items"])
                     ok = ok and drawn_ok
                 if "baseline" in step:
@@ -612,10 +872,14 @@ class Runner:
             if "drawn" in step:
                 if not ok and not record["found"]:
                     record["near_misses"] = near_misses(step["drawn"], frame["items"])
+                if ok and "as" in step:
+                    self.kept[step["as"]] = record["found"][0]
+                    record["kept_as"] = step["as"]
             if "drawn" in step or "baseline" in step:
                 record["drawlog"] = self.save_json(self.file(index, name, ".drawlog.json"), frame)
             judged = record.get("baseline", {})
-            marks = ([(bounds(item), MATCH_BGRA) for item in record.get("found", []) + judged.get("new", [])]
+            marks = ([(bounds(item), RELATED_BGRA) for item in record.get("related", [])]
+                     + [(bounds(item), MATCH_BGRA) for item in record.get("found", []) + judged.get("new", [])]
                      + [(bounds(item), NEAR_BGRA)
                         for item in record.get("near_misses", []) + judged.get("gone", [])])
             record["evidence"] = self.evidence_shot(index, name, marks)
@@ -632,7 +896,9 @@ class Runner:
             return self.check(index, step)
         record = {"outcome": "done"}
         if kind == "do":
-            bhctl.send_input(self.run_id, step["do"])
+            actions = [action if isinstance(action, str) else self.aim(index, action, record)
+                       for action in step["do"]]
+            bhctl.send_input(self.run_id, actions)
         elif kind == "wait":
             screens = step["wait"] if isinstance(step["wait"], list) else [step["wait"]]
             record["screen"] = bhctl.wait_screen(self.run_id, screens, step.get("timeout", 60))["screen"]
@@ -652,6 +918,39 @@ class Runner:
         elif kind == "enter":
             record["screen"] = self.enter()["screen"]
         return record
+
+    def aim(self, index, action, record):
+        """What sends an action aimed at something drawn, run when the do step
+        reaches it, so that it finds the thing where the input before it left
+        it. It looks until its selector matches one item, or its timeout runs
+        out, which ends the run: input that lands on the wrong thing would make
+        every check after it a guess. It notes in the record what it found and
+        where it landed."""
+        selector = action[target_kind(action)]
+
+        def resolve():
+            deadline = time.time() + action.get("timeout", CHECK_TIMEOUT_SECONDS)
+            while True:
+                frame = bhctl.drawlog(self.run_id)
+                found = select(selector, frame["items"], self.kept)
+                if len(found) == 1 or time.time() >= deadline:
+                    break
+                time.sleep(CHECK_RETRY_SECONDS)
+            if len(found) != 1:
+                log = self.save_json(self.file(index, "aim", ".drawlog.json"), frame)
+                listed = found[:NEAR_MISSES] or near_misses(selector, frame["items"])
+                what = "; ".join(describe_item(item) for item in listed)
+                if found:
+                    raise HarnessError(f"{describe_target(action)} matched {len(found)} items, where it needs one"
+                                       f" (draw log {log}): {what}")
+                like = f"; what read most like it: {what}" if what else ""
+                raise HarnessError(f"{describe_target(action)} matched nothing (draw log {log}){like}")
+            sent = target_input(action, found[0])
+            record.setdefault("aimed", []).append(
+                {"action": describe_target(action), "found": found[0], "at": list(point_of(found[0]))})
+            return sent
+
+        return resolve
 
     def enter(self):
         return bhctl.enter(self.run_id, self.scenario["name"], 60, self.scenario["difficulty"])
@@ -731,7 +1030,8 @@ def result_of(report):
 def describe_step(step):
     kind = next(kind for kind in STEP_KINDS if kind in step)
     if kind == "do":
-        return "do " + " ".join(md_code(a) for a in step["do"])
+        return "do " + " ".join(md_code(a) if isinstance(a, str) else md_text(describe_target(a))
+                                for a in step["do"])
     if kind == "wait":
         screens = step["wait"] if isinstance(step["wait"], list) else [step["wait"]]
         return "wait for " + " or ".join(md_code(s) for s in screens)
@@ -821,9 +1121,14 @@ def md_check(record):
                   f" BH drew ([draw log]({record['drawlog']})). Found {found}"
                   + (", outlined in magenta:" if found else ".")]
         lines += [f"- {md_text(describe_item(item))}" for item in record["found"]]
+        if record.get("related"):
+            lines += ["", "Measured against, outlined in cyan:"]
+            lines += [f"- {md_text(describe_item(item))}" for item in record["related"]]
         if record.get("near_misses"):
             lines += ["", "What read most like it, outlined in yellow:"]
             lines += [f"- {md_text(describe_item(item))}" for item in record["near_misses"]]
+        if record.get("kept_as"):
+            lines += ["", f"Kept as {md_code(record['kept_as'])} for the checks after it."]
     if "baseline" in record:
         judged = record["baseline"]
         x, y, w, h = judged["inside"]
@@ -911,11 +1216,29 @@ def render_markdown(report):
             lines += md_drop(record)
         if "events" in record:
             lines += ["", f"The log held {record['events']} events."]
+        if record.get("aimed"):
+            lines.append("")
+            lines += [f"- {md_text(aimed['action'])} found {md_text(describe_item(aimed['found']))},"
+                      f" and went to {aimed['at'][0]},{aimed['at'][1]}" for aimed in record["aimed"]]
         lines += md_check(record)
         lines += md_evidence(record.get("evidence", []))
         if index == report.get("error_step"):
             lines += md_evidence(report.get("error_evidence", []))
     return "\n".join(lines) + "\n"
+
+
+def parse_scenario(text):
+    """A scenario file's JSON. A key given twice in one object is refused: JSON
+    readers keep the last, so a second relation of the same kind would drop the
+    first without a word."""
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        for key in keys:
+            if keys.count(key) > 1:
+                raise HarnessError(f'scenario: "{key}" is given twice in one object; a relation that must hold'
+                                   " against several things takes a list of selectors")
+        return dict(pairs)
+    return json.loads(text, object_pairs_hook=unique)
 
 
 def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
@@ -925,7 +1248,7 @@ def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
     baseline checks see, in place of comparing it."""
     try:
         # PowerShell 5.1 writes UTF-8 with a byte order mark.
-        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        data = parse_scenario(Path(path).read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as error:
         raise HarnessError(f"scenario: {path} is not JSON: {error}") from None
     if renderer and isinstance(data, dict):

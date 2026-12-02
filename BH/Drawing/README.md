@@ -293,7 +293,11 @@ The agent build (`/p:BHAgent=true`) has two windows no player sees:
   login screen, over made up accounts.
 
 `AgentHarness/scenarios/` has a scenario for each window. Run the ones your
-change touches, and add a check for what you changed. For a change that is
+change touches, and add a check for what you changed. A scenario finds a
+control by its text, or by its icon's name, and says where things are against
+their labels and neighbours, so a change to padding or a window's size needs no
+change to it; a check that fails after such a change is worth reading as a
+layout that broke. For a change that is
 meant to leave what a window draws alone, a scenario can record a baseline of
 everything drawn in it before the change and compare after: the harness's
 README says how.

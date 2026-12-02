@@ -1266,9 +1266,12 @@ FRAME_SECONDS = 0.04
 def send_input(run_id, actions, then=None):
     """Runs the actions in order, then then() if given, and returns what it
     returns. Keys the actions hold down stay down through then(), and are
-    released at the end."""
+    released at the end. An action may be a function, called when the actions
+    before it have been sent, that returns the actions to send in its place:
+    how one is aimed at what the game shows by then."""
     for action in actions:
-        validate_action(action)
+        if not callable(action):
+            validate_action(action)
     run = read_run(run_dir(run_id))
     if not running(run):
         raise HarnessError(f"{run_id} is not running")
@@ -1279,8 +1282,12 @@ def send_input(run_id, actions, then=None):
                        lambda path: shot(run_id, path))
         try:
             for action in actions:
-                source.run(action)
-                time.sleep(FRAME_SECONDS)
+                sent = action() if callable(action) else [action]
+                for each in sent:
+                    validate_action(each)
+                for each in sent:
+                    source.run(each)
+                    time.sleep(FRAME_SECONDS)
             return then() if then else None
         finally:
             for vk in list(source.held):

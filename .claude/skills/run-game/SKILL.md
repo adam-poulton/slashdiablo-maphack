@@ -24,21 +24,37 @@ reference for every command and the scenario format.
    If `AgentHarness\bin\Release\AgentLaunch.exe` is missing, also `/t:AgentLaunch`.
    MSBuild is found with vswhere, as in the README.
 3. **Write a scenario** for what the change should do: each claim a `check`, on
-   `state` for what the game is doing, on `drawn` for what BH shows and exactly
-   where, and on `item` for what lies on the ground and the name the item filter
-   gave it. A `drop` step lands an item the item capture recorded
+   `state` for what the game is doing, on `drawn` for what BH shows and where
+   it stands against what is around it, and on `item` for what lies on the
+   ground and the name the item filter gave it. Write it to outlast the next
+   change to the window's layout, as the README's "Writing a scenario that
+   lasts" says:
+   - click a thing by what BH drew, `{"click": {"text": "+ Rule"}}` or
+     `{"click": {"icon": "close", "row_of": {"text": "Stat"}}}`, never by a
+     pixel read off a screenshot;
+   - say where a thing is with relations to its label, heading or column
+     (`below`, `row_of`, `same_left`, `set_in_from`, ...), not an `inside` box
+     drawn around where it happens to be today;
+   - keep what one step leaves for a later one with `"as"` and `{"ref": ...}`;
+   - keep a pixel for what the canvas itself fixes (a HUD's place on screen, a
+     spot to park the mouse) and an exact `rect` for when the pixels are the
+     claim.
+   A `drop` step lands an item the item capture recorded
    (`BHTests\fixtures\filter-cases.txt` has 1351). A change that needs a
    particular character plays a `character` save from `AgentHarness\fixtures\`;
    when none there fits, ask the user for one rather than making do. Put the
    scenario in your scratchpad, or in `AgentHarness\scenarios\` if it is worth
-   running again: `smoke.json` and `item-drops.json` there are worked examples.
+   running again: `forge-items.json` there is the worked example of a window
+   driven and checked this way, and `item-drops.json` of drops.
    When you do not yet know what to check, look first (below).
 4. **Run it**: `python AgentHarness\bhctl.py scenario FILE.json`. It tears its
    run down whatever happens and prints where the report is. When the change
    is one a player would see, run it again with `--renderer d2gl` (below).
 5. **Read the report**: `report.md`, then the marked screenshots of each check
-   with the Read tool. A failed check lists what BH drew instead, and the
-   nearest text outlined in yellow. Fix the code or the scenario, rebuild, and
+   with the Read tool. A failed check lists what BH drew instead, outlined in
+   yellow, and what it measured against in cyan. An aimed action that found
+   nothing, or more than one thing, stops the run and keeps that frame's draw
+   log as `NN-aim.drawlog.json`. Fix the code or the scenario, rebuild, and
    run again until every check holds and the screenshots look right, which no
    check settles alone: alignment, clipping, overlap and colour are judged by eye.
 6. **Report**: send `report.md` and the screenshots that show the result with
@@ -60,7 +76,8 @@ reference for every command and the scenario format.
   in-game resolution and a screenshot's pixels are the game's.
 - A scenario runs under both unless it checks an exact `rect` of text: with HD
   text on, text is a pixel or two wider or narrower than under GDI. Check such
-  text by `text` and `inside`.
+  text by `text` and its relations, with a `tolerance` where an edge may move
+  by a pixel.
 
 ## Looking first
 
@@ -102,7 +119,9 @@ same.
   character's level among other things.
 - **What the draw log holds** is everything BH draws, and nothing the game or
   D2GL draws itself. A `frame` is the game's ornate border art, logged as the
-  pixels it covers: one past each side of the box BH framed.
+  pixels it covers: one past each side of the box BH framed. An `icon` is a
+  mark drawn in place of text (a close cross, a chevron, the resize grip) by its
+  name, and a `window` is an open window by its title, over the whole of it.
 - **Stopping a game** is `teardown`, or the end of a scenario. The user's own
   clients are `Game.exe` too, so a game is never ended by name. A run also ends
   itself after an hour.
