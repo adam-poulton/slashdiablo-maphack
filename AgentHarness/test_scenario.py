@@ -5,7 +5,10 @@ checks, marking evidence, writing reports and overriding settings.
 """
 
 import copy
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
 import bhctl
 import scenario
@@ -357,6 +360,312 @@ class DrawnChecks(unittest.TestCase):
         self.assertEqual(scenario.describe_matcher({"kind": "box"}, 2), 'exactly 2 items with kind "box"')
 
 
+FORGE = {"kind": "window", "rect": [0, 0, 566, 589], "window": "Forge"}
+ICON_LABEL = {"kind": "text", "rect": [217, 254, 26, 10], "font": 0, "color": 15, "text": "Icon"}
+ICON_BOX = {"kind": "box", "rect": [303, 244, 112, 27], "color": 0, "trans": 5}
+ICON_VALUE = {"kind": "text", "rect": [332, 254, 31, 10], "font": 0, "color": 15, "text": "None"}
+CHEVRON = {"kind": "icon", "rect": [400, 254, 9, 9], "color": 208, "icon": "chevron-down"}
+SIZE_LABEL = {"kind": "text", "rect": [217, 284, 26, 10], "font": 0, "color": 15, "text": "Size"}
+SIZE_VALUE = {"kind": "text", "rect": [333, 284, 31, 10], "font": 0, "color": 15, "text": "None"}
+CROSS = {"kind": "icon", "rect": [541, 284, 8, 8], "color": 208, "icon": "close"}
+RULE = {"kind": "line", "from": [217, 300], "to": [550, 300], "color": 198}
+FORM = [FORGE, ICON_LABEL, ICON_BOX, ICON_VALUE, CHEVRON, SIZE_LABEL, SIZE_VALUE, CROSS, RULE]
+
+
+def pick(selector, items=FORM, kept=None):
+    return scenario.select(selector, items, kept or {})
+
+
+class Selectors(unittest.TestCase):
+    def test_an_icon_and_a_window_are_found_by_their_names(self):
+        self.assertEqual(pick({"icon": "close"}), [CROSS])
+        self.assertEqual(pick({"window": "Forge"}), [FORGE])
+        self.assertEqual(pick({"window": "Codex"}), [])
+        self.assertEqual(pick({"kind": "icon"}), [CHEVRON, CROSS])
+
+    def test_text_is_not_an_icons_or_a_windows_name(self):
+        self.assertEqual(pick({"text": "Forge"}), [])
+        self.assertEqual(pick({"contains": "close"}), [])
+
+    def test_a_row_is_whatever_shares_a_pixel_of_height_with_the_item(self):
+        self.assertEqual(pick({"text": "None", "row_of": {"text": "Icon"}}), [ICON_VALUE])
+        self.assertEqual(pick({"kind": "box", "row_of": {"text": "Icon"}}), [ICON_BOX])
+        self.assertEqual(pick({"kind": "box", "row_of": {"text": "Size"}}), [])
+
+    def test_a_line_with_no_height_has_a_row_a_pixel_tall(self):
+        on = {"kind": "box", "rect": [0, 300, 10, 1]}
+        under = {"kind": "box", "rect": [0, 301, 10, 1]}
+        self.assertEqual(pick({"kind": "line", "row_of": {"kind": "box"}}, [RULE, on]), [RULE])
+        self.assertEqual(pick({"kind": "line", "row_of": {"kind": "box"}}, [RULE, under]), [])
+
+    def test_a_side_is_wholly_beyond_the_others_edge(self):
+        self.assertEqual(pick({"kind": "text", "right_of": {"text": "Icon"}, "row_of": {"text": "Icon"}}),
+                         [ICON_VALUE])
+        self.assertEqual(pick({"kind": "text", "left_of": {"text": "Icon"}}), [])
+        self.assertEqual(pick({"text": "Size", "below": {"text": "Icon"}}), [SIZE_LABEL])
+        self.assertEqual(pick({"text": "Size", "above": {"text": "Icon"}}), [])
+        self.assertEqual(pick({"text": "Icon", "above": {"kind": "line"}}), [ICON_LABEL])
+
+    def test_within_is_wholly_inside_the_other(self):
+        self.assertEqual(pick({"kind": "text", "within": {"kind": "box"}}), [ICON_VALUE])
+        self.assertEqual(len(pick({"kind": "text", "within": {"window": "Forge"}})), 4)
+
+    def test_a_column_is_whatever_shares_a_pixel_of_width(self):
+        self.assertEqual(pick({"kind": "text", "column_of": {"icon": "chevron-down"}}), [])
+        self.assertEqual(pick({"kind": "icon", "column_of": {"kind": "box"}}), [CHEVRON])
+
+    def test_edges_line_up_exactly_unless_given_a_tolerance(self):
+        self.assertEqual(pick({"text": "Size", "same_left": {"text": "Icon"}}), [SIZE_LABEL])
+        self.assertEqual(pick({"text": "None", "same_left": {"text": "None"}}), [])
+        self.assertEqual(pick({"text": "None", "same_left": {"text": "None"}, "tolerance": 1}),
+                         [ICON_VALUE, SIZE_VALUE])
+        self.assertEqual(pick({"text": "None", "same_right": {"text": "None"}, "tolerance": 1}),
+                         [ICON_VALUE, SIZE_VALUE])
+        self.assertEqual(pick({"kind": "text", "same_top": {"kind": "icon", "icon": "close"}}),
+                         [SIZE_LABEL, SIZE_VALUE])
+        self.assertEqual(pick({"text": "Icon", "same_bottom": {"text": "None"}}), [ICON_LABEL])
+
+    def test_set_in_from_starts_further_right_by_more_than_the_tolerance(self):
+        nested = dict(SIZE_LABEL, rect=[229, 284, 26, 10])
+        self.assertEqual(pick({"text": "Size", "set_in_from": {"text": "Icon"}}, FORM + [nested]), [nested])
+        self.assertEqual(pick({"text": "Size", "set_in_from": {"text": "Icon"}, "tolerance": 12},
+                              FORM + [nested]), [])
+        self.assertEqual(pick({"text": "Icon", "set_in_from": {"text": "Size"}}, FORM + [nested]), [])
+
+    def test_a_tolerance_lets_a_side_overlap_by_that_much(self):
+        touching = {"kind": "box", "rect": [240, 250, 10, 10]}
+        self.assertEqual(pick({"kind": "box", "right_of": {"text": "Icon"}}, FORM + [touching]), [ICON_BOX])
+        self.assertEqual(pick({"kind": "box", "right_of": {"text": "Icon"}, "tolerance": 3}, FORM + [touching]),
+                         [ICON_BOX, touching])
+
+    def test_an_item_is_never_measured_against_itself(self):
+        self.assertEqual(pick({"text": "Icon", "same_left": {"text": "Icon"}}), [])
+        self.assertEqual(pick({"text": "None", "same_text": {"text": "None"}}), [ICON_VALUE, SIZE_VALUE])
+
+    def test_a_relation_holds_against_any_item_its_selector_matches(self):
+        self.assertEqual(pick({"text": "None", "row_of": {"kind": "text", "left_of": {"kind": "box"}}}),
+                         [ICON_VALUE, SIZE_VALUE])
+
+    def test_relations_nest_to_name_one_thing_by_another(self):
+        beside_size = {"icon": "close", "row_of": {"text": "None", "right_of": {"text": "Size"}}}
+        self.assertEqual(pick(beside_size), [CROSS])
+
+    def test_a_relation_given_a_list_holds_against_each_of_them(self):
+        self.assertEqual(pick({"text": "None", "row_of": [{"text": "Size"}, {"icon": "close"}]}), [SIZE_VALUE])
+        self.assertEqual(pick({"text": "None", "row_of": [{"text": "Icon"}, {"icon": "close"}]}), [])
+        self.assertEqual(scenario.describe_selector({"text": "None", "row_of": [{"text": "Size"}, {"icon": "close"}]}),
+                         'text "None", in the row of (text "Size") and (icon "close")')
+        self.assertEqual(scenario.related_items({"text": "None", "row_of": [{"text": "Size"}, {"icon": "close"}]},
+                                                FORM, {}), [SIZE_LABEL, CROSS])
+
+    def test_a_ref_is_the_item_a_check_kept_wherever_it_was(self):
+        was = dict(ICON_VALUE, rect=[320, 254, 31, 10])
+        self.assertEqual(pick({"text": "None", "right_of": {"ref": "before"}}, kept={"before": was}), [])
+        self.assertEqual(pick({"text": "None", "right_of": {"ref": "before"}, "tolerance": 31},
+                              kept={"before": was}), [ICON_VALUE, SIZE_VALUE])
+        self.assertEqual(pick({"text": "None", "same_text": {"ref": "before"}, "row_of": {"text": "Icon"}},
+                              kept={"before": was}), [ICON_VALUE])
+
+    def test_a_check_judges_by_the_relations_too(self):
+        ok, found = scenario.check_drawn({"text": "Size", "same_left": {"text": "Icon"}}, None, FORM)
+        self.assertTrue(ok)
+        self.assertFalse(scenario.check_drawn({"text": "Size", "same_left": {"text": "None"}}, None, FORM)[0])
+        self.assertTrue(scenario.check_drawn({"icon": "close", "row_of": {"text": "Icon"}}, 0, FORM)[0])
+
+    def test_what_a_check_was_measured_against_is_shown_with_it(self):
+        related = scenario.related_items({"text": "Size", "same_left": {"text": "Icon"}, "below": {"kind": "box"}},
+                                         FORM, {})
+        self.assertEqual(related, [ICON_BOX, ICON_LABEL])
+
+    def test_a_relation_that_fails_shows_the_items_that_had_the_fields(self):
+        near = scenario.near_misses({"icon": "close", "row_of": {"text": "Icon"}}, FORM)
+        self.assertEqual(near, [CROSS])
+        self.assertEqual(scenario.near_misses({"text": "Size", "below": {"kind": "line"}}, FORM), [SIZE_LABEL])
+
+    def test_a_selector_is_described_with_its_relations(self):
+        self.assertEqual(scenario.describe_selector({"icon": "close", "row_of": {"text": "Icon"}, "tolerance": 2}),
+                         'icon "close", in the row of (text "Icon"), to within 2 px')
+        self.assertEqual(scenario.describe_selector({"text": "2x", "same_text": {"ref": "zoom"}}),
+                         'text "2x", with the same text as (the item kept as "zoom")')
+        self.assertEqual(scenario.describe_item(CROSS), 'icon "close" at 541,284 8x8, colour 208')
+        self.assertEqual(scenario.describe_item(FORGE), 'window "Forge" at 0,0 566x589')
+
+
+class ReadingSelectors(unittest.TestCase):
+    def assertRefused(self, data, words):
+        with self.assertRaises(HarnessError) as caught:
+            scenario.load_scenario(data)
+        self.assertIn(words, str(caught.exception))
+
+    def check(self, drawn, **extra):
+        return {"check": "x", "drawn": drawn, **extra}
+
+    def test_relations_icons_windows_and_kept_items_are_read(self):
+        scenario.load_scenario(scenario_with(
+            self.check({"text": "Tracker", "same_left": {"text": "Announced"}, "tolerance": 1}, **{"as": "tracker"}),
+            self.check({"icon": "plus", "within": {"window": "Forge"}, "row_of": {"ref": "tracker"}}),
+            {"do": [{"click": {"text": "Items", "below": {"window": "Forge"}}}, "wait:0.5",
+                    {"drag": {"icon": "grip"}, "by": [300, 36], "timeout": 2}]}))
+
+    def test_a_selector_is_refused_with_its_reason(self):
+        self.assertRefused(scenario_with(self.check({"text": "a", "beside": {"text": "b"}})), "no field 'beside'")
+        self.assertRefused(scenario_with(self.check({"icon": "star"})), '"icon" is one of close')
+        self.assertRefused(scenario_with(self.check({"window": 3})), '"window" is a string')
+        self.assertRefused(scenario_with(self.check({"text": "a", "tolerance": 2})), "there is none beside it")
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": {"text": "b"}, "tolerance": -1})),
+                           '"tolerance" is a number of pixels')
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": {}})), '"row_of" is an object')
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": {"txt": "b"}})), "no field 'txt'")
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": []})), "a list of them that all hold")
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": [{"text": "b"}, {"txt": "c"}]})),
+                           "no field 'txt'")
+
+    def test_a_key_given_twice_is_refused_rather_than_one_dropped(self):
+        with self.assertRaises(HarnessError) as caught:
+            scenario.parse_scenario('{"drawn": {"text": "a", "row_of": {"text": "b"}, "row_of": {"text": "c"}}}')
+        self.assertIn('"row_of" is given twice', str(caught.exception))
+        self.assertEqual(scenario.parse_scenario('{"a": {"b": 1}, "c": [{"b": 2}]}'), {"a": {"b": 1}, "c": [{"b": 2}]})
+
+    def test_a_ref_in_a_list_needs_an_earlier_step_to_keep_its_item(self):
+        self.assertRefused(scenario_with(self.check({"text": "a", "row_of": [{"text": "b"}, {"ref": "c"}]})),
+                           "keeps an item \"as\" 'c'")
+
+    def test_a_ref_only_names_what_a_relation_is_measured_against(self):
+        kept = self.check({"text": "b"}, **{"as": "b"})
+        self.assertRefused(scenario_with(kept, self.check({"ref": "b"})), 'cannot be a "ref"')
+        self.assertRefused(scenario_with(kept, {"do": [{"click": {"ref": "b"}}]}), 'cannot be a "ref"')
+        self.assertRefused(scenario_with(kept, self.check({"text": "a", "row_of": {"ref": "b", "text": "c"}})),
+                           "and has nothing else")
+
+    def test_a_ref_needs_an_earlier_step_to_keep_its_item(self):
+        uses = self.check({"text": "a", "row_of": {"ref": "b"}})
+        self.assertRefused(scenario_with(uses), "step 1: no step before this one keeps an item \"as\" 'b'")
+        self.assertRefused(scenario_with(self.check({"text": "b", "row_of": {"ref": "b"}}, **{"as": "b"})),
+                           "no step before this one")
+        self.assertRefused(scenario_with({"do": [{"click": {"text": "a", "row_of": {"ref": "b"}}}]}),
+                           "no step before this one")
+
+    def test_an_item_is_kept_once_under_a_name(self):
+        kept = self.check({"text": "b"}, **{"as": "b"})
+        self.assertRefused(scenario_with(kept, dict(kept)), "step 2: an item is kept \"as\" 'b' already")
+
+    def test_an_item_kept_for_another_renderer_is_not_there_to_measure_against(self):
+        gdi_only = self.check({"text": "b"}, **{"as": "b", "renderer": "gdi"})
+        uses = self.check({"text": "a", "row_of": {"ref": "b"}})
+        scenario.load_scenario(scenario_with(gdi_only, uses))
+        self.assertRefused(scenario_with(gdi_only, uses, renderer="d2gl"), "step 2: no step before")
+
+    def test_as_keeps_exactly_one_item_that_drawn_matched(self):
+        self.assertRefused(scenario_with({"check": "x", "state": {"screen": "game"}, "as": "s"}), '"as" keeps the item')
+        self.assertRefused(scenario_with(self.check({"text": "a"}, **{"as": "a", "count": 2})), "exactly one")
+        self.assertRefused(scenario_with(self.check({"text": "a"}, **{"as": "a b"})), '"as" is a name')
+        scenario.load_scenario(scenario_with(self.check({"text": "a"}, **{"as": "a", "count": 1})))
+
+    def test_an_aimed_action_is_refused_with_its_reason(self):
+        self.assertRefused(scenario_with({"do": [{"tap": {"text": "a"}}]}), "names one of click")
+        self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "move": {"text": "b"}}]}),
+                           "names one of click")
+        self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "by": [1, 1]}]}), "does not take by")
+        self.assertRefused(scenario_with({"do": [{"drag": {"icon": "grip"}}]}), 'a drag is "by" [dx, dy]')
+        self.assertRefused(scenario_with({"do": [{"drag": {"icon": "grip"}, "by": [1.5, 0]}]}), 'a drag is "by"')
+        self.assertRefused(scenario_with({"do": [{"click": {}}]}), '"click" is an object')
+        self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "timeout": 0}]}), '"timeout" is')
+        self.assertRefused(scenario_with({"do": [3]}), '"do" is a list of input actions')
+
+
+class AimedActions(unittest.TestCase):
+    def test_an_action_lands_in_the_middle_of_what_it_found(self):
+        self.assertEqual(scenario.target_input({"click": {}}, ICON_BOX), ["click:359,257"])
+        self.assertEqual(scenario.target_input({"rclick": {}}, CROSS), ["rclick:545,288"])
+        self.assertEqual(scenario.point_of(RULE), (383, 300))
+
+    def test_a_drag_presses_on_the_item_and_lets_go_the_distance_away(self):
+        grip = {"kind": "icon", "rect": [555, 578, 9, 9], "icon": "grip"}
+        self.assertEqual(scenario.target_input({"drag": {}, "by": [300, 36]}, grip),
+                         ["press:559,582", "move:709,600", "wait:0.3", "move:859,618", "wait:0.3",
+                          "release:859,618"])
+
+    def test_an_aimed_action_is_described_by_what_it_looks_for(self):
+        self.assertEqual(scenario.describe_target({"click": {"text": "+ Rule"}}), 'click (text "+ Rule")')
+        self.assertEqual(scenario.describe_target({"drag": {"icon": "grip"}, "by": [300, -4]}),
+                         'drag (icon "grip") by 300,-4')
+        step = {"do": ["key:f9", {"click": {"text": "Items"}}]}
+        self.assertEqual(scenario.describe_step(step), 'do `key:f9` click (text "Items")')
+
+
+class FakeGame:
+    """Stands in for bhctl's calls into a run: each draw log asked for is the
+    next frame given, the last over and over, and input is sent nowhere."""
+
+    def __init__(self, test, *frames):
+        self.frames = list(frames)
+        self.sent = []
+        for name, stand_in in (("drawlog", self.drawlog), ("send_input", self.send_input)):
+            original = getattr(bhctl, name)
+            setattr(bhctl, name, stand_in)
+            test.addCleanup(setattr, bhctl, name, original)
+        test.addCleanup(setattr, scenario, "CHECK_RETRY_SECONDS", scenario.CHECK_RETRY_SECONDS)
+        scenario.CHECK_RETRY_SECONDS = 0
+
+    def drawlog(self, run_id):
+        frame = self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+        return {"ok": True, "screen": "game", "items": frame}
+
+    def send_input(self, run_id, actions, then=None):
+        for action in actions:
+            self.sent += action() if callable(action) else [action]
+        return then() if then else None
+
+
+class RunningAimedActions(unittest.TestCase):
+    def runner(self):
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        runner = scenario.Runner(None, out, {})
+        runner.run_id = "run"
+        runner.evidence_shot = lambda *args, **kwargs: []
+        return runner
+
+    def test_an_action_waits_for_its_target_and_goes_where_it_is_drawn(self):
+        game = FakeGame(self, [FORGE], FORM)
+        runner = self.runner()
+        record = runner.step(1, {"do": ["key:f9", {"click": {"icon": "chevron-down", "row_of": {"text": "Icon"}}},
+                                        "wait:0.1"]})
+        self.assertEqual(game.sent, ["key:f9", "click:404,258", "wait:0.1"])
+        self.assertEqual(record["aimed"], [{"action": 'click (icon "chevron-down", in the row of (text "Icon"))',
+                                            "found": CHEVRON, "at": [404, 258]}])
+
+    def test_an_action_that_finds_two_things_stops_the_run_and_names_them(self):
+        FakeGame(self, FORM)
+        with self.assertRaisesRegex(HarnessError, r'click \(text "None"\) matched 2 items, where it needs one'
+                                                  r' \(draw log 01-aim.drawlog.json\): text "None" at 332,254'):
+            self.runner().step(1, {"do": [{"click": {"text": "None"}, "timeout": 0.01}]})
+
+    def test_an_action_that_finds_nothing_says_what_read_like_it(self):
+        FakeGame(self, FORM)
+        with self.assertRaisesRegex(HarnessError, r'matched nothing \(draw log 01-aim.drawlog.json\);'
+                                                  r' what read most like it: text "Size" at 217,284'):
+            self.runner().step(1, {"do": [{"click": {"text": "size"}, "timeout": 0.01}]})
+
+    def test_a_kept_item_is_what_later_checks_measure_against(self):
+        FakeGame(self, FORM)
+        runner = self.runner()
+        kept = runner.step(1, {"check": "the value", "drawn": {"text": "None", "row_of": {"text": "Icon"}},
+                               "as": "value"})
+        self.assertEqual((kept["outcome"], kept["kept_as"]), ("passed", "value"))
+        self.assertIs(runner.kept["value"], ICON_VALUE)
+        later = runner.step(2, {"check": "the next value", "drawn": {"text": "None", "below": {"ref": "value"}}})
+        self.assertEqual((later["outcome"], later["found"], later["related"]), ("passed", [SIZE_VALUE], [ICON_VALUE]))
+
+    def test_a_check_that_keeps_an_item_fails_when_it_finds_two(self):
+        FakeGame(self, FORM)
+        runner = self.runner()
+        record = runner.step(1, {"check": "a value", "drawn": {"text": "None"}, "as": "value", "timeout": 0.01})
+        self.assertEqual(record["outcome"], "failed")
+        self.assertEqual(record["looked_for"], 'exactly 1 item with text "None"')
+        self.assertNotIn("value", runner.kept)
+
+
 class Baselines(unittest.TestCase):
     AREA = [230, 540, 70, 50]
 
@@ -546,6 +855,22 @@ class Reports(unittest.TestCase):
         records[1].update(outcome="failed", found=[], near_misses=[SETTINGS_TEXT])
         text = scenario.render_markdown(self.report(records))
         self.assertIn("Found 0.\n\nWhat read most like it, outlined in yellow:\n- text \"Settings\"", text)
+
+    def test_an_aimed_action_says_what_it_found_and_where_it_went(self):
+        steps = [{"do": [{"click": {"text": "Settings"}}, "wait:0.5"]}]
+        records = [{"index": 1, "outcome": "done",
+                    "aimed": [{"action": 'click (text "Settings")', "found": SETTINGS_TEXT, "at": [264, 555]}]}]
+        text = scenario.render_markdown(self.report(records, steps=steps))
+        self.assertIn('### 1. do click (text "Settings") `wait:0.5` (done)', text)
+        self.assertIn('- click (text "Settings") found text "Settings" at 238,550 52x10, font 0, colour 0,'
+                      " and went to 264,555", text)
+
+    def test_what_a_check_measured_against_and_kept_is_listed(self):
+        records = copy.deepcopy(self.PASSED)
+        records[1].update(related=[CODEX_TEXT], kept_as="title")
+        text = scenario.render_markdown(self.report(records))
+        self.assertIn("Measured against, outlined in cyan:\n- " + scenario.describe_item(CODEX_TEXT), text)
+        self.assertIn("Kept as `title` for the checks after it.", text)
 
     def baseline_report(self, **judged):
         steps = [{"check": "the window is as it was", "baseline": "settings", "inside": [0, 0, 460, 400]}]

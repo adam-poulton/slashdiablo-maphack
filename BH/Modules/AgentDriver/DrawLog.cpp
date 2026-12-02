@@ -15,7 +15,7 @@ std::vector<DrawRecord> records;
 
 nlohmann::json ToJson(const DrawRecord& record) {
 	nlohmann::json json = {{"kind", record.kind}};
-	if (record.kind != "frame")
+	if (record.kind != "frame" && record.kind != "window")
 		json["color"] = record.color;
 	if (record.kind == "line") {
 		json["from"] = {record.x, record.y};
@@ -31,6 +31,8 @@ nlohmann::json ToJson(const DrawRecord& record) {
 		json["alpha"] = record.alpha;
 	if (record.kind == "text")
 		json["text"] = ToUtf8(record.text);
+	if (record.kind == "icon" || record.kind == "window")
+		json[record.kind] = record.name;
 	return json;
 }
 
@@ -108,6 +110,33 @@ void Frame(int left, int top, int right, int bottom) {
 	record.y = box.y;
 	record.width = box.width;
 	record.height = box.height;
+	records.push_back(std::move(record));
+}
+
+void Icon(const char* name, int x, int y, int side, unsigned int color) {
+	if (!recording)
+		return;
+	DrawRecord record;
+	record.kind = "icon";
+	record.x = x;
+	record.y = y;
+	record.width = side;
+	record.height = side;
+	record.color = color;
+	record.name = name;
+	records.push_back(std::move(record));
+}
+
+void Window(int x, int y, int width, int height, const std::string& title) {
+	if (!recording)
+		return;
+	DrawRecord record;
+	record.kind = "window";
+	record.x = x;
+	record.y = y;
+	record.width = width;
+	record.height = height;
+	record.name = title;
 	records.push_back(std::move(record));
 }
 

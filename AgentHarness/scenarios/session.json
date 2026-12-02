@@ -12,7 +12,8 @@
     {"check": "the line says nothing of the compact view's",
      "drawn": {"text": "Session XP"}, "count": 0},
 
-    {"do": ["press:600,12", "move:900,300", "release:900,300", "wheel:600,12,-1", "move:700,450"]},
+    {"do": [{"press": {"text": "25:51", "font": 6}}, "move:900,300", "release:900,300", "wheel:600,12,-1",
+            "move:700,450"]},
     {"check": "a drag and a turn of the wheel on the HUD leave it where it was, as it was",
      "drawn": {"text": "25:51", "font": 6, "inside": [472, 0, 400, 22]}},
     {"check": "and still one line",
@@ -28,7 +29,8 @@
     {"do": ["key:enter", "wait:0.3", "text:.hud move", "key:enter", "move:700,450"]},
     {"check": "a HUD being placed says how to place it",
      "drawn": {"text": "Drag to move, wheel to change view, Escape when done"}},
-    {"do": ["press:600,12", "move:900,200", "move:1340,300", "release:1340,300", "move:700,450"]},
+    {"do": [{"press": {"text": "Session XP", "font": 6}}, "move:900,200", "move:1340,300", "release:1340,300",
+            "move:700,450"]},
     {"check": "it goes where it is dragged, and stops at the edge of the screen",
      "drawn": {"text": "Session XP", "font": 6, "inside": [1100, 270, 244, 60]}},
     {"do": ["wheel:1300,300,1", "move:700,450"]},
@@ -63,7 +65,7 @@
      "drawn": {"text": "1,713 (40 champion, 16 unique)"}},
     {"shot": "window-overview", "crop": [0, 0, 680, 420]},
 
-    {"do": ["click:198,22", "move:700,450"]},
+    {"do": [{"click": {"text": "Games", "row_of": {"text": "Overview"}}}, "move:700,450"]},
     {"check": "the Games tab lists the games under their run",
      "drawn": {"text": "baal (Hell)"}},
     {"check": "with what the finished ones average",
@@ -74,7 +76,7 @@
      "drawn": {"text": "8 games, 24:34 played"}},
     {"shot": "window-games", "crop": [0, 0, 680, 420]},
 
-    {"do": ["click:330,22", "move:700,450"]},
+    {"do": [{"click": {"text": "Kills", "row_of": {"text": "Overview"}}}, "move:700,450"]},
     {"check": "the Kills tab lists the areas fought in by their whole names",
      "drawn": {"text": "The Worldstone Keep Level 3"}},
     {"check": "with the experience earned in each",
@@ -87,7 +89,7 @@
      "drawn": {"text": "1,713 kills in 6 areas"}},
     {"shot": "window-kills", "crop": [0, 0, 680, 420]},
 
-    {"do": ["click:462,22", "move:700,450"]},
+    {"do": [{"click": {"text": "Drops", "row_of": {"text": "Overview"}}}, "move:700,450"]},
     {"check": "the Drops tab lists what the item filter pinged",
      "drawn": {"text": "Harlequin Crest Shako"}},
     {"check": "with where it fell",
@@ -96,7 +98,7 @@
      "drawn": {"text": "9 drops"}},
     {"shot": "window-drops", "crop": [0, 0, 680, 420]},
 
-    {"do": ["click:200,43", "text:rune", "move:700,450"]},
+    {"do": [{"click": {"contains": "Search drops"}}, "text:rune", "move:700,450"]},
     {"check": "a search keeps the drops that have the text",
      "drawn": {"text": "Ist Rune"}},
     {"check": "and no others",

@@ -10,6 +10,9 @@
 #include "../Atoms/Boxhook/Boxhook.h"
 #include "../Molecules/Inputhook/Inputhook.h"
 #include "../Molecules/Buttonhook/Buttonhook.h"
+#ifdef BH_AGENT
+#include "../../Modules/AgentDriver/DrawLog.h"
+#endif
 
 using namespace Drawing;
 
@@ -652,6 +655,9 @@ void UI::OnDraw() {
 		LayoutChrome();
 		Framehook::Draw(GetX(), GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base,
 			(IsActive() || !fadeWithoutFocus) ? BTNormal : BTOneHalf);
+#ifdef BH_AGENT
+		Agent::DrawLog::Window((int)GetX(), (int)GetY(), (int)GetXSize(), (int)GetYSize(), GetName());
+#endif
 		// The title is a band of its own tone inside the window's edge.
 		Boxhook::Draw(GetX() + 1, GetY() + 1, GetXSize() - 2, TITLE_BAR_HEIGHT - 1,
 			Tokens::Fill::Raised, BTNormal);
