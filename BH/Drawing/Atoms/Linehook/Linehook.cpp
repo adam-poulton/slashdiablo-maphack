@@ -100,3 +100,24 @@ bool Linehook::Draw(unsigned int x, unsigned int y, unsigned int x2, unsigned in
 	D2GFX_DrawLine(x, y, x2, y2, color, Opacity::LineAlpha(opacity));
 	return true;
 }
+
+// Only the Glide renderer draws a line see-through; the others draw it opaque
+// whatever its alpha (ADR 0018). Glide, as D2GL draws it, takes a line as a
+// quad a pixel wide from corner to corner, so a row of width pixels is a line
+// to the corner past its last. The other renderers step a line a pixel at a
+// time with both ends in, so there a row that cannot be drawn see-through is
+// drawn as a box, at the quarter nearest its opacity, and not as an opaque
+// line a pixel longer.
+void Linehook::DrawRows(int x, int y, unsigned int width, unsigned int height, unsigned int color,
+		unsigned int opacity) {
+	if (width == 0 || height == 0)
+		return;
+	if (opacity >= Opacity::Full || *p_D2GFX_VideoMode != VIDEO_MODE_GLIDE) {
+		D2GFX_DrawRectangle(x, y, x + (int)width, y + (int)height, color,
+			Opacity::BoxMode(opacity, BTNormal));
+		return;
+	}
+	const DWORD alpha = Opacity::LineAlpha(opacity);
+	for (int row = y; row < y + (int)height; row++)
+		D2GFX_DrawLine(x, row, x + (int)width, row, color, alpha);
+}
