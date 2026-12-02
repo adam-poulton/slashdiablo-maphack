@@ -3,12 +3,14 @@
 How BH's windows are built: what they are drawn in, what they are made of, how
 a panel is laid out, and how a click gets from the mouse to your code. For
 whoever adds a window or a control. ADR 0016 says why the windows look as they
-do, and ADR 0017 why they are laid out and answered as they are.
+do, ADR 0017 why they are laid out and answered as they are, and ADR 0018 what
+can be drawn see-through.
 
 Everything here is drawn every frame from the game's own primitives: a filled
 rectangle in a colour of the game's palette, a line, and text in one of the
-game's fonts. There is no clipping, no alpha beyond the game's fixed blends, and
-no font but the game's. The system is shaped to that.
+game's fonts. There is no clipping and no font but the game's. A rectangle can
+be drawn a quarter, a half or three quarters opaque, and a line at any opacity
+(`Opacity/Opacity.h`). The system is shaped to that.
 
 ## Tiers
 
@@ -20,6 +22,7 @@ no font but the game's. The system is shaped to that.
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook` |
 | `Layout/` | `Flexhook`, the container, and the solver under it |
 | `Motion/` | `Tween`, and the switch that turns motion off |
+| `Opacity/` | What an opacity is drawn as, for a line and for a box |
 | `UI/` | The window, its tabs and its chrome |
 
 `Hook.h` is the base of all of it, `Overlay.h` is the layer drawn over a

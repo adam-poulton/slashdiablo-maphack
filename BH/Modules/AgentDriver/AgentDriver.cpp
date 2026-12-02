@@ -466,7 +466,7 @@ void AgentDriver::ObserveMessage(UINT message, WPARAM wParam) {
 // (D2Ptrs.h): each records the call and makes it.
 
 void __stdcall D2GFX_DrawLine(int X1, int Y1, int X2, int Y2, DWORD dwColor, DWORD dwUnk) {
-	Agent::DrawLog::Line(X1, Y1, X2, Y2, dwColor);
+	Agent::DrawLog::Line(X1, Y1, X2, Y2, dwColor, dwUnk);
 	D2GFX_DrawLine_Game(X1, Y1, X2, Y2, dwColor, dwUnk);
 }
 

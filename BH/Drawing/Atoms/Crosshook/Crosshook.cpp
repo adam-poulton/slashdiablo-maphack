@@ -61,7 +61,7 @@ void Crosshook::OnDraw() {
 	Unlock();
 }
 
-bool Crosshook::Draw(unsigned int x, unsigned int y, unsigned int color) {
-	MapIcon::DrawOutline(MapIcon::Cross, MONSTER_CROSS_SIZE, x, y, color);
+bool Crosshook::Draw(unsigned int x, unsigned int y, unsigned int color, unsigned int opacity) {
+	MapIcon::DrawOutline(MapIcon::Cross, MONSTER_CROSS_SIZE, x, y, color, opacity);
 	return true;
 }

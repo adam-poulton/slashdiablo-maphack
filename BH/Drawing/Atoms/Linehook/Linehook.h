@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Hook.h"
+#include "../../Opacity/Opacity.h"
 
 namespace Drawing {
 	class Linehook : public Hook {
@@ -39,7 +40,8 @@ namespace Drawing {
 			//Draw the text.
 			void OnDraw();
 
-			//Static line draw
-			static bool Draw(unsigned int x, unsigned int y, unsigned int x2, unsigned int y2, unsigned int color);
+			//Static line draw. The opacity is in percent (see Opacity.h).
+			static bool Draw(unsigned int x, unsigned int y, unsigned int x2, unsigned int y2, unsigned int color,
+				unsigned int opacity = Opacity::Full);
 	};
 };
