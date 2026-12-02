@@ -234,6 +234,8 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ItemSample.cpp" />
     <ClCompile Include="Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="Modules\Item\DropSounds.cpp" />
+    <ClCompile Include="Modules\Item\SoundPcm.cpp" />
+    <ClCompile Include="Modules\Item\SoundPlayer.cpp" />
     <ClCompile Include="Modules\Item\ItemNames.cpp" />
     <ClCompile Include="Modules\Item\ConditionStats.cpp" />
     <ClCompile Include="Modules\Forge\ItemPanel.cpp" />
@@ -447,6 +449,8 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ItemSample.h" />
     <ClInclude Include="Modules\Item\LabelTokens.h" />
     <ClInclude Include="Modules\Item\DropSounds.h" />
+    <ClInclude Include="Modules\Item\SoundPcm.h" />
+    <ClInclude Include="Modules\Item\SoundPlayer.h" />
     <ClInclude Include="Modules\Item\ItemNames.h" />
     <ClInclude Include="Modules\Item\ConditionStats.h" />
     <ClInclude Include="Modules\Forge\ItemPanel.h" />

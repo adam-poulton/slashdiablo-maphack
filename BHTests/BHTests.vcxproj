@@ -232,6 +232,7 @@
     <ClCompile Include="..\BH\Modules\Item\ItemSample.cpp" />
     <ClCompile Include="..\BH\Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="..\BH\Modules\Item\DropSounds.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\SoundPcm.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemNames.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ConditionStats.cpp" />
   </ItemGroup>

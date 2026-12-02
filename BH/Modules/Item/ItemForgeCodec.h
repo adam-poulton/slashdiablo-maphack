@@ -24,7 +24,9 @@
 // A tier is written with every part of its look. A rule is written with the
 // parts it sets itself, and a part that is not there is taken from its tier, so
 // the icon's fields go together under "icon" and the line's under "line". A
-// notification is a text colour's number, "default" or "off".
+// notification is a text colour's number, "default" or "off". A sound is the
+// game's number for it, or the key of a file in the sounds folder, as in
+// "sounds/AlertSound1.mp3".
 //
 // Reading answers false for text that is not an array, leaving the list empty.
 // An entry that is not an object is passed over, and a field that cannot be read

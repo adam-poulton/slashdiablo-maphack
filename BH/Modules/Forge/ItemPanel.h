@@ -112,6 +112,7 @@ class ItemPanel : public MarkerPanel {
 		std::vector<int> notifyValues;	// the notification each option stands for
 		unsigned int soundIndex;
 		std::vector<unsigned int> soundValues;	// the sound each option stands for
+		unsigned int soundRevision;		// of the sounds folder the options list
 		bool tracked;					// the tick is for being tracked, the look for not
 		bool enabled;
 
@@ -256,11 +257,14 @@ class ItemPanel : public MarkerPanel {
 
 		unsigned int pingWidth, notifyWidth, tierWidth, changeWidth, colorWidth, soundWidth,
 			ownWidth;
-		unsigned int lookWidth;		// the width the look's dropdowns of a name share
+		// The width the look's dropdowns of a name share, which the files' names
+		// in the sound dropdown are cut to.
+		unsigned int lookWidth;
 
 		void BuildControls();
 		void AskToRemoveEditing();
 		void SizeLookChoices();
+		unsigned int HeldSound();
 		void TakeModel();
 		void Commit();
 		void RefreshRules();

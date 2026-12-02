@@ -1,6 +1,7 @@
 #include "ItemForgeCodec.h"
 #include "../Forge/ForgeCodec.h"
 #include "ConditionTree.h"
+#include "DropSounds.h"
 
 typedef ForgeCodec::Json Json;
 
@@ -17,6 +18,25 @@ namespace ItemForge {
 
 		// No sound the game has is numbered past this.
 		const unsigned int MaxSound = 0xFFFF;
+
+		// The game's sounds by number, and a file by its key.
+		Json EncodeSound(unsigned int sound) {
+			std::string key = DropSounds::Key(sound);
+			if (!key.empty())
+				return key;
+			return sound;
+		}
+
+		bool DecodeSound(const Json& stored, unsigned int& sound) {
+			if (stored.is_string()) {
+				unsigned int own = DropSounds::ByKey(ForgeCodec::Trimmed(stored.get<std::string>()));
+				if (own == 0)
+					return false;
+				sound = own;
+				return true;
+			}
+			return ForgeCodec::DecodeCount(stored, 0, MaxSound, sound);
+		}
 
 		const Json* Member(const Json& object, const char* key) {
 			Json::const_iterator found = object.find(key);
@@ -88,7 +108,7 @@ namespace ItemForge {
 			if (parts & Notify)
 				entry["notify"] = EncodeNotify(look.notify);
 			if (parts & Sound)
-				entry["sound"] = look.sound;
+				entry["sound"] = EncodeSound(look.sound);
 			if (parts & PingLevel)
 				entry["pingLevel"] = look.pingLevel;
 			if (parts & NoTracking)
@@ -147,7 +167,7 @@ namespace ItemForge {
 				parts |= Notify;
 
 			const Json* sound = Member(entry, "sound");
-			if (sound && ForgeCodec::DecodeCount(*sound, 0, MaxSound, look.sound))
+			if (sound && DecodeSound(*sound, look.sound))
 				parts |= Sound;
 
 			const Json* pingLevel = Member(entry, "pingLevel");
