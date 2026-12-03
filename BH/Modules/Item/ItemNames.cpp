@@ -159,6 +159,8 @@ namespace ItemNames {
 			also.push_back(rows.identified == Yes ? "identified" : "unidentified");
 		if (rows.runeword != Either)
 			also.push_back(rows.runeword == Yes ? "runeword" : "not a runeword");
+		if (rows.fools != Either)
+			also.push_back(rows.fools == Yes ? "Fool's mod" : "no Fool's mod");
 
 		std::string sockets = Between(rows.minSockets, rows.maxSockets);
 		if (!sockets.empty())
@@ -182,6 +184,10 @@ namespace ItemNames {
 
 		if (rows.gameType != EitherGame)
 			also.push_back(Lower(GameTypeLabel(rows.gameType)));
+		if (rows.charClass > CharClasses)
+			also.push_back(std::string("not playing ") + CharClassLabel(rows.charClass - CharClasses));
+		else if (rows.charClass != 0)
+			also.push_back(std::string("playing ") + CharClassLabel(rows.charClass));
 		Say(also, "filter level", rows.minFilter, rows.maxFilter);
 		Say(also, "character level", rows.minChar, rows.maxChar);
 		if (rows.difficulty != 0)

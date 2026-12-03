@@ -71,11 +71,12 @@ namespace LabelTokens {
 	std::vector<const Token*> Matching(const std::string& word, Where where);
 
 	// A stat a %STAT-n% token can name: its number in ItemStatCost.txt, what
-	// it reads as, and the name the table gives it.
+	// it reads as, the name the table gives it, and its description.
 	struct StatEntry {
 		int number;
 		std::string label;
 		std::string stat;
+		std::string help;
 	};
 
 	// Whether the word being typed is a stat's token, and what is typed after

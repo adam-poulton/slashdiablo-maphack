@@ -70,10 +70,10 @@ namespace {
 		ConditionBuilder::Items, ConditionBuilder::NotItems, ConditionBuilder::Quality,
 		ConditionBuilder::Stat, ConditionBuilder::Grade, ConditionBuilder::Ethereal,
 		ConditionBuilder::Sockets, ConditionBuilder::Identified, ConditionBuilder::ItemLevel,
-		ConditionBuilder::Runeword, ConditionBuilder::Make, ConditionBuilder::Rune,
-		ConditionBuilder::GemGrade, ConditionBuilder::GemType, ConditionBuilder::GameType,
-		ConditionBuilder::Difficulty, ConditionBuilder::CharLevel, ConditionBuilder::FilterLevel,
-		ConditionBuilder::Written,
+		ConditionBuilder::Runeword, ConditionBuilder::Make, ConditionBuilder::Fools,
+		ConditionBuilder::Rune, ConditionBuilder::GemGrade, ConditionBuilder::GemType,
+		ConditionBuilder::GameType, ConditionBuilder::Difficulty, ConditionBuilder::CharClass,
+		ConditionBuilder::CharLevel, ConditionBuilder::FilterLevel, ConditionBuilder::Written,
 	};
 	const Kind DescribeKinds[] = {
 		ConditionBuilder::Items, ConditionBuilder::Quality, ConditionBuilder::Grade,

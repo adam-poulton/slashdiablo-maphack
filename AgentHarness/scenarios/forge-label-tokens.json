@@ -47,6 +47,8 @@
                "column_of": {"kind": "box", "color": 0, "row_of": {"text": "Label"}}}},
     {"check": "with each stat's number beside it",
      "drawn": {"text": "0", "color": 5, "row_of": {"text": "Strength"}, "right_of": {"text": "Strength"}}},
+    {"check": "and its description beside the list",
+     "drawn": {"contains": "to Strength", "right_of": {"text": "Strength"}}},
     {"shot": "stats", "crop": [200, 100, 600, 260]},
 
     {"do": ["text:fire", "wait:0.5"]},
@@ -65,6 +67,14 @@
      "drawn": {"text": "194", "color": 5, "row_of": {"text": "Sockets"}}},
     {"shot": "stats-19", "crop": [200, 100, 600, 260]},
     {"do": ["key:esc", "wait:0.3"]},
+
+    {"do": ["down:ctrl", "key:a", "up:ctrl", "text:%stat-defense", "wait:0.5", {"move": {"text": "214", "color": 5}}, "wait:0.4"]},
+    {"check": "two stats that read alike are told apart by what is said of them",
+     "drawn": {"contains": "item_armor_perlevel", "right_of": {"text": "214"}}},
+    {"shot": "stats-alike", "crop": [200, 100, 600, 260]},
+    {"do": [{"click": {"text": "214", "color": 5}}, "wait:0.5", "move:900,620"]},
+    {"check": "and the one clicked is the one written",
+     "drawn": {"text": "%STAT-214%", "row_of": {"text": "Label"}}},
 
     {"do": ["down:ctrl", "key:a", "up:ctrl", "text:%", "wait:0.5", "move:900,620"]},
     {"check": "a sign typed over the whole label opens the list at the start of the box",

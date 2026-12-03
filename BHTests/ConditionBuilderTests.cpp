@@ -158,6 +158,27 @@ TEST_CASE("A term is added asking the first of what its kind chooses between") {
 	CHECK(Write(top) == "UNI ETH !CLASSIC");
 }
 
+TEST_CASE("A character's class is picked by name, and any of several is a list") {
+	CHECK(Options(CharClass).size() == ConditionRows::CharClassChoices);
+	Node top = Read("SOR !SORCERESS");
+	REQUIRE(top.children.size() == 2);
+	CHECK(top.children[1].kind == CharClass);
+	CHECK(Options(CharClass)[Chosen(top.children[1])] == "Not Sorceress");
+
+	// More than one it must not be are terms beside each other.
+	top = Read("!DRUID !PALADIN");
+	REQUIRE(top.children.size() == 2);
+	CHECK(top.children[0].kind == CharClass);
+	CHECK(top.children[1].kind == CharClass);
+
+	top = Read("UNI (SORCERESS OR NECROMANCER)");
+	REQUIRE(top.children.size() == 2);
+	CHECK(top.children[1].type == Node::Any);
+	REQUIRE(top.children[1].children.size() == 2);
+	CHECK(top.children[1].children[0].kind == CharClass);
+	CHECK(top.children[1].children[1].kind == CharClass);
+}
+
 TEST_CASE("A list built by hand is written with its own brackets") {
 	Node top = NewList(Node::All);
 	Add(top, Path(), NewTerm(Quality));
@@ -187,6 +208,8 @@ TEST_CASE("Reading and writing again leaves what is asked as it was") {
 		"RUNE>28 RUNE<32",
 		"GEM=5 GEMTYPE=3",
 		"!CLASSIC FILTLVL>1 CLVL<30 DIFF=2",
+		"RARE FOOLS !DRUID !PALADIN",
+		"UNI (SORCERESS OR NECROMANCER) !FOOLS",
 		"MAG !ID (NORM OR EXC)",
 		"(EXC OR ELT) ETH SOCK=4",
 		"LRES+FRES+CRES>60",

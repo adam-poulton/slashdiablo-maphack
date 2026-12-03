@@ -305,18 +305,19 @@ void Completionhook::DrawOverlay() {
 }
 
 // Asked of the source again, on the text as it is now: it may have been typed
-// in since the list was last drawn.
+// in since the list was last drawn. The one to finish with is told by what it
+// puts in, since two can be listed under one label, as two stats can read alike.
 void Completionhook::Finish(unsigned int index) {
 	Lock();
 	if (index >= shown.offered.size()) {
 		Unlock();
 		return;
 	}
-	const std::string label = shown.offered[index].label;
+	const std::string insert = shown.offered[index].insert;
 	Completions now = source(box->GetText(), box->GetCursorPosition());
 	bool more = false;
 	for (const Completion& each : now.offered) {
-		if (each.label != label)
+		if (each.insert != insert)
 			continue;
 		box->Splice(now.from, now.length, each.insert, now.from + each.caret);
 		more = each.more;
