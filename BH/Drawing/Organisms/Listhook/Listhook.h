@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../../Overlay.h"
+#include "../../Atoms/Icons/Icons.h"
 #include "../../Atoms/Texthook/Texthook.h"
 
 namespace Drawing {
@@ -90,6 +91,16 @@ namespace Drawing {
 			cells(cells), group(group), check(-1) {};
 	};
 
+	class Listhook;
+
+	// A row carried by the mouse and let go of: which it was, and where it was let
+	// go. The place is counted as it is once the row has landed.
+	struct ListDrop {
+		int row;
+		Listhook* to;
+		unsigned int at;
+	};
+
 	// A scrollable, column oriented list of text rows. The caller supplies the
 	// column proportions and the rows; the list works out the column pixels, how
 	// many rows fit, cuts cells that are too wide for their column, draws the
@@ -108,6 +119,14 @@ namespace Drawing {
 	// SetColumns()/SetRows()/SetFont()/SetSize() measure text with the game's
 	// font routines, so call them from the draw thread (a module's OnDraw).
 	class Listhook : public Hook, public Overlay {
+		public:
+			// What a row let go of over the list does.
+			enum Drops {
+				DropsNothing,
+				DropsInOrder,	// lands between the rows, in a slot that opens for it
+				DropsAnywhere	// lands in the list, whose order is not the user's
+			};
+
 		private:
 			// Where a column ended up once its share of the width was resolved.
 			// Parallel to columns.
@@ -161,6 +180,57 @@ namespace Drawing {
 			// on because a list does not know what clicking one of its rows is
 			// supposed to mean.
 			std::function<void(int)> onRowClicked, onRowRightClicked;
+
+			// The row being carried, of which there is one at most on the screen.
+			struct Carry {
+				Listhook* from;			// NULL for none
+				int row;
+				Listhook* to;			// NULL while it is over nowhere it could land
+				unsigned int at;
+				int grabX, grabY;		// from the row's handle and top to where it was taken hold of
+				unsigned long long scrolledAt;
+
+				// When it was let go of, or 0. The lists are drawn as it left them
+				// until they are given their new rows.
+				unsigned long long landedAt;
+			};
+			static Carry carry;
+
+			Drops drops;
+			std::vector<Listhook*> dropsTo;
+			std::function<void(const ListDrop&)> onRowDropped;
+			int pressedRow;			// held by the mouse, and carried once it moves
+			int pressX, pressY;
+			bool carried;			// the press now held has been a carry
+
+			bool hasRowAction;
+			bool rowActionOffered;
+			Icons::Kind rowActionIcon;
+			std::function<void(int)> onRowAction;
+			bool pressedAction;
+
+			bool IsCarrying() { return carry.from == this; };
+			bool IsCarryHeld() { return IsCarrying() && !carry.landedAt; };
+			bool IsOrderedOver() { return carry.to == this && drops == DropsInOrder; };
+			void StartCarry();
+			void FollowCarry();
+			static void EndCarry();
+			void DrawSlot(unsigned int y);
+
+			// The rows as drawn, as places in shown: closed up over a row that has
+			// been lifted and open where one would land.
+			std::vector<int> DrawnOrder();
+			unsigned int DrawnRows();
+
+			// What the columns do not get of the list's width: the handles ahead of
+			// them and the row's action after them.
+			unsigned int LeadingWidth();
+			unsigned int TrailingWidth();
+			unsigned int RowIndent();	// of a row in a list with headings
+			std::string NameOf(int row);	// its first cell, which it goes by while it is carried
+			bool InRowAction(unsigned int x, unsigned int y);
+			unsigned int RowRight();
+
 			bool draggingThumb;	// scrollbar thumb held by the mouse
 			int thumbGrabOffset;	// where in the thumb it was grabbed, in pixels
 
@@ -216,6 +286,8 @@ namespace Drawing {
 			// Resizing relays the columns out and brings the view back into
 			// range. Prefer SetSize() when both change, so the list is only
 			// measured once.
+			~Listhook();
+
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int newXSize) { SetSize(newXSize, ySize); };
 
@@ -284,10 +356,34 @@ namespace Drawing {
 			// hears no press or wheel on that point and is not hovered through
 			// it: a box under the list would otherwise take the caret from the
 			// press that was choosing from the list.
+			//
+			// A list is an overlay as well for as long as one of its rows is being
+			// carried: the row is drawn over everything in the window, and Escape
+			// puts it back.
 			Hook* OverlayHook() { return this; };
 			bool OverlayContains(unsigned int x, unsigned int y);
-			bool OverlayIsTransient() { return false; };
-			void DrawOverlay() { Paint(); };
+			bool OverlayIsTransient() { return IsCarryHeld(); };
+			void DrawOverlay();
+			void DismissOverlay();
+
+			// Lets rows be carried. Each then has a handle ahead of it, and is picked
+			// up by pressing anywhere on it and moving. It lands back in its own
+			// list where that is in order, or in one of the lists named by
+			// SetDropsTo(), and whoever owns the rows is told and moves them. Not
+			// for a list that floats. One with headings can have its rows carried
+			// out of it, but cannot be in order.
+			//
+			// With the keyboard on a list that is in order, Ctrl with the up and
+			// down arrows moves the selected row.
+			void SetDrops(Drops newDrops);
+			void SetDropsTo(const std::vector<Listhook*>& lists) { Lock(); dropsTo = lists; Unlock(); };
+			void SetOnRowDropped(std::function<void(const ListDrop&)> handler) { Lock(); onRowDropped = handler; Unlock(); };
+
+			// A mark at the end of the selected row that does one thing to it, such
+			// as taking it out. Not offered while there is a reason it cannot be
+			// done. Enter does it too, in a list that does nothing else on a click.
+			void SetRowAction(Icons::Kind icon, std::function<void(int)> handler);
+			void SetRowActionOffered(bool offered) { Lock(); rowActionOffered = offered; Unlock(); };
 
 			// For a filter that has to show what it matched whether or not its
 			// heading was folded.
@@ -345,6 +441,11 @@ namespace Drawing {
 			// the right for the scrollbar.
 			unsigned int GetGutterWidth();
 			unsigned int GetContentWidth();
+
+			// How wide a list is whose columns come to this much.
+			unsigned int GetWidthFor(unsigned int columnsWidth) {
+				return LeadingWidth() + columnsWidth + TrailingWidth() + GetGutterWidth();
+			};
 
 			// Scrolling. The view is a window of GetVisibleRows() rows starting
 			// at the top row; Scroll() stops at either end rather than wrapping.

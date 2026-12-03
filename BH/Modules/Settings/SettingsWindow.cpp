@@ -1,4 +1,5 @@
 #include "SettingsWindow.h"
+#include <algorithm>
 #include "../../About.h"
 #include "../../BH.h"
 
@@ -8,7 +9,7 @@ using namespace Drawing;
 // in UI.ini it takes a share of the canvas instead, never less than this, so on
 // anything past a vanilla resolution it opens larger.
 #define SETTINGS_WINDOW_WIDTH	460
-#define SETTINGS_WINDOW_HEIGHT	400
+#define SETTINGS_WINDOW_HEIGHT	420
 
 const char* SettingsWindow::Categories[] = {
 	Settings::Category::Map,
@@ -68,16 +69,17 @@ void SettingsWindow::OnLoad() {
 	// two implementations.
 	SetFocusSearchOnOpen(false);
 
-	// Closing the window is what writes the settings back out. This used to happen
-	// inside UI itself, which meant collapsing any window at all wrote them.
-	GetUI()->SetOnMinimized([]() -> void { Settings::Persist(); });
+	SetEdits([](const Settings::Descriptor& setting) {
+		return std::find(Categories, Categories + CategoryCount(), setting.category) !=
+			Categories + CategoryCount();
+	});
 
 	// The title already says BH is what this window belongs to, so the number
 	// alone goes beside it - and the release alone, since the subtitle is what a
 	// collapsed window shows and a commit hash is no use on a pill. Open, the
 	// footer has room for the build, which is what a bug report wants.
 	GetUI()->SetSubtitle(About::ReleaseNumber());
-	GetUI()->SetFooterLeft(About::VersionNumber());
+	GetUI()->SetFooterNote(About::VersionNumber());
 }
 
 void SettingsWindow::LoadConfig() {
@@ -141,17 +143,6 @@ void SettingsWindow::OnLoop() {
 
 void SettingsWindow::OnDraw() {
 	EnsurePanels();
-
-	// Offered rather than merely announced. The window writes the settings out as
-	// it closes, so by the time someone reads the footer the useful thing is not
-	// being told there is unsaved work but being given the way back from it.
-	bool dirty = Settings::IsDirty();
-	if (dirty != showedDirty) {
-		showedDirty = dirty;
-		GetUI()->SetFooterAction(dirty ? "revert changes" : "",
-			[]() -> void { Settings::Revert(); });
-	}
-
 	WindowModule::OnDraw();
 }
 

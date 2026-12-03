@@ -21,6 +21,7 @@ class SessionModel {
 
 			KillCounts() : byTier() {}
 			unsigned int Total() const;
+			unsigned int Champions() const;
 
 			// Unique monsters of every sort: unique, super unique and act boss.
 			unsigned int Uniques() const;
@@ -40,7 +41,8 @@ class SessionModel {
 			unsigned long long lost;
 			unsigned int deaths;
 			unsigned int players;			// the most there were at once
-			unsigned int kills;
+			unsigned int playersNow;
+			KillCounts kills;
 			unsigned int drops;
 		};
 
@@ -109,6 +111,9 @@ class SessionModel {
 		double RecentRate(unsigned long long now, unsigned long long windowMs) const;
 
 		const std::map<unsigned int, Area>& Areas() const { return areas; }
+
+		// The area the character is in, or NULL where it is in none.
+		const Area* CurrentArea() const;
 
 		// Time in an area, with the stay in progress if the character is there.
 		unsigned long long AreaMs(unsigned int area, unsigned long long now) const;

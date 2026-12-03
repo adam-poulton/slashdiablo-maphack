@@ -576,6 +576,14 @@ class ReadingSelectors(unittest.TestCase):
         self.assertRefused(scenario_with({"do": [{"click": {"text": "a"}, "timeout": 0}]}), '"timeout" is')
         self.assertRefused(scenario_with({"do": [3]}), '"do" is a list of input actions')
 
+    def test_what_a_check_does_while_it_looks_is_refused_as_a_do_is(self):
+        self.assertRefused(scenario_with(self.check({"text": "a"}, during=[])), '"during" is a list of input actions')
+        self.assertRefused(scenario_with(self.check({"text": "a"}, during=[{"tap": {"text": "a"}}])),
+                           "names one of click")
+        self.assertRefused(scenario_with(self.check({"text": "a"}, during=[{"press": {"text": "b", "below": {"ref": "c"}}}])),
+                           "no step before")
+        scenario.load_scenario(scenario_with(self.check({"text": "a"}, during=[{"press": {"text": "a"}}, "move:10,10"])))
+
 
 class AimedActions(unittest.TestCase):
     def test_an_action_lands_in_the_middle_of_what_it_found(self):
@@ -644,6 +652,15 @@ class RunningAimedActions(unittest.TestCase):
         self.assertEqual(game.sent, ["key:f9", "click:404,258", "wait:0.1"])
         self.assertEqual(record["aimed"], [{"action": 'click (icon "chevron-down", in the row of (text "Icon"))',
                                             "found": CHEVRON, "at": [404, 258]}])
+
+    def test_a_check_looks_once_what_is_done_during_it_is_sent(self):
+        game = FakeGame(self, FORM)
+        record = self.runner().step(1, {"check": "the value", "drawn": {"text": "None", "row_of": {"text": "Icon"}},
+                                        "hold": ["alt"], "during": [{"press": {"text": "Size"}}, "move:10,10"]})
+        self.assertEqual(game.sent[0], "down:alt")
+        self.assertTrue(game.sent[1].startswith("press:"))
+        self.assertEqual(game.sent[2:], ["move:10,10"])
+        self.assertEqual((record["outcome"], len(record["aimed"])), ("passed", 1))
 
     def test_an_action_that_finds_two_things_stops_the_run_and_names_them(self):
         FakeGame(self, FORM)

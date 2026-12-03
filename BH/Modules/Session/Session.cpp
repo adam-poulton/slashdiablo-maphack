@@ -4,8 +4,11 @@
 #include "../../BH.h"
 #include "../../Common.h"
 #include "../../Constants.h"
+#include "../../D2Ptrs.h"
+#include "../Item/ItemFactsLive.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
 
 using namespace PlayEvents;
@@ -34,8 +37,18 @@ namespace {
 	// top of the screen, in the middle.
 	const char* const kHudSection = "SessionHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideMiddle, HudBlock::SideNear, 0, 3 };
+	const HudStyle::Options kHudStyle = { "Session HUD", HudStyle::NamesAndFigures,
+		HudStyle::Standard };
 
 	const char* const kHeading = "Session";
+
+	std::string FiguresKey(int view) {
+		return std::string("Session HUD ") + HudLayout::NameOf((HudLayout::View)view) + " Figures";
+	}
+
+	// Experience at which a level starts is ExpByLevel[level - 1], and the table
+	// stops at the last level there is.
+	const unsigned int kLastLevel = 99;
 
 	// How many logs are kept where nobody has said, and the most that can be
 	// asked for.
@@ -74,7 +87,8 @@ bool Session::keepHistory = true;
 unsigned int Session::sessionsKept = kDefaultKept;
 bool Session::hudOn = true;
 unsigned int Session::hudView = HudLayout::ViewLine;
-unsigned int Session::hudBackground = PlacedHud::BackgroundTranslucent;
+std::string Session::hudFigures[HudLayout::ViewCount];
+HudStyle::Style Session::hudStyle = kHudStyle.defaults;
 unsigned int Session::cycleViewKey = 0;
 unsigned int Session::placeHudKey = 0;
 unsigned int Session::newSessionKey = 0;
@@ -102,7 +116,7 @@ void Session::OnLoad() {
 	Settings::AddBool(GetName(), Settings::Category::Display, "Keep Session History",
 		"Keep session history", &keepHistory,
 		"Writes each session to a file of its own in BH_sessions, beside the settings. "
-		"The History tab of the session window lists them.",
+		"The session window lists them beside the one being played.",
 		"Session Tracker");
 	Settings::AddNumber(GetName(), Settings::Category::Display, "Session History Kept",
 		"Sessions kept", &sessionsKept, kMostKept,
@@ -118,10 +132,17 @@ void Session::OnLoad() {
 		views.push_back(HudLayout::NameOf((HudLayout::View)view));
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD View",
 		"HUD view", &hudView, views,
-		"How much the HUD shows, from one line upwards.", "Session HUD");
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD Background",
-		"HUD background", &hudBackground, { "None", "Translucent", "Solid" },
-		"What the HUD's text is drawn on.", "Session HUD");
+		"Line is one line, Compact has two figures to a row, and Full has one to a row "
+		"with its name in full. What each shows is picked on the HUD tab of the session "
+		"window.", "Session HUD");
+	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Session HUD", hudStyle);
+
+	for (int view = 0; view < HudLayout::ViewCount; view++) {
+		Settings::AddRecord(GetName(), Settings::Category::Hud, FiguresKey(view),
+			HudLayout::NameOf((HudLayout::View)view),
+			[view]() { return hudFigures[view]; },
+			[view](const std::string& text) { hudFigures[view] = text; });
+	}
 
 	Settings::AddHeading(GetName(), Settings::Category::Input, kHeading);
 	Settings::AddKey(GetName(), Settings::Category::Input, "Session HUD Cycle View",
@@ -144,10 +165,12 @@ void Session::LoadConfig() {
 	BH::config->ReadInt("Session HUD View", hudView, HudLayout::ViewLine);
 	if (hudView >= HudLayout::ViewCount)
 		hudView = HudLayout::ViewLine;
-	BH::config->ReadInt("Session HUD Background", hudBackground,
-		PlacedHud::BackgroundTranslucent);
-	if (hudBackground > PlacedHud::BackgroundSolid)
-		hudBackground = PlacedHud::BackgroundTranslucent;
+	for (int view = 0; view < HudLayout::ViewCount; view++) {
+		if (hudFigures[view].empty())
+			hudFigures[view] = HudLayout::Write(HudLayout::DefaultOf((HudLayout::View)view));
+		BH::config->ReadString(FiguresKey(view), hudFigures[view]);
+	}
+	HudStyle::Read(kHudStyle, hudStyle);
 	BH::config->ReadKey("Session HUD Cycle View", "None", cycleViewKey);
 	BH::config->ReadKey("Session HUD Position", "None", placeHudKey);
 	BH::config->ReadKey("Session New", "None", newSessionKey);
@@ -179,6 +202,7 @@ void Session::OnLoop() {
 	probe.Sample(tick, seen);
 	Take(seen);
 	TakeDrops(tick);
+	ReadScene();
 	PublishTokens(tick);
 }
 
@@ -189,9 +213,14 @@ void Session::OnDraw() {
 	std::lock_guard<std::mutex> held(lock);
 	if (!current)
 		return;
-	const HudLayout::Figures figures = HudLayout::FiguresOf(current->model,
-		NowOf(*current, BHGetTickCount()));
-	hud.Draw(HudLayout::Sections((HudLayout::View)hudView, figures), hudBackground);
+	const HudLayout::View view = (HudLayout::View)hudView;
+	const HudLayout::Choice choice = HudChoice(view);
+	std::vector<HudBlock::Section> sections = HudLayout::Sections(view, choice,
+		FiguresOf(*current, NowOf(*current, BHGetTickCount())));
+	// A HUD being placed has to be there to be taken hold of.
+	if (sections.empty() && hud.IsBeingPlaced())
+		sections = HudLayout::Sections(view, choice, HudLayout::Sample());
+	hud.Draw(sections, hudStyle);
 }
 
 void Session::OnGameExit() {
@@ -200,6 +229,7 @@ void Session::OnGameExit() {
 	probe.Leave(BHGetTickCount(), seen);
 	Take(seen);
 	hud.SetBeingPlaced(false);
+	scene = HudLayout::Scene();
 	{
 		std::lock_guard<std::mutex> dropsHeld(dropLock);
 		notedDrops.clear();
@@ -373,6 +403,50 @@ void Session::Write(Live& session) {
 	session.file.Flush();
 }
 
+SessionRows::Level Session::LevelOf(const SessionModel& model) {
+	const unsigned int reached = model.Level();
+	if (reached < 1 || reached >= kLastLevel)
+		return { 0, 0 };
+	return { ExpByLevel[reached - 1], ExpByLevel[reached] };
+}
+
+void Session::ReadScene() {
+	const time_t now = time(NULL);
+	std::tm local = {};
+	localtime_s(&local, &now);
+	scene.hour = local.tm_hour;
+	scene.minute = local.tm_min;
+	scene.ping = (int)*p_D2CLIENT_Ping;
+
+	// The path of a character between two areas has no room.
+	const UnitAny* player = D2CLIENT_GetPlayerUnit();
+	if (player && player->pPath && player->pPath->pRoom1 && player->pPath->pRoom1->pRoom2 &&
+			player->pPath->pRoom1->pRoom2->pLevel)
+		scene.areaLevel = GetAreaLevel(player->pPath->pRoom1->pRoom2->pLevel->dwLevelNo);
+}
+
+HudLayout::Figures Session::FiguresOf(const Live& session, unsigned long long now) const {
+	return HudLayout::FiguresOf(session.model, now, LevelOf(session.model), scene);
+}
+
+HudLayout::Choice Session::HudChoice(HudLayout::View view) {
+	return HudLayout::Read(hudFigures[view], view);
+}
+
+void Session::SetHudChoice(HudLayout::View view, const HudLayout::Choice& choice) {
+	hudFigures[view] = HudLayout::Write(choice);
+}
+
+HudLayout::Figures Session::HudFigures() {
+	Session* self = instance;
+	if (!self)
+		return HudLayout::Sample();
+	std::lock_guard<std::mutex> held(self->lock);
+	if (!self->current)
+		return HudLayout::Sample();
+	return self->FiguresOf(*self->current, self->NowOf(*self->current, BHGetTickCount()));
+}
+
 void Session::PublishTokens(unsigned long long tick) {
 	if (!screenInfo || !current || tick - publishedAt < kPublishEveryMs)
 		return;
@@ -438,7 +512,8 @@ bool Session::ReadHistory(const std::function<void(const HistoryView&)>& reader)
 		self->historyCheckedAt = tick;
 	}
 
-	const HistoryView view = { self->history->Entries(), self->current != NULL,
+	const HistoryView view = { self->history->Entries(),
+		self->current ? &self->current->model.Header() : NULL,
 		self->viewed ? self->viewedFile : std::string(), self->historyPending };
 	reader(view);
 	return true;
@@ -505,6 +580,10 @@ void Session::RequestNew() {
 void Session::RequestHudView(HudLayout::View view) {
 	if (instance)
 		instance->wantsView = (int)view;
+}
+
+bool Session::IsHudBeingPlaced() {
+	return instance && instance->hud.IsBeingPlaced();
 }
 
 void Session::RequestHudPlacing(bool placing) {

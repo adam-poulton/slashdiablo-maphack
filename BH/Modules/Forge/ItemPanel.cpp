@@ -32,7 +32,7 @@ using namespace ItemForge;
 // The list is held at one width whatever its rows come to be called: a name is
 // typed a letter at a time, and a list that widened with it would move the
 // editor it is typed in. A longer name is cut short in its row.
-#define IP_LIST_WIDTH		196
+#define IP_LIST_WIDTH		220
 
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
@@ -45,7 +45,6 @@ using namespace ItemForge;
 #define IP_ADD_GAP			Tokens::Space::M
 
 #define IP_SECTION_GAP		Tokens::Space::M
-#define IP_ACTION_GAP		Tokens::Space::L
 #define IP_OWN_GAP			Tokens::Space::M
 #define IP_INPUT_MIN		150
 
@@ -84,6 +83,11 @@ using namespace ItemForge;
 
 #define IP_SEARCH_HINT		"Search rules"
 #define IP_SEARCH_EMPTY		"No rules match"
+
+#define IP_GROUP_OFF		"This rule is not used while its group is off."
+
+#define IP_SOUNDS_OFF		"Silent while Drop sounds is off"
+#define IP_SOUND_MISSING	"Not in the sounds folder"
 
 namespace {
 	// In the order of ItemPanel's views.
@@ -258,7 +262,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
 		previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantRemove(false), wantGoToRule(false), wantPlay(false), wantMove(0),
+		wantImport(false), wantGoToRule(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
@@ -366,6 +370,11 @@ void ItemPanel::BuildControls() {
 	enabledSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
 	enabledSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 	enabledToggle = enabledSlot->Add(new Togglehook(enabledSlot->GetContent(), 0, 0, &enabled));
+	// Under the switch, which stays where it is as turning it brings this and
+	// takes it away.
+	groupOffRow = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
+	groupOffRow->SetAlign(Flex::AlignStretch);
+	groupOffRow->Add(new Bannerhook(groupOffRow->GetContent(), 0, 0, IP_GROUP_OFF, Bannerhook::Warning));
 	editForm->AddSpace(Tokens::Space::XS);
 	pageRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 
@@ -376,6 +385,7 @@ void ItemPanel::BuildControls() {
 	// its scrollbar.
 	editPage = new FormPage(tab);
 	head->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
 		Texthook* name = row->Add(FieldLabel(row->GetContent(), text));
@@ -467,11 +477,26 @@ void ItemPanel::BuildControls() {
 			sounds.push_back(named.label);
 	soundWidth = ComboWidth(sounds);
 	soundTrackerRow = pairRow();
-	line = field(soundTrackerRow, "Sound");
+	// Why the sound is not heard is part of its field, so it stays under the sound
+	// where the tracker's field is under that.
+	Flexhook* soundField = soundTrackerRow->Add(
+		new Flexhook(soundTrackerRow->GetContent(), Flexhook::Column));
+	soundField->SetAlign(Flex::AlignStretch);
+	auto soundLine = [&](const char* text) {
+		Flexhook* made = AddPlainRow(soundField);
+		Texthook* name = made->Add(FieldLabel(made->GetContent(), text));
+		on(name);
+		pageLabels.push_back({ made, name });
+		return made;
+	};
+	fields.push_back({ soundTrackerRow, soundField });
+	line = soundLine("Sound");
 	ownSoundCheck = own(line, &ownSound);
 	soundBox = combo(line, soundWidth, &soundIndex, sounds);
 	line->AddSpace(IP_OWN_GAP);
 	playAction = link(line, "Play", [this]() { wantPlay = true; });
+	silentRow = soundLine("");
+	silentText = label(silentRow, "", Tokens::Text::Muted);
 	FillSoundOptions(0);
 	SizeLookChoices();
 
@@ -554,13 +579,6 @@ void ItemPanel::BuildControls() {
 	markerColumn = previewColumn("On the map", &markerLabel);
 	markerPreview = markerColumn->Add(
 		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
-
-	line = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
-	line->SetGap(IP_ACTION_GAP);
-	line->SetPadding(0, IP_FOOTER_GAP, 0, IP_FOOTER_FOOT);
-	upAction = link(line, "Move up", [this]() { wantMove = -1; });
-	downAction = link(line, "Move down", [this]() { wantMove = 1; });
-	removeAction = link(line, "Remove", [this]() { wantRemove = true; });
 
 	testPage = new FormPage(tab);
 	testForm = new ConditionForm(tab, testPage, ConditionForm::Describes);
@@ -652,6 +670,18 @@ void ItemPanel::SizeLookChoices() {
 
 unsigned int ItemPanel::HeldSound() {
 	return soundIndex < soundValues.size() ? soundValues[soundIndex] : 0;
+}
+
+// Says why the sound held would not be heard, and whether there is anything to
+// say. Off is a choice, and a file that is not there is a problem.
+bool ItemPanel::ShowSilence() {
+	const unsigned int sound = HeldSound();
+	const bool off = !ItemDisplay::DropSoundsEnabled();
+	if (sound == 0 || (!off && (sound < DropSounds::FirstFile || DropSounds::InFolder(sound))))
+		return false;
+	silentText->SetText("%s", off ? IP_SOUNDS_OFF : IP_SOUND_MISSING);
+	silentText->SetColor(off ? Tokens::Text::Muted : Tokens::Text::Danger);
+	return true;
 }
 
 // The filter as something else left it: a revert, or a reload.
@@ -757,10 +787,14 @@ void ItemPanel::ClearSearch() {
 	list->SetSearch(std::string());
 }
 
-void ItemPanel::SwapFolds(int a, int b) {
-	bool foldedA = list->IsFolded(PlaceId(a));
-	list->SetFolded(PlaceId(a), list->IsFolded(PlaceId(b)));
-	list->SetFolded(PlaceId(b), foldedA);
+// A fold goes by its group's place, so it is moved along with its group.
+void ItemPanel::MoveFolds(unsigned int from, unsigned int to) {
+	std::vector<char> folds;
+	for (int g = 0; g < (int)model.groups.size(); g++)
+		folds.push_back(list->IsFolded(PlaceId(g)));
+	ListDrag::Move(folds, from, to);
+	for (int g = 0; g < (int)folds.size(); g++)
+		list->SetFolded(PlaceId(g), folds[g] != 0);
 }
 
 // Each group after the one removed is a place nearer the top.
@@ -1166,7 +1200,93 @@ void ItemPanel::DoImport() {
 	LoadRule(into, index);
 }
 
+// A row of the list, as something of the model in the part of the filter the list
+// is showing.
+ItemPanel::Held ItemPanel::Find(int id) const {
+	const int place = id - PlaceId(0), flat = id - RuleId(0);
+	if (place < 0)
+		return Held();
+	if (view == TiersView && place < (int)model.tiers.size())
+		return { TierKind, -1, place };
+	if (view == NamesView && place < (int)model.nameParts.size())
+		return { PartKind, -1, place };
+	if (view == RulesView && flat >= 0 && flat < (int)ruleAt.size())
+		return { RuleKind, (int)ruleAt[flat].first, (int)ruleAt[flat].second };
+	if (view == RulesView && place < (int)model.groups.size())
+		return { GroupKind, -1, place };
+	return Held();
+}
+
+// What is in hand has its own switch, which is turned along with the box.
+void ItemPanel::DoSwitch(const Held& held) {
+	bool* on = held.kind == PartKind ? &model.nameParts[held.index].enabled :
+		held.kind == GroupKind ? &model.groups[held.index].enabled :
+		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].enabled : NULL;
+	if (!on)
+		return;
+	*on = !*on;
+	if (IsInHand(held))
+		enabled = *on;
+	Commit();
+}
+
+// What was moved is picked. Where it is what is in hand it keeps what its controls
+// hold, at its new place, and otherwise it is loaded from there.
+void ItemPanel::DoMove(const MarkerListMove& move) {
+	const int at = (int)move.at;
+	Kind kind = NoKind;
+	int index = move.id - PlaceId(0), inGroup = -1, toGroup = -1;
+	if (view == TiersView && index >= 0 && (std::max)(index, at) < (int)model.tiers.size()) {
+		kind = TierKind;
+		ListDrag::Move(model.tiers, (unsigned int)index, move.at);
+	} else if (view == NamesView && index >= 0 &&
+			(std::max)(index, at) < (int)model.nameParts.size()) {
+		kind = PartKind;
+		ListDrag::Move(model.nameParts, (unsigned int)index, move.at);
+	} else if (view == RulesView && move.parent < 0 && index >= 0 &&
+			(std::max)(index, at) < (int)model.groups.size()) {
+		kind = GroupKind;
+		ListDrag::Move(model.groups, (unsigned int)index, move.at);
+		MoveFolds((unsigned int)index, move.at);
+	} else if (view == RulesView && move.parent >= 0) {
+		const int flat = move.id - RuleId(0);
+		toGroup = move.parent - PlaceId(0);
+		if (flat < 0 || flat >= (int)ruleAt.size() || toGroup < 0 || toGroup >= (int)model.groups.size())
+			return;
+		kind = RuleKind;
+		inGroup = (int)ruleAt[flat].first;
+		index = (int)ruleAt[flat].second;
+		std::vector<ItemForge::Rule>& from = model.groups[inGroup].rules;
+		const ItemForge::Rule carried = from[index];
+		from.erase(from.begin() + index);
+		std::vector<ItemForge::Rule>& into = model.groups[toGroup].rules;
+		into.insert(into.begin() + (std::min)((size_t)move.at, into.size()), carried);
+	}
+	if (kind == NoKind)
+		return;
+
+	Commit();
+	if (kind == editingKind && index == editingIndex && inGroup == editingGroup) {
+		editingIndex = at;
+		editingGroup = toGroup;
+	} else {
+		LoadNothing();
+	}
+	Pick(kind == RuleKind ? RuleId(FlatIndex(toGroup, at)) : PlaceId(at));
+}
+
 void ItemPanel::DoRequests() {
+	MarkerListMove move;
+	if (list->TakeMove(move))
+		DoMove(move);
+	int id;
+	if (list->TakeSwitch(id))
+		DoSwitch(Find(id));
+	if (list->TakeRemove(id) && IsInHand(Find(id))) {
+		importing = false;
+		AskToRemoveEditing();
+	}
+
 	if (wantView >= 0)
 		ShowView((unsigned int)wantView);
 	wantView = -1;
@@ -1249,63 +1369,6 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.groups[into].rules.size() - 1;
 		Pick(RuleId(FlatIndex(into, index)));
 		LoadRule(into, index);
-	}
-
-	int move = wantMove;
-	wantMove = 0;
-	int target = editingIndex + move;
-	if (move != 0 && editingKind == TierKind) {
-		if (target >= 0 && target < (int)model.tiers.size()) {
-			std::swap(model.tiers[editingIndex], model.tiers[target]);
-			Commit();
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == PartKind) {
-		if (target >= 0 && target < (int)model.nameParts.size()) {
-			std::swap(model.nameParts[editingIndex], model.nameParts[target]);
-			Commit();
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == GroupKind) {
-		if (target >= 0 && target < (int)model.groups.size()) {
-			std::swap(model.groups[editingIndex], model.groups[target]);
-			Commit();
-			SwapFolds(editingIndex, target);
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == RuleKind) {
-		std::vector<ItemForge::Rule>& from = model.groups[editingGroup].rules;
-		int toGroup = editingGroup, toIndex = target;
-		bool moved = false;
-		if (target >= 0 && target < (int)from.size()) {
-			std::swap(from[editingIndex], from[target]);
-			moved = true;
-		} else if ((move < 0 && editingGroup > 0) ||
-				(move > 0 && editingGroup + 1 < (int)model.groups.size())) {
-			// Past the end of its group, into the one next door at the end it
-			// came in by.
-			toGroup = editingGroup + move;
-			ItemForge::Rule carried = from[editingIndex];
-			from.erase(from.begin() + editingIndex);
-			std::vector<ItemForge::Rule>& into = model.groups[toGroup].rules;
-			into.insert(move < 0 ? into.end() : into.begin(), carried);
-			toIndex = move < 0 ? (int)into.size() - 1 : 0;
-			moved = true;
-		}
-		if (moved) {
-			Commit();
-			editingGroup = toGroup;
-			editingIndex = toIndex;
-			Pick(RuleId(FlatIndex(toGroup, toIndex)));
-		}
-	}
-
-	if (wantRemove) {
-		wantRemove = false;
-		AskToRemoveEditing();
 	}
 
 	// Only while what was asked about is still the one in hand, which a reload
@@ -1393,32 +1456,6 @@ void ItemPanel::AskToRemoveEditing() {
 }
 
 void ItemPanel::UpdateActions() {
-	bool up = false, down = false;
-	switch (editingKind) {
-	case TierKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.tiers.size();
-		break;
-	case PartKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.nameParts.size();
-		break;
-	case GroupKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.groups.size();
-		break;
-	case RuleKind: {
-		int flat = FlatIndex(editingGroup, editingIndex);
-		up = flat > 0;
-		down = flat >= 0 && flat + 1 < (int)ruleAt.size();
-		break;
-	}
-	default:
-		break;
-	}
-	upAction->SetEnabled(up);
-	downAction->SetEnabled(down);
-
 	viewTabs->SetSelected(view);
 
 	if (problemText->GetText() != conditionProblem)
@@ -1575,47 +1612,24 @@ void ItemPanel::Sync() {
 	bool switched = view != viewBefore;
 	list->SetSearch(view == RulesView ? searchBox->GetText() : std::string());
 
-	// What the list says is picked, as something of the model in the part of
-	// the filter the list is showing.
-	int selected = list->GetSelected();
-	Kind kind = NoKind;
-	int index = -1, inGroup = -1;
-	if (selected >= PlaceId(0)) {
-		int place = selected - PlaceId(0);
-		if (view == TiersView && place < (int)model.tiers.size()) {
-			kind = TierKind;
-			index = place;
-		} else if (view == NamesView && place < (int)model.nameParts.size()) {
-			kind = PartKind;
-			index = place;
-		} else if (view == RulesView && selected >= RuleId(0)) {
-			int flat = selected - RuleId(0);
-			if (flat < (int)ruleAt.size()) {
-				kind = RuleKind;
-				inGroup = (int)ruleAt[flat].first;
-				index = (int)ruleAt[flat].second;
-			}
-		} else if (view == RulesView && place < (int)model.groups.size()) {
-			kind = GroupKind;
-			index = place;
-		}
-	}
+	const int selected = list->GetSelected();
+	const Held held = Find(selected);
 	// A pick that is of nothing is put on the first row, but not in the frame
 	// the list is still showing the part of the filter that was just left.
 	bool testing = view == TesterView && selected >= PlaceId(0) &&
 		selected < PlaceId(TestSourceCount);
-	if (kind == NoKind && selected >= 0 && !switched && !testing)
+	if (held.kind == NoKind && selected >= 0 && !switched && !testing)
 		list->SelectFirst();
 	// Picking a row is a way out of pasting a line in.
 	if (importing && selected != importPicked)
 		importing = false;
 
-	if (kind != editingKind || index != editingIndex || inGroup != editingGroup) {
-		switch (kind) {
-		case TierKind: LoadTier(index); break;
-		case PartKind: LoadPart(index); break;
-		case GroupKind: LoadGroup(index); break;
-		case RuleKind: LoadRule(inGroup, index); break;
+	if (!IsInHand(held)) {
+		switch (held.kind) {
+		case TierKind: LoadTier(held.index); break;
+		case PartKind: LoadPart(held.index); break;
+		case GroupKind: LoadGroup(held.index); break;
+		case RuleKind: LoadRule(held.group, held.index); break;
 		default: LoadNothing(); break;
 		}
 	}
@@ -1644,7 +1658,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	if (view == TiersView) {
 		for (unsigned int i = 0; i < model.tiers.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i), model.tiers[i].name,
-				model.tiers[i].look.marker, model.tiers[i].look.label));
+				model.tiers[i].look.marker, model.tiers[i].look.label).Movable().Removable());
 		return;
 	}
 	if (view == TesterView) {
@@ -1656,7 +1670,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
 				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
-				.Switched(model.nameParts[i].enabled));
+				.Switched(model.nameParts[i].enabled).Movable().Removable());
 		return;
 	}
 
@@ -1664,12 +1678,12 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
 		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled));
+			.Switched(each.enabled).Movable().Removable());
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled).Under(1));
+				.Switched(in.enabled, !each.enabled).Under(1).Movable().Removable());
 		}
 	}
 }
@@ -1702,11 +1716,9 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editorWidth, fieldWidth) + editPage->Gutter());
 
-	// The name, the least of the page, the preview and what acts on the one
-	// in hand.
+	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
-		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT +
-		IP_FOOTER_GAP + MM_TEXT_HEIGHT + IP_FOOTER_FOOT));
+		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT));
 }
 
 unsigned int ItemPanel::DetailMaxWidth() {
@@ -1751,6 +1763,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	// A tier is always in use, so only its name is over its page.
 	editForm->SetActive(editing);
 	enabledSlot->SetActive(editing && !onTier);
+	groupOffRow->SetActive(onRule && enabled && !model.groups[editingGroup].enabled);
 	previewForm->SetActive(onTier || onRule || onPart);
 
 	if (editing || madeUp)
@@ -1810,8 +1823,10 @@ void ItemPanel::ShowPage(bool editing) {
 		markerShown.icon = MapIcon::None;
 	markerColumn->SetActive(onTier || onRule);
 
+	const bool silent = editor && ShowSilence();
+	silentRow->SetActive(silent);
 	std::string key = std::to_string((int)editingKind) + (tiered ? "t" : "-") + (hides ? "h" : "-") +
-		(conditionProblem.empty() ? "-" : "p") + "/" + std::to_string(LabelWidth()) + "/" +
+		(conditionProblem.empty() ? "-" : "p") + (silent ? "s" : "-") + "/" + std::to_string(LabelWidth()) + "/" +
 		std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
 		std::to_string(editor ? editor->GetBandCount() : 0) + "/" +
 		std::to_string(editor ? editor->GetYSize() : 0);
@@ -1899,8 +1914,8 @@ void ItemPanel::OnClose() {
 	DropFocus();
 }
 
-// What stops the filter being saved first, then why none of it is being used,
-// then what is in the way of the one in hand.
+// Why none of the filter is being used, then what is wrong with the one in hand,
+// then what a search found.
 std::string ItemPanel::GetStatus() {
 	std::string status = MarkerPanel::GetStatus();
 	if (!status.empty())
@@ -1914,22 +1929,6 @@ std::string ItemPanel::GetStatus() {
 
 	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
 		return "Matches nothing: " + conditionProblem;
-	if (editingKind == RuleKind && !rule.enabled)
-		return "Off: switch it on once it asks what you want";
-	// A sound that will not be heard, said to whoever has just picked one.
-	unsigned int sound = 0;
-	if (editingKind == TierKind)
-		sound = tier.look.sound;
-	else if (editingKind == RuleKind && !rule.hide)
-		sound = Resolve(model, rule).sound;
-	if (sound != 0 && !ItemDisplay::DropSoundsEnabled())
-		return "Silent while Drop sounds is off, on the Filter tab";
-	if (sound >= DropSounds::FirstFile && !DropSounds::InFolder(sound))
-		return "Silent: " + DropSounds::FileFor(sound) + " is not in the sounds folder";
-	if (editingKind == RuleKind && !model.groups[editingGroup].enabled)
-		return "Not used while its group is off";
-	if (editingKind == PartKind && !part.enabled)
-		return "Off: switch it on once it asks what you want";
 	if (built && view == RulesView && !ListTree::Needle(searchBox->GetText()).empty())
 		return std::to_string(list->GetFoundCount()) + " of " +
 			std::to_string(ruleAt.size()) + " rules match";

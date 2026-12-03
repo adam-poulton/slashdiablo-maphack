@@ -25,6 +25,11 @@ class RacePanel : public UIPanel {
 		bool OnKey(bool up, BYTE key);
 		std::string GetStatus();
 
+		// Whether the route being changed differs from what it was when Edit was
+		// clicked, and putting it back.
+		bool HasEdits();
+		void RevertEdits();
+
 		unsigned int GetMinWidth();
 		unsigned int GetMinHeight();
 };

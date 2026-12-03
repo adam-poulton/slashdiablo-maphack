@@ -96,6 +96,7 @@
     <ClCompile Include="ConditionRowsTests.cpp" />
     <ClCompile Include="DropSoundsTests.cpp" />
     <ClCompile Include="TabLayoutTests.cpp" />
+    <ClCompile Include="ListDragTests.cpp" />
     <ClCompile Include="ListTreeTests.cpp" />
     <ClCompile Include="LabelTokensTests.cpp" />
     <ClCompile Include="StatHelpTests.cpp" />
@@ -138,6 +139,7 @@
     <ClCompile Include="RaceReplayTests.cpp" />
     <ClCompile Include="RaceHudLayoutTests.cpp" />
     <ClCompile Include="HudBlockTests.cpp" />
+    <ClCompile Include="HudStyleTests.cpp" />
     <ClCompile Include="GambleRefreshTests.cpp" />
     <ClCompile Include="TalkMenuTests.cpp" />
     <ClCompile Include="MapIconTests.cpp" />
@@ -190,6 +192,7 @@
     <ClCompile Include="..\BH\Modules\Session\SessionModel.cpp" />
     <ClCompile Include="..\BH\Modules\Session\SessionRows.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\HudBlock.cpp" />
+    <ClCompile Include="..\BH\Modules\Tracking\HudStyle.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\KillKinds.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\ListRows.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\PlayEvents.cpp" />

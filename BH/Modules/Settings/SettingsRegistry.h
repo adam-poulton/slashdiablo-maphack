@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "../../Config.h"
+#include "../../Constants.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
 // Where modules say what their settings are, rather than drawing them.
@@ -35,6 +36,10 @@ namespace Settings {
 		const char* const Clickables = "Clickables";
 		const char* const Monsters = "Monsters";
 		const char* const Items = "Items";
+
+		// What each view of a HUD shows, picked on the HUD's own page of its window
+		// and not in the settings window.
+		const char* const Hud = "HUD";
 	}
 
 	// Headings that more than one module registers under. Two modules naming the
@@ -81,6 +86,7 @@ namespace Settings {
 		unsigned int* intValue;
 		std::string* textValue;				// KindText
 		std::vector<std::string> options;	// KindEnum
+		std::vector<TextColor> optionColors;	// KindEnum, what each is written in, empty for the usual
 		unsigned int numberMax;				// KindNumber/KindSlider ceiling, 0 for none
 		unsigned int numberMin;				// KindSlider floor
 		unsigned int numberStep;			// KindSlider, what one notch moves
@@ -130,9 +136,12 @@ namespace Settings {
 		std::string label, unsigned int* value, std::string help = "",
 		std::string parent = "");
 
+	// Options that are colours can each be written in one, so that the list shows
+	// what it offers.
 	void AddEnum(std::string owner, std::string category, std::string key,
 		std::string label, unsigned int* value, std::vector<std::string> options,
-		std::string help = "", std::string parent = "");
+		std::string help = "", std::string parent = "",
+		std::vector<TextColor> optionColors = std::vector<TextColor>());
 
 	// Replaces what a registered enum can be set to, for options that are not
 	// known until they are looked for - the files in a folder, say. The value is
@@ -212,7 +221,7 @@ namespace Settings {
 	// module's own edits. The registry knows nothing of the shape: write gives the
 	// value as text, and read takes back text that write gave. That is all it needs
 	// to tell that the value changed, to say so to the module, and to put it back
-	// as it was last saved. write is asked every frame, so it should cost little
+	// as it was. write is asked every frame, so it should cost little
 	// while nothing has changed.
 	//
 	// Where the value is kept is the module's business, as it is for a map icon.
@@ -258,27 +267,31 @@ namespace Settings {
 	// of the game logic runs on.
 	void Poll();
 
-	// Whether anything differs from what was last written to the file, for saying
-	// so in the window. A second shadow, kept apart from the one Poll() uses:
-	// "changed since anyone was told" and "changed since it was saved" are
-	// different questions.
-	bool IsDirty();
+	// Which settings a window changes, for the calls below. An empty one is all of
+	// them.
+	typedef std::function<bool(const Descriptor&)> Scope;
 
-	// Writes the settings out and takes that as the new baseline.
+	// Keeps the settings as they are now, for Revert() to go back to. A window
+	// does this as it opens, and a reload does it for all of them.
+	//
+	// A second shadow, kept apart from the one Poll() uses: "changed since anyone
+	// was told" and "changed since the window opened" are different questions.
+	void Remember(const Scope& scope = Scope());
+
+	// Whether any of them differs from what was remembered.
+	bool HasChanged(const Scope& scope);
+
+	// Writes the settings to their files. A file is left alone where nothing in it
+	// has changed.
 	void Persist();
-
-	// Takes the current values as matching the file without writing anything, for
-	// after a reload when the file is what was just read.
-	void Rebaseline();
 
 	// Treats everything as changed, so the next poll tells every module. Used
 	// once at startup, so a module applies its settings without having to do it
 	// every frame in case they moved, and again after a reload.
 	void MarkAllChanged();
 
-	// Puts every registered setting back to what it was when it was last saved,
-	// and has the modules told so they act on it. Only the settings registered
-	// here: a value read from the config but never registered is not something
-	// this knows how to put back.
-	void Revert();
+	// Puts the settings back to what was remembered, and has the modules told so
+	// they act on it. Only the settings registered here: a value read from the
+	// config but never registered is not something this knows how to put back.
+	void Revert(const Scope& scope);
 };

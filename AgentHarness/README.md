@@ -230,6 +230,10 @@ Whatever the outcome, its screenshot goes in the report.
   `baseline`, one of them. A baseline is of what the GDI renderer draws.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names in its screenshot.
+- `"during": [ACTION, ...]` sends input first, as a `do` does, and what it leaves
+  held, the mouse button included, stays held while the check runs:
+  `[{"press": SELECTOR}, {"move": SELECTOR}]` looks at something being dragged.
+  It is let go of where the mouse is once the check is done.
 - `"renderer": "gdi"` or `"d2gl"` is for what BH draws one way under one
   renderer and another way under the other, such as a see-through colour,
   which only D2GL draws as a blended line. A run drawn by the other renderer
@@ -271,7 +275,7 @@ out of that log. Its fields say what the item is:
   quarters opaque, 5 the usual opaque one).
 - `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
   `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
-  `search` or `grip`. Its rectangle is the square it was drawn in.
+  `search`, `grip`, `handle` or `warning`. Its rectangle is the square it was drawn in.
 - `window`: an open window, by its title. Its rectangle is the whole window,
   frame and all.
 - `rect` (exactly `[x, y, w, h]`; a line's is the box around it) and `inside`
@@ -349,7 +353,9 @@ for BH loading and its settings, `item-drops.json` and
 character and for Daicos in Hell, `session.json` for the session HUD and
 window on a recorded session, `session-history.json` for a past session
 looked through, `race.json` for the race HUD and window on a timed run against
-its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`, and
+its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`,
+`hud-style.json` for the text size, colors and background of each HUD,
+`session-hud.json` for choosing what the session HUD shows, and
 `race-routes.json` for a route picked, a run started and stopped with the
 buttons, and a route made and changed on the edit page, and `race-games.json` for a
 new character's run starting by itself, carrying on into the next game and

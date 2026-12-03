@@ -81,7 +81,7 @@ class Race : public Module {
 		static bool enabled;
 		static bool hudOn;
 		static unsigned int hudView;
-		static unsigned int hudBackground;
+		static HudStyle::Style hudStyle;
 		static bool autoStart;
 		static unsigned int compareClock;
 		static std::string routeId;				// the route picked: the one runs are timed on
@@ -186,6 +186,7 @@ class Race : public Module {
 		static void RequestRoute(const std::string& idOrName);
 		static void RequestHudView(RaceHudLayout::View view);
 		static void RequestHudPlacing(bool placing);
+		static bool IsHudBeingPlaced();
 
 		// What each route is called, for saying what there is to choose from.
 		static std::vector<std::string> RouteNames();

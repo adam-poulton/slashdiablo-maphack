@@ -67,6 +67,15 @@ std::string RacePanel::GetStatus() {
 	return editing ? edit->GetStatus() : run->GetStatus();
 }
 
+bool RacePanel::HasEdits() {
+	return editing && edit->HasEdits();
+}
+
+void RacePanel::RevertEdits() {
+	if (editing)
+		edit->Revert();
+}
+
 unsigned int RacePanel::GetMinWidth() {
 	return RunPage::MinWidth();
 }

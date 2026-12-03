@@ -16,8 +16,8 @@ over its splits. Click a route and press `Start`. `Stop` gives the run up.
 The route you click is the route runs are timed on, for the hotkeys and the
 chat commands as well as the buttons, and it is remembered.
 
-Tick `Start a run when a new character joins its first game`, under the
-splits, and a new character (level 1, no experience) starts a run on that route
+Tick `Start a run on a new character's first game`, under the splits, and a new
+character (level 1, no experience) starts a run on that route
 by itself, which is where the speedrun leaderboards start their timer. It is
 off to begin with, so nothing is timed that you did not start.
 
@@ -56,8 +56,9 @@ accident in a fight. To change it you ask:
 
 * `.race hud splits` or `.race hud line` picks a view, as do the `HUD view`
   setting and the `Cycle HUD view` hotkey.
-* `.race hud move`, the `Position HUD` hotkey or `position HUD` in the race
-  window lets you place it. The HUD is outlined: drag it anywhere, turn the
+* `.race hud move`, the `Position HUD` hotkey or the `Position HUD` button in the
+  race window lets you place it. The window goes out of the way until you are
+  done. The HUD is outlined: drag it anywhere, turn the
   mouse wheel over it to step through its views, and press Escape when done.
   With no run going it shows the route picked as it stands before a run, so
   there is something to take hold of.
@@ -75,8 +76,8 @@ between them.
 **The routes**, on the left. Click one to pick it: it is white on a band, and
 the rest are gold. A route with a run going on it is marked `live`. Under the
 list is what can be done to the routes: `New` makes one, `Copy` makes one from
-the route picked, `Edit` changes the route picked, and `Delete` asks to be
-clicked again. Once one of the routes BH comes with is gone, `Restore presets`
+the route picked, `Edit` changes the route picked, and `Delete` asks before
+it deletes the route picked. Once one of the routes BH comes with is gone, `Restore presets`
 returns the missing ones and leaves the rest alone.
 
 **The route picked**, on the right. Its name, with `Stop` and `Start` against
@@ -105,18 +106,23 @@ and the right side shows that route; the footer says where the run is, and
   and type to rename the route. Enter, or a click anywhere else, keeps the
   name, and Escape gives it up. Two routes cannot have one name. A route just
   made opens with its name ready to type over. Under the name are the route's
-  splits in the order they are run in. Click one to pick it out, and click it
-  again to let go of it. `Move up`, `Move down` and `Remove`, under the list,
-  act on the split picked out.
-* **The splits there are to add**, on the right: one for each act boss, quest
+  splits in the order they are run in.
+* **Available**, on the right: one for each act boss, quest
   and quest item, the Cow King and every quest done, under Normal, Nightmare
-  and Hell. Click one to add it after the split picked out, or at the end of
-  the route where none is. A click on a difficulty folds it away or opens it.
+  and Hell. A click on a difficulty folds it away or opens it.
   Type in the box over them to narrow them, by name, by difficulty or by what
   marks them. Type `level 24` there to be offered a split for reaching that
   level.
 
-Every change is written to `BH_routes.json` as it is made. A run being timed
+Hold a split and drag it to move it within the route, from `Available` to add it
+where you let go, or out of the route to remove it. Escape while you are dragging
+puts it back. Or click one: a split in the route has a cross at the end of its
+row to remove it, and an available one a plus to add it at the end. Ctrl with the
+up and down arrows moves the split you clicked.
+
+Every change is written to `BH_routes.json` as it is made. `Revert changes`, at
+the foot of the window once there is one, puts the route back as it was when
+you started changing it. A run being timed
 keeps the splits it started with. A split for an area or a particular monster,
 one that wants several things at once, or one you mark by hand is written in
 the file, as below; the window shows such a split and can move or remove it.
@@ -215,7 +221,10 @@ Under `Race` on the Display tab of the settings window:
 Race Timer: True
 Race HUD: True
 Race HUD View: 1
-Race HUD Background: 1
+Race HUD Text Size: Small
+Race HUD Name Color: Gray
+Race HUD Figure Color: White
+Race HUD Background Opacity: 50
 Race Auto Start: False
 Race Route: bosses-normal
 Race Compare Clock: 1
@@ -225,8 +234,14 @@ Race Compare Clock: 1
   not drawn and the variables above are empty.
 * **Race HUD** - shows the HUD while there is a run to show.
 * **HUD view** - `Line` (0) or `Splits` (1).
-* **HUD background** - what the HUD's text is drawn on: `None` (0),
-  `Translucent` (1) or `Solid` (2).
+* **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
+  with it.
+* **Name color** and **Figure color** - the colors of what names a figure and of
+  the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
+  `Orange`, `Yellow`, `Dark green` or `Purple`. Being ahead, behind or at
+  your fastest stays in green, red and gold.
+* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
+  or 100 percent, where 0 is no panel at all.
 * **Start a run with a new character** - times a run on the route picked from
   a new character's first game. It is the box under the splits in the race
   window.

@@ -35,7 +35,6 @@ class SettingsWindow : public WindowModule {
 		bool animateInterface;
 
 		unsigned int builtVersion;	// registry version the panels were built for
-		bool showedDirty;			// what the footer last said about unsaved work
 
 		// Builds a panel for every category that has anything registered in it.
 		// Done as it draws rather than on loading, because modules register as they
@@ -54,8 +53,7 @@ class SettingsWindow : public WindowModule {
 			legacyReloadConfigHotkey(true),
 			fadeUnfocusedWindows(false),
 			animateInterface(true),
-			builtVersion(0),
-			showedDirty(false) {};
+			builtVersion(0) {};
 
 		void OnLoad();
 		void LoadConfig();

@@ -144,6 +144,9 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* enabledSlot;
 		Drawing::Togglehook* enabledToggle;
 
+		// Under the name of a rule that is on in a group that is off.
+		Drawing::Flexhook* groupOffRow;
+
 		// The rows of the page, of which whatever is picked is given those it
 		// has a use for: what heads each part of it, a rule's look or a tier's,
 		// what a name part does, what a group holds, and the condition as it is
@@ -157,6 +160,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* labelRow;
 		Drawing::Flexhook* pingNotifyRow;
 		Drawing::Flexhook* soundTrackerRow;
+		Drawing::Flexhook* silentRow;		// why the sound picked is not heard
 		Drawing::Flexhook* descriptionRow;
 		Drawing::Flexhook* partDoesRow;
 		Drawing::Flexhook* partWithRow;
@@ -172,6 +176,7 @@ class ItemPanel : public MarkerPanel {
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Flexhook*>> fields;
 
 		Drawing::Texthook* problemText;
+		Drawing::Texthook* silentText;
 		Drawing::Texthook* groupSaid;
 
 		Drawing::Combohook* tierBox;
@@ -231,16 +236,12 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importAction;
 		Drawing::Texthook* addTierAction;
 		Drawing::Texthook* addPartAction;
-		Drawing::Texthook* upAction;
-		Drawing::Texthook* downAction;
-		Drawing::Texthook* removeAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.
-		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport, wantRemove;
+		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport;
 		bool wantGoToRule;
 		bool wantPlay;
-		int wantMove;
 		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;		// Enter was pressed on a pasted line
 
@@ -265,6 +266,7 @@ class ItemPanel : public MarkerPanel {
 		void AskToRemoveEditing();
 		void SizeLookChoices();
 		unsigned int HeldSound();
+		bool ShowSilence();
 		void TakeModel();
 		void Commit();
 		void RefreshRules();
@@ -276,7 +278,22 @@ class ItemPanel : public MarkerPanel {
 
 		// The list remembers a group's fold by its row's id, which is its place,
 		// so a fold is carried along when groups change places.
-		void SwapFolds(int a, int b);
+		void MoveFolds(unsigned int from, unsigned int to);
+		void DoMove(const MarkerListMove& move);
+
+		// Something of the model by its place, and by its group's where it is a rule.
+		struct Held {
+			Kind kind = NoKind;
+			int group = -1, index = -1;
+
+			Held() = default;
+			Held(Kind kind, int group, int index) : kind(kind), group(group), index(index) {}
+		};
+		Held Find(int id) const;
+		bool IsInHand(const Held& held) const {
+			return held.kind == editingKind && held.group == editingGroup && held.index == editingIndex;
+		}
+		void DoSwitch(const Held& held);
 		void CloseFoldGap(int removed);
 
 		void LoadNothing();

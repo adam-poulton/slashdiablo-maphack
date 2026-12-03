@@ -78,6 +78,14 @@ std::string Count(long long number) {
 	return number < 0 ? "-" + text : text;
 }
 
+std::string Often(double times) {
+	if (times >= 99.95)
+		return Count((long long)(times + 0.5));
+	char text[32];
+	sprintf_s(text, times >= 9.995 ? "%.1f" : "%.2f", times);
+	return text;
+}
+
 std::string Delta(long long ms) {
 	const char* sign = ms < 0 ? "-" : "+";
 	const unsigned long long magnitude = (unsigned long long)(ms < 0 ? -ms : ms);

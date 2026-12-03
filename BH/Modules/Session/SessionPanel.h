@@ -5,106 +5,107 @@
 #include "Session.h"
 #include "SessionRows.h"
 
-// A tab of the session window: a list of rows. What the rows are, and where
-// they are read from, is each tab's to say. Laying the list out in the tab,
-// reading the rows again as time passes, pushing them only when they have
-// changed and saying which was clicked is the same for all of them, and is here.
-class SessionListPanel : public UIPanel {
-	private:
-		Drawing::Flexhook* root;
-		Drawing::Listhook* list;
-		std::vector<SessionRows::Row> pushed;	// what the list was last given
-		std::string search;						// what the window's search box holds
-		std::string status;
-		unsigned long long refreshedAt;
+namespace Drawing {
+	class Tabhook;
+}
 
-		void Refresh();
-
-	protected:
-		SessionListPanel(std::string name, Drawing::UI* ui,
-			const std::vector<Drawing::ListColumn>& columns);
-
-		// The rows to list, and what the footer says while this tab is in front.
-		virtual void ReadRows(std::vector<SessionRows::Row>& rows, std::string& status) = 0;
-
-		// A row of the list was clicked.
-		virtual void OnRowClicked(const SessionRows::Row& row) {}
-
+// The session window's sessions, in two parts with a rule between them, as the
+// race window is laid out. On the left the sessions there are: the one being
+// played, and under it the ones that are over, which a box over them narrows.
+// The one lit is the one shown on the right, under whose it was and when it
+// began: its overview, its games, its kills or its drops, whichever tab is
+// picked, which stays picked from one session to the next.
+class SessionPanel : public UIPanel {
 	public:
+		explicit SessionPanel(Drawing::UI* ui);
+		~SessionPanel();
+
 		void OnDraw();
 		void OnOpen();
+		void OnClose();
+		bool OnKey(bool up, BYTE key);
+
+		// The window's search box is over the tab showing, and not the sessions.
 		void Search(const std::string& text);
+		std::string GetSearchPlaceholder();
 		std::string GetStatus() { return status; }
-};
 
-// A tab that lists something of a session: the one being played, or one that is
-// over and is being looked through.
-class SessionPanel : public SessionListPanel {
-	protected:
-		SessionPanel(std::string name, Drawing::UI* ui,
-			const std::vector<Drawing::ListColumn>& columns);
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
 
-		void ReadRows(std::vector<SessionRows::Row>& rows, std::string& status);
+	private:
+		enum Tab {
+			TabOverview,
+			TabGames,
+			TabKills,
+			TabDrops,
+			TabCount
+		};
 
-		virtual std::vector<SessionRows::Row> BuildRows(const Session::View& view) = 0;
+		// A list of the session picked, and what it was last given.
+		struct Table {
+			Drawing::Listhook* list;
+			std::vector<SessionRows::Row> pushed;
+		};
 
-		// What the footer says of the session while this tab is in front.
-		virtual std::string BuildStatus(const Session::View& view) {
-			return std::string();
-		}
-};
+		Drawing::UI* window;
 
-// The session at a glance: a name and a figure to a row.
-class OverviewPanel : public SessionPanel {
-	protected:
-		std::vector<SessionRows::Row> BuildRows(const Session::View& view);
+		// The sessions, a line, and the one picked. The sessions' pane is as wide
+		// as they ask.
+		Drawing::Flexhook* root;
+		Drawing::Flexhook* sidePane;
 
-	public:
-		explicit OverviewPanel(Drawing::UI* ui);
-		std::string GetSearchPlaceholder() { return "Search the overview"; }
-};
+		Drawing::Inputhook* filterBox;
+		Drawing::Listhook* sideList;
+		Drawing::Emptyhook* sideHint;
 
-// Every game of the session, under the kind of run it was.
-class GamesPanel : public SessionPanel {
-	protected:
-		std::vector<SessionRows::Row> BuildRows(const Session::View& view);
-		std::string BuildStatus(const Session::View& view);
+		Drawing::Flexhook* head;
+		Drawing::Texthook* who;
+		Drawing::Texthook* began;
+		Drawing::Buttonhook* newSession;
+		Drawing::Tabhook* tabs;
+		Drawing::Flexhook* pages[TabCount];
+		Table tables[TabCount];		// the overview's is its first part, or all of it where there is room for one
+		Table experience;			// the overview's second part, beside the first
+		Drawing::Emptyhook* hint;	// why there is nothing to list
 
-	public:
-		explicit GamesPanel(Drawing::UI* ui);
-		std::string GetSearchPlaceholder() { return "Search games by name"; }
-};
+		Drawing::Dialoghook* confirm;
 
-// What died, where, and of what kind.
-class KillsPanel : public SessionPanel {
-	protected:
-		std::vector<SessionRows::Row> BuildRows(const Session::View& view);
-		std::string BuildStatus(const Session::View& view);
+		Tab showing;
+		bool hasSession;		// there is one to show, picked or being played
+		std::string viewing;	// the log of the one picked, or "" for the one being played
+		std::string search;		// what the window's search box holds
+		std::string filter;		// and the box over the sessions
+		std::string status;
 
-	public:
-		explicit KillsPanel(Drawing::UI* ui);
-		std::string GetSearchPlaceholder() { return "Search by area or monster"; }
-};
+		// The sessions the filter leaves, as the list was last given them.
+		std::vector<SessionRows::Row> sideRows;
+		int pickedRow;			// the row of the one shown, or -1
+		int lit;				// the row the list was last left on, or -1
+		bool revealPick;		// scroll the list to the one shown
 
-// Every drop the item filter pinged.
-class DropsPanel : public SessionPanel {
-	protected:
-		std::vector<SessionRows::Row> BuildRows(const Session::View& view);
-		std::string BuildStatus(const Session::View& view);
+		bool overviewSplit;		// the overview's two parts are side by side
+		bool wantsNew;			// the button was clicked
+		bool columnsGiven;		// the lists have their columns, which wait for the first draw
+		unsigned int sideWidth;
+		unsigned int sideInset;
+		unsigned int startedWidth;
+		unsigned long long refreshedAt;
 
-	public:
-		explicit DropsPanel(Drawing::UI* ui);
-		std::string GetSearchPlaceholder() { return "Search drops by item or area"; }
-};
+		void ShowTab(unsigned int picked);
+		void ToTop();
 
-// The sessions there are logs of. Clicking one puts it up in the other tabs,
-// and clicking the session being played goes back to it.
-class HistoryPanel : public SessionListPanel {
-	protected:
-		void ReadRows(std::vector<SessionRows::Row>& rows, std::string& status);
-		void OnRowClicked(const SessionRows::Row& row);
+		void TakeFilter();
+		void TakePick();
+		void TakeNew();
 
-	public:
-		explicit HistoryPanel(Drawing::UI* ui);
-		std::string GetSearchPlaceholder() { return "Search sessions by character or date"; }
+		void Refresh();
+		void MeasureSessions();
+		void InsetSessions();
+		void FitOverview(unsigned int width);
+		void ClearReading();
+		void KeepPick();
+
+		// Gives a table its rows, and says whether there are any.
+		static bool Push(Table& table, const std::vector<SessionRows::Row>& rows);
 };

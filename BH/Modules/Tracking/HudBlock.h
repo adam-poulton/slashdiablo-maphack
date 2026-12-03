@@ -24,6 +24,10 @@ struct Cell {
 	// Stands against the left of its column, as a name does, whatever its tone:
 	// the split a run is on is written as a figure is, where it stood as a name.
 	bool left = false;
+
+	// Runs on past its column without widening it, for text of any length. The
+	// last of its row.
+	bool wide = false;
 };
 typedef std::vector<Cell> Row;
 
