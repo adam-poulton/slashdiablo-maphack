@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,11 @@ std::string ToLower(const std::string& text);
 
 // The parts one after another with the separator between them.
 std::string Join(const std::vector<std::string>& parts, const std::string& separator);
+
+// The same, or as many of the parts as fit and a count of the rest: "Ring +2".
+// Where not even one fits with the count, it is the part that is cut short.
+std::string JoinToFit(const std::vector<std::string>& parts, const std::string& separator,
+	const std::function<bool(const std::string&)>& fits);
 
 std::string ToUtf8(const std::wstring& text);
 

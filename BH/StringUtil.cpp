@@ -24,6 +24,31 @@ std::string Join(const std::vector<std::string>& parts, const std::string& separ
 	}
 	return result;
 }
+std::string JoinToFit(const std::vector<std::string>& parts, const std::string& separator,
+		const std::function<bool(const std::string&)>& fits) {
+	std::string whole = Join(parts, separator);
+	if (parts.empty() || fits(whole))
+		return whole;
+	auto counted = [&parts](const std::string& said, size_t shown) {
+		return shown < parts.size() ? said + " +" + std::to_string(parts.size() - shown) : said;
+	};
+	std::string said = parts[0], best;
+	for (size_t shown = 1; shown < parts.size(); shown++) {
+		std::string tried = counted(said, shown);
+		if (!fits(tried))
+			break;
+		best = tried;
+		said += separator + parts[shown];
+	}
+	if (!best.empty())
+		return best;
+	for (size_t length = parts[0].size(); length > 0; length--) {
+		best = counted(parts[0].substr(0, length - 1) + "..", 1);
+		if (fits(best))
+			break;
+	}
+	return best;
+}
 std::string ToUtf8(const std::wstring& text) {
 	if (text.empty())
 		return std::string();

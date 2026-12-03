@@ -52,7 +52,7 @@ namespace Drawing {
 			void DrawIcon(MapIcon::Icon shown, const MapIcon::Look& look, int cx, int cy);
 		protected:
 			void DrawOption(unsigned int option, unsigned int x, unsigned int y,
-				unsigned int width, TextColor color);
+				unsigned int width, unsigned int room, TextColor color);
 			unsigned int GetRowHeight();
 			void OnSelected(unsigned int option);
 		public:

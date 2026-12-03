@@ -109,7 +109,7 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 		form(NULL), nameBox(NULL), monstersBox(NULL), modifierBox(NULL),
 		minBox(NULL), toLabel(NULL), maxBox(NULL), editor(NULL), addAction(NULL),
 		upAction(NULL), downAction(NULL), removeAction(NULL), picker(NULL),
-		pickerOpen(false), summaryHerd(false), summaryNames(0), summaryLimit(0), wantAdd(false),
+		pickerOpen(false), summaryHerd(false), summaryNames(0), summaryRoom(0), wantAdd(false),
 		wantRemove(false),
 		wantMove(0), removeConfirmed(-1), rankWidth(0), difficultyWidth(0),
 		modifierWidth(0), levelWidth(0),
@@ -385,29 +385,21 @@ void MonsterPanel::DoRequests() {
 // rest, so a long list ends in a number and not part of a name.
 void MonsterPanel::UpdateSummary(bool force) {
 	size_t names = MonsterNames::All().size();
-	unsigned int limit = monstersBox->GetCharacterLimit();
-	if (!force && names == summaryNames && limit == summaryLimit &&
+	unsigned int room = monstersBox->GetTextRoom();
+	if (!force && names == summaryNames && room == summaryRoom &&
 			editing.monsters == summaryMonsters && editing.superUniques == summaryUniques &&
 			editing.cowKingHerd == summaryHerd)
 		return;
 	summaryNames = names;
-	summaryLimit = limit;
+	summaryRoom = room;
 	summaryMonsters = editing.monsters;
 	summaryUniques = editing.superUniques;
 	summaryHerd = editing.cowKingHerd;
 
 	std::vector<std::string> picked = MonsterNames::NamesOf(MonsterNames::All(),
 		editing.monsters, editing.superUniques, editing.cowKingHerd);
-	summary.clear();
-	for (size_t shown = picked.size(); shown > 0; shown--) {
-		summary.clear();
-		for (size_t i = 0; i < shown; i++)
-			summary += (i > 0 ? ", " : "") + picked[i];
-		if (shown < picked.size())
-			summary += " +" + std::to_string(picked.size() - shown);
-		if (summary.size() <= limit)
-			break;
-	}
+	summary = JoinToFit(picked, ", ",
+		[this](const std::string& said) { return monstersBox->Fits(said); });
 	if (!pickerOpen) {
 		monstersBox->SetText("%s", summary.c_str());
 		monstersBox->SetTextPos(0);

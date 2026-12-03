@@ -4,6 +4,7 @@
 #include <map>
 #include <sstream>
 #include "ConditionRows.h"
+#include "../../StringUtil.h"
 
 namespace ItemNames {
 	namespace {
@@ -80,19 +81,12 @@ namespace ItemNames {
 		return items;
 	}
 
-	std::string Summary(const std::vector<Entry>& entries,
-			const std::vector<std::string>& words, size_t most) {
-		std::string summary;
-		for (size_t shown = words.size(); shown > 0; shown--) {
-			summary.clear();
-			for (size_t i = 0; i < shown; i++)
-				summary += (i > 0 ? ", " : "") + NameOf(entries, words[i]);
-			if (shown < words.size())
-				summary += " +" + std::to_string(words.size() - shown);
-			if (summary.size() <= most)
-				break;
-		}
-		return summary;
+	std::string Summary(const std::vector<Entry>& entries, const std::vector<std::string>& words,
+			const std::function<bool(const std::string&)>& fits) {
+		std::vector<std::string> names;
+		for (const std::string& word : words)
+			names.push_back(NameOf(entries, word));
+		return JoinToFit(names, ", ", fits);
 	}
 
 	namespace {
@@ -130,7 +124,8 @@ namespace ItemNames {
 			size_t most, const ConditionStats::SkillNamer& skillName) {
 		using namespace ConditionRows;
 
-		std::string said = Summary(entries, Words(rows.items), most);
+		auto fits = [most](const std::string& names) { return names.size() <= most; };
+		std::string said = Summary(entries, Words(rows.items), fits);
 		if (rows.quality != AnyQuality) {
 			std::string quality = QualityLabel(rows.quality);
 			said = said.empty() ? quality + " items" : quality + " " + said;
@@ -139,7 +134,7 @@ namespace ItemNames {
 		std::vector<std::string> also;
 		std::vector<std::string> excluded = Words(rows.notItems);
 		if (!excluded.empty())
-			also.push_back("not " + Summary(entries, excluded, most));
+			also.push_back("not " + Summary(entries, excluded, fits));
 
 		static const char* const GradeNames[] = { "normal", "exceptional", "elite" };
 		std::string grades;

@@ -88,19 +88,12 @@ namespace {
 	};
 
 	// The names of the stats a sum adds, with plus signs between them, or as
-	// many of them as there is room for and a count of the rest.
-	std::string SumSaid(const std::vector<std::string>& words, size_t most) {
-		std::string said;
-		for (size_t shown = words.size(); shown > 0; shown--) {
-			said.clear();
-			for (size_t i = 0; i < shown; i++)
-				said += (i > 0 ? " + " : "") + ConditionStats::Label(words[i], nullptr);
-			if (shown < words.size())
-				said += " +" + std::to_string(words.size() - shown);
-			if (said.size() <= most)
-				break;
-		}
-		return said;
+	// many of them as its box has room for and a count of the rest.
+	std::string SumSaid(const std::vector<std::string>& words, Inputhook* box) {
+		std::vector<std::string> names;
+		for (const std::string& word : words)
+			names.push_back(ConditionStats::Label(word, nullptr));
+		return JoinToFit(names, " + ", [box](const std::string& said) { return box->Fits(said); });
 	}
 
 	std::vector<std::string> Labels(const char* const* labels, unsigned int count) {
@@ -720,7 +713,7 @@ void ConditionForm::ShowSummaries() {
 		bool open = pickerOpen && targetLine == line;
 		if (line->wordsBox && !open) {
 			std::string said = ItemNames::Summary(entries ? *entries : none, line->words,
-				line->wordsBox->GetCharacterLimit());
+				[line](const std::string& names) { return line->wordsBox->Fits(names); });
 			if (said != line->wordsShown) {
 				line->wordsShown = said;
 				FillBox(line->wordsBox, said);
@@ -736,7 +729,7 @@ void ConditionForm::ShowSummaries() {
 		}
 		// And a sum's box the stats it adds.
 		if (!(open && target == SumTarget)) {
-			std::string sum = SumSaid(line->sumWords, line->sumBox->GetCharacterLimit());
+			std::string sum = SumSaid(line->sumWords, line->sumBox);
 			if (sum != line->sumShown) {
 				line->sumShown = sum;
 				FillBox(line->sumBox, sum);

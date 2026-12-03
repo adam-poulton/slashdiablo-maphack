@@ -84,6 +84,25 @@ void Combohook::ScrollTo(int first) {
 	scroll = (unsigned int)(first < 0 ? 0 : (first > most ? most : first));
 }
 
+unsigned int Combohook::WidestOption() {
+	unsigned int widest = 0;
+	for (const std::string& option : options)
+		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(option, GetFont()).x);
+	return widest;
+}
+
+unsigned int Combohook::GetListWidth() {
+	if (!arrow)
+		return GetXSize();
+	return (std::max)(GetXSize(), WidestOption() + 2 * COMBO_PADDING_X +
+		(Scrolls() ? COMBO_SCROLLBAR_INSET + Scrollbar::Width() : 0));
+}
+
+unsigned int Combohook::GetListX() {
+	const unsigned int width = GetListWidth(), screen = Hook::GetScreenWidth();
+	return GetX() + width > screen && width <= screen ? screen - width : GetX();
+}
+
 unsigned int Combohook::GetListY() {
 	unsigned int below = GetY() + GetYSize();
 	unsigned int height = GetListHeight();
@@ -93,7 +112,7 @@ unsigned int Combohook::GetListY() {
 }
 
 unsigned int Combohook::BarLeft() {
-	return GetX() + GetXSize() - COMBO_SCROLLBAR_INSET - Scrollbar::Width();
+	return GetListX() + GetListWidth() - COMBO_SCROLLBAR_INSET - Scrollbar::Width();
 }
 
 unsigned int Combohook::ThumbHeight() {
@@ -112,18 +131,19 @@ bool Combohook::InBar(unsigned int x, unsigned int y) {
 
 int Combohook::OptionAt(unsigned int x, unsigned int y) {
 	unsigned int top = GetListY();
-	if (x < GetX() || x >= GetX() + GetXSize() || y < top || y >= top + GetListHeight())
-		return -1;
-	if (InBar(x, y))
+	if (!InList(x, y) || InBar(x, y))
 		return -1;
 	unsigned int index = scroll + (y - top) / GetRowHeight();
 	return index < options.size() ? (int)index : -1;
 }
 
+bool Combohook::InList(unsigned int x, unsigned int y) {
+	const unsigned int left = GetListX(), top = GetListY();
+	return x >= left && x < left + GetListWidth() && y >= top && y < top + GetListHeight();
+}
+
 bool Combohook::OverlayContains(unsigned int x, unsigned int y) {
-	const unsigned int top = GetListY();
-	return active && x >= GetX() && x < GetX() + GetXSize() && y >= top &&
-		y < top + GetListHeight();
+	return active && InList(x, y);
 }
 
 bool Combohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
@@ -177,20 +197,16 @@ bool Combohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 // A notch a row, rather than the rows a long list moves by: the list is short,
 // and a page of it at a time would skip past most of what it holds.
 bool Combohook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
-	if (!active || !Scrolls())
-		return false;
-	unsigned int top = GetListY();
-	if (x < GetX() || x >= GetX() + GetXSize() || y < top || y >= top + GetListHeight())
+	if (!active || !Scrolls() || !InList(x, y))
 		return false;
 	ScrollTo((int)scroll - notches);
 	return true;
 }
 
 void Combohook::DrawOption(unsigned int index, unsigned int x, unsigned int y,
-		unsigned int width, TextColor color) {
+		unsigned int width, unsigned int room, TextColor color) {
 	Texthook::Draw(ValueX(x, width), y + GetTextInset(), ValueAlignment(), GetFont(),
-		color, "%s",
-		options.at(index).c_str());
+		color, "%s", Texthook::Fit(options.at(index), room, GetFont()).c_str());
 }
 
 void Combohook::OnDraw() {
@@ -208,7 +224,10 @@ void Combohook::OnDraw() {
 	Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize(),
 		!enabled ? Tokens::Fill::Rule : (IsFocusMarked() ? Tokens::Fill::Accent :
 		(lit ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
-	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(),
+	// Cut to the room ahead of the arrow, in a box narrower than its options.
+	const int room = (int)GetXSize() -
+		(arrow ? 2 * COMBO_PADDING_X + COMBO_ARROW_SIZE + Tokens::Space::XXS : 0);
+	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(), (unsigned int)(std::max)(room, 0),
 		enabled ? Tokens::Text::Value : Tokens::Text::Disabled);
 	if (arrow) {
 		// As far in from the right of the edge as the value is from the left,
@@ -226,6 +245,7 @@ void Combohook::DrawOpenList() {
 
 	unsigned int mouseX = Hook::GetMouseX();
 	unsigned int mouseY = Hook::GetMouseY();
+	const unsigned int left = GetListX(), width = GetListWidth();
 	unsigned int top = GetListY();
 	unsigned int height = GetListHeight();
 	if (dragging) {
@@ -234,7 +254,7 @@ void Combohook::DrawOpenList() {
 			MaxScroll());
 	}
 
-	Framehook::Draw(GetX(), top, GetXSize(), height, Tokens::Fill::Raised, BTNormal);
+	Framehook::Draw(left, top, width, height, Tokens::Fill::Raised, BTNormal);
 	int hovered = dragging ? -1 : OptionAt(mouseX, mouseY);
 	unsigned int rows = VisibleRows();
 	for (unsigned int n = scroll; n < scroll + rows && n < options.size(); n++) {
@@ -246,13 +266,13 @@ void Combohook::DrawOpenList() {
 		// a click would pick can both be found without reading down the list.
 		const bool chosen = n == GetSelectedIndex();
 		if (hovered == (int)n || chosen) {
-			unsigned int bandRight = Scrolls() ? BarLeft() : GetX() + GetXSize() - 1;
-			Boxhook::Draw(GetX() + 1, GetOptionY(n), bandRight - GetX() - 1, GetRowHeight(),
+			unsigned int bandRight = Scrolls() ? BarLeft() : left + width - 1;
+			Boxhook::Draw(left + 1, GetOptionY(n), bandRight - left - 1, GetRowHeight(),
 				hovered == (int)n ? Tokens::Fill::Hover : Tokens::Fill::Band, BTNormal);
 		}
 		TextColor color = chosen ? Tokens::Text::Selected :
 			(hovered == (int)n ? Tokens::Text::Body : Tokens::Text::Value);
-		DrawOption(n, GetX(), GetOptionY(n), GetXSize(), color);
+		DrawOption(n, left, GetOptionY(n), width, width, color);
 	}
 	if (Scrolls()) {
 		bool lit = dragging || InBar(mouseX, mouseY);
@@ -278,10 +298,7 @@ bool Combohook::OnFocusKey(bool up, BYTE key) {
 }
 
 unsigned int Combohook::GetNaturalXSize() {
-	unsigned int widest = 0;
-	for (const std::string& option : options)
-		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(option, GetFont()).x);
-	unsigned int width = widest + 2 * COMBO_PADDING_X;
+	unsigned int width = WidestOption() + 2 * COMBO_PADDING_X;
 	if (arrow)
 		width += COMBO_ARROW_ROOM + COMBO_ARROW_SIZE;
 	return width;

@@ -18,8 +18,8 @@ namespace Drawing {
 	//
 	// The same split a combo box uses, so a box and a combo side by side put their
 	// text on one line rather than a pixel apart.
-	#define INPUT_COMPACT_PADDING_TOP		3
-	#define INPUT_COMPACT_PADDING_BOTTOM	1
+	#define INPUT_COMPACT_PADDING_TOP		4
+	#define INPUT_COMPACT_PADDING_BOTTOM	0
 
 	// How long the caret stays on or off, in milliseconds.
 	#define INPUT_BLINK_MS			500
@@ -73,9 +73,9 @@ namespace Drawing {
 			//Moves the cursor, and shows it if that moved it.
 			void MoveCursorTo(unsigned int stop);
 
-			//Brings text scrolled out to the left back into view where the box
-			//has room for it, as it does once text typed over is shorter.
-			void FillShownRun();
+			//Scrolls the text to have the cursor in view, with nothing out of sight
+			//to the left that there is room for after the rest.
+			void ShowCursorRun();
 
 			//Drops the selection and leaves the cursor at a position in the
 			//text, scrolled into view.
@@ -210,7 +210,10 @@ namespace Drawing {
 			bool OnFocusKey(bool up, BYTE key) { return false; };
 			bool OnRightClick(bool up, unsigned int x, unsigned int y);
 
-			unsigned int GetCharacterLimit();
+			//The pixels across the box its text is drawn in, and whether a text
+			//is drawn whole in them.
+			unsigned int GetTextRoom();
+			bool Fits(const std::string& shown);
 
 			unsigned int GetTextPos() { return textPos; };
 			void SetTextPos(unsigned int pos) { Lock(); textPos = pos; Unlock(); };

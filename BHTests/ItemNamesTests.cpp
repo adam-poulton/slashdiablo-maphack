@@ -91,10 +91,13 @@ TEST_CASE("A row of items is its words, each once") {
 TEST_CASE("A row says the names it has room for and counts the rest") {
 	std::vector<Entry> entries = Entries();
 	std::vector<std::string> words = { "7s8", "rin", "amu", "r30" };
-	CHECK(Summary(entries, words, 100) == "Thresher, Ring, Amulet, Ber Rune");
-	CHECK(Summary(entries, words, 20) == "Thresher, Ring +2");
-	CHECK(Summary(entries, words, 12) == "Thresher +3");
-	CHECK(Summary(entries, {}, 20) == "");
+	auto within = [](size_t most) {
+		return [most](const std::string& said) { return said.size() <= most; };
+	};
+	CHECK(Summary(entries, words, within(100)) == "Thresher, Ring, Amulet, Ber Rune");
+	CHECK(Summary(entries, words, within(20)) == "Thresher, Ring +2");
+	CHECK(Summary(entries, words, within(12)) == "Thresher +3");
+	CHECK(Summary(entries, {}, within(20)) == "");
 }
 
 TEST_CASE("A range that runs backwards is said by its row") {

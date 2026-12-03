@@ -148,7 +148,7 @@ void MapIconCombohook::DrawIcon(MapIcon::Icon shown, const MapIcon::Look& look,
 }
 
 void MapIconCombohook::DrawOption(unsigned int option, unsigned int x, unsigned int y,
-		unsigned int width, TextColor color) {
+		unsigned int width, unsigned int room, TextColor color) {
 	if (option >= icons.size() + Lead())
 		return;
 	int cx = (int)x + MIH_CELL / 2;

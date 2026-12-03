@@ -23,7 +23,17 @@
      "drawn": {"text": "Apply", "color": 7, "column_of": {"text": "Enabled"}}},
     {"shot": "controls-button-hovered", "crop": [0, 0, 670, 410]},
 
-    {"do": [{"click": {"contains": "%NAME%", "row_of": {"text": "Token box"}}}, "wait:0.3",
+    {"do": [{"click": {"text": "Shako", "row_of": {"text": "Text box"}, "column_of": {"text": "On"}}}, "wait:0.3",
+            "down:ctrl", "key:a", "up:ctrl", "text:iiiiiiiiiiiiiiiiiiiiWWWWWWWWWWWWWWWWWWWWMMMM", "wait:0.4", "move:900,560"]},
+    {"check": "a text longer than its box is shown to its end, and stays inside the box",
+     "drawn": {"contains": "WWMMMM", "row_of": {"text": "Text box"},
+               "within": {"kind": "box", "right_of": {"text": "Text box"}}}},
+    {"shot": "controls-text-long", "crop": [0, 0, 670, 410]},
+    {"do": ["down:ctrl", "key:a", "up:ctrl", "text:Shako", "key:esc", "wait:0.3"]},
+    {"check": "and a short one typed over it is shown whole",
+     "drawn": {"text": "Shako", "row_of": {"text": "Text box"}, "left_of": {"text": "Disabled"}, "tolerance": 4}},
+
+    {"do": [{"click": {"contains": "%NAME", "row_of": {"text": "Token box"}}}, "wait:0.3",
             "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right", "key:right",
             "text:%da", "wait:0.5", "move:900,560"]},
     {"check": "a box written in tokens offers those that hold what is typed after a percent sign",

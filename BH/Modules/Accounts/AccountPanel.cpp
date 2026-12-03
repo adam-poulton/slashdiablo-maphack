@@ -12,8 +12,6 @@ using namespace Drawing;
 #define AP_CLAIM_POLL_MS	500
 
 // What the label box is built at, before a container has said how wide it is.
-// Wider than the padding it subtracts, so GetCharacterLimit() cannot underflow
-// if anything asks first.
 #define AP_ROSTER_BOX_SEED	96
 
 namespace {
