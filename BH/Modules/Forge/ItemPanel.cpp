@@ -1700,7 +1700,7 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	unsigned int widest = (std::max)((std::max)(lookWidth, changeWidth), (unsigned int)IP_INPUT_MIN);
 	unsigned int fieldWidth = labelWidth + ownWidth + widest + IP_OWN_GAP + playAction->GetXSize();
 	detailMinWidth = (std::max)(detailMinWidth,
-		(std::max)(editorWidth, fieldWidth) + editPage->Gutter());
+		(std::max)((std::max)(editorWidth, fieldWidth), form->MinWidth()) + editPage->Gutter());
 
 	// The name, the least of the page, the preview and what acts on the one
 	// in hand.

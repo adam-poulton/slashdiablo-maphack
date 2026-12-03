@@ -325,7 +325,7 @@ its pixels has to be written again each time. Name what the scenario is about
 instead, and leave the pixels to the window:
 
 - Click a thing by its text or its icon, and narrow it with a relation when the
-  same text is drawn twice: `{"text": "+ Group", "row_of": {"text": "+ Condition"}}`.
+  same text is drawn twice: `{"icon": "close", "row_of": {"text": "Quality"}}`.
   A coordinate is for a place, not a thing: the mouse moved off the window, a
   click on empty ground.
 - Say where a thing is against what it belongs with: its label, its heading,

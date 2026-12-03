@@ -161,6 +161,8 @@ void Menuhook::DrawOverlay() {
 		if (lit)
 			Boxhook::Draw(x + 1, rowY, width - 2, MENU_ROW_HEIGHT,
 				pressed == (int)i ? Tokens::Fill::Band : Tokens::Fill::Hover, BTNormal);
+		if (items[i].divided)
+			Boxhook::Draw(x + 1, rowY, width - 2, 1, Tokens::Fill::Rule, BTNormal);
 		const TextColor tone = !items[i].enabled ? Tokens::Text::Disabled :
 			(items[i].danger ? Tokens::Text::Danger : (lit ? Tokens::Text::Body : Tokens::Text::Value));
 		Texthook::Draw(x + MENU_PADDING + Tokens::Size::PadButton,

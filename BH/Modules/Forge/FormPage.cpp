@@ -6,7 +6,7 @@
 
 using namespace Drawing;
 
-FormPage::FormPage(HookGroup* tab) : revealed(NULL) {
+FormPage::FormPage(HookGroup* tab) {
 	box = new Scrollhook(tab, 0, 0, 0, 0);
 	box->SetActive(false);
 }
@@ -33,8 +33,7 @@ void FormPage::Destroy(Flexhook* row) {
 	for (size_t i = given.size(); i-- > 0; )
 		if (given[i].first == row)
 			given.erase(given.begin() + i);
-	if (revealed == row)
-		revealed = NULL;
+	revealed.erase(std::remove(revealed.begin(), revealed.end(), (Hook*)row), revealed.end());
 	box->Destroy(row);
 }
 
@@ -64,9 +63,9 @@ unsigned int FormPage::Gutter() {
 	return box->GetGutterWidth();
 }
 
-void FormPage::Add(Flexhook* row) {
+void FormPage::Add(Flexhook* row, unsigned int clear) {
 	unsigned int width = Width();
-	unsigned int height = (std::max)(row->GetHeightFor(width), (unsigned int)MAP_ICON_ROW_HEIGHT);
+	unsigned int height = (std::max)(row->GetHeightFor(width), MAP_ICON_ROW_HEIGHT + clear);
 	unsigned int index = box->AddRow(height);
 	row->SetBaseX(0);
 	row->SetBaseY(box->GetRowY(index));
@@ -98,10 +97,11 @@ void FormPage::End() {
 		if (!shown)
 			each->SetActive(false);
 	}
-	for (const std::pair<Hook*, unsigned int>& row : given)
-		if (row.first == revealed)
-			box->ScrollRowIntoView(row.second);
-	revealed = NULL;
+	for (Hook* each : revealed)
+		for (const std::pair<Hook*, unsigned int>& row : given)
+			if (row.first == each)
+				box->ScrollRowIntoView(row.second);
+	revealed.clear();
 }
 
 void FormPage::ToTop() {

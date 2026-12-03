@@ -30,7 +30,7 @@ reference for every command and the scenario format.
    change to the window's layout, as the README's "Writing a scenario that
    lasts" says:
    - click a thing by what BH drew, `{"click": {"text": "+ Rule"}}` or
-     `{"click": {"icon": "close", "row_of": {"text": "Stat"}}}`, never by a
+     `{"click": {"icon": "close", "row_of": {"text": "Quality"}}}`, never by a
      pixel read off a screenshot;
    - say where a thing is with relations to its label, heading or column
      (`below`, `row_of`, `same_left`, `set_in_from`, ...), not an `inside` box
