@@ -236,12 +236,21 @@ opens no slot, which would make whole groups jump: it draws a line where the row
 would land, stepped in as the row would be, or edges a folded group the row would
 go into. A row goes to any group as deep as its own, and a group takes what is
 under it along. The panel asks `TakeMove` as it draws, and moves what it was told.
-Removing one is asked about in a dialog, so it is an action in the foot of the tab
-and not an icon on the row.
+
+- A row given as `Removable()` has the same cross while it is the one picked, and
+  `Delete` does what the cross does. The panel asks `TakeRemove`, and where what
+  goes with it cannot be had back it asks in a dialog first.
+- A row given as `Switched()` has a tick box ahead of it, which a click or the
+  space bar turns without opening the row. The boxes stand in one column however
+  deep the rows are. The name of a row that is off is dimmed, and one whose group
+  is off is dimmed with its box and keeps what it is set to. The panel asks
+  `TakeSwitch`.
+- The end of a row is for what acts on it, so how a row is set is never said there.
 
 `ListDrag.h` works out where a row would land in either kind of list. It is pure,
 and tested. `RowCarry.h` has what they share: the handle, the row in the mouse's
-hand, and how far the mouse moves before a press is a drag. Copy the HUD tab of
+hand, and how far the mouse moves before a press is a drag. `RowAction.h` has the
+icon at the end of the selected row. Copy the HUD tab of
 the Session window (`HudPanel`) for two lists, and the Forge's `MonsterPanel` for
 the one that nests. The Gallery's `Lists` tab shows both.
 

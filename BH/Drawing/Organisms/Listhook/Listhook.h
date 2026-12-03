@@ -229,7 +229,7 @@ namespace Drawing {
 			unsigned int RowIndent();	// of a row in a list with headings
 			std::string NameOf(int row);	// its first cell, which it goes by while it is carried
 			bool InRowAction(unsigned int x, unsigned int y);
-			unsigned int RowActionX();
+			unsigned int RowRight();
 
 			bool draggingThumb;	// scrollbar thumb held by the mouse
 			int thumbGrabOffset;	// where in the thumb it was grabbed, in pixels

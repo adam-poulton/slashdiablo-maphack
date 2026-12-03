@@ -16,7 +16,7 @@ using namespace MonsterMarks;
 // The list is held at one width whatever the rules come to be called: a
 // name is typed a letter at a time, and a list that widened with it would move
 // the editor it is typed in. A longer name is cut short in its row.
-#define MP_LIST_WIDTH		182
+#define MP_LIST_WIDTH		193
 
 // The least the list is shown in: the ranks under their caption, the rules'
 // caption and two of them. With more it scrolls.
@@ -28,8 +28,7 @@ using namespace MonsterMarks;
 #define MP_FOOTER_FOOT		Tokens::Space::XXS
 #define MP_ADD_INSET		2
 
-// Between what a rule matches and how it is drawn, and between that and
-// what removes the rule.
+// Between what a rule matches and how it is drawn.
 #define MP_SECTION_GAP		Tokens::Space::M
 #define MP_CONDITION_ROWS	6
 
@@ -107,8 +106,8 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 		built(false), editingIndex(-1), modifierIndex(0), labelsStamp(0), labelsNames(0),
 		form(NULL), nameBox(NULL), monstersBox(NULL), modifierBox(NULL),
 		minBox(NULL), toLabel(NULL), maxBox(NULL), editor(NULL), addAction(NULL),
-		removeAction(NULL), picker(NULL), pickerOpen(false), summaryHerd(false),
-		summaryNames(0), summaryLimit(0), wantAdd(false), wantRemove(false),
+		picker(NULL), pickerOpen(false), summaryHerd(false),
+		summaryNames(0), summaryLimit(0), wantAdd(false),
 		removeConfirmed(-1), rankWidth(0), difficultyWidth(0), modifierWidth(0),
 		levelWidth(0), conditionsWidth(0) {
 	for (int i = 0; i < RankCount; i++) {
@@ -203,13 +202,6 @@ void MonsterPanel::BuildControls() {
 	form->AddSpace(MP_SECTION_GAP);
 	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
 		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
-
-	// At the foot of the column, on the line of what adds a rule under the
-	// list, so what acts on the list reads as one row across the tab.
-	form->AddSpace(0, 1);
-	Flexhook* foot = form->Add(new Flexhook(form->GetContent(), Flexhook::Row));
-	foot->SetPadding(0, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
-	removeAction = foot->Add(Action(foot->GetContent(), "Remove", [this]() { wantRemove = true; }));
 
 	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
@@ -350,13 +342,12 @@ void MonsterPanel::DoRequests() {
 		LoadEditing((int)model.size() - 1);
 	}
 
-	if (wantRemove) {
-		wantRemove = false;
-		if (editingIndex >= 0 && editingIndex < (int)rowLabels.size()) {
-			int asked = editingIndex;
-			AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
-				[this, asked]() { removeConfirmed = asked; });
-		}
+	int id;
+	if (list->TakeRemove(id) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
+			editingIndex < (int)rowLabels.size()) {
+		const int asked = editingIndex;
+		AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
+			[this, asked]() { removeConfirmed = asked; });
 	}
 
 	// Only while the rule asked about is still the one in hand, which a reload
@@ -616,7 +607,7 @@ void MonsterPanel::AppendRows(std::vector<MarkerListRow>& rows) {
 	rows.push_back(MarkerListRow::Caption(MP_RULES_CAPTION, MP_RULES_HELP));
 	for (unsigned int i = 0; i < model.size(); i++)
 		rows.push_back(MarkerListRow::Marker(ExtraIdBase + (int)i, rowLabels[i],
-			ShownStyle(model[i]), rowHelps[i]).Movable());
+			ShownStyle(model[i]), rowHelps[i]).Movable().Removable());
 }
 
 void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
@@ -633,7 +624,7 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editor->GetMinXSize(), labelWidth + conditionsWidth));
 	detailHeight = (std::max)(detailHeight, MP_CONDITION_ROWS * MAP_ICON_ROW_HEIGHT +
-		MP_SECTION_GAP + editor->GetYSize() + MP_SECTION_GAP + MM_TEXT_HEIGHT);
+		MP_SECTION_GAP + editor->GetYSize());
 }
 
 // The form lays itself out, so all that is left is to say whether it is there

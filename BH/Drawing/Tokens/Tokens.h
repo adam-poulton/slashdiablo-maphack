@@ -37,9 +37,8 @@ namespace Tokens {
 		constexpr int AccentDeep = 0x07;	// that fill pressed
 		constexpr int Danger = 0x0A;	// red
 
-		// What says that something is on, and that it is off: the fill of a
-		// switch and the mark on a row that reports the same thing. Whatever
-		// says so asks for these, so that all of it reads alike.
+		// What says that something is on, and that it is off, as a switch does.
+		// Whatever says so asks for these, so that all of it reads alike.
 		constexpr int Success = 0x7D;	// a mid green
 		constexpr int Inactive = Mark;
 		constexpr int OnSuccess = 0xDD;	// a knob on the green: a light grey that stands clear of it

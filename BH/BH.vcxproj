@@ -390,6 +390,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\GroupStyle.h" />
     <ClInclude Include="Drawing\ListDrag.h" />
     <ClInclude Include="Drawing\ListTree.h" />
+    <ClInclude Include="Drawing\RowAction.h" />
     <ClInclude Include="Drawing\RowCarry.h" />
     <ClInclude Include="Drawing\Tokens\Tokens.h" />
     <ClInclude Include="Drawing\Hook.h" />

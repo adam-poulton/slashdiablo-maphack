@@ -32,7 +32,7 @@ using namespace ItemForge;
 // The list is held at one width whatever its rows come to be called: a name is
 // typed a letter at a time, and a list that widened with it would move the
 // editor it is typed in. A longer name is cut short in its row.
-#define IP_LIST_WIDTH		208
+#define IP_LIST_WIDTH		220
 
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
@@ -257,7 +257,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
 		previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantRemove(false), wantGoToRule(false), wantPlay(false),
+		wantImport(false), wantGoToRule(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
@@ -553,10 +553,6 @@ void ItemPanel::BuildControls() {
 	markerColumn = previewColumn("On the map", &markerLabel);
 	markerPreview = markerColumn->Add(
 		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
-
-	line = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
-	line->SetPadding(0, IP_FOOTER_GAP, 0, IP_FOOTER_FOOT);
-	removeAction = link(line, "Remove", [this]() { wantRemove = true; });
 
 	testPage = new FormPage(tab);
 	testForm = new ConditionForm(tab, testPage, ConditionForm::Describes);
@@ -1166,6 +1162,36 @@ void ItemPanel::DoImport() {
 	LoadRule(into, index);
 }
 
+// A row of the list, as something of the model in the part of the filter the list
+// is showing.
+ItemPanel::Held ItemPanel::Find(int id) const {
+	const int place = id - PlaceId(0), flat = id - RuleId(0);
+	if (place < 0)
+		return Held();
+	if (view == TiersView && place < (int)model.tiers.size())
+		return { TierKind, -1, place };
+	if (view == NamesView && place < (int)model.nameParts.size())
+		return { PartKind, -1, place };
+	if (view == RulesView && flat >= 0 && flat < (int)ruleAt.size())
+		return { RuleKind, (int)ruleAt[flat].first, (int)ruleAt[flat].second };
+	if (view == RulesView && place < (int)model.groups.size())
+		return { GroupKind, -1, place };
+	return Held();
+}
+
+// What is in hand has its own switch, which is turned along with the box.
+void ItemPanel::DoSwitch(const Held& held) {
+	bool* on = held.kind == PartKind ? &model.nameParts[held.index].enabled :
+		held.kind == GroupKind ? &model.groups[held.index].enabled :
+		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].enabled : NULL;
+	if (!on)
+		return;
+	*on = !*on;
+	if (IsInHand(held))
+		enabled = *on;
+	Commit();
+}
+
 // What was moved is picked. Where it is what is in hand it keeps what its controls
 // hold, at its new place, and otherwise it is loaded from there.
 void ItemPanel::DoMove(const MarkerListMove& move) {
@@ -1215,6 +1241,13 @@ void ItemPanel::DoRequests() {
 	MarkerListMove move;
 	if (list->TakeMove(move))
 		DoMove(move);
+	int id;
+	if (list->TakeSwitch(id))
+		DoSwitch(Find(id));
+	if (list->TakeRemove(id) && IsInHand(Find(id))) {
+		importing = false;
+		AskToRemoveEditing();
+	}
 
 	if (wantView >= 0)
 		ShowView((unsigned int)wantView);
@@ -1298,11 +1331,6 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.groups[into].rules.size() - 1;
 		Pick(RuleId(FlatIndex(into, index)));
 		LoadRule(into, index);
-	}
-
-	if (wantRemove) {
-		wantRemove = false;
-		AskToRemoveEditing();
 	}
 
 	// Only while what was asked about is still the one in hand, which a reload
@@ -1546,47 +1574,24 @@ void ItemPanel::Sync() {
 	bool switched = view != viewBefore;
 	list->SetSearch(view == RulesView ? searchBox->GetText() : std::string());
 
-	// What the list says is picked, as something of the model in the part of
-	// the filter the list is showing.
-	int selected = list->GetSelected();
-	Kind kind = NoKind;
-	int index = -1, inGroup = -1;
-	if (selected >= PlaceId(0)) {
-		int place = selected - PlaceId(0);
-		if (view == TiersView && place < (int)model.tiers.size()) {
-			kind = TierKind;
-			index = place;
-		} else if (view == NamesView && place < (int)model.nameParts.size()) {
-			kind = PartKind;
-			index = place;
-		} else if (view == RulesView && selected >= RuleId(0)) {
-			int flat = selected - RuleId(0);
-			if (flat < (int)ruleAt.size()) {
-				kind = RuleKind;
-				inGroup = (int)ruleAt[flat].first;
-				index = (int)ruleAt[flat].second;
-			}
-		} else if (view == RulesView && place < (int)model.groups.size()) {
-			kind = GroupKind;
-			index = place;
-		}
-	}
+	const int selected = list->GetSelected();
+	const Held held = Find(selected);
 	// A pick that is of nothing is put on the first row, but not in the frame
 	// the list is still showing the part of the filter that was just left.
 	bool testing = view == TesterView && selected >= PlaceId(0) &&
 		selected < PlaceId(TestSourceCount);
-	if (kind == NoKind && selected >= 0 && !switched && !testing)
+	if (held.kind == NoKind && selected >= 0 && !switched && !testing)
 		list->SelectFirst();
 	// Picking a row is a way out of pasting a line in.
 	if (importing && selected != importPicked)
 		importing = false;
 
-	if (kind != editingKind || index != editingIndex || inGroup != editingGroup) {
-		switch (kind) {
-		case TierKind: LoadTier(index); break;
-		case PartKind: LoadPart(index); break;
-		case GroupKind: LoadGroup(index); break;
-		case RuleKind: LoadRule(inGroup, index); break;
+	if (!IsInHand(held)) {
+		switch (held.kind) {
+		case TierKind: LoadTier(held.index); break;
+		case PartKind: LoadPart(held.index); break;
+		case GroupKind: LoadGroup(held.index); break;
+		case RuleKind: LoadRule(held.group, held.index); break;
 		default: LoadNothing(); break;
 		}
 	}
@@ -1615,7 +1620,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	if (view == TiersView) {
 		for (unsigned int i = 0; i < model.tiers.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i), model.tiers[i].name,
-				model.tiers[i].look.marker, model.tiers[i].look.label).Movable());
+				model.tiers[i].look.marker, model.tiers[i].look.label).Movable().Removable());
 		return;
 	}
 	if (view == TesterView) {
@@ -1627,7 +1632,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
 				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
-				.Switched(model.nameParts[i].enabled).Movable());
+				.Switched(model.nameParts[i].enabled).Movable().Removable());
 		return;
 	}
 
@@ -1635,12 +1640,12 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
 		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled).Movable());
+			.Switched(each.enabled).Movable().Removable());
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled).Under(1).Movable());
+				.Switched(in.enabled, !each.enabled).Under(1).Movable().Removable());
 		}
 	}
 }
@@ -1673,11 +1678,9 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editorWidth, fieldWidth) + editPage->Gutter());
 
-	// The name, the least of the page, the preview and what acts on the one
-	// in hand.
+	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
-		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT +
-		IP_FOOTER_GAP + MM_TEXT_HEIGHT + IP_FOOTER_FOOT));
+		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT));
 }
 
 unsigned int ItemPanel::DetailMaxWidth() {

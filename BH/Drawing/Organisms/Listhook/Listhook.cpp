@@ -9,6 +9,7 @@
 #include "../../../Common.h"
 #include "../../GroupStyle.h"
 #include "../../ListDrag.h"
+#include "../../RowAction.h"
 #include "../../RowCarry.h"
 #include "../../Molecules/Checkhook/Checkhook.h"
 
@@ -27,11 +28,8 @@ using namespace Drawing;
 // not sit against the text.
 #define LIST_FLOAT_PADDING	3
 
-// After the handle of a row that can be carried, and the mark at the end of the
-// selected row, in a square of this side.
+// After the handle of a row that can be carried.
 #define LIST_HANDLE_GAP		Tokens::Space::S
-#define LIST_ACTION_SIZE	7
-#define LIST_ACTION_PADDING	Tokens::Space::S
 
 // The longest a list waits to be given its new rows after a drop.
 #define LIST_LANDING_MS			250
@@ -878,19 +876,17 @@ std::string Listhook::NameOf(int row) {
 }
 
 unsigned int Listhook::TrailingWidth() {
-	return hasRowAction ? LIST_ACTION_SIZE + 2 * LIST_ACTION_PADDING : 0;
+	return hasRowAction ? RowAction::Width : 0;
 }
 
-// Measured from the end of the band, which starts outside the list by its outset.
-unsigned int Listhook::RowActionX() {
-	return GetX() + GetContentWidth() - LIST_BAND_OUTSET - LIST_ACTION_PADDING - LIST_ACTION_SIZE;
+// The end of the band, which starts outside the list by its outset.
+unsigned int Listhook::RowRight() {
+	return GetX() + GetContentWidth() - LIST_BAND_OUTSET;
 }
 
-// The whole height of the row and the space either side of the mark, so that it
-// is easier to hit than the mark is large.
 bool Listhook::InRowAction(unsigned int x, unsigned int y) {
 	return hasRowAction && rowActionOffered && selectedRow >= 0 && !IsGroupRow(selectedRow) && !carry.from &&
-		x >= RowActionX() - LIST_ACTION_PADDING && RowAt(x, y) == selectedRow;
+		x >= RowRight() - RowAction::Width && RowAt(x, y) == selectedRow;
 }
 
 std::vector<int> Listhook::DrawnOrder() {
@@ -1101,8 +1097,8 @@ void Listhook::Paint() {
 			RowCarry::DrawHandle(GetX() + RowIndent(), y, rowHeight,
 				!lifted && (selected || (int)r == hovered) ? Tokens::Fill::Mark : Tokens::Fill::Edge);
 		if (selected && hasRowAction && rowActionOffered && !carry.from)
-			Icons::Draw(rowActionIcon, RowActionX(), y + (rowHeight - LIST_ACTION_SIZE) / 2, LIST_ACTION_SIZE,
-				InRowAction(Hook::GetMouseX(), Hook::GetMouseY()) ? Tokens::Fill::Lit : Tokens::Fill::Mark);
+			RowAction::Draw(rowActionIcon, RowRight(), y, rowHeight,
+				InRowAction(Hook::GetMouseX(), Hook::GetMouseY()));
 		if (rows[r].check >= 0 && !cellX[r].empty()) {
 			unsigned int boxY = y + (rowHeight > CHECK_BOX_SIZE ?
 				(rowHeight - CHECK_BOX_SIZE) / 2 : 0);

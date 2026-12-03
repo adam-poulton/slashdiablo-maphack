@@ -318,7 +318,8 @@ void MarkerPanel::OnClose() {
 
 // Up and down the list, as through the settings window's rows, and left and
 // right out of and into its groups. With Ctrl, up and down move the row picked
-// instead, where it is one that can be. An open colour picker or dropdown belongs
+// instead, where it is one that can be. The space bar switches it on and off, and
+// Delete asks to remove it. An open colour picker or dropdown belongs
 // to the marker in hand, so the keys are left alone while one is up rather than
 // moving to another marker from under it, and a box being typed in keeps the
 // keys it does not use itself.
@@ -350,6 +351,8 @@ bool MarkerPanel::OnKey(bool up, BYTE key) {
 				case VK_RIGHT:	list->StepIn(); break;
 			}
 			return true;
+		case VK_SPACE:	return !up && list->SwitchPicked();
+		case VK_DELETE:	return !up && list->RemovePicked();
 	}
 	return false;
 }

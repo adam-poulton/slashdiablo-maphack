@@ -231,11 +231,10 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importAction;
 		Drawing::Texthook* addTierAction;
 		Drawing::Texthook* addPartAction;
-		Drawing::Texthook* removeAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.
-		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport, wantRemove;
+		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport;
 		bool wantGoToRule;
 		bool wantPlay;
 		int wantView = -1;					// the tab clicked over the list
@@ -275,6 +274,20 @@ class ItemPanel : public MarkerPanel {
 		// so a fold is carried along when groups change places.
 		void MoveFolds(unsigned int from, unsigned int to);
 		void DoMove(const MarkerListMove& move);
+
+		// Something of the model by its place, and by its group's where it is a rule.
+		struct Held {
+			Kind kind = NoKind;
+			int group = -1, index = -1;
+
+			Held() = default;
+			Held(Kind kind, int group, int index) : kind(kind), group(group), index(index) {}
+		};
+		Held Find(int id) const;
+		bool IsInHand(const Held& held) const {
+			return held.kind == editingKind && held.group == editingGroup && held.index == editingIndex;
+		}
+		void DoSwitch(const Held& held);
 		void CloseFoldGap(int removed);
 
 		void LoadNothing();

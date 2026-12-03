@@ -386,15 +386,15 @@ void GalleryListsPanel::Fill() {
 	}
 	ticked->SetRows(ticks);
 
-	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable());
-	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable());
-	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable());
-	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable());
-	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable());
-	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable());
-	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2).Movable());
-	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Movable());
-	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1).Movable());
+	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1).Movable().Removable());
 	nested->SetRows(tree);
 	nested->SetFolded(kFoldedGroup, true);
 	nested->SetSelected(kPickedRule);
@@ -419,6 +419,30 @@ void GalleryListsPanel::OnDraw() {
 			std::rotate(before, row, end);
 		nested->SetRows(tree);
 		nested->SetSelected(move.id);
+	}
+	int id;
+	if (nested->TakeSwitch(id)) {
+		for (MarkerListRow& row : tree)
+			if (row.id == id)
+				row.state = row.state == MarkerListRow::On ? MarkerListRow::Off : MarkerListRow::On;
+		const MarkerListRow* off = NULL;	// the group that is off the rows now come under
+		for (MarkerListRow& row : tree) {
+			if (off && row.depth <= off->depth)
+				off = NULL;
+			row.muted = off != NULL;
+			if (!off && row.group && row.state == MarkerListRow::Off)
+				off = &row;
+		}
+		nested->SetRows(tree);
+	}
+	if (nested->TakeRemove(id)) {
+		const auto row = std::find_if(tree.begin(), tree.end(),
+			[id](const MarkerListRow& each) { return each.id == id; });
+		auto end = row;
+		while (end != tree.end() && (end == row || end->depth > row->depth))
+			++end;
+		tree.erase(row, end);
+		nested->SetRows(tree);
 	}
 	if (namesChanged) {
 		namesChanged = false;
