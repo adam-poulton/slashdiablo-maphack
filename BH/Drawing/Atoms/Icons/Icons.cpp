@@ -85,6 +85,7 @@ const char* NameOf(Icons::Kind kind) {
 		case Icons::Search: return "search";
 		case Icons::Grip: return "grip";
 		case Icons::Handle: return "handle";
+		case Icons::Warning: return "warning";
 	}
 	return "unknown";
 }
@@ -162,6 +163,24 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 			for (unsigned int row = 0; row < 3; row++)
 				for (unsigned int col = 0; col < 2; col++)
 					Bar(x + left + col * 4, y + top + row * 3, 2, 2, color);
+			break;
+		}
+		case Warning: {
+			// A pixel wider each side every second row, down to the whole width.
+			const unsigned int half = width / 2;
+			const unsigned int height = half * 2;
+			const unsigned int middle = x + inset + half;
+			const unsigned int top = y + (side - height) / 2;
+			for (unsigned int row = 0; row < height; row++) {
+				const unsigned int reach = (row + 1) / 2;
+				const bool cut = (row >= height * 3 / 10 && row + 3 < height) || row + 2 == height;
+				if (cut && reach > 0) {
+					Bar(middle - reach, top + row, reach, 1, color);
+					Bar(middle + 1, top + row, reach, 1, color);
+				} else {
+					Bar(middle - reach, top + row, 2 * reach + 1, 1, color);
+				}
+			}
 			break;
 		}
 	}

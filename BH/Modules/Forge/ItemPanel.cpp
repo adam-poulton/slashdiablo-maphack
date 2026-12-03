@@ -84,6 +84,11 @@ using namespace ItemForge;
 #define IP_SEARCH_HINT		"Search rules"
 #define IP_SEARCH_EMPTY		"No rules match"
 
+#define IP_GROUP_OFF		"This rule is not used while its group is off."
+
+#define IP_SOUNDS_OFF		"Silent while Drop sounds is off"
+#define IP_SOUND_MISSING	"Not in the sounds folder"
+
 namespace {
 	// In the order of ItemPanel's views.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
@@ -365,6 +370,11 @@ void ItemPanel::BuildControls() {
 	enabledSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
 	enabledSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 	enabledToggle = enabledSlot->Add(new Togglehook(enabledSlot->GetContent(), 0, 0, &enabled));
+	// Under the switch, which stays where it is as turning it brings this and
+	// takes it away.
+	groupOffRow = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
+	groupOffRow->SetAlign(Flex::AlignStretch);
+	groupOffRow->Add(new Bannerhook(groupOffRow->GetContent(), 0, 0, IP_GROUP_OFF, Bannerhook::Warning));
 	editForm->AddSpace(Tokens::Space::XS);
 	pageRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 
@@ -375,6 +385,7 @@ void ItemPanel::BuildControls() {
 	// its scrollbar.
 	editPage = new FormPage(tab);
 	head->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
 		Texthook* name = row->Add(FieldLabel(row->GetContent(), text));
@@ -466,11 +477,26 @@ void ItemPanel::BuildControls() {
 			sounds.push_back(named.label);
 	soundWidth = ComboWidth(sounds);
 	soundTrackerRow = pairRow();
-	line = field(soundTrackerRow, "Sound");
+	// Why the sound is not heard is part of its field, so it stays under the sound
+	// where the tracker's field is under that.
+	Flexhook* soundField = soundTrackerRow->Add(
+		new Flexhook(soundTrackerRow->GetContent(), Flexhook::Column));
+	soundField->SetAlign(Flex::AlignStretch);
+	auto soundLine = [&](const char* text) {
+		Flexhook* made = AddPlainRow(soundField);
+		Texthook* name = made->Add(FieldLabel(made->GetContent(), text));
+		on(name);
+		pageLabels.push_back({ made, name });
+		return made;
+	};
+	fields.push_back({ soundTrackerRow, soundField });
+	line = soundLine("Sound");
 	ownSoundCheck = own(line, &ownSound);
 	soundBox = combo(line, soundWidth, &soundIndex, sounds);
 	line->AddSpace(IP_OWN_GAP);
 	playAction = link(line, "Play", [this]() { wantPlay = true; });
+	silentRow = soundLine("");
+	silentText = label(silentRow, "", Tokens::Text::Muted);
 	FillSoundOptions(0);
 	SizeLookChoices();
 
@@ -644,6 +670,18 @@ void ItemPanel::SizeLookChoices() {
 
 unsigned int ItemPanel::HeldSound() {
 	return soundIndex < soundValues.size() ? soundValues[soundIndex] : 0;
+}
+
+// Says why the sound held would not be heard, and whether there is anything to
+// say. Off is a choice, and a file that is not there is a problem.
+bool ItemPanel::ShowSilence() {
+	const unsigned int sound = HeldSound();
+	const bool off = !ItemDisplay::DropSoundsEnabled();
+	if (sound == 0 || (!off && (sound < DropSounds::FirstFile || DropSounds::InFolder(sound))))
+		return false;
+	silentText->SetText("%s", off ? IP_SOUNDS_OFF : IP_SOUND_MISSING);
+	silentText->SetColor(off ? Tokens::Text::Muted : Tokens::Text::Danger);
+	return true;
 }
 
 // The filter as something else left it: a revert, or a reload.
@@ -1725,6 +1763,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	// A tier is always in use, so only its name is over its page.
 	editForm->SetActive(editing);
 	enabledSlot->SetActive(editing && !onTier);
+	groupOffRow->SetActive(onRule && enabled && !model.groups[editingGroup].enabled);
 	previewForm->SetActive(onTier || onRule || onPart);
 
 	if (editing || madeUp)
@@ -1784,8 +1823,10 @@ void ItemPanel::ShowPage(bool editing) {
 		markerShown.icon = MapIcon::None;
 	markerColumn->SetActive(onTier || onRule);
 
+	const bool silent = editor && ShowSilence();
+	silentRow->SetActive(silent);
 	std::string key = std::to_string((int)editingKind) + (tiered ? "t" : "-") + (hides ? "h" : "-") +
-		(conditionProblem.empty() ? "-" : "p") + "/" + std::to_string(LabelWidth()) + "/" +
+		(conditionProblem.empty() ? "-" : "p") + (silent ? "s" : "-") + "/" + std::to_string(LabelWidth()) + "/" +
 		std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
 		std::to_string(editor ? editor->GetBandCount() : 0) + "/" +
 		std::to_string(editor ? editor->GetYSize() : 0);
@@ -1873,8 +1914,8 @@ void ItemPanel::OnClose() {
 	DropFocus();
 }
 
-// What stops the filter being saved first, then why none of it is being used,
-// then what is in the way of the one in hand.
+// Why none of the filter is being used, then what is wrong with the one in hand,
+// then what a search found.
 std::string ItemPanel::GetStatus() {
 	std::string status = MarkerPanel::GetStatus();
 	if (!status.empty())
@@ -1888,22 +1929,6 @@ std::string ItemPanel::GetStatus() {
 
 	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
 		return "Matches nothing: " + conditionProblem;
-	if (editingKind == RuleKind && !rule.enabled)
-		return "Off: switch it on once it asks what you want";
-	// A sound that will not be heard, said to whoever has just picked one.
-	unsigned int sound = 0;
-	if (editingKind == TierKind)
-		sound = tier.look.sound;
-	else if (editingKind == RuleKind && !rule.hide)
-		sound = Resolve(model, rule).sound;
-	if (sound != 0 && !ItemDisplay::DropSoundsEnabled())
-		return "Silent while Drop sounds is off, on the Filter tab";
-	if (sound >= DropSounds::FirstFile && !DropSounds::InFolder(sound))
-		return "Silent: " + DropSounds::FileFor(sound) + " is not in the sounds folder";
-	if (editingKind == RuleKind && !model.groups[editingGroup].enabled)
-		return "Not used while its group is off";
-	if (editingKind == PartKind && !part.enabled)
-		return "Off: switch it on once it asks what you want";
 	if (built && view == RulesView && !ListTree::Needle(searchBox->GetText()).empty())
 		return std::to_string(list->GetFoundCount()) + " of " +
 			std::to_string(ruleAt.size()) + " rules match";

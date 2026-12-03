@@ -144,6 +144,9 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* enabledSlot;
 		Drawing::Togglehook* enabledToggle;
 
+		// Under the name of a rule that is on in a group that is off.
+		Drawing::Flexhook* groupOffRow;
+
 		// The rows of the page, of which whatever is picked is given those it
 		// has a use for: what heads each part of it, a rule's look or a tier's,
 		// what a name part does, what a group holds, and the condition as it is
@@ -157,6 +160,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* labelRow;
 		Drawing::Flexhook* pingNotifyRow;
 		Drawing::Flexhook* soundTrackerRow;
+		Drawing::Flexhook* silentRow;		// why the sound picked is not heard
 		Drawing::Flexhook* descriptionRow;
 		Drawing::Flexhook* partDoesRow;
 		Drawing::Flexhook* partWithRow;
@@ -172,6 +176,7 @@ class ItemPanel : public MarkerPanel {
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Flexhook*>> fields;
 
 		Drawing::Texthook* problemText;
+		Drawing::Texthook* silentText;
 		Drawing::Texthook* groupSaid;
 
 		Drawing::Combohook* tierBox;
@@ -261,6 +266,7 @@ class ItemPanel : public MarkerPanel {
 		void AskToRemoveEditing();
 		void SizeLookChoices();
 		unsigned int HeldSound();
+		bool ShowSilence();
 		void TakeModel();
 		void Commit();
 		void RefreshRules();

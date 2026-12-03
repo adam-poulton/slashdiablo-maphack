@@ -39,7 +39,7 @@ palette index or a number of pixels of its own.
 - `Tokens::Fill`: what a box or a line is drawn in. `Base` is a window's
   panel, `Raised` what stands over it, `Hover` and `Band` what is under the
   mouse and what is chosen, `Rule` and `Edge` the lines, `Accent` the one
-  accent, `Danger` and `Success` what they say.
+  accent, `Danger`, `Warning` and `Success` what they say.
 - `Tokens::Text`: what text is drawn in. `Body`, `Muted`, `Label` and `Value`
   are read. `Action` is clicked, and is the only gold text there is.
 - `Tokens::Type`: `Body` and `Caption`, two of the game's fonts.
@@ -326,6 +326,17 @@ A window is a `WindowModule` (`BH/Modules/Window/`): it makes its `UI` with
 `tab`, resizes the root in `OnDraw`, and answers `GetStatus()` for the footer
 and `Search()` for the window's search box. `GetMinWidth()` and
 `GetMinHeight()` say the least the window can be dragged to.
+
+### Saying that something is wrong
+
+- What is true of a whole tab, such as a setting that keeps all of it from being
+  used, is said in the footer. The footer does not explain the controls or
+  describe what is picked.
+- What keeps the one in hand from having any effect is said beside it, in a
+  `Bannerhook` in its `Warning` tone under its name. Put it under the control that
+  brings it, so the control stays under the mouse, as the Forge does for a rule
+  that is on in a group that is off.
+- What is wrong with one field is said on the line under that field.
 
 ## Seeing your work
 

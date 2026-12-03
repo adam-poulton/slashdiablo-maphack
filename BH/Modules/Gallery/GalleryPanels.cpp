@@ -532,7 +532,8 @@ GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
 		{ "Accent", Tokens::Fill::Accent }, { "AccentLit", Tokens::Fill::AccentLit },
 		{ "AccentDim", Tokens::Fill::AccentDim }, { "AccentDimLit", Tokens::Fill::AccentDimLit },
 		{ "AccentDeep", Tokens::Fill::AccentDeep },
-		{ "Danger", Tokens::Fill::Danger }, { "Success", Tokens::Fill::Success },
+		{ "Danger", Tokens::Fill::Danger }, { "Warning", Tokens::Fill::Warning },
+		{ "Success", Tokens::Fill::Success },
 		{ "Inactive", Tokens::Fill::Inactive }, { "OnSuccess", Tokens::Fill::OnSuccess },
 		{ "Selection", Tokens::Fill::Selection },
 	};
@@ -748,6 +749,8 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	level->SetError("A level is from 1 to 99.");
 
 	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in BH_forge.json."));
+	root->Add(new Bannerhook(in, 0, 0,
+		"This rule is not used while its group is off.", Bannerhook::Warning));
 	root->Add(new Bannerhook(in, 0, 0,
 		"BH_forge.json could not be written, so your changes are not saved.", Bannerhook::Danger));
 

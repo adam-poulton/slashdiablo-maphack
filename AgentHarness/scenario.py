@@ -49,7 +49,7 @@ MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans",
 DRAWN_KINDS = ("text", "box", "frame", "line", "icon", "window")
 # The marks Drawing::Icons draws, as the draw log names them.
 ICONS = ("close", "filter", "chevron-down", "chevron-up", "chevron-right", "plus", "minus", "check", "search",
-         "grip", "handle")
+         "grip", "handle", "warning")
 # How an item stands to another, each a test of the item's rectangle against
 # the other's, given a tolerance in pixels. What each says is in README.md.
 RELATIONS = ("left_of", "right_of", "above", "below", "row_of", "column_of", "within",

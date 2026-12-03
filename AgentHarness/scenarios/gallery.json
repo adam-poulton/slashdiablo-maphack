@@ -174,6 +174,8 @@
      "drawn": {"text": "new", "font": 6, "row_of": {"text": "Badges"}}},
     {"check": "and a field with something wrong says what in red",
      "drawn": {"text": "A level is from 1 to 99.", "color": 1, "below": {"text": "Level"}}},
+    {"check": "a banner that warns starts with an icon",
+     "drawn": {"icon": "warning", "row_of": {"contains": "its group is off"}, "left_of": {"contains": "its group is off"}}},
     {"shot": "more"},
     {"drawlog": "more"},
 

@@ -19,7 +19,8 @@ namespace Drawing {
 			Check,
 			Search,
 			Grip,			// dots stacked into a corner that can be dragged
-			Handle			// two columns of dots, ahead of a row that can be carried
+			Handle,			// two columns of dots, ahead of a row that can be carried
+			Warning			// a filled triangle with an exclamation mark cut out of it
 		};
 
 		// Draws a mark in the square of the given side whose top left is at x
