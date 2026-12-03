@@ -44,16 +44,22 @@ class MarkerListhook;
 
 // The list in the two ways it is used: rows under headings that fold, with
 // more of them than fit so that it scrolls, and rows that are ticked. Beside
-// them the Forge's list, with groups under groups, one of them folded.
+// them the Forge's list, with groups under groups, one of them folded. Under them
+// two lists whose rows are carried from one to the other, the first in order.
 class GalleryListsPanel : public UIPanel {
 	private:
 		Drawing::Listhook* grouped;
 		Drawing::Listhook* ticked;
 		MarkerListhook* nested;
+		Drawing::Listhook* ordered;
+		Drawing::Listhook* loose;
+		std::vector<std::string> orderedNames, looseNames;
+		bool namesChanged;
 		bool filled;
 		unsigned int laidOutWidth, laidOutHeight;
 
 		void Fill();
+		void Carry(bool fromOrdered, int row, bool toOrdered, unsigned int at);
 
 	public:
 		GalleryListsPanel(Drawing::UI* ui);

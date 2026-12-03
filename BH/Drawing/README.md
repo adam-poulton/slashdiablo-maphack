@@ -210,6 +210,27 @@ or from a search: a search keeps the rows that hold it, the groups they are
 in, and everything under a group that holds it, and holds every group open
 until it is cleared. It is pure, and tested.
 
+## Lists whose rows are carried
+
+`Listhook::SetDrops` lets a list's rows be held and dragged, and draws a handle
+ahead of each to say so. `DropsInOrder` is for a list whose order is the
+user's: a slot opens where the row would land, and Ctrl with the up and down
+arrows moves the selected row. `DropsAnywhere` is for one that only holds what
+is not in the other: it is edged in the accent as a whole. `SetDropsTo` names
+the other lists a row can be let go of over.
+
+- The list moves nothing itself. It tells `SetOnRowDropped` which row it was,
+  the list it was let go of over and its place there, counted as it is once the
+  row has landed; whoever owns the rows moves it and gives the lists their rows.
+- `SetRowAction` puts one icon at the end of the selected row for what dragging
+  it away would do, such as a cross to take it out or a plus to add it. Switch it
+  off with `SetRowActionOffered` while it cannot be done.
+- What can be dragged is not explained in words, and has no `Move up` and
+  `Move down` beside it.
+
+`ListDrag.h` works out where a row would land and how the rows are drawn around
+the slot. It is pure, and tested. The Gallery's `Lists` tab is the one to copy.
+
 ## Clicks and other events
 
 - `SetOnClick(std::function<void()>)` on any hook. It runs once for each click,

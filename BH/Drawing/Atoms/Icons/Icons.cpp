@@ -84,6 +84,7 @@ const char* NameOf(Icons::Kind kind) {
 		case Icons::Check: return "check";
 		case Icons::Search: return "search";
 		case Icons::Grip: return "grip";
+		case Icons::Handle: return "handle";
 	}
 	return "unknown";
 }
@@ -153,5 +154,15 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 					if (side >= 4 + col * 3 && side >= 4 + row * 3)
 						Bar(x + side - 4 - (col * 3), y + side - 4 - (row * 3), 2, 2, color);
 			break;
+		case Handle: {
+			// Dots two pixels square, the columns two apart and the rows one, in
+			// the middle of the square.
+			const unsigned int left = side > 6 ? (side - 6) / 2 : 0;
+			const unsigned int top = side > 8 ? (side - 8) / 2 : 0;
+			for (unsigned int row = 0; row < 3; row++)
+				for (unsigned int col = 0; col < 2; col++)
+					Bar(x + left + col * 4, y + top + row * 3, 2, 2, color);
+			break;
+		}
 	}
 }

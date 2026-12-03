@@ -42,6 +42,8 @@ namespace {
 	const unsigned int kGroupedShare = 60;	// percent of the tab's width
 	const unsigned int kGroupedRows = 9;	// fewer than it holds, so it scrolls
 	const unsigned int kTickedPadding = Tokens::Space::S;
+	const unsigned int kCarriedPadding = Tokens::Space::XS;
+	const unsigned int kCarriedRows = 6;	// as many as there are between the two
 	const int kSelectedRow = 8;
 	const int kFoldedHeading = 0;
 	const int kFoldedGroup = 4;
@@ -300,13 +302,41 @@ unsigned int GalleryControlsPanel::GetMinHeight() {
 	return kFirstRowY + kRowCount * kRowHeight + kIconRowExtra + Tokens::Space::S;
 }
 
-GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui), filled(false),
+GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui),
+		orderedNames({ "Andariel", "Duriel", "Mephisto", "Diablo" }),
+		looseNames({ "Baal", "Nihlathak" }), namesChanged(true), filled(false),
 		laidOutWidth(0), laidOutHeight(0) {
 	// Nothing is measured here: the columns and the rows wait for the first
 	// draw, which is on the thread allowed to ask the game how wide text is.
 	grouped = new Listhook(tab, 0, 0, 0, 0);
 	ticked = new Listhook(tab, 0, 0, 0, 0);
 	nested = new MarkerListhook(tab, 0, 0);
+
+	ordered = new Listhook(tab, 0, 0, 0, 0);
+	loose = new Listhook(tab, 0, 0, 0, 0);
+	for (Listhook* list : { ordered, loose }) {
+		const bool from = list == ordered;
+		list->SetRowPadding(kCarriedPadding);
+		list->SetDrops(from ? Listhook::DropsInOrder : Listhook::DropsAnywhere);
+		list->SetDropsTo({ from ? loose : ordered });
+		list->SetOnRowDropped([this, from](const ListDrop& drop) {
+			Carry(from, drop.row, drop.to == ordered, drop.at);
+		});
+		list->SetRowAction(from ? Icons::Close : Icons::Plus, [this, from](int row) {
+			Carry(from, row, !from, (unsigned int)orderedNames.size());
+		});
+	}
+}
+
+void GalleryListsPanel::Carry(bool fromOrdered, int row, bool toOrdered, unsigned int at) {
+	std::vector<std::string>& from = fromOrdered ? orderedNames : looseNames;
+	std::vector<std::string>& to = toOrdered ? orderedNames : looseNames;
+	if (row < 0 || (size_t)row >= from.size())
+		return;
+	const std::string name = from[row];
+	from.erase(from.begin() + row);
+	to.insert(toOrdered && at < to.size() ? to.begin() + at : to.end(), name);
+	namesChanged = true;
 }
 
 void GalleryListsPanel::Fill() {
@@ -314,6 +344,9 @@ void GalleryListsPanel::Fill() {
 	columns.push_back(ListColumn("Name", 0, 3, 0, Tokens::Text::Action, Tokens::Text::Selected));
 	columns.push_back(ListColumn("Area", 0, 2, Tokens::Space::M, Tokens::Text::Muted));
 	grouped->SetColumns(columns);
+	const ListColumn name("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected);
+	ordered->SetColumns({ name });
+	loose->SetColumns({ name });
 
 	std::vector<ListRow> rows;
 	rows.push_back(ListRow({ "Act 1" }, true));
@@ -375,6 +408,15 @@ void GalleryListsPanel::OnDraw() {
 		Fill();
 		filled = true;
 	}
+	if (namesChanged) {
+		namesChanged = false;
+		for (Listhook* list : { ordered, loose }) {
+			std::vector<std::vector<std::string>> rows;
+			for (const std::string& name : list == ordered ? orderedNames : looseNames)
+				rows.push_back({ name });
+			list->SetRows(rows);
+		}
+	}
 
 	const unsigned int width = tab->GetXSize(), height = tab->GetYSize();
 	if (width == laidOutWidth && height == laidOutHeight)
@@ -390,6 +432,15 @@ void GalleryListsPanel::OnDraw() {
 	grouped->SetBaseY(kListTop);
 	grouped->SetSize(groupedWidth,
 		grouped->GetHeaderHeight() + kGroupedRows * grouped->GetRowHeight());
+
+	const unsigned int carriedY = kListTop + grouped->GetYSize() + kListGap;
+	const unsigned int carriedWidth = (groupedWidth - kListGap) / 2;
+	ordered->SetBaseX(UI_CONTENT_MARGIN);
+	loose->SetBaseX(UI_CONTENT_MARGIN + carriedWidth + kListGap);
+	for (Listhook* list : { ordered, loose }) {
+		list->SetBaseY(carriedY);
+		list->SetSize(carriedWidth, kCarriedRows * list->GetRowHeight());
+	}
 
 	ticked->SetBaseX(UI_CONTENT_MARGIN + groupedWidth + kListGap);
 	ticked->SetBaseY(kListTop);

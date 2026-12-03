@@ -96,6 +96,7 @@
     <ClCompile Include="ConditionRowsTests.cpp" />
     <ClCompile Include="DropSoundsTests.cpp" />
     <ClCompile Include="TabLayoutTests.cpp" />
+    <ClCompile Include="ListDragTests.cpp" />
     <ClCompile Include="ListTreeTests.cpp" />
     <ClCompile Include="LabelTokensTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />

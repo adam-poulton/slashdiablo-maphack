@@ -275,7 +275,7 @@ out of that log. Its fields say what the item is:
   quarters opaque, 5 the usual opaque one).
 - `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
   `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
-  `search` or `grip`. Its rectangle is the square it was drawn in.
+  `search`, `grip` or `handle`. Its rectangle is the square it was drawn in.
 - `window`: an open window, by its title. Its rectangle is the whole window,
   frame and all.
 - `rect` (exactly `[x, y, w, h]`; a line's is the box around it) and `inside`
