@@ -230,6 +230,10 @@ Whatever the outcome, its screenshot goes in the report.
   `baseline`, one of them. A baseline is of what the GDI renderer draws.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names in its screenshot.
+- `"during": [ACTION, ...]` sends input first, as a `do` does, and what it leaves
+  held, the mouse button included, stays held while the check runs:
+  `[{"press": SELECTOR}, {"move": SELECTOR}]` looks at something being dragged.
+  It is let go of where the mouse is once the check is done.
 - `"renderer": "gdi"` or `"d2gl"` is for what BH draws one way under one
   renderer and another way under the other, such as a see-through colour,
   which only D2GL draws as a blended line. A run drawn by the other renderer

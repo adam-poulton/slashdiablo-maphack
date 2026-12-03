@@ -36,8 +36,8 @@ RELATED_BGRA = b"\xff\xff\x00\xff"
 STEP_KINDS = {
     "do": {"do"},
     "wait": {"wait", "timeout"},
-    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "timeout", "renderer",
-              "as"},
+    "check": {"check", "state", "drawn", "item", "baseline", "inside", "count", "hold", "during", "timeout",
+              "renderer", "as"},
     "drop": {"drop", "offset"},
     "session": {"session"},
     "shot": {"shot", "crop"},
@@ -161,6 +161,19 @@ def validate_target(where, action):
             fail(where, 'a wheel turns "notches": N, up for more than 0 and down for less')
 
 
+def validate_actions(where, key, actions):
+    if not isinstance(actions, list) or not actions or not all(isinstance(a, (str, dict)) for a in actions):
+        fail(where, f'"{key}" is a list of input actions')
+    for action in actions:
+        if isinstance(action, dict):
+            validate_target(where, action)
+            continue
+        try:
+            bhctl.validate_action(action)
+        except HarnessError as error:
+            fail(where, str(error).splitlines()[0])
+
+
 def is_count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
@@ -221,17 +234,7 @@ def validate_step(index, step):
         fail(where, '"timeout" is a number of seconds')
 
     if kind == "do":
-        actions = step["do"]
-        if not isinstance(actions, list) or not actions or not all(isinstance(a, (str, dict)) for a in actions):
-            fail(where, '"do" is a list of input actions')
-        for action in actions:
-            if isinstance(action, dict):
-                validate_target(where, action)
-                continue
-            try:
-                bhctl.validate_action(action)
-            except HarnessError as error:
-                fail(where, str(error).splitlines()[0])
+        validate_actions(where, "do", step["do"])
     elif kind == "wait":
         screens = step["wait"] if isinstance(step["wait"], list) else [step["wait"]]
         if not screens or not all(isinstance(s, str) and s for s in screens):
@@ -278,6 +281,8 @@ def validate_step(index, step):
                     bhctl.virtual_key(key)
                 except HarnessError as error:
                     fail(where, str(error))
+        if "during" in step:
+            validate_actions(where, "during", step["during"])
     elif kind == "drop":
         validate_drop(where, step)
     elif kind == "session":
@@ -294,12 +299,9 @@ def validate_step(index, step):
 
 def step_selectors(step):
     """Every selector a step judges or aims at."""
-    if "drawn" in step:
-        return [step["drawn"]]
-    if "do" in step:
-        return [next(action[kind] for kind in TARGET_ACTIONS if kind in action)
-                for action in step["do"] if isinstance(action, dict)]
-    return []
+    aimed = [next(action[kind] for kind in TARGET_ACTIONS if kind in action)
+             for action in step.get("do", []) + step.get("during", []) if isinstance(action, dict)]
+    return aimed + ([step["drawn"]] if "drawn" in step else [])
 
 
 def validate_refs(steps):
@@ -885,8 +887,8 @@ class Runner:
             record["evidence"] = self.evidence_shot(index, name, marks)
             return ok
 
-        hold = step.get("hold", [])
-        ok = bhctl.send_input(self.run_id, [f"down:{key}" for key in hold], then=attempt)
+        held = [f"down:{key}" for key in step.get("hold", [])]
+        ok = bhctl.send_input(self.run_id, held + self.actions(index, step.get("during", []), record), then=attempt)
         record["outcome"] = "passed" if ok else "failed"
         return record
 
@@ -896,9 +898,7 @@ class Runner:
             return self.check(index, step)
         record = {"outcome": "done"}
         if kind == "do":
-            actions = [action if isinstance(action, str) else self.aim(index, action, record)
-                       for action in step["do"]]
-            bhctl.send_input(self.run_id, actions)
+            bhctl.send_input(self.run_id, self.actions(index, step["do"], record))
         elif kind == "wait":
             screens = step["wait"] if isinstance(step["wait"], list) else [step["wait"]]
             record["screen"] = bhctl.wait_screen(self.run_id, screens, step.get("timeout", 60))["screen"]
@@ -918,6 +918,10 @@ class Runner:
         elif kind == "enter":
             record["screen"] = self.enter()["screen"]
         return record
+
+    def actions(self, index, actions, record):
+        """What sends a step's actions, those aimed at something drawn among them."""
+        return [action if isinstance(action, str) else self.aim(index, action, record) for action in actions]
 
     def aim(self, index, action, record):
         """What sends an action aimed at something drawn, run when the do step
