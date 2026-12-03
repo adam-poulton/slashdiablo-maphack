@@ -149,10 +149,9 @@ std::vector<Row> RouteList(const std::vector<::Splits::Route>& routes, const std
 
 std::vector<Row> RouteSplits(const ::Splits::Route& route) {
 	std::vector<Row> rows;
-	for (size_t i = 0; i < route.splits.size(); i++) {
+	for (const ::Splits::Split& split : route.splits) {
 		Row row = { std::vector<std::string>(RouteSplitColumns), false, false };
-		row.cells[RouteSplitPlace] = std::to_string(i + 1);
-		row.cells[RouteSplitName] = route.splits[i].name;
+		row.cells[RouteSplitName] = split.name;
 		rows.push_back(row);
 	}
 	return rows;

@@ -187,7 +187,7 @@ namespace Drawing {
 				int row;
 				Listhook* to;			// NULL while it is over nowhere it could land
 				unsigned int at;
-				int grabX, grabY;		// from the row's corner to where it was taken hold of
+				int grabX, grabY;		// from the row's handle and top to where it was taken hold of
 				unsigned long long scrolledAt;
 
 				// When it was let go of, or 0. The lists are drawn as it left them
@@ -215,7 +215,6 @@ namespace Drawing {
 			void StartCarry();
 			void FollowCarry();
 			static void EndCarry();
-			void DrawCarried();
 			void DrawSlot(unsigned int y);
 
 			// The rows as drawn, as places in shown: closed up over a row that has
@@ -227,6 +226,8 @@ namespace Drawing {
 			// them and the row's action after them.
 			unsigned int LeadingWidth();
 			unsigned int TrailingWidth();
+			unsigned int RowIndent();	// of a row in a list with headings
+			std::string NameOf(int row);	// its first cell, which it goes by while it is carried
 			bool InRowAction(unsigned int x, unsigned int y);
 			unsigned int RowActionX();
 
@@ -369,7 +370,8 @@ namespace Drawing {
 			// up by pressing anywhere on it and moving. It lands back in its own
 			// list where that is in order, or in one of the lists named by
 			// SetDropsTo(), and whoever owns the rows is told and moves them. Not
-			// for a list with headings, or one that floats.
+			// for a list that floats. One with headings can have its rows carried
+			// out of it, but cannot be in order.
 			//
 			// With the keyboard on a list that is in order, Ctrl with the up and
 			// down arrows moves the selected row.

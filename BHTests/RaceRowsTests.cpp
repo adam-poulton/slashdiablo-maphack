@@ -350,13 +350,11 @@ TEST_CASE("with no run going no route is said to have one") {
 		CHECK(row.cells[RouteNote] == "");
 }
 
-TEST_CASE("a route's splits are listed in order, each with its place") {
+TEST_CASE("a route's splits are listed in order") {
 	const std::vector<Splits::Route> routes = TwoRoutes();
 	const std::vector<Row> rows = RouteSplits(routes[0]);
 	REQUIRE(rows.size() == 2);
-	CHECK(rows[0].cells[RouteSplitPlace] == "1");
 	CHECK(rows[0].cells[RouteSplitName] == "Andariel");
-	CHECK(rows[1].cells[RouteSplitPlace] == "2");
 	CHECK(rows[1].cells[RouteSplitName] == "By hand");
 
 	CHECK(RouteSplits(routes[1]).empty());

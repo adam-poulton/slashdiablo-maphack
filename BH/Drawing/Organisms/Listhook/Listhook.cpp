@@ -9,6 +9,7 @@
 #include "../../../Common.h"
 #include "../../GroupStyle.h"
 #include "../../ListDrag.h"
+#include "../../RowCarry.h"
 #include "../../Molecules/Checkhook/Checkhook.h"
 
 using namespace std;
@@ -26,20 +27,11 @@ using namespace Drawing;
 // not sit against the text.
 #define LIST_FLOAT_PADDING	3
 
-// The handle ahead of a row that can be carried, kept off the selected row's
-// accent, and the mark at the end of the selected row, in squares of these sides.
-#define LIST_HANDLE_INSET	2
-#define LIST_HANDLE_SIZE	8
+// After the handle of a row that can be carried, and the mark at the end of the
+// selected row, in a square of this side.
 #define LIST_HANDLE_GAP		Tokens::Space::S
 #define LIST_ACTION_SIZE	7
 #define LIST_ACTION_PADDING	Tokens::Space::S
-
-// How far the mouse moves with a row held before it is carried rather than
-// clicked, how far off a list's ends it can be and still be over it, in rows, and
-// how long a list being carried past its end takes over each row it scrolls.
-#define LIST_CARRY_THRESHOLD	4
-#define LIST_CARRY_REACH		2
-#define LIST_CARRY_SCROLL_MS	80
 
 // The longest a list waits to be given its new rows after a drop.
 #define LIST_LANDING_MS			250
@@ -328,7 +320,7 @@ void Listhook::Layout() {
 	layout.assign(columns.size(), ColumnLayout());
 
 	// Headings ignore all of this and run the full width from the edge.
-	unsigned int indent = LeadingWidth() + (hasGroups ? (GroupLabelX() + groupIndent) : 0);
+	unsigned int indent = LeadingWidth() + RowIndent();
 	unsigned int content = GetContentWidth();
 	content = (content > TrailingWidth()) ? (content - TrailingWidth()) : 0;
 	unsigned int available = (content > indent) ? (content - indent) : 0;
@@ -747,6 +739,8 @@ bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		carried = false;
 		pressedAction = InRowAction(x, y);
 		pressedRow = drops != DropsNothing && !pressedAction ? RowAt(x, y) : -1;
+		if (IsGroupRow(pressedRow))
+			pressedRow = -1;
 		pressX = (int)x;
 		pressY = (int)y;
 		return true;
@@ -872,7 +866,15 @@ void Listhook::SetRowAction(Icons::Kind icon, std::function<void(int)> handler) 
 }
 
 unsigned int Listhook::LeadingWidth() {
-	return drops != DropsNothing ? LIST_HANDLE_INSET + LIST_HANDLE_SIZE + LIST_HANDLE_GAP : 0;
+	return drops != DropsNothing ? RowCarry::HandleInset + RowCarry::HandleSize + LIST_HANDLE_GAP : 0;
+}
+
+unsigned int Listhook::RowIndent() {
+	return hasGroups ? GroupLabelX() + groupIndent : 0;
+}
+
+std::string Listhook::NameOf(int row) {
+	return fitted[row].empty() ? std::string() : fitted[row][0];
 }
 
 unsigned int Listhook::TrailingWidth() {
@@ -887,7 +889,7 @@ unsigned int Listhook::RowActionX() {
 // The whole height of the row and the space either side of the mark, so that it
 // is easier to hit than the mark is large.
 bool Listhook::InRowAction(unsigned int x, unsigned int y) {
-	return hasRowAction && rowActionOffered && selectedRow >= 0 && !carry.from &&
+	return hasRowAction && rowActionOffered && selectedRow >= 0 && !IsGroupRow(selectedRow) && !carry.from &&
 		x >= RowActionX() - LIST_ACTION_PADDING && RowAt(x, y) == selectedRow;
 }
 
@@ -910,7 +912,7 @@ void Listhook::StartCarry() {
 	carry = Carry();
 	carry.from = this;
 	carry.row = pressedRow;
-	carry.grabX = pressX - (int)GetX();
+	carry.grabX = pressX - (int)(GetX() + RowIndent());
 	carry.grabY = pressY - top;
 	carried = true;
 	Overlays::Open(this);
@@ -939,7 +941,7 @@ void Listhook::FollowCarry() {
 		return;
 	const int x = Hook::GetMouseX(), y = Hook::GetMouseY();
 	if (!IsCarrying()) {
-		if (carried || (abs(x - pressX) < LIST_CARRY_THRESHOLD && abs(y - pressY) < LIST_CARRY_THRESHOLD))
+		if (carried || !RowCarry::HasMoved(x, y, pressX, pressY))
 			return;
 		StartCarry();
 		if (!IsCarrying())
@@ -951,7 +953,7 @@ void Listhook::FollowCarry() {
 		lists.push_back(this);
 	Listhook* over = NULL;
 	for (Listhook* each : lists) {
-		const int reach = LIST_CARRY_REACH * (int)each->GetRowHeight();
+		const int reach = RowCarry::Reach * (int)each->GetRowHeight();
 		if (each->IsActive() && x >= (int)each->GetX() && x < (int)(each->GetX() + each->xSize) &&
 				y >= (int)each->GetY() - reach && y < (int)(each->GetY() + each->ySize) + reach)
 			over = each;
@@ -970,7 +972,7 @@ void Listhook::FollowCarry() {
 	const int bottom = top + (int)over->GetVisibleRows() * rowHeight;
 	const int middle = y - carry.grabY + (int)GetRowHeight() / 2;
 	const unsigned long long tick = BHGetTickCount();
-	if ((y < top || y >= bottom) && tick - carry.scrolledAt >= LIST_CARRY_SCROLL_MS) {
+	if ((y < top || y >= bottom) && tick - carry.scrolledAt >= RowCarry::ScrollMs) {
 		over->Scroll(y < top ? -1 : 1);
 		carry.scrolledAt = tick;
 	}
@@ -988,7 +990,7 @@ void Listhook::DrawOverlay() {
 	if (floating)
 		Paint();
 	if (IsCarryHeld())
-		DrawCarried();
+		RowCarry::DrawRow(NameOf(carry.row), font, LeadingWidth(), GetRowHeight(), carry.grabX, carry.grabY);
 }
 
 // Where the row would land, or where it has landed until the list is given it.
@@ -999,30 +1001,9 @@ void Listhook::DrawSlot(unsigned int y) {
 		Framehook::DrawEdge(x, y, GetContentWidth(), rowHeight, Tokens::Fill::Accent);
 		return;
 	}
-	Icons::Draw(Icons::Handle, GetX() + LIST_HANDLE_INSET, y + (rowHeight - LIST_HANDLE_SIZE) / 2,
-		LIST_HANDLE_SIZE, Tokens::Fill::Mark);
-	if (!carry.from->fitted[carry.row].empty())
-		Texthook::Draw(GetX() + LeadingWidth(), y + TextInset(font, rowHeight), None, font,
-			Tokens::Text::Selected, "%s", carry.from->fitted[carry.row][0].c_str());
-}
-
-// The handle and the name of the row, where the mouse has hold of it. A row held
-// by something further along than its name is held by the end of it.
-void Listhook::DrawCarried() {
-	const std::vector<std::string>& cells = fitted[carry.row];
-	const std::string name = cells.empty() ? "" : cells[0];
-	const int rowHeight = (int)GetRowHeight();
-	const int width = (int)(LeadingWidth() + Texthook::GetTextSize(name, font).x) +
-		2 * Tokens::Space::S;
-	const int grabX = (std::min)(carry.grabX, width - (int)Tokens::Space::S);
-	const int x = (std::max)(0, (int)Hook::GetMouseX() - grabX - (int)Tokens::Space::XS);
-	const int y = (std::max)(0, (int)Hook::GetMouseY() - carry.grabY);
-	Boxhook::Draw(x, y, width, rowHeight, Tokens::Fill::Band, BTNormal);
-	Framehook::DrawEdge(x, y, width, rowHeight, Tokens::Fill::Mark);
-	Icons::Draw(Icons::Handle, x + Tokens::Space::XS + LIST_HANDLE_INSET,
-		y + (rowHeight - LIST_HANDLE_SIZE) / 2, LIST_HANDLE_SIZE, Tokens::Fill::Lit);
-	Texthook::Draw(x + Tokens::Space::XS + LeadingWidth(), y + TextInset(font, rowHeight), None, font,
-		Tokens::Text::Selected, "%s", name.c_str());
+	RowCarry::DrawHandle(GetX() + RowIndent(), y, rowHeight, Tokens::Fill::Mark);
+	Texthook::Draw(GetX() + LeadingWidth() + RowIndent(), y + TextInset(font, rowHeight), None, font,
+		Tokens::Text::Selected, "%s", carry.from->NameOf(carry.row).c_str());
 }
 
 void Listhook::Paint() {
@@ -1117,8 +1098,7 @@ void Listhook::Paint() {
 			Boxhook::Draw(GetX() - LIST_BAND_OUTSET, y, contentWidth, rowHeight, Tokens::Fill::Hover, BTNormal);
 		}
 		if (drops != DropsNothing)
-			Icons::Draw(Icons::Handle, GetX() + LIST_HANDLE_INSET,
-				y + (rowHeight - LIST_HANDLE_SIZE) / 2, LIST_HANDLE_SIZE,
+			RowCarry::DrawHandle(GetX() + RowIndent(), y, rowHeight,
 				!lifted && (selected || (int)r == hovered) ? Tokens::Fill::Mark : Tokens::Fill::Edge);
 		if (selected && hasRowAction && rowActionOffered && !carry.from)
 			Icons::Draw(rowActionIcon, RowActionX(), y + (rowHeight - LIST_ACTION_SIZE) / 2, LIST_ACTION_SIZE,

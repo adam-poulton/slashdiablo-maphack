@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <vector>
 
 namespace Drawing {
@@ -37,6 +38,18 @@ namespace Drawing {
 				order.insert(order.begin() + at, Slot);
 			}
 			return order;
+		}
+
+		// Moves one of some things to another place, counted as it is once it is
+		// there. The ones between close up or make room.
+		template <typename T>
+		void Move(std::vector<T>& things, unsigned int from, unsigned int to) {
+			if (from >= things.size() || to >= things.size())
+				return;
+			if (from < to)
+				std::rotate(things.begin() + from, things.begin() + from + 1, things.begin() + to + 1);
+			else
+				std::rotate(things.begin() + to, things.begin() + from, things.begin() + from + 1);
 		}
 	}
 }

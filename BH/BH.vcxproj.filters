@@ -227,6 +227,7 @@
     <ClInclude Include="Drawing\Overlay.h" />
     <ClInclude Include="Drawing\ListDrag.h" />
     <ClInclude Include="Drawing\ListTree.h" />
+    <ClInclude Include="Drawing\RowCarry.h" />
     <ClInclude Include="Drawing\Atoms\Badgehook.h" />
     <ClInclude Include="Drawing\Atoms\Dividerhook.h" />
     <ClInclude Include="Drawing\Atoms\Iconhook.h" />

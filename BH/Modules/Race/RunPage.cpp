@@ -337,7 +337,7 @@ void RunPage::Refresh() {
 	else if (!elsewhere.empty())
 		status = "A run on " + elsewhere + " is being timed";
 	else if (route.splits.empty())
-		status = "This route has no splits yet. Edit adds them";
+		status = "This route has no splits yet";
 	else if (!editable)
 		status = "BH_routes.json could not be read, so routes cannot be changed here";
 	else

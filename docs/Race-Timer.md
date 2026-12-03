@@ -76,8 +76,8 @@ between them.
 **The routes**, on the left. Click one to pick it: it is white on a band, and
 the rest are gold. A route with a run going on it is marked `live`. Under the
 list is what can be done to the routes: `New` makes one, `Copy` makes one from
-the route picked, `Edit` changes the route picked, and `Delete` asks to be
-clicked again. Once one of the routes BH comes with is gone, `Restore presets`
+the route picked, `Edit` changes the route picked, and `Delete` asks before
+it deletes the route picked. Once one of the routes BH comes with is gone, `Restore presets`
 returns the missing ones and leaves the rest alone.
 
 **The route picked**, on the right. Its name, with `Stop` and `Start` against
@@ -106,16 +106,19 @@ and the right side shows that route; the footer says where the run is, and
   and type to rename the route. Enter, or a click anywhere else, keeps the
   name, and Escape gives it up. Two routes cannot have one name. A route just
   made opens with its name ready to type over. Under the name are the route's
-  splits in the order they are run in. Click one to pick it out, and click it
-  again to let go of it. `Move up`, `Move down` and `Remove`, under the list,
-  act on the split picked out.
-* **The splits there are to add**, on the right: one for each act boss, quest
+  splits in the order they are run in.
+* **Available**, on the right: one for each act boss, quest
   and quest item, the Cow King and every quest done, under Normal, Nightmare
-  and Hell. Click one to add it after the split picked out, or at the end of
-  the route where none is. A click on a difficulty folds it away or opens it.
+  and Hell. A click on a difficulty folds it away or opens it.
   Type in the box over them to narrow them, by name, by difficulty or by what
   marks them. Type `level 24` there to be offered a split for reaching that
   level.
+
+Hold a split and drag it to move it within the route, from `Available` to add it
+where you let go, or out of the route to remove it. Escape while you are dragging
+puts it back. Or click one: a split in the route has a cross at the end of its
+row to remove it, and an available one a plus to add it at the end. Ctrl with the
+up and down arrows moves the split you clicked.
 
 Every change is written to `BH_routes.json` as it is made. A run being timed
 keeps the splits it started with. A split for an area or a particular monster,

@@ -174,7 +174,7 @@ edge. The way forward is last:
 view follows them. The Gallery's `More` tab lays the four variants side by side
 to show them, and is not a row of actions.
 
-A run of small actions on one line (`Move up`, `Move down`, `Remove`) is
+A run of small actions on one line (`New`, `Copy`, `Edit`, `Delete`) is
 `Texthook`s in `Tokens::Text::Action` with `SetOnClick`. Anything that cannot
 be undone asks first, in a `Dialoghook`.
 
@@ -227,6 +227,8 @@ the other lists a row can be let go of over.
   off with `SetRowActionOffered` while it cannot be done.
 - What can be dragged is not explained in words, and has no `Move up` and
   `Move down` beside it.
+- A list with headings can be `DropsAnywhere`, as the Race window's is of the
+  splits there are to add. Its headings are not carried.
 
 `ListDrag.h` works out where a row would land and how the rows are drawn around
 the slot. It is pure, and tested. The HUD tab of the Session window

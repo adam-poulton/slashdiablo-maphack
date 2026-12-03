@@ -54,3 +54,15 @@ TEST_CASE("a list a row is carried into is a row longer") {
 TEST_CASE("a list with nothing carried over it is drawn as it is") {
 	CHECK(ListDrag::Order(3, -1, -1) == std::vector<int>{ 0, 1, 2 });
 }
+
+TEST_CASE("moving one of some things leaves the rest in their order") {
+	std::vector<int> things = { 0, 1, 2, 3, 4 };
+	ListDrag::Move(things, 1, 3);
+	CHECK(things == std::vector<int>{ 0, 2, 3, 1, 4 });
+	ListDrag::Move(things, 3, 1);
+	CHECK(things == std::vector<int>{ 0, 1, 2, 3, 4 });
+	ListDrag::Move(things, 2, 2);
+	ListDrag::Move(things, 5, 0);
+	ListDrag::Move(things, 0, 5);
+	CHECK(things == std::vector<int>{ 0, 1, 2, 3, 4 });
+}
