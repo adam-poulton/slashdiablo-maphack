@@ -34,6 +34,9 @@ namespace Drawing {
 
 			int Hovered();
 
+			// The round mark ahead of an option, filled for the one chosen.
+			void DrawMark(unsigned int x, unsigned int y, unsigned int side, bool chosen, bool hovered);
+
 		public:
 			unsigned int GetChosen();
 			void SetChosen(unsigned int option);
@@ -43,9 +46,10 @@ namespace Drawing {
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 	};
 
-	// The options side by side in one edged bar, the chosen one on a band with
-	// the accent along its foot. For two to four short options that are ways of
-	// looking at one thing, where a dropdown would hide them.
+	// The options side by side in one edged bar, each after a round mark that is
+	// filled for the one chosen, which is also on a band. The marks are what tell
+	// it from a strip of tabs, which turns a page where this sets a value. For two
+	// to four short options, where a dropdown would hide them.
 	class Segmentedhook : public Choicehook {
 		private:
 			// Where each option starts, and after the last where the bar ends.

@@ -9,13 +9,14 @@ using namespace Drawing;
 
 #define CHOICE_FONT			Tokens::Type::Body
 
-// How deep the accent along the foot of the chosen segment is.
-#define SEGMENT_MARK		2
+// The mark ahead of a segment's word, and the space between the two.
+#define SEGMENT_MARK_SIZE	8
+#define SEGMENT_LABEL_GAP	Tokens::Space::XS
 
-// A radio's rows, and how far in from its mark's edge the dot of the chosen
-// one is drawn.
 #define RADIO_ROW_HEIGHT	16
-#define RADIO_DOT_INSET		4
+
+// The dot in the mark of the option chosen, which is one size in any mark.
+#define CHOICE_DOT_SIZE		4
 
 Choicehook::Choicehook(HookGroup* group, unsigned int x, unsigned int y, unsigned int* value,
 		const std::vector<std::string>& options) :
@@ -35,6 +36,26 @@ void Choicehook::SetChosen(unsigned int option) {
 	Lock();
 	*value = option;
 	Unlock();
+}
+
+// A square with its corners taken off, which at this size reads as round.
+void Choicehook::DrawMark(unsigned int x, unsigned int y, unsigned int side, bool chosen, bool hovered) {
+	const bool enabled = IsEnabled();
+	const int edge = !enabled ? Tokens::Fill::Rule :
+		(chosen ? Tokens::Fill::Accent : (hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge));
+	Boxhook::Draw(x + 2, y, side - 4, 1, edge, BTNormal);
+	Boxhook::Draw(x + 2, y + side - 1, side - 4, 1, edge, BTNormal);
+	Boxhook::Draw(x, y + 2, 1, side - 4, edge, BTNormal);
+	Boxhook::Draw(x + side - 1, y + 2, 1, side - 4, edge, BTNormal);
+	Boxhook::Draw(x + 1, y + 1, 1, 1, edge, BTNormal);
+	Boxhook::Draw(x + side - 2, y + 1, 1, 1, edge, BTNormal);
+	Boxhook::Draw(x + 1, y + side - 2, 1, 1, edge, BTNormal);
+	Boxhook::Draw(x + side - 2, y + side - 2, 1, 1, edge, BTNormal);
+	if (chosen) {
+		const unsigned int inset = (side - CHOICE_DOT_SIZE) / 2;
+		Boxhook::Draw(x + inset, y + inset, CHOICE_DOT_SIZE, CHOICE_DOT_SIZE,
+			enabled ? Tokens::Fill::Accent : Tokens::Fill::Mark, BTNormal);
+	}
 }
 
 int Choicehook::Hovered() {
@@ -82,7 +103,8 @@ std::vector<unsigned int> Segmentedhook::Edges() {
 	unsigned int at = 0;
 	for (const std::string& option : options) {
 		edges.push_back(at);
-		at += (unsigned int)Texthook::GetTextSize(option, CHOICE_FONT).x + 2 * Tokens::Size::PadButton;
+		at += SEGMENT_MARK_SIZE + SEGMENT_LABEL_GAP +
+			(unsigned int)Texthook::GetTextSize(option, CHOICE_FONT).x + 2 * Tokens::Size::PadBox;
 	}
 	edges.push_back(at);
 	return edges;
@@ -122,9 +144,6 @@ void Segmentedhook::OnDraw() {
 		TextColor tone = Tokens::Text::Action;
 		if (i == chosen) {
 			Boxhook::Draw(left, y, width, height, Tokens::Fill::Band, BTNormal);
-			if (enabled)
-				Boxhook::Draw(left, y + height - SEGMENT_MARK, width, SEGMENT_MARK,
-					Tokens::Fill::Accent, BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
 			Boxhook::Draw(left, y, width, height, Tokens::Fill::Hover, BTNormal);
@@ -132,8 +151,11 @@ void Segmentedhook::OnDraw() {
 		}
 		if (!enabled)
 			tone = Tokens::Text::Disabled;
-		Texthook::Draw(left + width / 2, y + GetTextInset(), Center, CHOICE_FONT, tone, "%s",
-			options[i].c_str());
+		const unsigned int mark = left + Tokens::Size::PadBox;
+		DrawMark(mark, y + (height - SEGMENT_MARK_SIZE) / 2, SEGMENT_MARK_SIZE, i == chosen,
+			(int)i == hovered);
+		Texthook::Draw(mark + SEGMENT_MARK_SIZE + SEGMENT_LABEL_GAP, y + GetTextInset(), None, CHOICE_FONT,
+			tone, "%s", options[i].c_str());
 		// A line between this option and the one before it.
 		if (i > 0)
 			Boxhook::Draw(left, y, 1, height, Tokens::Fill::Edge, BTNormal);
@@ -180,20 +202,7 @@ void Radiohook::OnDraw() {
 	for (size_t i = 0; i < options.size(); i++) {
 		const unsigned int x = GetX();
 		const unsigned int y = GetY() + (unsigned int)i * RADIO_ROW_HEIGHT + (RADIO_ROW_HEIGHT - side) / 2;
-		const int edge = !enabled ? Tokens::Fill::Rule :
-			(i == chosen ? Tokens::Fill::Accent : ((int)i == hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge));
-		// A square with its corners taken off, which at this size reads as round.
-		Boxhook::Draw(x + 2, y, side - 4, 1, edge, BTNormal);
-		Boxhook::Draw(x + 2, y + side - 1, side - 4, 1, edge, BTNormal);
-		Boxhook::Draw(x, y + 2, 1, side - 4, edge, BTNormal);
-		Boxhook::Draw(x + side - 1, y + 2, 1, side - 4, edge, BTNormal);
-		Boxhook::Draw(x + 1, y + 1, 1, 1, edge, BTNormal);
-		Boxhook::Draw(x + side - 2, y + 1, 1, 1, edge, BTNormal);
-		Boxhook::Draw(x + 1, y + side - 2, 1, 1, edge, BTNormal);
-		Boxhook::Draw(x + side - 2, y + side - 2, 1, 1, edge, BTNormal);
-		if (i == chosen)
-			Boxhook::Draw(x + RADIO_DOT_INSET, y + RADIO_DOT_INSET, side - 2 * RADIO_DOT_INSET,
-				side - 2 * RADIO_DOT_INSET, enabled ? Tokens::Fill::Accent : Tokens::Fill::Mark, BTNormal);
+		DrawMark(x, y, side, i == chosen, (int)i == hovered);
 
 		const TextColor tone = !enabled ? Tokens::Text::Disabled :
 			(i == chosen ? Tokens::Text::Selected :

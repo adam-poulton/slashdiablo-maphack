@@ -135,6 +135,16 @@
     {"shot": "more"},
     {"drawlog": "more"},
 
+    {"do": [{"click": {"text": "Full", "row_of": {"text": "HUD view"}}}, "wait:0.3", "move:900,560"]},
+    {"check": "options side by side are radio buttons, the one clicked filled in gold",
+     "drawn": {"kind": "box", "color": 14, "row_of": {"text": "HUD view"},
+               "right_of": {"text": "Compact"}, "left_of": {"text": "Full"}}},
+    {"check": "and the rest not",
+     "drawn": {"kind": "box", "color": 14, "row_of": {"text": "HUD view"},
+               "left_of": {"text": "Compact"}}, "count": 0},
+    {"do": [{"move": {"text": "Compact", "row_of": {"text": "HUD view"}}}, "wait:0.3"]},
+    {"shot": "more-choice-hovered", "crop": [0, 0, 780, 470]},
+
     {"do": [{"click": {"text": "Menu"}}, "wait:0.5", "move:900,600"]},
     {"check": "a button opens a menu under itself, what destroys in red",
      "drawn": {"text": "Forget", "color": 1, "below": {"text": "Menu"}, "column_of": {"text": "Menu"}}},
