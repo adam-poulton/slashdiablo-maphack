@@ -52,7 +52,7 @@ class Session : public Module {
 		// The sessions there are logs of.
 		struct HistoryView {
 			const std::vector<SessionIndex::Entry>& entries;	// newest first
-			bool hasCurrent;							// a session is being played
+			const PlayEvents::Started* current;			// the session being played, or NULL
 			std::string viewing;						// the log being looked through, or ""
 			unsigned int pending;						// logs still to be read
 		};

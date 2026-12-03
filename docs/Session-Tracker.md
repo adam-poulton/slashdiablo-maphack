@@ -52,13 +52,14 @@ character, stash and so on) covers its half of the screen.
 
 ## The session window
 
-`.session`, or the `Session window` hotkey, opens a window on the session:
+`.session`, or the `Session window` hotkey, opens the window. The sessions are
+listed on the left, the one you are playing first, and the one picked is shown
+on the right: whose it is, when it began, and four tabs.
 
-* **Overview** - the character, when the session started, session time and time
-  played, games and deaths; experience gained, lost to deaths and per second,
-  over the session, with lobby time counted, and over the last minute and five;
-  levels gained and how long the next level is at this rate; and the game you
-  are in.
+* **Overview** - session time and time played, games, deaths, kills and drops;
+  experience gained, lost to deaths and per second, over the time played, with
+  lobby time counted, and over the last minute and five; levels gained and how
+  long the next level is at this rate; and the game you are in.
 * **Games** - every game of the session under the kind of run it was, with its
   length, experience, experience per second and level. A run is named for its
   games without the number they end in, so `baal-12` and `baal-13` are both
@@ -69,29 +70,29 @@ character, stash and so on) covers its half of the screen.
   unique monster, super unique and act boss, with when it died and where.
 * **Drops** - every drop the item filter pinged: when, the item in the colour
   it was announced in, where it fell, which game, and its ping tier.
-* **History** - the sessions before this one (below).
 
-The search box filters whichever tab is in front, by any text on the row: a
+The search box at the top filters the tab you are on, by any text on the row: a
 game's name, an area, a monster, an item.
 
-`.session new`, or the `New session` hotkey, ends the session and starts
-another from the game you are in.
+The `New session` button, `.session new` and the `New session` hotkey each end
+the session and start another from the game you are in. The button asks first.
 
 ### Past sessions
 
-The History tab lists every session there is a file of, newest first: when it
-started, the character and its level, time played, games, experience gained and
-per second, kills and drops. They are the sessions of every character and every
-game client of this install.
+Under `Past sessions` is every session there is a file of, newest first, with
+when it began and the character. They are the sessions of every character and
+every game client of this install.
 
-Click one to look through it: the Overview, Games, Kills and Drops tabs then
-show that session, and the footer says whose it is and when it began. Click
-`This session`, or close the window, to go back to the one you are playing. The
-HUD and the automap variables stay on the session you are playing throughout.
+Click one, or walk to it with the arrow keys, to show it on the right, on the
+tab you were on. The box over the list narrows it to the sessions whose
+character or date has the text typed, such as `sorc` or `27 Nov`, and a click on
+the heading folds them away. Click `This session`, or close the window, to go
+back to the one you are playing. The HUD and the automap variables stay on the
+session you are playing throughout.
 
-A session shows up here once `Keep session history` has written it. The first
-time the tab is opened on a folder of many sessions it reads them a few at a
-time, and the footer says how many are still to come.
+A session is listed once `Keep session history` has written it. The first time
+the window is opened on a folder of many sessions it reads them a few at a time,
+and the footer says how many are still to come.
 
 ### What counts as a kill
 
@@ -155,7 +156,7 @@ Session HUD Background Opacity: 50
 * **Session tracker** - turns the tracker on. With it off nothing is tracked,
   the HUD is not drawn and the variables above are empty.
 * **Keep session history** - writes each session to a file of its own, which is
-  what the History tab lists.
+  what the session window lists as a past session.
 * **Sessions kept** - how many of those files are kept. Past that the oldest
   are deleted, when BH loads and whenever a new one is started. 0 keeps them
   all.
@@ -228,7 +229,7 @@ since the session started and `e` is the kind of event.
 A tool reading these files should skip any line or kind of event it does not
 know, as later versions will add more.
 
-`index.json` in the same folder is what the History tab lists from: a summary
+`index.json` in the same folder is what the past sessions are listed from: a summary
 of each file, worked out by reading it once. It holds nothing the files do not,
 and BH writes it again from them if it is deleted.
 

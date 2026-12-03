@@ -436,6 +436,13 @@ void UI::SetFooterRight(std::string text) {
 void UI::LayoutChrome() {
 	if (!chrome)
 		return;
+	// Under the tab row, which a window with one panel does not have.
+	if (searchBox) {
+		const unsigned int searchY = TITLE_BAR_HEIGHT + GetTabBandHeight() + SEARCH_BAND_TOP;
+		searchBox->SetBaseY(searchY);
+		if (searchButton)
+			searchButton->SetBaseY(searchY);
+	}
 	if (chromeWidth == GetXSize() && chromeHeight == GetYSize())
 		return;
 	chromeWidth = GetXSize();

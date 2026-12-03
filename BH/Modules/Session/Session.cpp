@@ -105,7 +105,7 @@ void Session::OnLoad() {
 	Settings::AddBool(GetName(), Settings::Category::Display, "Keep Session History",
 		"Keep session history", &keepHistory,
 		"Writes each session to a file of its own in BH_sessions, beside the settings. "
-		"The History tab of the session window lists them.",
+		"The session window lists them beside the one being played.",
 		"Session Tracker");
 	Settings::AddNumber(GetName(), Settings::Category::Display, "Session History Kept",
 		"Sessions kept", &sessionsKept, kMostKept,
@@ -436,7 +436,8 @@ bool Session::ReadHistory(const std::function<void(const HistoryView&)>& reader)
 		self->historyCheckedAt = tick;
 	}
 
-	const HistoryView view = { self->history->Entries(), self->current != NULL,
+	const HistoryView view = { self->history->Entries(),
+		self->current ? &self->current->model.Header() : NULL,
 		self->viewed ? self->viewedFile : std::string(), self->historyPending };
 	reader(view);
 	return true;

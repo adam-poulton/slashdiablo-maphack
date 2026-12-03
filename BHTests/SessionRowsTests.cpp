@@ -4,7 +4,7 @@
 #include "Modules/Session/SessionRows.h"
 
 /*
- * What the session window's tabs list, as text.
+ * What the session window lists, as text.
  */
 
 using namespace PlayEvents;
@@ -58,6 +58,15 @@ std::vector<std::string> Headings(const std::vector<Row>& rows) {
 
 const Level kNoLevel = { 0, 0 };
 
+// Both parts of the overview, one after the other.
+std::vector<Row> WholeOverview(const SessionModel& model, unsigned long long now,
+		const Level& level = kNoLevel) {
+	const OverviewRows parts = Overview(model, now, level);
+	std::vector<Row> rows = parts.play;
+	rows.insert(rows.end(), parts.experience.begin(), parts.experience.end());
+	return rows;
+}
+
 }
 
 TEST_CASE("a run is named for its game without the number it ends in") {
@@ -74,24 +83,28 @@ TEST_CASE("a game named with only a number is a run of its own") {
 }
 
 TEST_CASE("a session nothing has started has no overview") {
-	CHECK(Overview(SessionModel(), 0, kNoLevel, "").empty());
+	const OverviewRows parts = Overview(SessionModel(), 0, kNoLevel);
+	CHECK(parts.play.empty());
+	CHECK(parts.experience.empty());
 }
 
-TEST_CASE("the overview names the character, its level and its class") {
+TEST_CASE("a session is said to be its character's, with the level and the class") {
 	SessionModel model = After({
 		{ 0, Someone() },
 		{ 0, Joined{ "baal-1", 2, 87, 1000 } },
 	});
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Character") ==
-		"Sorc_One, level 87 Sorceress");
+	CHECK(Who(model) == "Sorc_One, level 87 Sorceress");
 }
 
 TEST_CASE("a hardcore character is said to be one") {
 	Started fact = Someone();
 	fact.hardcore = true;
 	SessionModel model = After({ { 0, fact }, { 0, Joined{ "a", 0, 5, 0 } } });
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Character") ==
-		"Sorc_One, level 5 Sorceress (Hardcore)");
+	CHECK(Who(model) == "Sorc_One, level 5 Sorceress (Hardcore)");
+}
+
+TEST_CASE("a session no game has been joined in is its character's by name alone") {
+	CHECK(Who(After({ { 0, Someone() } })) == "Sorc_One");
 }
 
 TEST_CASE("the overview gives the session's clocks, games and deaths") {
@@ -102,18 +115,12 @@ TEST_CASE("the overview gives the session's clocks, games and deaths") {
 		{ 60 * kSecond, Left() },
 		{ 100 * kSecond, Joined{ "baal-2", 2, 87, 1000 } },
 	});
-	const std::vector<Row> rows = Overview(model, 130 * kSecond, kNoLevel, "22:40");
+	const std::vector<Row> rows = WholeOverview(model, 130 * kSecond);
 
-	CHECK(Figure(rows, "Started") == "22:40");
 	CHECK(Figure(rows, "Session time") == "2:10");
 	CHECK(Figure(rows, "Time played") == "1:30");
 	CHECK(Figure(rows, "Games") == "2");
 	CHECK(Figure(rows, "Deaths", "Session") == "1");
-}
-
-TEST_CASE("when the session started is left out where it is not known") {
-	SessionModel model = After({ { 0, Someone() } });
-	CHECK(Figure(Overview(model, 0, kNoLevel, ""), "Started") == "<none>");
 }
 
 TEST_CASE("the overview gives experience gained and how fast it is coming") {
@@ -122,7 +129,7 @@ TEST_CASE("the overview gives experience gained and how fast it is coming") {
 		{ 0, Joined{ "baal-1", 2, 87, 0 } },
 		{ 50 * kSecond, Experience{ 1234567 } },
 	});
-	const std::vector<Row> rows = Overview(model, 100 * kSecond, kNoLevel, "");
+	const std::vector<Row> rows = WholeOverview(model, 100 * kSecond);
 
 	CHECK(Figure(rows, "Gained") == "1,234,567");
 	CHECK(Figure(rows, "Per second played") == "+12.3K/s");
@@ -140,7 +147,7 @@ TEST_CASE("experience lost to deaths is shown beside what is left of the gain") 
 		{ 10 * kSecond, Experience{ 150000 } },
 		{ 20 * kSecond, Experience{ 120000 } },
 	});
-	const std::vector<Row> rows = Overview(model, 100 * kSecond, kNoLevel, "");
+	const std::vector<Row> rows = WholeOverview(model, 100 * kSecond);
 
 	CHECK(Figure(rows, "Gained") == "50,000");
 	CHECK(Figure(rows, "Lost to deaths") == "30,000");
@@ -154,7 +161,7 @@ TEST_CASE("the next level is how far through this one, and how long the rest tak
 		{ 100 * kSecond, Experience{ 1500 } },
 	});
 	// Level runs 1000 to 3000: a quarter done, 1500 to go at 5 a second.
-	CHECK(Figure(Overview(model, 100 * kSecond, { 1000, 3000 }, ""), "Next level") ==
+	CHECK(Figure(WholeOverview(model, 100 * kSecond, { 1000, 3000 }), "Next level") ==
 		"25.0%, 5:00 to go");
 }
 
@@ -163,7 +170,7 @@ TEST_CASE("the next level has no time to go while nothing is being gained") {
 		{ 0, Someone() },
 		{ 0, Joined{ "baal-1", 2, 87, 1500 } },
 	});
-	CHECK(Figure(Overview(model, 100 * kSecond, { 1000, 3000 }, ""), "Next level") == "25.0%");
+	CHECK(Figure(WholeOverview(model, 100 * kSecond, { 1000, 3000 }), "Next level") == "25.0%");
 }
 
 TEST_CASE("the next level is left out where there is none to reach") {
@@ -171,12 +178,12 @@ TEST_CASE("the next level is left out where there is none to reach") {
 		{ 0, Someone() },
 		{ 0, Joined{ "baal-1", 2, 99, 5000 } },
 	});
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Next level") == "<none>");
+	CHECK(Figure(WholeOverview(model, kMinute), "Next level") == "<none>");
 	// Or where the level given is not the one the experience is in.
-	CHECK(Figure(Overview(model, kMinute, { 6000, 9000 }, ""), "Next level") == "<none>");
+	CHECK(Figure(WholeOverview(model, kMinute, { 6000, 9000 }), "Next level") == "<none>");
 }
 
-TEST_CASE("the game being played has a heading of its own, and only while it is") {
+TEST_CASE("the game being played is listed under the session, and only while it is") {
 	SessionModel model = After({
 		{ 0, Someone() },
 		{ 0, Joined{ "baal-1", 2, 87, 0 } },
@@ -184,9 +191,12 @@ TEST_CASE("the game being played has a heading of its own, and only while it is"
 		{ 20 * kSecond, Experience{ 5000 } },
 	});
 
-	std::vector<Row> rows = Overview(model, 40 * kSecond, kNoLevel, "");
-	CHECK(Headings(rows) == std::vector<std::string>{ "Session", "Experience", "This game" });
-	CHECK(Figure(rows, "Game") == "baal-1 (Hell)");
+	OverviewRows parts = Overview(model, 40 * kSecond, kNoLevel);
+	CHECK(Headings(parts.play) == std::vector<std::string>{ "Session", "This game" });
+	CHECK(Headings(parts.experience) == std::vector<std::string>{ "Experience" });
+	const std::vector<Row>& rows = parts.play;
+	CHECK(Figure(rows, "Game") == "baal-1");
+	CHECK(Figure(rows, "Difficulty") == "Hell");
 	CHECK(Figure(rows, "Time") == "0:40");
 	CHECK(Figure(rows, "Experience", "This game") == "+5,000");
 	CHECK(Figure(rows, "Per second", "This game") == "+125/s");
@@ -194,13 +204,15 @@ TEST_CASE("the game being played has a heading of its own, and only while it is"
 	CHECK(Figure(rows, "Deaths", "This game") == "<none>");
 
 	model.Apply({ 50 * kSecond, Left() });
-	rows = Overview(model, 60 * kSecond, kNoLevel, "");
-	CHECK(Headings(rows) == std::vector<std::string>{ "Session", "Experience" });
+	parts = Overview(model, 60 * kSecond, kNoLevel);
+	CHECK(Headings(parts.play) == std::vector<std::string>{ "Session" });
+	CHECK(Headings(parts.experience) == std::vector<std::string>{ "Experience" });
 }
 
 TEST_CASE("a single player game is called that, having no name") {
 	SessionModel model = After({ { 0, Someone() }, { 0, Joined{ "", 0, 1, 0 } } });
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Game") == "Single player (Normal)");
+	CHECK(Figure(WholeOverview(model, kMinute), "Game") == "Single player");
+	CHECK(Figure(WholeOverview(model, kMinute), "Difficulty") == "Normal");
 }
 
 TEST_CASE("a session with no games lists none") {
@@ -317,13 +329,15 @@ TEST_CASE("the overview counts kills, and what of them were more than ordinary")
 		{ 0, Joined{ "baal-1", 2, 87, 0 } },
 		{ 1 * kSecond, Killed{ 131, 571, "Minion of Destruction", TierNormal, 1230 } },
 	});
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Kills") == "1,230");
+	CHECK(Figure(WholeOverview(model, kMinute), "Kills") == "1,230");
+	CHECK(Figure(WholeOverview(model, kMinute), "Champions") == "0");
+	CHECK(Figure(WholeOverview(model, kMinute), "Uniques") == "0");
 
 	model.Apply({ 2 * kSecond, Killed{ 131, 571, "Minion of Destruction", TierChampion, 3 } });
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Kills") == "1,233 (3 champion)");
-
 	model.Apply({ 3 * kSecond, Notable{ 132, 544, "Baal", "Baal", TierBoss, -1 } });
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Kills") == "1,234 (3 champion, 1 unique)");
+	CHECK(Figure(WholeOverview(model, kMinute), "Kills") == "1,234");
+	CHECK(Figure(WholeOverview(model, kMinute), "Champions") == "3");
+	CHECK(Figure(WholeOverview(model, kMinute), "Uniques") == "1");
 }
 
 TEST_CASE("the overview counts drops") {
@@ -331,10 +345,10 @@ TEST_CASE("the overview counts drops") {
 		{ 0, Someone() },
 		{ 0, Joined{ "baal-1", 2, 87, 0 } },
 	});
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Drops") == "0");
+	CHECK(Figure(WholeOverview(model, kMinute), "Drops") == "0");
 
 	model.Apply({ 5 * kSecond, Dropped{ 1001, "Ist Rune", "r24", 2, 8, 1, 131, "" } });
-	CHECK(Figure(Overview(model, kMinute, kNoLevel, ""), "Drops") == "1");
+	CHECK(Figure(WholeOverview(model, kMinute), "Drops") == "1");
 }
 
 namespace {
@@ -540,11 +554,6 @@ SessionIndex::Entry Past(const std::string& file, const std::string& character,
 	entry.file = file;
 	entry.character = character;
 	entry.startedAt = startedAt;
-	entry.level = 87;
-	entry.playedMs = 100 * kSecond;
-	entry.games = 4;
-	entry.experience = 2500000;
-	entry.kills = 1234;
 	return entry;
 }
 
@@ -557,67 +566,85 @@ std::vector<std::string> Keys(const std::vector<Row>& rows) {
 	return keys;
 }
 
-const Row* Keyed(const std::vector<Row>& rows, const std::string& key) {
-	for (const Row& row : rows) {
-		if (row.key == key)
-			return &row;
-	}
-	return NULL;
-}
+// Two sessions that are over, the latest first, as the index has them.
+const std::vector<SessionIndex::Entry> kPast = {
+	Past("b.jsonl", "Sorc_One", 2000), Past("a.jsonl", "Barb_Two", 1000) };
 
 }
 
-TEST_CASE("past sessions are listed as the index has them, under the one being played") {
-	const std::vector<SessionIndex::Entry> entries = {
-		Past("b.jsonl", "Sorc_One", 2000), Past("a.jsonl", "Barb_Two", 1000) };
-	const std::vector<Row> rows = History(entries, { true, "", Moment });
+TEST_CASE("the sessions are the one being played, and under it those that are over") {
+	const Started playing = Someone();
+	const std::vector<Row> rows = Sessions(kPast, &playing, Moment);
 
 	REQUIRE(rows.size() == 4);
-	CHECK(rows[0].cells[HistoryStarted] == "> This session");
+	CHECK(rows[0].cells[SessionStarted] == "This session");
+	CHECK(rows[0].cells[SessionCharacter] == "Sorc_One");
 	CHECK(rows[0].key == SessionKey(""));
 	CHECK(rows[1].heading);
 	CHECK(rows[1].cells[0] == "Past sessions");
-
-	const Row& latest = rows[2];
-	CHECK(latest.key == "session:b.jsonl");
-	CHECK(latest.cells[HistoryStarted] == "at 2000");
-	CHECK(latest.cells[HistoryCharacter] == "Sorc_One");
-	CHECK(latest.cells[HistoryLevel] == "87");
-	CHECK(latest.cells[HistoryPlayed] == "1:40");
-	CHECK(latest.cells[HistoryGames] == "4");
-	CHECK(latest.cells[HistoryExperience] == "+2.50M");
-	CHECK(latest.cells[HistoryRate] == "+25.0K/s");
-	CHECK(latest.cells[HistoryKills] == "1,234");
-	CHECK(latest.cells[HistoryDrops] == "");
-	CHECK(rows[3].cells[HistoryCharacter] == "Barb_Two");
+	CHECK(rows[2].cells[SessionStarted] == "at 2000");
+	CHECK(rows[2].cells[SessionCharacter] == "Sorc_One");
+	CHECK(rows[2].key == "session:b.jsonl");
+	CHECK(rows[3].cells[SessionStarted] == "at 1000");
+	CHECK(rows[3].cells[SessionCharacter] == "Barb_Two");
 }
 
-TEST_CASE("the session being looked at is the one marked") {
-	const std::vector<SessionIndex::Entry> entries = {
-		Past("b.jsonl", "Sorc_One", 2000), Past("a.jsonl", "Barb_Two", 1000) };
-	const std::vector<Row> rows = History(entries, { true, "a.jsonl", Moment });
-	CHECK(rows[0].cells[HistoryStarted] == "This session");
-	CHECK(rows[2].cells[HistoryStarted] == "at 2000");
-	CHECK(rows[3].cells[HistoryStarted] == "> at 1000");
+TEST_CASE("a session's row is found by its log, and the one being played by having none") {
+	const Started playing = Someone();
+	const std::vector<Row> rows = Sessions(kPast, &playing, Moment);
+	CHECK(RowOfSession(rows, "") == 0);
+	CHECK(RowOfSession(rows, "a.jsonl") == 3);
+	CHECK(RowOfSession(rows, "gone.jsonl") == -1);
+	CHECK(RowOfSession(Sessions(kPast, NULL, Moment), "") == -1);
 }
 
-TEST_CASE("with no session being played there is none to go back to") {
-	const std::vector<Row> rows = History({ Past("a.jsonl", "Barb_Two", 1000) },
-		{ false, "", Moment });
+TEST_CASE("with no session being played there are only those that are over") {
+	const std::vector<Row> rows = Sessions({ Past("a.jsonl", "Barb_Two", 1000) }, NULL, Moment);
 	REQUIRE(rows.size() == 2);
 	CHECK(rows[0].heading);
-	CHECK(History({}, { false, "", Moment }).empty());
+	CHECK(Sessions({}, NULL, Moment).empty());
 }
 
-TEST_CASE("a hardcore character and a session that lost experience are listed as such") {
+TEST_CASE("with no session over there is no heading for them") {
+	const Started playing = Someone();
+	CHECK(Headings(Sessions({}, &playing, Moment)).empty());
+}
+
+TEST_CASE("a hardcore character's session is listed as such") {
 	SessionIndex::Entry entry = Past("a.jsonl", "Barb_Two", 1000);
 	entry.hardcore = true;
-	entry.experience = -5000;
-	entry.level = 0;
-	const std::vector<Row> rows = History({ entry }, { false, "", Moment });
-	CHECK(rows[1].cells[HistoryCharacter] == "Barb_Two (HC)");
-	CHECK(rows[1].cells[HistoryExperience] == "-5.0K");
-	CHECK(rows[1].cells[HistoryLevel] == "");
+	CHECK(Sessions({ entry }, NULL, Moment)[1].cells[SessionCharacter] == "Barb_Two (HC)");
+}
+
+TEST_CASE("a log that says neither when nor whose it was is listed as unreadable") {
+	const std::vector<Row> rows = Sessions({ Past("a.jsonl", "", 0) }, NULL, Moment);
+	REQUIRE(rows.size() == 2);
+	CHECK(rows[1].cells[SessionStarted] == "Unreadable");
+	CHECK(rows[1].key == SessionKey("a.jsonl"));
+}
+
+TEST_CASE("the sessions that are over are narrowed by character or by date") {
+	const Started playing = Someone();
+	const std::vector<Row> rows = Sessions(kPast, &playing, Moment);
+	CHECK(SessionsMatching(rows, "").size() == rows.size());
+
+	const std::vector<Row> byCharacter = SessionsMatching(rows, "BARB");
+	CHECK(Keys(byCharacter) == std::vector<std::string>{ "session:", "session:a.jsonl" });
+	CHECK(Headings(byCharacter) == std::vector<std::string>{ "Past sessions" });
+
+	CHECK(Keys(SessionsMatching(rows, "at 2000")) ==
+		std::vector<std::string>{ "session:", "session:b.jsonl" });
+}
+
+TEST_CASE("sessions are narrowed by what they say and not by their heading") {
+	CHECK(SessionsMatching(Sessions(kPast, NULL, Moment), "past").empty());
+}
+
+TEST_CASE("the session being played stays where no other matches, without the heading") {
+	const Started playing = Someone();
+	const std::vector<Row> left = SessionsMatching(Sessions(kPast, &playing, Moment), "druid");
+	CHECK(Keys(left) == std::vector<std::string>{ "session:" });
+	CHECK(Headings(left).empty());
 }
 
 TEST_CASE("a session's key is its log, and the session being played has none") {
