@@ -227,12 +227,23 @@ the other lists a row can be let go of over.
   off with `SetRowActionOffered` while it cannot be done.
 - What can be dragged is not explained in words, and has no `Move up` and
   `Move down` beside it.
+
 - A list with headings can be `DropsAnywhere`, as the Race window's is of the
   splits there are to add. Its headings are not carried.
 
-`ListDrag.h` works out where a row would land and how the rows are drawn around
-the slot. It is pure, and tested. The HUD tab of the Session window
-(`HudPanel`) and the Gallery's `Lists` tab are the two to copy.
+The Forge's list, whose groups nest, carries the rows given as `Movable()`. It
+opens no slot, which would make whole groups jump: it draws a line where the row
+would land, stepped in as the row would be, or edges a folded group the row would
+go into. A row goes to any group as deep as its own, and a group takes what is
+under it along. The panel asks `TakeMove` as it draws, and moves what it was told.
+Removing one is asked about in a dialog, so it is an action in the foot of the tab
+and not an icon on the row.
+
+`ListDrag.h` works out where a row would land in either kind of list. It is pure,
+and tested. `RowCarry.h` has what they share: the handle, the row in the mouse's
+hand, and how far the mouse moves before a press is a drag. Copy the HUD tab of
+the Session window (`HudPanel`) for two lists, and the Forge's `MonsterPanel` for
+the one that nests. The Gallery's `Lists` tab shows both.
 
 ## Clicks and other events
 

@@ -231,8 +231,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importAction;
 		Drawing::Texthook* addTierAction;
 		Drawing::Texthook* addPartAction;
-		Drawing::Texthook* upAction;
-		Drawing::Texthook* downAction;
 		Drawing::Texthook* removeAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
@@ -240,7 +238,6 @@ class ItemPanel : public MarkerPanel {
 		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport, wantRemove;
 		bool wantGoToRule;
 		bool wantPlay;
-		int wantMove;
 		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;		// Enter was pressed on a pasted line
 
@@ -276,7 +273,8 @@ class ItemPanel : public MarkerPanel {
 
 		// The list remembers a group's fold by its row's id, which is its place,
 		// so a fold is carried along when groups change places.
-		void SwapFolds(int a, int b);
+		void MoveFolds(unsigned int from, unsigned int to);
+		void DoMove(const MarkerListMove& move);
 		void CloseFoldGap(int removed);
 
 		void LoadNothing();

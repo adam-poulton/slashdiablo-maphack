@@ -66,8 +66,6 @@ class MonsterPanel : public MarkerPanel {
 		Drawing::Inputhook* maxBox;
 		Drawing::MapIconhook* editor;
 		Drawing::Texthook* addAction;
-		Drawing::Texthook* upAction;
-		Drawing::Texthook* downAction;
 		Drawing::Texthook* removeAction;
 
 		// The monsters to pick from, hanging under their box while it is typed in.
@@ -85,7 +83,6 @@ class MonsterPanel : public MarkerPanel {
 		// Asked for by a click, which is not on the thread the list is changed
 		// on, and done as the panel next draws.
 		bool wantAdd, wantRemove;
-		int wantMove;
 		int removeConfirmed;	// the rule the dialog was answered for, or -1
 
 		unsigned int rankWidth, difficultyWidth, modifierWidth, levelWidth, conditionsWidth;
@@ -97,7 +94,7 @@ class MonsterPanel : public MarkerPanel {
 		void CollectEditing();
 		void DoRequests();
 		void RefreshLabels();
-		void UpdateActions();
+		void UpdatePlaceholder();
 		void UpdateSummary(bool force);
 
 		bool Chosen(unsigned int entry);

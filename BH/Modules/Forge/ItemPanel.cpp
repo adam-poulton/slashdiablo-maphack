@@ -32,7 +32,7 @@ using namespace ItemForge;
 // The list is held at one width whatever its rows come to be called: a name is
 // typed a letter at a time, and a list that widened with it would move the
 // editor it is typed in. A longer name is cut short in its row.
-#define IP_LIST_WIDTH		196
+#define IP_LIST_WIDTH		208
 
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
@@ -45,7 +45,6 @@ using namespace ItemForge;
 #define IP_ADD_GAP			Tokens::Space::M
 
 #define IP_SECTION_GAP		Tokens::Space::M
-#define IP_ACTION_GAP		Tokens::Space::L
 #define IP_OWN_GAP			Tokens::Space::M
 #define IP_INPUT_MIN		150
 
@@ -258,7 +257,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
 		previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantRemove(false), wantGoToRule(false), wantPlay(false), wantMove(0),
+		wantImport(false), wantRemove(false), wantGoToRule(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
@@ -556,10 +555,7 @@ void ItemPanel::BuildControls() {
 		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
 
 	line = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
-	line->SetGap(IP_ACTION_GAP);
 	line->SetPadding(0, IP_FOOTER_GAP, 0, IP_FOOTER_FOOT);
-	upAction = link(line, "Move up", [this]() { wantMove = -1; });
-	downAction = link(line, "Move down", [this]() { wantMove = 1; });
 	removeAction = link(line, "Remove", [this]() { wantRemove = true; });
 
 	testPage = new FormPage(tab);
@@ -757,10 +753,14 @@ void ItemPanel::ClearSearch() {
 	list->SetSearch(std::string());
 }
 
-void ItemPanel::SwapFolds(int a, int b) {
-	bool foldedA = list->IsFolded(PlaceId(a));
-	list->SetFolded(PlaceId(a), list->IsFolded(PlaceId(b)));
-	list->SetFolded(PlaceId(b), foldedA);
+// A fold goes by its group's place, so it is moved along with its group.
+void ItemPanel::MoveFolds(unsigned int from, unsigned int to) {
+	std::vector<char> folds;
+	for (int g = 0; g < (int)model.groups.size(); g++)
+		folds.push_back(list->IsFolded(PlaceId(g)));
+	ListDrag::Move(folds, from, to);
+	for (int g = 0; g < (int)folds.size(); g++)
+		list->SetFolded(PlaceId(g), folds[g] != 0);
 }
 
 // Each group after the one removed is a place nearer the top.
@@ -1166,7 +1166,56 @@ void ItemPanel::DoImport() {
 	LoadRule(into, index);
 }
 
+// What was moved is picked. Where it is what is in hand it keeps what its controls
+// hold, at its new place, and otherwise it is loaded from there.
+void ItemPanel::DoMove(const MarkerListMove& move) {
+	const int at = (int)move.at;
+	Kind kind = NoKind;
+	int index = move.id - PlaceId(0), inGroup = -1, toGroup = -1;
+	if (view == TiersView && index >= 0 && (std::max)(index, at) < (int)model.tiers.size()) {
+		kind = TierKind;
+		ListDrag::Move(model.tiers, (unsigned int)index, move.at);
+	} else if (view == NamesView && index >= 0 &&
+			(std::max)(index, at) < (int)model.nameParts.size()) {
+		kind = PartKind;
+		ListDrag::Move(model.nameParts, (unsigned int)index, move.at);
+	} else if (view == RulesView && move.parent < 0 && index >= 0 &&
+			(std::max)(index, at) < (int)model.groups.size()) {
+		kind = GroupKind;
+		ListDrag::Move(model.groups, (unsigned int)index, move.at);
+		MoveFolds((unsigned int)index, move.at);
+	} else if (view == RulesView && move.parent >= 0) {
+		const int flat = move.id - RuleId(0);
+		toGroup = move.parent - PlaceId(0);
+		if (flat < 0 || flat >= (int)ruleAt.size() || toGroup < 0 || toGroup >= (int)model.groups.size())
+			return;
+		kind = RuleKind;
+		inGroup = (int)ruleAt[flat].first;
+		index = (int)ruleAt[flat].second;
+		std::vector<ItemForge::Rule>& from = model.groups[inGroup].rules;
+		const ItemForge::Rule carried = from[index];
+		from.erase(from.begin() + index);
+		std::vector<ItemForge::Rule>& into = model.groups[toGroup].rules;
+		into.insert(into.begin() + (std::min)((size_t)move.at, into.size()), carried);
+	}
+	if (kind == NoKind)
+		return;
+
+	Commit();
+	if (kind == editingKind && index == editingIndex && inGroup == editingGroup) {
+		editingIndex = at;
+		editingGroup = toGroup;
+	} else {
+		LoadNothing();
+	}
+	Pick(kind == RuleKind ? RuleId(FlatIndex(toGroup, at)) : PlaceId(at));
+}
+
 void ItemPanel::DoRequests() {
+	MarkerListMove move;
+	if (list->TakeMove(move))
+		DoMove(move);
+
 	if (wantView >= 0)
 		ShowView((unsigned int)wantView);
 	wantView = -1;
@@ -1249,58 +1298,6 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.groups[into].rules.size() - 1;
 		Pick(RuleId(FlatIndex(into, index)));
 		LoadRule(into, index);
-	}
-
-	int move = wantMove;
-	wantMove = 0;
-	int target = editingIndex + move;
-	if (move != 0 && editingKind == TierKind) {
-		if (target >= 0 && target < (int)model.tiers.size()) {
-			std::swap(model.tiers[editingIndex], model.tiers[target]);
-			Commit();
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == PartKind) {
-		if (target >= 0 && target < (int)model.nameParts.size()) {
-			std::swap(model.nameParts[editingIndex], model.nameParts[target]);
-			Commit();
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == GroupKind) {
-		if (target >= 0 && target < (int)model.groups.size()) {
-			std::swap(model.groups[editingIndex], model.groups[target]);
-			Commit();
-			SwapFolds(editingIndex, target);
-			editingIndex = target;
-			Pick(PlaceId(target));
-		}
-	} else if (move != 0 && editingKind == RuleKind) {
-		std::vector<ItemForge::Rule>& from = model.groups[editingGroup].rules;
-		int toGroup = editingGroup, toIndex = target;
-		bool moved = false;
-		if (target >= 0 && target < (int)from.size()) {
-			std::swap(from[editingIndex], from[target]);
-			moved = true;
-		} else if ((move < 0 && editingGroup > 0) ||
-				(move > 0 && editingGroup + 1 < (int)model.groups.size())) {
-			// Past the end of its group, into the one next door at the end it
-			// came in by.
-			toGroup = editingGroup + move;
-			ItemForge::Rule carried = from[editingIndex];
-			from.erase(from.begin() + editingIndex);
-			std::vector<ItemForge::Rule>& into = model.groups[toGroup].rules;
-			into.insert(move < 0 ? into.end() : into.begin(), carried);
-			toIndex = move < 0 ? (int)into.size() - 1 : 0;
-			moved = true;
-		}
-		if (moved) {
-			Commit();
-			editingGroup = toGroup;
-			editingIndex = toIndex;
-			Pick(RuleId(FlatIndex(toGroup, toIndex)));
-		}
 	}
 
 	if (wantRemove) {
@@ -1393,32 +1390,6 @@ void ItemPanel::AskToRemoveEditing() {
 }
 
 void ItemPanel::UpdateActions() {
-	bool up = false, down = false;
-	switch (editingKind) {
-	case TierKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.tiers.size();
-		break;
-	case PartKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.nameParts.size();
-		break;
-	case GroupKind:
-		up = editingIndex > 0;
-		down = editingIndex + 1 < (int)model.groups.size();
-		break;
-	case RuleKind: {
-		int flat = FlatIndex(editingGroup, editingIndex);
-		up = flat > 0;
-		down = flat >= 0 && flat + 1 < (int)ruleAt.size();
-		break;
-	}
-	default:
-		break;
-	}
-	upAction->SetEnabled(up);
-	downAction->SetEnabled(down);
-
 	viewTabs->SetSelected(view);
 
 	if (problemText->GetText() != conditionProblem)
@@ -1644,7 +1615,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	if (view == TiersView) {
 		for (unsigned int i = 0; i < model.tiers.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i), model.tiers[i].name,
-				model.tiers[i].look.marker, model.tiers[i].look.label));
+				model.tiers[i].look.marker, model.tiers[i].look.label).Movable());
 		return;
 	}
 	if (view == TesterView) {
@@ -1656,7 +1627,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
 				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
-				.Switched(model.nameParts[i].enabled));
+				.Switched(model.nameParts[i].enabled).Movable());
 		return;
 	}
 
@@ -1664,12 +1635,12 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
 		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled));
+			.Switched(each.enabled).Movable());
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled).Under(1));
+				.Switched(in.enabled, !each.enabled).Under(1).Movable());
 		}
 	}
 }

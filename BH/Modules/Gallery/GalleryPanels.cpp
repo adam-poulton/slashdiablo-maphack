@@ -1,9 +1,9 @@
 #ifdef BH_AGENT
 
 #include "GalleryPanels.h"
+#include <algorithm>
 #include <vector>
 #include "../Forge/TokenCompletions.h"
-#include "../Forge/MarkerList.h"
 #include "../Tracking/HudStyle.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
@@ -386,16 +386,15 @@ void GalleryListsPanel::Fill() {
 	}
 	ticked->SetRows(ticks);
 
-	std::vector<MarkerListRow> tree;
-	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true));
-	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1));
-	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2));
-	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1));
-	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false));
-	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1));
+	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable());
+	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable());
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable());
+	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable());
+	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable());
+	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable());
+	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2).Movable());
+	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Movable());
+	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1).Movable());
 	nested->SetRows(tree);
 	nested->SetFolded(kFoldedGroup, true);
 	nested->SetSelected(kPickedRule);
@@ -407,6 +406,19 @@ void GalleryListsPanel::OnDraw() {
 	if (!filled) {
 		Fill();
 		filled = true;
+	}
+	MarkerListMove move;
+	if (nested->TakeMove(move)) {
+		const auto row = tree.begin() + move.row, before = tree.begin() + move.before;
+		auto end = row + 1;
+		while (row->group && end != tree.end() && end->depth > row->depth)
+			++end;
+		if (before > row)
+			std::rotate(row, end, before);
+		else
+			std::rotate(before, row, end);
+		nested->SetRows(tree);
+		nested->SetSelected(move.id);
 	}
 	if (namesChanged) {
 		namesChanged = false;

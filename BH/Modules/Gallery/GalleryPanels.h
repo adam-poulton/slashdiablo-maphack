@@ -2,6 +2,7 @@
 #ifdef BH_AGENT
 
 #include <string>
+#include "../Forge/MarkerList.h"
 #include "../Window/UIPanel.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
@@ -40,8 +41,6 @@ class GalleryControlsPanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
-class MarkerListhook;
-
 // The list in the two ways it is used: rows under headings that fold, with
 // more of them than fit so that it scrolls, and rows that are ticked. Beside
 // them the Forge's list, with groups under groups, one of them folded. Under them
@@ -51,6 +50,7 @@ class GalleryListsPanel : public UIPanel {
 		Drawing::Listhook* grouped;
 		Drawing::Listhook* ticked;
 		MarkerListhook* nested;
+		std::vector<MarkerListRow> tree;
 		Drawing::Listhook* ordered;
 		Drawing::Listhook* loose;
 		std::vector<std::string> orderedNames, looseNames;

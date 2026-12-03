@@ -55,6 +55,66 @@ TEST_CASE("a list with nothing carried over it is drawn as it is") {
 	CHECK(ListDrag::Order(3, -1, -1) == std::vector<int>{ 0, 1, 2 });
 }
 
+namespace {
+	using ListTree::Node;
+
+	// 0 Uniques   group
+	// 1   Ring
+	// 2   Amulet
+	// 3 Empty     group
+	// 4 Runes     group
+	// 5   High
+	std::vector<Node> Rules() {
+		return { Node(0, true), Node(1), Node(1), Node(0, true), Node(0, true), Node(1) };
+	}
+
+	std::vector<ListDrag::Landing> LandingsOf(const std::vector<Node>& nodes, unsigned int row) {
+		return ListDrag::Landings(nodes, std::vector<bool>(nodes.size(), true), row);
+	}
+
+	std::vector<std::vector<int>> Plain(const std::vector<ListDrag::Landing>& landings) {
+		std::vector<std::vector<int>> plain;
+		for (const ListDrag::Landing& each : landings)
+			plain.push_back({ each.parent, (int)each.at, (int)each.before });
+		return plain;
+	}
+}
+
+TEST_CASE("a row in a group can be put anywhere in any group, an empty one too") {
+	CHECK(Plain(LandingsOf(Rules(), 1)) == std::vector<std::vector<int>>{
+		{ 0, 0, 1 }, { 0, 0, 2 }, { 0, 1, 3 }, { 3, 0, 4 }, { 4, 0, 5 }, { 4, 1, 6 } });
+}
+
+TEST_CASE("a group can be put among the groups, and not in one") {
+	CHECK(Plain(LandingsOf(Rules(), 3)) == std::vector<std::vector<int>>{
+		{ -1, 0, 0 }, { -1, 1, 3 }, { -1, 1, 4 }, { -1, 2, 6 } });
+}
+
+TEST_CASE("a row keeps to the rows beside it that can be moved") {
+	// A caption and a row that stays, then a caption over three that move.
+	const std::vector<Node> nodes(6);
+	const std::vector<bool> movable = { false, false, false, true, true, true };
+	CHECK(Plain(ListDrag::Landings(nodes, movable, 4)) == std::vector<std::vector<int>>{
+		{ -1, 0, 3 }, { -1, 1, 4 }, { -1, 1, 5 }, { -1, 2, 6 } });
+}
+
+TEST_CASE("a row stepped past the end of its group goes into the next") {
+	const std::vector<ListDrag::Landing> landings = LandingsOf(Rules(), 2);
+	const int down = ListDrag::Beside(landings, 2, 1), up = ListDrag::Beside(landings, 2, -1);
+	REQUIRE(down >= 0);
+	REQUIRE(up >= 0);
+	CHECK(landings[down].parent == 3);
+	CHECK(landings[down].at == 0);
+	CHECK(landings[up].parent == 0);
+	CHECK(landings[up].at == 0);
+}
+
+TEST_CASE("a row at either end has nowhere further to be stepped") {
+	CHECK(ListDrag::Beside(LandingsOf(Rules(), 1), 1, -1) == -1);
+	CHECK(ListDrag::Beside(LandingsOf(Rules(), 5), 5, 1) == -1);
+	CHECK(ListDrag::Beside(LandingsOf(Rules(), 4), 4, 1) == -1);
+}
+
 TEST_CASE("moving one of some things leaves the rest in their order") {
 	std::vector<int> things = { 0, 1, 2, 3, 4 };
 	ListDrag::Move(things, 1, 3);

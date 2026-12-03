@@ -3,7 +3,9 @@
 #include <string>
 #include <vector>
 #include "../../Drawing/Hook.h"
+#include "../../Drawing/ListDrag.h"
 #include "../../Drawing/ListTree.h"
+#include "../../Drawing/Overlay.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
@@ -50,12 +52,16 @@ struct MarkerListRow {
 	State state;
 	bool muted;
 
+	// The order of what it stands for is the user's, so it can be carried to
+	// another place among the ones beside it, or into another group.
+	bool movable;
+
 	std::string label;
 	std::string help;		// shown over the row while it is pointed at
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
 	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
-		state(Unstated), muted(false) {};
+		state(Unstated), muted(false), movable(false) {};
 
 	// The same row, saying how it is set.
 	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
@@ -69,6 +75,13 @@ struct MarkerListRow {
 	MarkerListRow Under(unsigned int groups) const {
 		MarkerListRow row = *this;
 		row.depth = groups;
+		return row;
+	};
+
+	// The same row, able to be carried.
+	MarkerListRow Movable() const {
+		MarkerListRow row = *this;
+		row.movable = true;
 		return row;
 	};
 
@@ -108,9 +121,20 @@ struct MarkerListRow {
 	bool operator==(const MarkerListRow& other) const {
 		return caption == other.caption && group == other.group && depth == other.depth &&
 			id == other.id && plain == other.plain && state == other.state &&
-			muted == other.muted && label == other.label && help == other.help &&
+			muted == other.muted && movable == other.movable && label == other.label && help == other.help &&
 			style == other.style;
 	};
+};
+
+// A row that was carried to another place, for whoever owns the rows to move.
+struct MarkerListMove {
+	int id;					// of the row, and of the group it was put in,
+	int parent;				// -1 for none
+	unsigned int at;		// where in the group, counted with the row already there
+
+	// The same in the rows as given: which row it is, and the one it was put
+	// straight above, one past the last for the end.
+	unsigned int row, before;
 };
 
 // The list down the left of a Forge tab: each marker as it is drawn and its name,
@@ -127,10 +151,17 @@ struct MarkerListRow {
 // whatever is under a group whose name holds it. While there is one every group
 // is open, and the folds come back once it is cleared.
 //
+// A list with rows that can be moved has a handle ahead of each, and one held and
+// dragged is carried: a line is drawn where it would land, at the depth it would
+// have there, or a group that is folded is edged where it would go into that. What
+// is under a group goes with it. The rows stay where they are until whoever owns
+// them has moved it and given them again. While there is a search there is
+// nothing to carry a row among, so none can be.
+//
 // The rows are given whole, as often as every frame, and only measured again
 // when they differ. A list with more rows than room scrolls by whole rows, with
 // the bar every scrolling thing here draws.
-class MarkerListhook : public Drawing::Hook {
+class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 	private:
 		std::vector<MarkerListRow> rows;
 		std::vector<Drawing::ListTree::Node> nodes;	// parallel to rows
@@ -158,6 +189,18 @@ class MarkerListhook : public Drawing::Hook {
 		bool dragging;
 		int grabOffset;
 
+		bool handles;				// some row can be moved
+		int pressed;				// the id of the row held by the mouse, or -1
+		int pressX, pressY;
+		bool carrying;				// it has moved since, and is carried
+		bool carried;				// the press became a carry, so its release is no click
+		int grabX, grabY;			// from the row's corner to where it was taken hold of
+		unsigned long long scrolledAt;
+		bool lands;					// it is over somewhere it could be put
+		Drawing::ListDrag::Landing landing;
+		bool hasMoved;				// a move nobody has taken yet
+		MarkerListMove moved;
+
 		static unsigned int RowHeight(const MarkerListRow& row);
 
 		// All of these assume the lock is held.
@@ -168,8 +211,8 @@ class MarkerListhook : public Drawing::Hook {
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
 		unsigned int RowWidth() const;
-		static unsigned int RowLeft(const MarkerListRow& row);
-		static unsigned int TakenBeside(const MarkerListRow& row);
+		unsigned int RowLeft(const MarkerListRow& row) const;
+		unsigned int TakenBeside(const MarkerListRow& row) const;
 		int IndexOf(int id) const;
 		int PlaceOf(int index) const;
 		int PlaceAt(unsigned int x, unsigned int y);
@@ -181,6 +224,13 @@ class MarkerListhook : public Drawing::Hook {
 		unsigned int ThumbHeight();
 		unsigned int ThumbTop();
 		bool InBar(unsigned int x, unsigned int y);
+		std::vector<Drawing::ListDrag::Landing> LandingsOf(unsigned int index) const;
+		void Move(unsigned int index, const Drawing::ListDrag::Landing& to);
+		void StartCarry();
+		void EndCarry();
+		void FollowCarry();
+		void Land(unsigned int index, int middle);
+		void DrawLanding(unsigned int width);
 		void DrawGuides(unsigned int place, unsigned int y, int lit);
 		void DrawRow(unsigned int place, unsigned int y, unsigned int width, bool hovered,
 			bool markerHovered);
@@ -219,6 +269,14 @@ class MarkerListhook : public Drawing::Hook {
 		void StepOut();
 		void StepIn();
 
+		// Moves the row picked to the next place up or down that it can have,
+		// into the next group past the end of its own.
+		void MovePicked(int step);
+
+		// The last row moved, once. Whoever owns the rows asks as it next draws,
+		// moves what the row stands for and gives the rows again.
+		bool TakeMove(MarkerListMove& move);
+
 		// Whether the group with the id is folded, and folding it, which leaves
 		// the pick where it is, for a caller moving folds about as its groups
 		// move. A group not given yet is folded as soon as it is. A fold made
@@ -246,4 +304,9 @@ class MarkerListhook : public Drawing::Hook {
 		bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 		bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 		void OnDraw();
+
+		Drawing::Hook* OverlayHook() { return this; };
+		bool OverlayContains(unsigned int x, unsigned int y) { return InRange(x, y); };
+		void DrawOverlay();
+		void DismissOverlay();
 };

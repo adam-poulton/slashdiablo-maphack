@@ -317,7 +317,8 @@ void MarkerPanel::OnClose() {
 }
 
 // Up and down the list, as through the settings window's rows, and left and
-// right out of and into its groups. An open colour picker or dropdown belongs
+// right out of and into its groups. With Ctrl, up and down move the row picked
+// instead, where it is one that can be. An open colour picker or dropdown belongs
 // to the marker in hand, so the keys are left alone while one is up rather than
 // moving to another marker from under it, and a box being typed in keeps the
 // keys it does not use itself.
@@ -334,8 +335,15 @@ bool MarkerPanel::OnKey(bool up, BYTE key) {
 			if (up)
 				return true;
 			switch (key) {
-				case VK_UP:		list->MoveSelection(-1); break;
-				case VK_DOWN:	list->MoveSelection(1); break;
+				case VK_UP:
+				case VK_DOWN: {
+					const int step = key == VK_UP ? -1 : 1;
+					if (GetKeyState(VK_CONTROL) & 0x8000)
+						list->MovePicked(step);
+					else
+						list->MoveSelection(step);
+					break;
+				}
 				case VK_HOME:	list->SelectFirst(); break;
 				case VK_END:	list->SelectLast(); break;
 				case VK_LEFT:	list->StepOut(); break;
