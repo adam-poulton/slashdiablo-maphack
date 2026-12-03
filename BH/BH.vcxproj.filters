@@ -130,6 +130,7 @@
     <ClCompile Include="Modules\StashExport\StashExport.cpp" />
     <ClCompile Include="Modules\NpcTalk\NpcTalk.cpp" />
     <ClCompile Include="Modules\NpcTalk\TalkMenu.cpp" />
+    <ClCompile Include="Modules\Tools\ToolsMenu.cpp" />
     <ClCompile Include="Modules\TownPortal\PortalDelay.cpp" />
     <ClCompile Include="Modules\TownPortal\TownPortal.cpp" />
     <ClCompile Include="Modules\Race\EditPage.cpp" />
@@ -238,6 +239,7 @@
     <ClInclude Include="Drawing\Molecules\Choicehook.h" />
     <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
     <ClInclude Include="Drawing\Molecules\Noticehook.h" />
+    <ClInclude Include="Drawing\Organisms\MenuPlace.h" />
     <ClInclude Include="Drawing\Organisms\Popups.h" />
     <ClInclude Include="Drawing\Motion\Motion.h" />
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />
@@ -344,6 +346,7 @@
     <ClInclude Include="Modules\StashExport\StashExport.h" />
     <ClInclude Include="Modules\NpcTalk\NpcTalk.h" />
     <ClInclude Include="Modules\NpcTalk\TalkMenu.h" />
+    <ClInclude Include="Modules\Tools\ToolsMenu.h" />
     <ClInclude Include="Modules\TownPortal\PortalDelay.h" />
     <ClInclude Include="Modules\TownPortal\TownPortal.h" />
     <ClInclude Include="Modules\Race\EditPage.h" />

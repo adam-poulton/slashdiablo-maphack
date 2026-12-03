@@ -137,9 +137,10 @@ left out until there has been one.
 
 ## The session window
 
-`.session`, or the `Session window` hotkey, opens the window on its `Sessions`
-tab. The sessions are listed on the left, the one you are playing first, and the one picked is shown
-on the right: whose it is, when it began, and four tabs.
+`Session` in the menu of the `Tools` button, `.session`, or the `Session window`
+hotkey, opens the window on its `Sessions` tab. The sessions are listed on the
+left, the one you are playing first, and the one picked is shown on the right:
+whose it is, when it began, and four tabs.
 
 * **Overview** - session time and time played, games, deaths, kills and drops;
   experience gained, lost to deaths and per second, over the time played, with

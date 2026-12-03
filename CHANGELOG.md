@@ -7,6 +7,8 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* Add a `Tools` button, which takes the place of the `Codex` button. `Ctrl+click` it for a menu of BH's tools (`Codex`, `Forge`, `Race` and `Session`), each with its hotkey, and click one to open it or bring it to the front. A closed tool no longer has a button of its own, so there are two buttons to arrange, `Tools` and `Settings`, however many tools there are. `Tools` starts where your `Codex` button was. `Tools menu` under `Panel hotkeys` opens the menu from the keyboard, and `Show Tools button` on the Display tab takes the button off the screen.
+* Clicking a button or link whose menu is open shuts the menu, in place of opening it again.
 * What BH's new tools keep is in a `BH` folder beside `BH.dll`: `forge-markers.json`, `forge-items.json`, `race-routes.json`, `race-bests.json` and a `sessions` folder. `BH.cfg`, `BH_settings.cfg` and `BH_accounts.json` are where they were. If you ran a development build of this version, move `BH_forge.json`, `BH_items.json`, `BH_routes.json`, `BH_runs.json` and `BH_sessions` there under their new names to keep what they hold.
 * A crash while `BH_settings.cfg` is being saved no longer leaves half a file, and two clients saving it at once no longer lose each other's changes.
 * Fix a text setting with a `/` in it, such as a default game description, keeping the end of its old text in `BH_settings.cfg` when it was changed.

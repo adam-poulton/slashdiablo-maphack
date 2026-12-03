@@ -16,8 +16,8 @@ settings window, under **Panel hotkeys** on the Input tab.
 * **Escape closes it** while it is open, instead of opening the game menu.
 * Right-clicking the title bar also closes it.
 * Drag the open window by its title bar. The position is remembered in `UI.ini`.
-* Closed, it sits as a title bar with the other BH windows near the bottom of
-  the screen. Ctrl-click it to reopen, shift-drag it to move it.
+* It is in the menu of the `Tools` button, with BH's other tools. Ctrl-click the
+  button to open the menu, and click `Codex`.
 * `.codex` in chat opens it on whichever tab was last in front.
 
 Closing the window clears where you had got to, so it opens on a clean list

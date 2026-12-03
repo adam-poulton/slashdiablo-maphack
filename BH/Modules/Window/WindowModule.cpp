@@ -1,8 +1,11 @@
 #include "WindowModule.h"
+#include <algorithm>
 #include "../../BH.h"
 #include "../../Common.h"
 
 using namespace Drawing;
+
+static std::vector<WindowModule*> tools;
 
 WindowModule::WindowModule(std::string moduleName, std::string toggleName,
 		std::string toggleDefaultKey) : Module(moduleName),
@@ -17,6 +20,7 @@ WindowModule::WindowModule(std::string moduleName, std::string toggleName,
 }
 
 WindowModule::~WindowModule() {
+	tools.erase(std::remove(tools.begin(), tools.end(), this), tools.end());
 	for (unsigned int i = 0; i < panels.size(); i++)
 		delete panels[i];
 	panels.clear();
@@ -28,10 +32,10 @@ WindowModule::~WindowModule() {
 }
 
 void WindowModule::CreateUI(std::string title, std::string configKey,
-		unsigned int xSize, unsigned int ySize, bool stacked) {
+		unsigned int xSize, unsigned int ySize, bool hasBar) {
 	if (ui)
 		return;
-	ui = new UI(title, configKey, xSize, ySize, stacked);
+	ui = new UI(title, configKey, xSize, ySize, hasBar);
 	// Safe because the panels measure themselves against the window.
 	ui->SetResizable(true);
 	ui->EnableFooter([this]() { RevertUpdates(); });
@@ -49,6 +53,21 @@ std::string WindowModule::GetUpdated() {
 void WindowModule::RevertUpdates() {
 	if (editsSettings)
 		Settings::Revert(edits);
+}
+
+void WindowModule::CreateTool(std::string title, std::string configKey,
+		unsigned int xSize, unsigned int ySize) {
+	if (ui)
+		return;
+	CreateUI(title, configKey, xSize, ySize, false);
+	tools.push_back(this);
+	std::sort(tools.begin(), tools.end(), [](WindowModule* one, WindowModule* two) {
+		return one->GetTitle() < two->GetTitle();
+	});
+}
+
+const std::vector<WindowModule*>& WindowModule::GetTools() {
+	return tools;
 }
 
 void WindowModule::AddPanel(UIPanel* panel) {
