@@ -30,7 +30,7 @@ namespace ConditionRows {
 	};
 
 	// Something an item is or is not, or that is not asked: ethereal,
-	// identified, a runeword.
+	// identified, a runeword, with the Fool's mod.
 	enum Ethereal {
 		EitherWay,
 		IsEthereal,
@@ -78,6 +78,11 @@ namespace ConditionRows {
 	const unsigned int GemTypes = 7;
 	const unsigned int Difficulties = 3;
 
+	// The classes a character can be, counted from 1 in the game's order. Past
+	// them, each again as the class it is not.
+	const unsigned int CharClasses = 7;
+	const unsigned int CharClassChoices = 2 * CharClasses;
+
 	// One thing asked of a number the item has: a stat, a level, a price.
 	struct StatRow {
 		std::string what;	// as the filter names it: FCR, TABSK48, LRES+FRES
@@ -109,6 +114,7 @@ namespace ConditionRows {
 		unsigned int ethereal;		// an Ethereal
 		unsigned int identified;	// a YesNo
 		unsigned int runeword;		// a YesNo
+		unsigned int fools;			// a YesNo
 		int minSockets, maxSockets;	// NoBound for none
 		int minLevel, maxLevel;		// the item's level
 		int minRune, maxRune;		// a rune's number, El as 1 to Zod as Runes
@@ -119,6 +125,7 @@ namespace ConditionRows {
 
 		// The game the item drops in, and not the item.
 		unsigned int gameType;		// a GameType
+		unsigned int charClass;		// 1 to CharClassChoices, 0 for any
 		int minFilter, maxFilter;	// the filter level set
 		int minChar, maxChar;		// the character's level
 		unsigned int difficulty;	// 1 to Difficulties, 0 for any
@@ -174,4 +181,5 @@ namespace ConditionRows {
 	const char* GemGradeLabel(unsigned int grade);			// "Any" for 0
 	const char* GemTypeLabel(unsigned int gemType);			// "Any" for 0
 	const char* DifficultyLabel(unsigned int difficulty);	// "Any" for 0
+	const char* CharClassLabel(unsigned int charClass);		// "Any" for 0
 }

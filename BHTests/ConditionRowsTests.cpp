@@ -81,11 +81,11 @@ TEST_CASE("Each row takes what it can hold") {
 }
 
 TEST_CASE("What no row can hold is left as it was written") {
-	Rows rows = Read("MAG cm3 ILVL>90 FOOLS (ETH OR REPAIR>0)");
+	Rows rows = Read("MAG cm3 ILVL>90 SET12 (ETH OR REPAIR>0)");
 	CHECK(rows.quality == Magic);
 	CHECK(rows.items == "cm3");
 	CHECK(rows.minLevel == 91);
-	CHECK(rows.more == "FOOLS (ETH OR REPAIR>0)");
+	CHECK(rows.more == "SET12 (ETH OR REPAIR>0)");
 
 	// A row is filled once. The second thing it could have held is left, or
 	// where it is a number asked of something, is a stat row.
@@ -125,6 +125,35 @@ TEST_CASE("What an item is or is not has a row each") {
 	// An expansion game is said either way round.
 	CHECK(Read("XP").gameType == Expansion);
 	CHECK(Read("!XP").gameType == Classic);
+
+	rows = Read("RARE WEAPON FOOLS");
+	CHECK(rows.fools == Yes);
+	CHECK(rows.more.empty());
+	CHECK(Write(rows) == "WEAPON RARE FOOLS");
+	CHECK(Read("!FOOLS").fools == No);
+	CHECK(Write(Read("!FOOLS")) == "!FOOLS");
+}
+
+TEST_CASE("The character's class is a row, asked for or against") {
+	const char* const words[] = { "AMAZON", "SORCERESS", "NECROMANCER", "PALADIN",
+		"BARBARIAN", "DRUID", "ASSASSIN" };
+	for (unsigned int i = 0; i < CharClasses; i++) {
+		const std::string word = words[i];
+		CAPTURE(word);
+		CHECK(Read(word).charClass == i + 1);
+		CHECK(Write(Read(word)) == word);
+		CHECK(Read("!" + word).charClass == CharClasses + i + 1);
+		CHECK(Write(Read("!" + word)) == "!" + word);
+		CHECK(std::string(CharClassLabel(CharClasses + i + 1)) ==
+			std::string("Not ") + CharClassLabel(i + 1));
+	}
+
+	// A second class is left as it was written.
+	Rows rows = Read("SIN !ASSASSIN !DRUID CLVL>80 !CLASSIC");
+	CHECK(rows.items == "SIN");
+	CHECK(rows.charClass == 2 * CharClasses);
+	CHECK(rows.more == "!DRUID");
+	CHECK(Write(rows) == "SIN !CLASSIC !ASSASSIN CLVL>80 !DRUID");
 }
 
 TEST_CASE("Items it must not be are kept apart from items it must be") {
@@ -270,8 +299,8 @@ TEST_CASE("The rows are written as a condition that fills them again") {
 	Rows rows = RowsOf("7s8 7pa", NonMagic, IsEthereal);
 	rows.minSockets = rows.maxSockets = 4;
 	rows.minLevel = 85;
-	rows.more = "FOOLS";
-	CHECK(Write(rows) == "(7s8 OR 7pa) NMAG ETH SOCK=4 ILVL>84 FOOLS");
+	rows.more = "SET12";
+	CHECK(Write(rows) == "(7s8 OR 7pa) NMAG ETH SOCK=4 ILVL>84 SET12");
 	CHECK(Read(Write(rows)) == rows);
 
 	rows = RowsOf("rin", Unique, NotEthereal);

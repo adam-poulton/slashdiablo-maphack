@@ -20,6 +20,7 @@ namespace ConditionBuilder {
 			{ "Ethereal", OneOf },
 			{ "Identified", OneOf },
 			{ "Runeword", OneOf },
+			{ "Fool's mod", OneOf },
 			{ "Sockets", Range },
 			{ "Item level", Range },
 			{ "Rune", Steps },
@@ -27,6 +28,7 @@ namespace ConditionBuilder {
 			{ "Gem type", OneOf },
 			{ "Stat", Number },
 			{ "Game", OneOf },
+			{ "Char class", OneOf },
 			{ "Filter level", Range },
 			{ "Char level", Range },
 			{ "Difficulty", OneOf },
@@ -42,8 +44,10 @@ namespace ConditionBuilder {
 			case Ethereal: return &rows.ethereal;
 			case Identified: return &rows.identified;
 			case Runeword: return &rows.runeword;
+			case Fools: return &rows.fools;
 			case GemType: return &rows.gemType;
 			case GameType: return &rows.gameType;
+			case CharClass: return &rows.charClass;
 			case Difficulty: return &rows.difficulty;
 			default: return NULL;
 			}
@@ -230,6 +234,7 @@ namespace ConditionBuilder {
 		case Ethereal:
 		case Identified:
 		case Runeword:
+		case Fools:
 			options.push_back("Yes");
 			options.push_back("No");
 			break;
@@ -240,6 +245,10 @@ namespace ConditionBuilder {
 		case GameType:
 			for (unsigned int i = 1; i < ConditionRows::GameTypeCount; i++)
 				options.push_back(ConditionRows::GameTypeLabel(i));
+			break;
+		case CharClass:
+			for (unsigned int i = 1; i <= ConditionRows::CharClassChoices; i++)
+				options.push_back(ConditionRows::CharClassLabel(i));
 			break;
 		case Difficulty:
 			for (unsigned int i = 1; i <= ConditionRows::Difficulties; i++)
