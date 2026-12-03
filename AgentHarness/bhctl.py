@@ -950,7 +950,7 @@ def drop(run_id, packet, offset=(0, 0)):
 
 
 def session(run_id, path):
-    """Puts a session log, as BH's session tracker writes them to BH_sessions,
+    """Puts a session log, as BH's session tracker writes them to BH\\sessions,
     up in place of the session being played, for its HUD and window to show.
     A log that holds a timed run goes up for the race timer's HUD and window too.
     A log that holds a timed run goes up for the race timer's HUD and window too.
@@ -1685,7 +1685,7 @@ def main():
                           metavar="DX,DY", help="from the character, in map tiles")
     session_cmd = commands.add_parser("session")
     session_cmd.add_argument("id")
-    session_cmd.add_argument("file", type=Path, help="a session log, as BH writes them to BH_sessions")
+    session_cmd.add_argument("file", type=Path, help="a session log, as BH writes them to BH\\sessions")
     input_cmd = commands.add_parser("input", epilog=ACTIONS_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     input_cmd.add_argument("id")
     input_cmd.add_argument("actions", nargs="+")

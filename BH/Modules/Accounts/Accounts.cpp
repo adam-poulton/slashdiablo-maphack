@@ -1,6 +1,7 @@
 #include "Accounts.h"
 #include "../../BH.h"
 #include "../../D2Ptrs.h"
+#include "../../DataFiles.h"
 #include "../../StringUtil.h"
 #include "../Settings/SettingsRegistry.h"
 #include "LoginScreen.h"
@@ -8,7 +9,6 @@
 using namespace Drawing;
 
 // The file the accounts are kept in, beside the settings.
-#define ACCOUNTS_FILE_NAME		"BH_accounts.json"
 
 namespace {
 
@@ -64,7 +64,7 @@ void AccountsWindow::OnLoad() {
 
 	LoadConfig();
 
-	file = new AccountFile(BH::path + ACCOUNTS_FILE_NAME);
+	file = new AccountFile(BH::path + DataFiles::Accounts);
 
 	CreateUI("Accounts", "Accounts", ACCOUNTS_WINDOW_WIDTH, ACCOUNTS_WINDOW_HEIGHT);
 	// The one window that is not drawn inside a game.

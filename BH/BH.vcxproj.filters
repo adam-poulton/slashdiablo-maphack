@@ -100,6 +100,7 @@
     <ClCompile Include="Modules\Forge\MarkerList.cpp" />
     <ClCompile Include="Modules\Forge\MonsterPanel.cpp" />
     <ClCompile Include="WholeFile.cpp" />
+    <ClCompile Include="ConfigText.cpp" />
     <ClCompile Include="Modules\Codex\CodexSummary.cpp" />
     <ClCompile Include="Modules\Codex\QueryBuilder.cpp" />
     <ClCompile Include="Modules\Codex\StatVocabulary.cpp" />
@@ -139,6 +140,7 @@
     <ClCompile Include="Modules\Race\RaceRows.cpp" />
     <ClCompile Include="Modules\Race\RaceWindow.cpp" />
     <ClCompile Include="Modules\Race\RouteEdit.cpp" />
+    <ClCompile Include="Modules\Race\RouteFile.cpp" />
     <ClCompile Include="Modules\Race\RunEvaluator.cpp" />
     <ClCompile Include="Modules\Race\RunModel.cpp" />
     <ClCompile Include="Modules\Race\RunPage.cpp" />
@@ -312,6 +314,8 @@
     <ClInclude Include="Modules\Forge\MarkerList.h" />
     <ClInclude Include="Modules\Forge\MonsterPanel.h" />
     <ClInclude Include="WholeFile.h" />
+    <ClInclude Include="ConfigText.h" />
+    <ClInclude Include="DataFiles.h" />
     <ClInclude Include="Modules\Codex\CodexSummary.h" />
     <ClInclude Include="Modules\Codex\QueryBuilder.h" />
     <ClInclude Include="Modules\Codex\StatVocabulary.h" />
@@ -352,6 +356,7 @@
     <ClInclude Include="Modules\Race\RaceRows.h" />
     <ClInclude Include="Modules\Race\RaceWindow.h" />
     <ClInclude Include="Modules\Race\RouteEdit.h" />
+    <ClInclude Include="Modules\Race\RouteFile.h" />
     <ClInclude Include="Modules\Race\RunEvaluator.h" />
     <ClInclude Include="Modules\Race\RunModel.h" />
     <ClInclude Include="Modules\Race\RunPage.h" />

@@ -279,12 +279,12 @@ Where the HUD was placed is kept in `UI.ini`, with the windows' positions.
 
 ## Session files
 
-With history kept, each session is written to the `BH_sessions` folder beside
+With history kept, each session is written to the `BH\sessions` folder beside
 `BH_settings.cfg`, in a file named for when it started, the character and the
 client that wrote it:
 
 ```
-BH_sessions/20261127-224014-Sorc_One-21672.jsonl
+BH/sessions/20261127-224014-Sorc_One-21672.jsonl
 ```
 
 The file is a log: one line of JSON for each thing that happened, added as it

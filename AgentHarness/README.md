@@ -135,7 +135,7 @@ which is the name the item filter gave it (ADR 0014).
 
 `session` puts a session log up in place of the session being played, for the
 session HUD and window to show: a log as BH's session tracker writes them to
-`BH_sessions`, such as `BHTests\fixtures\session-baal-runs.jsonl`, eight games
+`BH\sessions`, such as `BHTests\fixtures\session-baal-runs.jsonl`, eight games
 with a death and a level gained. A run only ever stands in the Rogue Encampment,
 so this is how a session with a history is looked at. The log's clock stands at
 its last event, so what is drawn does not change from one frame to the next,

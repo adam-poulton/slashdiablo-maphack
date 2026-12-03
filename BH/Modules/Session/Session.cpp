@@ -5,6 +5,7 @@
 #include "../../Common.h"
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
+#include "../../DataFiles.h"
 #include "../Item/ItemFactsLive.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
@@ -15,7 +16,6 @@ using namespace PlayEvents;
 
 namespace {
 	// Where the logs are kept, beside the settings.
-	const char* const kFolder = "BH_sessions\\";
 
 	// How often the tokens are rewritten. The fastest of them is a clock that
 	// shows seconds.
@@ -104,7 +104,7 @@ void Session::OnLoad() {
 	screenInfo = (ScreenInfo*)BH::moduleManager->Get("Screen Info");
 	ClearTokens();
 	hud.Load();
-	history.reset(new SessionHistory(BH::path + kFolder));
+	history.reset(new SessionHistory(BH::path + DataFiles::Sessions));
 	history->Load();
 	Prune();
 
@@ -115,7 +115,7 @@ void Session::OnLoad() {
 		"and how fast it is coming, and deaths.");
 	Settings::AddBool(GetName(), Settings::Category::Display, "Keep Session History",
 		"Keep session history", &keepHistory,
-		"Writes each session to a file of its own in BH_sessions, beside the settings. "
+		"Writes each session to a file of its own in BH\\sessions, beside the settings. "
 		"The session window lists them beside the one being played.",
 		"Session Tracker");
 	Settings::AddNumber(GetName(), Settings::Category::Display, "Session History Kept",
@@ -388,7 +388,7 @@ void Session::Write(Live& session) {
 		const time_t began = (time_t)header.startedAt;
 		std::tm local = {};
 		localtime_s(&local, &began);
-		const std::string path = FreePath(BH::path + kFolder,
+		const std::string path = FreePath(BH::path + DataFiles::Sessions,
 			SessionFile::NameFor(local, header.character, GetCurrentProcessId()));
 		if (!session.file.Open(path)) {
 			session.unwritable = true;

@@ -9,12 +9,16 @@ namespace WholeFile {
 	bool Read(const std::string& path, std::string& into);
 
 	// Written beside the file and moved over it, so that a client dying
-	// mid-write leaves the file it had rather than half of the new one.
+	// mid-write leaves the file it had rather than half of the new one. The
+	// folder it goes in is made where there is none.
 	bool Write(const std::string& path, const std::string& text);
 
 	// Whether the text is nothing but whitespace, which is what a file something
 	// else truncated holds.
 	bool IsBlank(const std::string& text);
+
+	// The file's name without its folder, for saying which file it is.
+	std::string NameOf(const std::string& path);
 
 	// Held from reading a file to writing it back, so that two clients saving at
 	// once cannot each write over what the other just wrote. Every client of an
