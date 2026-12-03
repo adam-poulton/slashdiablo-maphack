@@ -16,8 +16,8 @@ over its splits. Click a route and press `Start`. `Stop` gives the run up.
 The route you click is the route runs are timed on, for the hotkeys and the
 chat commands as well as the buttons, and it is remembered.
 
-Tick `Start a run when a new character joins its first game`, under the
-splits, and a new character (level 1, no experience) starts a run on that route
+Tick `Start a run on a new character's first game`, under the splits, and a new
+character (level 1, no experience) starts a run on that route
 by itself, which is where the speedrun leaderboards start their timer. It is
 off to begin with, so nothing is timed that you did not start.
 
@@ -56,8 +56,9 @@ accident in a fight. To change it you ask:
 
 * `.race hud splits` or `.race hud line` picks a view, as do the `HUD view`
   setting and the `Cycle HUD view` hotkey.
-* `.race hud move`, the `Position HUD` hotkey or `position HUD` in the race
-  window lets you place it. The HUD is outlined: drag it anywhere, turn the
+* `.race hud move`, the `Position HUD` hotkey or the `Position HUD` button in the
+  race window lets you place it. The window goes out of the way until you are
+  done. The HUD is outlined: drag it anywhere, turn the
   mouse wheel over it to step through its views, and press Escape when done.
   With no run going it shows the route picked as it stands before a run, so
   there is something to take hold of.

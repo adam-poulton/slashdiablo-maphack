@@ -157,6 +157,7 @@
     <ClCompile Include="Modules\Tracking\HudStyleSettings.cpp" />
     <ClCompile Include="Modules\Tracking\KillKinds.cpp" />
     <ClCompile Include="Modules\Tracking\ListRows.cpp" />
+    <ClCompile Include="Modules\Tracking\HudWindow.cpp" />
     <ClCompile Include="Modules\Tracking\PlacedHud.cpp" />
     <ClCompile Include="Modules\Tracking\PlayEvents.cpp" />
     <ClCompile Include="Modules\Tracking\PlayFormat.cpp" />
@@ -364,6 +365,7 @@
     <ClInclude Include="Modules\Tracking\HudStyleSettings.h" />
     <ClInclude Include="Modules\Tracking\KillKinds.h" />
     <ClInclude Include="Modules\Tracking\ListRows.h" />
+    <ClInclude Include="Modules\Tracking\HudWindow.h" />
     <ClInclude Include="Modules\Tracking\PlacedHud.h" />
     <ClInclude Include="Modules\Tracking\PlayEvents.h" />
     <ClInclude Include="Modules\Tracking\PlayFormat.h" />

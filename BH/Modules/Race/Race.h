@@ -186,6 +186,7 @@ class Race : public Module {
 		static void RequestRoute(const std::string& idOrName);
 		static void RequestHudView(RaceHudLayout::View view);
 		static void RequestHudPlacing(bool placing);
+		static bool IsHudBeingPlaced();
 
 		// What each route is called, for saying what there is to choose from.
 		static std::vector<std::string> RouteNames();

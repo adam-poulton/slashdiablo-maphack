@@ -5,7 +5,6 @@
 #include "../Settings/SettingsRegistry.h"
 #include "HudLayout.h"
 #include "HudPanel.h"
-#include "Session.h"
 #include "SessionPanel.h"
 
 // What a window nobody has sized yet opens at.
@@ -39,22 +38,6 @@ std::vector<ChatCommand> SessionWindow::GetOwnCommands() {
 	};
 }
 
-// The window stands where the HUD may be or be wanted, so it is put away while the
-// HUD is placed, however that was asked for, and comes back on the tab it was on.
-// Opening it meanwhile is being done with the placing.
-void SessionWindow::OnLoop() {
-	const bool placing = Session::IsHudBeingPlaced();
-	if (aside && (!placing || IsOpen())) {
-		aside = false;
-		Session::RequestHudPlacing(false);
-		ShowWindow(true);
-	} else if (placing && IsOpen()) {
-		aside = true;
-		ShowWindow(false);
-	}
-	WindowModule::OnLoop();
-}
-
 // A window opened again is opened on the session being played, not on whichever
 // past one was last looked through. And the HUD's figures and look changed here
 // are settings, written as the window goes so that they are not left as unsaved
@@ -62,7 +45,7 @@ void SessionWindow::OnLoop() {
 void SessionWindow::OnOpenStateChanged(bool open) {
 	if (open)
 		return;
-	if (!aside)
+	if (!IsAside())
 		Session::ViewPast("");
 	Settings::Persist();
 }

@@ -584,6 +584,10 @@ void Race::RequestHudView(RaceHudLayout::View view) {
 		instance->wantsView = (int)view;
 }
 
+bool Race::IsHudBeingPlaced() {
+	return instance && instance->hud.IsBeingPlaced();
+}
+
 void Race::RequestHudPlacing(bool placing) {
 	if (instance && instance->hud.IsBeingPlaced() != placing)
 		instance->wantsPlacing = true;
