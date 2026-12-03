@@ -1,0 +1,105 @@
+#include "doctest.h"
+#include <set>
+#include "Modules/Tracking/HudStyle.h"
+#include "Drawing/Atoms/Texthook/TextMetrics.h"
+
+/*
+ * What a HUD's style comes to: which font a size is, that a chosen colour is the
+ * one its name says, and what a config file edited by hand can do to either.
+ */
+
+using namespace Drawing;
+
+TEST_CASE("each size is a font of its own, each taller than the last") {
+	REQUIRE(HudStyle::SizeNames().size() == HudStyle::SizeCount);
+	CHECK(HudStyle::FontOf(HudStyle::SizeSmall) == Tokens::Type::Caption);
+	CHECK(HudStyle::FontOf(HudStyle::SizeMedium) == Tokens::Type::Body);
+	for (unsigned int size = 1; size < HudStyle::SizeCount; size++) {
+		CHECK(BaselineOffset(HudStyle::FontOf(size)) >
+			BaselineOffset(HudStyle::FontOf(size - 1)));
+	}
+}
+
+TEST_CASE("a size there is none of is the small one") {
+	CHECK(HudStyle::FontOf(HudStyle::SizeCount) == HudStyle::FontOf(HudStyle::SizeSmall));
+	CHECK(HudStyle::FontOf(0xFFFFFFFF) == HudStyle::FontOf(HudStyle::SizeSmall));
+	CHECK(HudStyle::TextDropOf(HudStyle::SizeCount) == HudStyle::TextDropOf(HudStyle::SizeSmall));
+}
+
+TEST_CASE("a colour's place in the list is the colour") {
+	const std::vector<std::string>& names = HudStyle::ColorNames();
+	REQUIRE(names.size() == Purple + 1);
+	CHECK(names[White] == "White");
+	CHECK(names[Red] == "Red");
+	CHECK(names[Green] == "Green");
+	CHECK(names[Blue] == "Blue");
+	CHECK(names[Gold] == "Gold");
+	CHECK(names[Grey] == "Gray");
+	CHECK(names[Black] == "Black");
+	CHECK(names[Tan] == "Tan");
+	CHECK(names[Orange] == "Orange");
+	CHECK(names[Yellow] == "Yellow");
+	CHECK(names[DarkGreen] == "Dark green");
+	CHECK(names[Purple] == "Purple");
+	for (unsigned int color = 0; color < names.size(); color++)
+		CHECK(HudStyle::ColorOf(color) == (TextColor)color);
+	CHECK(std::set<std::string>(names.begin(), names.end()).size() == names.size());
+}
+
+TEST_CASE("a number that is not in the list of colours is white") {
+	CHECK(HudStyle::ColorOf(Purple + 1) == White);
+	CHECK(HudStyle::ColorOf(Silver) == White);
+	CHECK(HudStyle::ColorOf((unsigned int)Disabled) == White);
+}
+
+TEST_CASE("each colour's name is drawn in it, and black's in one that can be read") {
+	const std::vector<TextColor>& colors = HudStyle::OptionColors();
+	REQUIRE(colors.size() == HudStyle::ColorNames().size());
+	for (unsigned int color = 0; color < colors.size(); color++) {
+		if (color == Black)
+			CHECK(colors[color] == Tokens::Text::Value);
+		else
+			CHECK(colors[color] == (TextColor)color);
+	}
+}
+
+TEST_CASE("a background is none or a quarter, whatever the file says") {
+	for (unsigned int percent : { 0, 25, 50, 75, 100 })
+		CHECK(HudStyle::SnapBackground(percent) == percent);
+	CHECK(HudStyle::SnapBackground(12) == 0);
+	CHECK(HudStyle::SnapBackground(13) == 25);
+	CHECK(HudStyle::SnapBackground(60) == 50);
+	CHECK(HudStyle::SnapBackground(88) == 100);
+	CHECK(HudStyle::SnapBackground(5000) == 100);
+}
+
+TEST_CASE("a HUD nobody has changed is small, in grey and white, on half a background") {
+	CHECK(HudStyle::Standard.textSize == HudStyle::SizeSmall);
+	CHECK(HudStyle::Standard.labelColor == Grey);
+	CHECK(HudStyle::Standard.valueColor == White);
+	CHECK(HudStyle::Standard.background == 50);
+
+	const HudBlock::Metrics metrics = HudStyle::MetricsOf(HudStyle::SizeSmall);
+	CHECK(metrics.textHeight == 7);
+	CHECK(metrics.rowGap == 4);
+	CHECK(metrics.labelGap == 5);
+	CHECK(metrics.groupGap == 14);
+	CHECK(metrics.sectionGap == 3);
+	CHECK(metrics.padding == 4);
+}
+
+TEST_CASE("the clear space grows with the text") {
+	// The automap's lines, in the medium size, are 16 pixels apart.
+	const HudBlock::Metrics medium = HudStyle::MetricsOf(HudStyle::SizeMedium);
+	CHECK(medium.textHeight + medium.rowGap == 16);
+
+	for (unsigned int size = 1; size < HudStyle::SizeCount; size++) {
+		const HudBlock::Metrics smaller = HudStyle::MetricsOf(size - 1);
+		const HudBlock::Metrics larger = HudStyle::MetricsOf(size);
+		CHECK(larger.rowGap > smaller.rowGap);
+		CHECK(larger.labelGap > smaller.labelGap);
+		CHECK(larger.groupGap > smaller.groupGap);
+		CHECK(larger.sectionGap > smaller.sectionGap);
+		CHECK(larger.padding > smaller.padding);
+	}
+}

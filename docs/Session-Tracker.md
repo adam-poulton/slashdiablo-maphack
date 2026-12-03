@@ -146,7 +146,10 @@ Keep Session History: True
 Session History Kept: 200
 Session HUD: True
 Session HUD View: 0
-Session HUD Background: 1
+Session HUD Text Size: Small
+Session HUD Name Color: Gray
+Session HUD Figure Color: White
+Session HUD Background Opacity: 50
 ```
 
 * **Session tracker** - turns the tracker on. With it off nothing is tracked,
@@ -158,8 +161,13 @@ Session HUD Background: 1
   all.
 * **Session HUD** - shows the HUD.
 * **HUD view** - `Line` (0), `Compact` (1) or `Full` (2).
-* **HUD background** - what the HUD's text is drawn on: `None` (0),
-  `Translucent` (1) or `Solid` (2).
+* **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
+  with it.
+* **Name color** and **Figure color** - the colors of what names a figure and of
+  the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
+  `Orange`, `Yellow`, `Dark green` or `Purple`.
+* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
+  or 100 percent, where 0 is no panel at all.
 
 And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of
 them bound until you bind them:

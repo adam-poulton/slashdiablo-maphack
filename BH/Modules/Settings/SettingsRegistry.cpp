@@ -67,10 +67,11 @@ namespace Settings {
 	void AddEnum(std::string owner, std::string category, std::string key,
 			std::string label, unsigned int* value,
 			std::vector<std::string> options, std::string help,
-			std::string parent) {
+			std::string parent, std::vector<TextColor> optionColors) {
 		Descriptor descriptor = Common(KindEnum, owner, category, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.options = options;
+		descriptor.optionColors = optionColors;
 		Add(descriptor);
 	}
 

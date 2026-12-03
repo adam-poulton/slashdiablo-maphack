@@ -2,6 +2,7 @@
 #include <vector>
 #include "../../Drawing.h"
 #include "HudBlock.h"
+#include "HudStyle.h"
 
 // A HUD: a block of figures drawn over the game, small enough to be read in a
 // fight and inert so that it cannot be clicked in one. It draws text and nothing
@@ -12,12 +13,6 @@
 // canvas, and counts the turns of the wheel over it, until Escape.
 class PlacedHud {
 	public:
-		enum Background {
-			BackgroundNone,
-			BackgroundTranslucent,
-			BackgroundSolid
-		};
-
 		// The section of UI.ini its place is kept in, and where it goes until it
 		// is moved.
 		PlacedHud(const char* section, const HudBlock::Place& unmoved);
@@ -30,7 +25,15 @@ class PlacedHud {
 		int TakeViewSteps();
 
 		// On the game's draw. Nothing to say draws nothing.
-		void Draw(const std::vector<HudBlock::Section>& sections, unsigned int background);
+		void Draw(const std::vector<HudBlock::Section>& sections, const HudStyle::Style& style);
+
+		// What Draw draws, for whatever says for itself where a HUD goes: text set
+		// out in the style's font, and that text with its background from a corner.
+		// Text is measured by the game, so on the thread that draws.
+		static HudBlock::Block Arrange(const std::vector<HudBlock::Section>& sections,
+			const HudStyle::Style& style);
+		static void DrawBlock(const HudBlock::Block& block, int x, int y,
+			const HudStyle::Style& style);
 
 		bool IsBeingPlaced() const { return placing; }
 		void SetBeingPlaced(bool place);

@@ -349,7 +349,8 @@ for BH loading and its settings, `item-drops.json` and
 character and for Daicos in Hell, `session.json` for the session HUD and
 window on a recorded session, `session-history.json` for a past session
 looked through, `race.json` for the race HUD and window on a timed run against
-its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`, and
+its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`,
+`hud-style.json` for the text size, colors and background of each HUD, and
 `race-routes.json` for a route picked, a run started and stopped with the
 buttons, and a route made and changed on the edit page, and `race-games.json` for a
 new character's run starting by itself, carrying on into the next game and

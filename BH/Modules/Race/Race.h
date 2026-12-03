@@ -81,7 +81,7 @@ class Race : public Module {
 		static bool enabled;
 		static bool hudOn;
 		static unsigned int hudView;
-		static unsigned int hudBackground;
+		static HudStyle::Style hudStyle;
 		static bool autoStart;
 		static unsigned int compareClock;
 		static std::string routeId;				// the route picked: the one runs are timed on

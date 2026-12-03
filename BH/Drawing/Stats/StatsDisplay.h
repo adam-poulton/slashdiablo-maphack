@@ -25,6 +25,7 @@ namespace Drawing {
 			std::string name;
 			unsigned int x, y, xSize, ySize;
 			unsigned int statsKey;
+			unsigned int background;	// percent opaque, in quarters, 0 for none
 			bool active, minimized;
 			CRITICAL_SECTION crit;
 			std::vector<DisplayedStat*> customStats;
@@ -33,6 +34,7 @@ namespace Drawing {
 			~StatsDisplay();
 
 			void LoadConfig();
+			void LoadSettings();
 
 			void Lock() { EnterCriticalSection(&crit); };
 			void Unlock() { LeaveCriticalSection(&crit); };

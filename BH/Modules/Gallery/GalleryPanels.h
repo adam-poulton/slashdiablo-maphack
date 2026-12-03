@@ -13,7 +13,7 @@ class GalleryControlsPanel : public UIPanel {
 		// What the controls show. A control keeps a pointer to its value, so
 		// each has one of its own here that outlives it.
 		bool flags[16];
-		unsigned int numbers[16];
+		unsigned int numbers[20];
 		unsigned int flagCount, numberCount;
 		MapIconStyle iconStyles[2];		// the icon dropdowns', switched on and off
 		unsigned int iconRow;

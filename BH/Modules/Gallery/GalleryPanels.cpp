@@ -4,6 +4,7 @@
 #include <vector>
 #include "../Forge/TokenCompletions.h"
 #include "../Forge/MarkerList.h"
+#include "../Tracking/HudStyle.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
@@ -24,7 +25,7 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 14;
+	const unsigned int kRowCount = 15;
 
 	// The last row carries an icon, and is as much taller than the rest as a
 	// box carrying one is, with a pixel clear above and below it.
@@ -208,6 +209,19 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 		std::vector<std::string>({ "<", "=", ">" }));
 	narrow->SetArrow(false);
 	Put(narrow, kOnX2, row);
+
+	// Options that are colours, each in its own. Black, which could not be read,
+	// is in the usual one.
+	Caption(++row, "Color dropdown");
+	for (bool enabled : { true, false }) {
+		Combohook* combo = new Combohook(tab, 0, 0, kBoxWidth, Number(Gold), HudStyle::ColorNames());
+		combo->SetOptionColors(HudStyle::OptionColors());
+		combo->SetEnabled(enabled);
+		Put(combo, enabled ? kOnX : kOffX, row);
+	}
+	Combohook* dark = new Combohook(tab, 0, 0, kBoxWidth, Number(Black), HudStyle::ColorNames());
+	dark->SetOptionColors(HudStyle::OptionColors());
+	Put(dark, kOnX2, row);
 
 	Caption(++row, "Key binding");
 	for (bool enabled : { true, false }) {

@@ -215,7 +215,10 @@ Under `Race` on the Display tab of the settings window:
 Race Timer: True
 Race HUD: True
 Race HUD View: 1
-Race HUD Background: 1
+Race HUD Text Size: Small
+Race HUD Name Color: Gray
+Race HUD Figure Color: White
+Race HUD Background Opacity: 50
 Race Auto Start: False
 Race Route: bosses-normal
 Race Compare Clock: 1
@@ -225,8 +228,14 @@ Race Compare Clock: 1
   not drawn and the variables above are empty.
 * **Race HUD** - shows the HUD while there is a run to show.
 * **HUD view** - `Line` (0) or `Splits` (1).
-* **HUD background** - what the HUD's text is drawn on: `None` (0),
-  `Translucent` (1) or `Solid` (2).
+* **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
+  with it.
+* **Name color** and **Figure color** - the colors of what names a figure and of
+  the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
+  `Orange`, `Yellow`, `Dark green` or `Purple`. Being ahead, behind or at
+  your fastest stays in green, red and gold.
+* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
+  or 100 percent, where 0 is no panel at all.
 * **Start a run with a new character** - times a run on the route picked from
   a new character's first game. It is the box under the splits in the race
   window.

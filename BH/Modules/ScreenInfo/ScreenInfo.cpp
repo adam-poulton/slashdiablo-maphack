@@ -8,6 +8,8 @@
 #include "../../D2Version.h"
 #include "../../D2Helpers.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Tracking/HudStyleSettings.h"
+#include "../Tracking/PlacedHud.h"
 #include <time.h>
 #include <cmath>
 #include <iomanip>
@@ -27,6 +29,33 @@ map<std::string, Toggle> ScreenInfo::Toggles;
 #define DEFAULT_EXP_PRECISION	3
 
 static unsigned int expPrecision = DEFAULT_EXP_PRECISION;
+
+namespace {
+	// The experience meter and the automap's lines are text on the game with
+	// nothing behind it until that is asked for.
+	const HudStyle::Options kMeterStyle = { "Experience Meter", HudStyle::Lines,
+		{ HudStyle::SizeSmall, Tokens::Text::Body, Tokens::Text::Body, 0 } };
+	const HudStyle::Options kAutomapStyle = { "Automap Info", HudStyle::Lines,
+		{ HudStyle::SizeMedium, Gold, Gold, 0 } };
+
+	HudStyle::Style meterStyle = kMeterStyle.defaults;
+	HudStyle::Style automapStyle = kAutomapStyle.defaults;
+
+	// Where the meter is drawn: its middle, from the middle of the screen, and the
+	// line its text stands on, up from the foot of it. Larger text grows upwards,
+	// away from the control panel.
+	const int kMeterLeftOfMiddle = 100;
+	const int kMeterBaseline = 53;
+
+	// Where the automap's lines are drawn: their right edge, in from the screen's,
+	// and the top of the first, which is further down under cGuard's own line.
+	const int kAutomapRight = 10;
+	const int kAutomapTop = 6;
+	const int kCGuardLine = 16;
+
+	// The least a background is drawn from the edge of the screen.
+	const int kBackgroundEdge = 3;
+}
 
 // ExpByLevel is indexed by level - 1, so level 99 is the last level the table
 // can describe a span for.
@@ -71,6 +100,7 @@ void ScreenInfo::OnLoad() {
 	L"Might", L"Prayer", L"Resist Fire", L"Holy Fire", L"Thorns", L"Defiance", L"Resist Cold", L"Blessed Aim", L"Vigor", L"Resist Lightning", L"Concentration", L"Holy Freeze", L"Cleansing", L"Holy Shock", L"Sanctuary", L"Meditation", L"Fanaticism", L"Redemption", L"Conviction", L"Salvation", 
 	L"Amplify Damage", L"Weaken", L"Decrepify", L"Lower Resist", L"Poisoned", L"Frozen"	};
 	
+	Settings::AddHeading(GetName(), Settings::Category::Display, "Experience");
 	Settings::AddToggle(GetName(), Settings::Category::Display, "Experience Meter",
 		"Experience meter", &Toggles["Experience Meter"],
 		"Shows how far through the level the character is, what this game has "
@@ -80,6 +110,11 @@ void ScreenInfo::OnLoad() {
 		MIN_EXP_PRECISION, MAX_EXP_PRECISION, STEP_EXP_PRECISION, "",
 		"How many decimal places the experience meter writes its percentages to.",
 		"Experience Meter");
+	HudStyle::Register(kMeterStyle, GetName(), Settings::Category::Display, "Experience Meter",
+		meterStyle);
+
+	Settings::AddHeading(GetName(), Settings::Category::Map, "Automap text");
+	HudStyle::Register(kAutomapStyle, GetName(), Settings::Category::Map, "", automapStyle);
 
 	bhText = new Texthook(OutOfGame, 795, 6, "%s", About::Lines()[0].c_str());
 	bhText->SetAlignment(Right);
@@ -135,7 +170,10 @@ void ScreenInfo::LoadConfig() {
 	if (expPrecision > MAX_EXP_PRECISION)
 		expPrecision = MAX_EXP_PRECISION;
 
+	HudStyle::Read(kMeterStyle, meterStyle);
+
 	BH::config->ReadArray("AutomapInfo", automapInfo);
+	HudStyle::Read(kAutomapStyle, automapStyle);
 	
 	BH::config->ReadToggle("Run Details On Join", "None", false, Toggles["Run Details On Join"]);
 	BH::config->ReadToggle("Save Run Details", "None", false, Toggles["Save Run Details"]);
@@ -507,7 +545,13 @@ void ScreenInfo::OnDraw() {
 	if (Toggles["Experience Meter"].state) {
 		sprintf_s(sExp, "%.*f%% (%s%.*f%%) [%s]", (int)expPrecision, pExp,
 			currentExpGainPct >= 0 ? "+" : "", (int)expPrecision, currentExpGainPct, xpPerSec);
-		Texthook::Draw((*p_D2CLIENT_ScreenSizeX / 2) - 100, *p_D2CLIENT_ScreenSizeY - 60, Center, 6, White, "%s", sExp);
+		const HudBlock::Block meter = PlacedHud::Arrange({ { { HudBlock::Value(sExp) } } }, meterStyle);
+		const HudBlock::Metrics metrics = HudStyle::MetricsOf(meterStyle.textSize);
+		const int textWidth = meter.size.width - 2 * metrics.padding;
+		const int middle = (int)(*p_D2CLIENT_ScreenSizeX / 2) - kMeterLeftOfMiddle;
+		const int baseline = (int)*p_D2CLIENT_ScreenSizeY - kMeterBaseline;
+		PlacedHud::DrawBlock(meter, middle - textWidth / 2 - metrics.padding,
+			baseline - metrics.textHeight - metrics.padding, meterStyle);
 	}
 
 
@@ -733,16 +777,25 @@ std::string ScreenInfo::ReplaceAutomapTokens(std::string& v) {
 	return result;
 }
 
-void ScreenInfo::OnAutomapDraw() {		
-	int y = 6+(BH::cGuardLoaded?16:0);
+void ScreenInfo::OnAutomapDraw() {
+	// Figures in one column, which stand against its right edge. The game draws a
+	// line's own colour codes over the colour the line is given.
+	HudBlock::Section lines;
+	for (string& line : automapInfo) {
+		const string text = ReplaceAutomapTokens(line);
+		if (text.length() > 0)
+			lines.push_back({ HudBlock::Value(text) });
+	}
 
-	for (vector<string>::iterator it = automapInfo.begin(); it < automapInfo.end(); it++) {
-		string key = ReplaceAutomapTokens(*it);
-		if (key.length() > 0) {
-			Texthook::Draw(*p_D2CLIENT_ScreenSizeX - 10, y, Right,0,Gold,"%s", key.c_str());
-			y += 16;
-		}
-	}	
+	const HudBlock::Block block = PlacedHud::Arrange({ lines }, automapStyle);
+	const int padding = HudStyle::MetricsOf(automapStyle.textSize).padding;
+	int right = (int)*p_D2CLIENT_ScreenSizeX - kAutomapRight + padding;
+	int top = kAutomapTop + (BH::cGuardLoaded ? kCGuardLine : 0) - padding;
+	if (automapStyle.background > 0) {
+		right = (std::min)(right, (int)*p_D2CLIENT_ScreenSizeX - kBackgroundEdge);
+		top = (std::max)(top, kBackgroundEdge);
+	}
+	PlacedHud::DrawBlock(block, right - block.size.width, top, automapStyle);
 }
 
 void ScreenInfo::AddDrop(UnitAny* pItem) {

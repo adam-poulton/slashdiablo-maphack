@@ -5,6 +5,7 @@
 #include "../../WholeFile.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
 
 using namespace PlayEvents;
@@ -33,6 +34,8 @@ namespace {
 	// right of the screen, half way down.
 	const char* const kHudSection = "RaceHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideFar, HudBlock::SideMiddle, 3, 0 };
+	const HudStyle::Options kHudStyle = { "Race HUD", HudStyle::NamesAndFigures,
+		HudStyle::Standard };
 
 	const RunModel kNoRuns;
 
@@ -52,7 +55,7 @@ Race* Race::instance = NULL;
 bool Race::enabled = true;
 bool Race::hudOn = true;
 unsigned int Race::hudView = RaceHudLayout::ViewSplits;
-unsigned int Race::hudBackground = PlacedHud::BackgroundTranslucent;
+HudStyle::Style Race::hudStyle = kHudStyle.defaults;
 bool Race::autoStart = false;
 unsigned int Race::compareClock = RunStore::GameTime;
 std::string Race::routeId;
@@ -96,9 +99,7 @@ void Race::OnLoad() {
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Race HUD View",
 		"HUD view", &hudView, views,
 		"How much the HUD shows: the split the run is on, or every split.", "Race HUD");
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Race HUD Background",
-		"HUD background", &hudBackground, { "None", "Translucent", "Solid" },
-		"What the HUD's text is drawn on.", "Race HUD");
+	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Race HUD", hudStyle);
 	Settings::AddBool(GetName(), Settings::Category::Display, "Race Auto Start",
 		"Start a run with a new character", &autoStart,
 		"Times a run on the route picked from the moment a new character joins "
@@ -137,9 +138,7 @@ void Race::LoadConfig() {
 	BH::config->ReadInt("Race HUD View", hudView, RaceHudLayout::ViewSplits);
 	if (hudView >= RaceHudLayout::ViewCount)
 		hudView = RaceHudLayout::ViewSplits;
-	BH::config->ReadInt("Race HUD Background", hudBackground, PlacedHud::BackgroundTranslucent);
-	if (hudBackground > PlacedHud::BackgroundSolid)
-		hudBackground = PlacedHud::BackgroundTranslucent;
+	HudStyle::Read(kHudStyle, hudStyle);
 	BH::config->ReadBoolean("Race Auto Start", autoStart);
 	BH::config->ReadString("Race Route", routeId);
 	BH::config->ReadInt("Race Compare Clock", compareClock, RunStore::GameTime);
@@ -191,7 +190,7 @@ void Race::OnDraw() {
 	// A HUD being placed has to be there to be taken hold of.
 	if (!figures.inRun && hud.IsBeingPlaced())
 		figures = Sample();
-	hud.Draw(RaceHudLayout::Sections((RaceHudLayout::View)hudView, figures), hudBackground);
+	hud.Draw(RaceHudLayout::Sections((RaceHudLayout::View)hudView, figures), hudStyle);
 }
 
 void Race::OnGameExit() {

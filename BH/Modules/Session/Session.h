@@ -79,7 +79,7 @@ class Session : public Module {
 		static unsigned int sessionsKept;		// logs kept, or 0 for all of them
 		static bool hudOn;
 		static unsigned int hudView;
-		static unsigned int hudBackground;
+		static HudStyle::Style hudStyle;
 		static unsigned int cycleViewKey;
 		static unsigned int placeHudKey;
 		static unsigned int newSessionKey;
@@ -159,6 +159,9 @@ class Session : public Module {
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 
 		static bool IsEnabled() { return enabled; }
+
+		// What the HUD is drawn in, for a window that shows or changes it.
+		static HudStyle::Style& HudStyleInUse() { return hudStyle; }
 
 		// Hands the session to show to whoever wants to read it: the one being
 		// looked through where there is one, and otherwise the one being played.

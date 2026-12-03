@@ -27,7 +27,8 @@ using namespace Drawing;
 // folded, and its rows indented in from its text - so a section reads as the
 // headings in the info and accounts windows do.
 
-// How far a setting that depends on another sits in from it.
+// How far a setting that depends on another sits in from it, so one under a
+// setting that is itself under another is in by twice this.
 #define SETTINGS_INDENT			Tokens::Space::L
 
 // A label beside a control is drawn as a checkbox draws its own: the reading
@@ -108,6 +109,9 @@ static const struct {
 	{ Settings::Category::Map, "Path colors" },
 	{ Settings::Category::Map, "Monster colors" },
 	{ Settings::Category::Map, "Missile colors" },
+	{ Settings::Category::Display, "Experience" },
+	{ Settings::Category::Display, "Session" },
+	{ Settings::Category::Display, "Race" },
 	{ Settings::Category::Input, Settings::Heading::PanelHotkeys },
 	{ Settings::Category::Input, "QOL hotkeys" },
 	{ Settings::Category::Input, "Stash export" },
@@ -415,7 +419,11 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 		row.category = category;
 		row.headingRow = heading;
 		row.searchKey = ToLower(setting->label + " " + setting->key);
-		row.indent = setting->parent.length() > 0 ? SETTINGS_INDENT : 0;
+		if (setting->parent.length() > 0) {
+			const std::map<std::string, unsigned int>::iterator above =
+				byKey.find(setting->parent);
+			row.indent = SETTINGS_INDENT + (above != byKey.end() ? rows[above->second].indent : 0);
+		}
 		row.line = new Flexhook(content, note ? Flexhook::Column : Flexhook::Row);
 		HookGroup* on = row.line->GetContent();
 
@@ -445,6 +453,7 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
 				row.control = new Combohook(on, 0, 0, SETTINGS_ENUM_WIDTH,
 					setting->intValue, setting->options);
+				((Combohook*)row.control)->SetOptionColors(setting->optionColors);
 				controlRule = Rule::Fixed(SETTINGS_ENUM_WIDTH);
 				break;
 

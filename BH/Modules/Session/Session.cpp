@@ -6,6 +6,7 @@
 #include "../../Constants.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
 
 using namespace PlayEvents;
@@ -34,6 +35,8 @@ namespace {
 	// top of the screen, in the middle.
 	const char* const kHudSection = "SessionHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideMiddle, HudBlock::SideNear, 0, 3 };
+	const HudStyle::Options kHudStyle = { "Session HUD", HudStyle::NamesAndFigures,
+		HudStyle::Standard };
 
 	const char* const kHeading = "Session";
 
@@ -74,7 +77,7 @@ bool Session::keepHistory = true;
 unsigned int Session::sessionsKept = kDefaultKept;
 bool Session::hudOn = true;
 unsigned int Session::hudView = HudLayout::ViewLine;
-unsigned int Session::hudBackground = PlacedHud::BackgroundTranslucent;
+HudStyle::Style Session::hudStyle = kHudStyle.defaults;
 unsigned int Session::cycleViewKey = 0;
 unsigned int Session::placeHudKey = 0;
 unsigned int Session::newSessionKey = 0;
@@ -119,9 +122,7 @@ void Session::OnLoad() {
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD View",
 		"HUD view", &hudView, views,
 		"How much the HUD shows, from one line upwards.", "Session HUD");
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD Background",
-		"HUD background", &hudBackground, { "None", "Translucent", "Solid" },
-		"What the HUD's text is drawn on.", "Session HUD");
+	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Session HUD", hudStyle);
 
 	Settings::AddHeading(GetName(), Settings::Category::Input, kHeading);
 	Settings::AddKey(GetName(), Settings::Category::Input, "Session HUD Cycle View",
@@ -144,10 +145,7 @@ void Session::LoadConfig() {
 	BH::config->ReadInt("Session HUD View", hudView, HudLayout::ViewLine);
 	if (hudView >= HudLayout::ViewCount)
 		hudView = HudLayout::ViewLine;
-	BH::config->ReadInt("Session HUD Background", hudBackground,
-		PlacedHud::BackgroundTranslucent);
-	if (hudBackground > PlacedHud::BackgroundSolid)
-		hudBackground = PlacedHud::BackgroundTranslucent;
+	HudStyle::Read(kHudStyle, hudStyle);
 	BH::config->ReadKey("Session HUD Cycle View", "None", cycleViewKey);
 	BH::config->ReadKey("Session HUD Position", "None", placeHudKey);
 	BH::config->ReadKey("Session New", "None", newSessionKey);
@@ -191,7 +189,7 @@ void Session::OnDraw() {
 		return;
 	const HudLayout::Figures figures = HudLayout::FiguresOf(current->model,
 		NowOf(*current, BHGetTickCount()));
-	hud.Draw(HudLayout::Sections((HudLayout::View)hudView, figures), hudBackground);
+	hud.Draw(HudLayout::Sections((HudLayout::View)hudView, figures), hudStyle);
 }
 
 void Session::OnGameExit() {

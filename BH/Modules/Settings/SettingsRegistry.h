@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "../../Config.h"
+#include "../../Constants.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
 // Where modules say what their settings are, rather than drawing them.
@@ -81,6 +82,7 @@ namespace Settings {
 		unsigned int* intValue;
 		std::string* textValue;				// KindText
 		std::vector<std::string> options;	// KindEnum
+		std::vector<TextColor> optionColors;	// KindEnum, what each is written in, empty for the usual
 		unsigned int numberMax;				// KindNumber/KindSlider ceiling, 0 for none
 		unsigned int numberMin;				// KindSlider floor
 		unsigned int numberStep;			// KindSlider, what one notch moves
@@ -130,9 +132,12 @@ namespace Settings {
 		std::string label, unsigned int* value, std::string help = "",
 		std::string parent = "");
 
+	// Options that are colours can each be written in one, so that the list shows
+	// what it offers.
 	void AddEnum(std::string owner, std::string category, std::string key,
 		std::string label, unsigned int* value, std::vector<std::string> options,
-		std::string help = "", std::string parent = "");
+		std::string help = "", std::string parent = "",
+		std::vector<TextColor> optionColors = std::vector<TextColor>());
 
 	// Replaces what a registered enum can be set to, for options that are not
 	// known until they are looked for - the files in a folder, say. The value is
