@@ -72,6 +72,7 @@ class EditPage {
 		Splits::Route route;
 		bool hasRoute;
 		bool editable;
+		std::string problem;	// why routes cannot be changed, or were not
 
 		// And as it was first read, which is what Revert goes back to.
 		Splits::Route began;
@@ -104,7 +105,11 @@ class EditPage {
 		void TakeFind();
 		void TakePicks();
 		void TakeDoneClick();
-		void EditRoute(const std::function<void(Splits::Route&)>& change);
+
+		// Makes a change that says which split it is to by its place, so only to
+		// the route as it is shown. One changed elsewhere since is read again
+		// in place of it. Answers whether the change was made.
+		bool EditRoute(const std::function<void(Splits::Route&)>& change);
 		void SplitDropped(const Drawing::ListDrop& drop);
 		void RemoveSplit(int row);
 		void AddChoice(int row, unsigned int at);

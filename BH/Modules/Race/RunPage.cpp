@@ -268,7 +268,7 @@ void RunPage::TakeAction() {
 void RunPage::Refresh() {
 	std::vector<RaceRows::Row> routesNow, tableNow;
 	bool found = false, enabled = false, canStart = false, canStop = false, here = false;
-	std::string elsewhere;
+	std::string elsewhere, problem;
 	RunStore::Clock clock = RunStore::RealTime;
 
 	Race::Read([&](const Race::View& view) {
@@ -289,6 +289,7 @@ void RunPage::Refresh() {
 
 		enabled = view.enabled;
 		editable = view.editable;
+		problem = view.routesProblem;
 		routeCount = view.routes.size();
 		autoTicked = view.autoStart;
 		clock = view.clock;
@@ -330,6 +331,8 @@ void RunPage::Refresh() {
 		status = "The race timer is off. It is turned on under Race in the settings";
 	else if (!notice.empty())
 		status = notice;
+	else if (!problem.empty())
+		status = problem;
 	else if (!hasRoute)
 		status = "No routes";
 	else if (here)
@@ -338,8 +341,6 @@ void RunPage::Refresh() {
 		status = "A run on " + elsewhere + " is being timed";
 	else if (route.splits.empty())
 		status = "This route has no splits yet";
-	else if (!editable)
-		status = "BH_routes.json could not be read, so routes cannot be changed here";
 	else
 		status.clear();
 }

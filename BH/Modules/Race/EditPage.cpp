@@ -257,14 +257,23 @@ void EditPage::TakeDoneClick() {
 	done = true;
 }
 
-void EditPage::EditRoute(const std::function<void(Splits::Route&)>& change) {
-	Race::EditRoutes([&](std::vector<Splits::Route>& routes) {
+bool EditPage::EditRoute(const std::function<void(Splits::Route&)>& change) {
+	bool made = false;
+	const bool kept = Race::EditRoutes([&](std::vector<Splits::Route>& routes) {
 		for (Splits::Route& each : routes) {
-			if (each.id == editing)
+			if (each.id == editing && Splits::Write({ each }) == Splits::Write({ route })) {
 				change(each);
+				made = true;
+			}
 		}
 	});
 	Changed();
+	if (kept && !made) {
+		// The place picked may hold another split now.
+		Pick(-1);
+		notice = "This route was changed elsewhere. Try again";
+	}
+	return kept && made;
 }
 
 // A split carried within the route moves, and one carried out of it is removed.
@@ -275,18 +284,18 @@ void EditPage::SplitDropped(const ListDrop& drop) {
 	}
 	if (!editable || drop.row < 0)
 		return;
-	EditRoute([&](Splits::Route& each) {
+	if (EditRoute([&](Splits::Route& each) {
 		RouteEdit::MoveSplit(each, (unsigned int)drop.row, drop.at);
-	});
-	Pick((int)drop.at);
+	}))
+		Pick((int)drop.at);
 }
 
 // What is picked after it is the next one, for removing several.
 void EditPage::RemoveSplit(int row) {
 	if (!editable || row < 0 || (size_t)row >= route.splits.size())
 		return;
-	EditRoute([&](Splits::Route& each) { RouteEdit::RemoveSplit(each, (unsigned int)row); });
-	Pick((std::min)(row, (int)route.splits.size() - 2));
+	if (EditRoute([&](Splits::Route& each) { RouteEdit::RemoveSplit(each, (unsigned int)row); }))
+		Pick((std::min)(row, (int)route.splits.size() - 2));
 }
 
 void EditPage::AddChoice(int row, unsigned int at) {
@@ -307,15 +316,21 @@ void EditPage::AddChoice(int row, unsigned int at) {
 	}
 
 	int place = -1;
-	EditRoute([&](Splits::Route& each) { place = (int)RouteEdit::AddSplit(each, added, at); });
-	Pick(place);
+	if (EditRoute([&](Splits::Route& each) { place = (int)RouteEdit::AddSplit(each, added, at); }))
+		Pick(place);
 }
 
 void EditPage::Revert() {
 	if (!hasBegan || !editable)
 		return;
 	DropName();
-	EditRoute([&](Splits::Route& each) { each = began; });
+	Race::EditRoutes([&](std::vector<Splits::Route>& routes) {
+		for (Splits::Route& each : routes) {
+			if (each.id == editing)
+				each = began;
+		}
+	});
+	Changed();
 	Pick(-1);
 }
 
@@ -334,6 +349,7 @@ void EditPage::Refresh() {
 			}
 		}
 		editable = view.editable;
+		problem = view.routesProblem;
 	});
 
 	hasRoute = found;
@@ -408,8 +424,8 @@ void EditPage::UpdateTexts() {
 		nameWasFocused = true;
 	}
 
-	if (!editable) {
-		status = "BH_routes.json could not be read, so routes cannot be changed here";
+	if (!problem.empty()) {
+		status = problem;
 	} else if (!notice.empty()) {
 		status = notice;
 	} else if (!find.empty()) {

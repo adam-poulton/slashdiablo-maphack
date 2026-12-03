@@ -2,8 +2,7 @@
 #include <string>
 #include "ForgeStore.h"
 
-// The file the Forge's styles are kept in, beside BH_settings.cfg, and the only
-// thing that writes it.
+// A file the Forge's styles are kept in, and the only thing that writes it.
 //
 // Several clients of one install can run at once, each with its own values, so
 // a save is made onto what the file says at that moment, under a lock every

@@ -120,7 +120,7 @@ puts it back. Or click one: a split in the route has a cross at the end of its
 row to remove it, and an available one a plus to add it at the end. Ctrl with the
 up and down arrows moves the split you clicked.
 
-Every change is written to `BH_routes.json` as it is made. `Revert changes`, at
+Every change is written to `race-routes.json` as it is made. `Revert changes`, at
 the foot of the window once there is one, puts the route back as it was when
 you started changing it. A run being timed
 keeps the splits it started with. A split for an area or a particular monster,
@@ -131,8 +131,8 @@ routes BH comes with stand in until the file is mended.
 
 ## Routes
 
-BH comes with these, and writes them to `BH_routes.json` beside
-`BH_settings.cfg` the first time it runs. Change them or add your own in the
+BH comes with these, and writes them to `race-routes.json` in the `BH` folder
+beside `BH_settings.cfg` the first time it runs. Change them or add your own in the
 race window, or in the file itself:
 
 | Id | Route |
@@ -189,7 +189,7 @@ split the HUD and the race window show how far ahead (green) or behind (red) you
 are, and mark in gold a stretch between two splits done faster than you have
 ever done it.
 
-Bests are kept in `BH_runs.json` beside `BH_settings.cfg`, apart for each
+Bests are kept in `race-bests.json`, beside the routes, apart for each
 route, each character class, and softcore and hardcore. A run you stop still
 counts as an attempt and still sets a best stretch.
 

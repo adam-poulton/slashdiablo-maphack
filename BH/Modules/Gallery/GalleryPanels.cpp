@@ -748,11 +748,11 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	levelBox->SetCompact(true);
 	level->SetError("A level is from 1 to 99.");
 
-	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in BH_forge.json."));
+	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in forge-markers.json."));
 	root->Add(new Bannerhook(in, 0, 0,
 		"This rule is not used while its group is off.", Bannerhook::Warning));
 	root->Add(new Bannerhook(in, 0, 0,
-		"BH_forge.json could not be written, so your changes are not saved.", Bannerhook::Danger));
+		"forge-markers.json could not be written, so your changes are not saved.", Bannerhook::Danger));
 
 	Flexhook* card = root->Add(new Flexhook(in, Flexhook::Stack), Rule::Fixed(kMoreEmptyHeight));
 	card->SetSurface(Tokens::Fill::Raised, Tokens::Fill::Edge);

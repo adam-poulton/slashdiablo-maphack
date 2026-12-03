@@ -2,6 +2,7 @@
 #include "StringUtil.h"
 #include <cctype>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -35,6 +36,11 @@ namespace WholeFile {
 	}
 
 	bool Write(const std::string& path, const std::string& text) {
+		std::error_code failed;
+		const std::filesystem::path folder = std::filesystem::path(path).parent_path();
+		if (!folder.empty())
+			std::filesystem::create_directories(folder, failed);
+
 		std::string beside = path + ".tmp";
 		{
 			std::ofstream file(beside.c_str(), std::ios::binary | std::ios::trunc);
@@ -60,6 +66,11 @@ namespace WholeFile {
 				return false;
 		}
 		return true;
+	}
+
+	std::string NameOf(const std::string& path) {
+		const size_t slash = path.find_last_of("\\/");
+		return slash == std::string::npos ? path : path.substr(slash + 1);
 	}
 
 	Lock::Lock(const std::string& tag, const std::string& path) :

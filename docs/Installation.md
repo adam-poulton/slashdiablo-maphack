@@ -42,6 +42,16 @@ If nothing appears, the DLL was never injected. That is a launcher or injector p
 
 BH keeps the position, size and minimised state of its windows in `ui.ini`.
 
-With the Account Manager enabled, saved accounts are stored in `BH_accounts.json`
+With the Account Manager enabled, saved accounts are stored in `BH_accounts.json`, with their passwords in plain text. Never hand this file to anyone.
+
+What BH's other tools keep is in a `BH` folder beside `BH.dll`. Copy the folder to take it all to another machine, or one file of it to share that with someone:
+
+| File | Holds |
+| --- | --- |
+| `forge-markers.json` | How the Forge marks monsters, chests and other things on the map |
+| `forge-items.json` | The Forge's item rules |
+| `race-routes.json` | The routes of the [race timer](https://github.com/adam-poulton/slashdiablo-maphack/wiki/Race-Timer) |
+| `race-bests.json` | The best each route has been run |
+| `sessions` | The sessions the [session tracker](https://github.com/adam-poulton/slashdiablo-maphack/wiki/Session-Tracker) has kept, a file to each |
 
 With the run tracker enabled, each run's statistics and drops are written to your Diablo II `data` directory. See [Run Tracker](https://github.com/adam-poulton/slashdiablo-maphack/wiki/Run-Tracker).

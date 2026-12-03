@@ -1,7 +1,11 @@
 #include "Config.h"
 #include "BH.h"
+#include "ConfigText.h"
+#include "WholeFile.h"
 #include <algorithm>
 #include <sstream>
+
+static const char* const kLockTag = "settings";
 
 /* Parse()
 Parse the configuration file and stores the results in a key->value pair.
@@ -55,100 +59,35 @@ bool Config::Parse() {
 	return true;
 }
 
+// Only what this client changed is written, onto what the file says at that
+// moment, so a setting another client saved since is kept. What could not be
+// written stays changed, and is written by the next save.
 bool Config::Write() {
 	//If this is a config with a pre-set of values, can't parse!
 	if (configName.length() == 0)
 		return false;
 
-	//Open the configuration file
-	fstream file(BH::path + configName);
-	if (!file.is_open())
-		return false;
-
-	//Read in the configuration value
-	vector<string> configLines;
-	char line[2048];
-	while (!file.eof()) {
-		file.getline(line, 2048);
-		configLines.push_back(line);
-	}
-	file.close();
-
-	map<ConfigEntry, string> changed;
+	map<string, string> changed;
 	for (map<string, ConfigEntry>::iterator it = contents.begin(); it != contents.end(); ++it) {
 		string newValue;
-		if (!HasChanged((*it).second, newValue))
-			continue;
-		pair<ConfigEntry, string> change;
-		change.first = (*it).second;
-		change.second = newValue.c_str();
-		changed.insert(change);
+		if (HasChanged((*it).second, newValue))
+			changed[(*it).first] = newValue;
 	}
-
-	if (changed.size() == 0)
+	if (changed.empty())
 		return true;
 
-	for (vector<string>::iterator it = configLines.begin(); it < configLines.end(); it++) {
-		//Remove any comments from the config
-		string comment;
-		if ((*it).find_first_of("//") != string::npos) {
-			comment = (*it).substr((*it).find_first_of("//"));
-			(*it) = (*it).erase((*it).find_first_of("//"));
-		}
+	const string path = BH::path + configName;
+	WholeFile::Lock lock(kLockTag, path);
+	string text;
+	if (!lock.Taken() || !WholeFile::Read(path, text))
+		return false;
 
-		//Insure we have something in the line now.
-		if ((*it).length() == 0) {
-			*it = comment;
-			continue;
-		}
+	const string updated = ConfigText::Apply(text, changed);
+	if (updated != text && !WholeFile::Write(path, updated))
+		return false;
 
-		string key = Trim((*it).substr(0, (*it).find_first_of(":")));
-		*it = *it + comment;
-
-		for (map<ConfigEntry, string>::iterator cit = changed.begin(); cit != changed.end(); ++cit)
-		{
-			if ((*cit).first.key.compare(key) != 0)
-				continue;
-
-			if ((*cit).second.size() == 0)
-			{
-				*it = "//Purge";
-				contents[key].value = "";
-				changed.erase((*cit).first);
-				break;
-			}
-
-			stringstream newLine;
-			newLine << key << ":" << (*cit).first.comment << (*cit).second << comment;
-			*it = newLine.str();
-			contents[key].value = (*cit).second;
-
-			changed.erase((*cit).first);
-			break;
-		}
-	}
-
-	for (map<ConfigEntry, string>::iterator cit = changed.begin(); cit != changed.end(); ++cit)
-	{
-		stringstream newConfig;
-
-		newConfig << (*cit).first.key << ": " << (*cit).second;
-
-		configLines.push_back(newConfig.str());
-	}
-
-	ofstream outFile(BH::path + configName);
-	for (vector<string>::iterator it = configLines.begin(); it < configLines.end(); it++) {
-		if ((*it).compare("//Purge") == 0)
-			continue;
-
-		if (std::next(it) == configLines.end())
-			outFile << (*it);
-		else
-			outFile << (*it) << endl;
-	}
-	outFile.close();
-
+	for (map<string, string>::iterator it = changed.begin(); it != changed.end(); ++it)
+		contents[(*it).first].value = (*it).second;
 	return true;
 }
 

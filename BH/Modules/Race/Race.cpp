@@ -2,6 +2,7 @@
 #include "../../BH.h"
 #include "../../Common.h"
 #include "../../Constants.h"
+#include "../../DataFiles.h"
 #include "../../WholeFile.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
@@ -19,10 +20,8 @@ namespace {
 	// columns.
 	const char* const kTokens[] = { "RUNTIME", "RUNSPLIT" };
 
-	// The routes there are to run, and the best each has been run, beside the
-	// settings. Every client of an install shares them.
-	const char* const kRoutesFile = "BH_routes.json";
-	const char* const kBestsFile = "BH_runs.json";
+	// The best each route has been run is one file, shared by every client of an
+	// install.
 	const char* const kBestsLock = "runs";
 
 	// What a new character is: the level and experience the game starts one at.
@@ -68,7 +67,7 @@ unsigned int Race::cycleViewKey = 0;
 unsigned int Race::placeHudKey = 0;
 
 Race::Race() : Module("Race Timer"), current(NULL), hud(kHudSection, kHudPlace),
-		routesEditable(true), wantsPlacing(false), wantsViewStep(0), wantsView(-1),
+		routeFile(BH::path + DataFiles::RaceRoutes), wantsPlacing(false), wantsViewStep(0), wantsView(-1),
 		wantsRun(RunNothing), screenInfo(NULL), publishedAt(0) {
 	instance = this;
 }
@@ -78,9 +77,10 @@ void Race::OnLoad() {
 	screenInfo = (ScreenInfo*)BH::moduleManager->Get("Screen Info");
 	ClearTokens();
 	hud.Load();
-	LoadRoutes();
+	routeFile.Load(routes);
+	probe.Watch(Splits::ItemCodes(routes));
 	std::string kept;
-	if (WholeFile::Read(BH::path + kBestsFile, kept))
+	if (WholeFile::Read(BH::path + DataFiles::RaceBests, kept))
 		bests.Read(kept);
 
 	Settings::AddHeading(GetName(), Settings::Category::Display, kHeading);
@@ -106,7 +106,7 @@ void Race::OnLoad() {
 		"its first game.", "Race Timer");
 	Settings::AddText(GetName(), Settings::Category::Display, "Race Route",
 		"Route", &routeId, 0,
-		"The route runs are timed on, by its id in BH_routes.json: the one picked "
+		"The route runs are timed on, by its id in race-routes.json: the one picked "
 		"in the race window.", "Race Timer");
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Race Compare Clock",
 		"Compare runs on", &compareClock, { "Real time", "Time in game" },
@@ -309,25 +309,6 @@ void Race::TakeFact(Timing& timing, unsigned long long at, const Fact& fact) {
 	}
 }
 
-// Read from their file, which is written with the routes BH comes with where
-// there is none. A file that cannot be read is left as it is for its owner to
-// mend, and the routes BH comes with stand in for it.
-void Race::LoadRoutes() {
-	const std::string path = BH::path + kRoutesFile;
-	std::string text;
-	routesEditable = true;
-	if (!WholeFile::Read(path, text) || WholeFile::IsBlank(text)) {
-		routes = Splits::Presets();
-		WholeFile::Write(path, Splits::Write(routes));
-	} else if (!Splits::Read(text, routes, NULL)) {
-		routes = Splits::Presets();
-		routesEditable = false;
-	} else if (routes.empty()) {
-		routes = Splits::Presets();
-	}
-	probe.Watch(Splits::ItemCodes(routes));
-}
-
 const Splits::Route* Race::PickedRoute() const {
 	for (const Splits::Route& route : routes) {
 		if (route.id == routeId)
@@ -383,7 +364,7 @@ void Race::EndRun(Timing& timing, unsigned long long at, bool finished) {
 
 	const RunModel::Run& run = timing.model.Runs().back();
 	const std::string key = RunStore::KeyFor(run.route, timing.classId, timing.hardcore);
-	const std::string path = BH::path + kBestsFile;
+	const std::string path = BH::path + DataFiles::RaceBests;
 
 	WholeFile::Lock held(kBestsLock, path);
 	std::string kept;
@@ -520,7 +501,8 @@ bool Race::Read(const std::function<void(const View&)>& reader) {
 		timing ? self->BestsFor(*timing) : self->bests,
 		self->routes,
 		picked ? picked->id : std::string(),
-		self->routesEditable,
+		self->routeFile.IsReadable(),
+		self->routeFile.GetProblem(),
 		(RunStore::Clock)compareClock,
 		timing ? timing->classId : 0,
 		timing ? timing->hardcore : false,
@@ -537,14 +519,8 @@ bool Race::EditRoutes(const std::function<void(std::vector<Splits::Route>&)>& ed
 	if (!self)
 		return false;
 	std::lock_guard<std::mutex> held(self->lock);
-	if (!self->routesEditable)
+	if (!self->routeFile.Edit(edit, self->routes))
 		return false;
-
-	edit(self->routes);
-	// There is always a route to pick.
-	if (self->routes.empty())
-		self->routes = Splits::Presets();
-	WholeFile::Write(BH::path + kRoutesFile, Splits::Write(self->routes));
 	self->probe.Watch(Splits::ItemCodes(self->routes));
 	return true;
 }
