@@ -229,10 +229,10 @@ bool BH::ReloadConfig() {
 		moduleManager->ReloadConfig();
 		statsDisplay->LoadConfig();
 		statsDisplay->LoadSettings();
-		// The file is what was just read, so nothing is unsaved; but every module
-		// has to be told, since a reload changes values under them exactly as the
+		// What was just read is what there is to go back to; but every module has
+		// to be told, since a reload changes values under them exactly as the
 		// settings window does, and the window has to redraw what it shows.
-		Settings::Rebaseline();
+		Settings::Remember();
 		Settings::MarkAllChanged();
 	}
 	return true;

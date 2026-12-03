@@ -9,7 +9,7 @@
 
 // What a window nobody has sized yet opens at.
 #define SESSION_WINDOW_WIDTH	780
-#define SESSION_WINDOW_HEIGHT	420
+#define SESSION_WINDOW_HEIGHT	440
 
 void SessionWindow::OnLoad() {
 	LoadConfig();
@@ -28,7 +28,22 @@ void SessionWindow::OnLoad() {
 	SetSearchEveryPanel(false);
 
 	AddPanel(new SessionPanel(GetUI()));
-	AddPanel(new HudPanel(GetUI()));
+	hud = new HudPanel(GetUI());
+	AddPanel(hud);
+
+	// What the HUD tab changes: the figures of each view, and the HUD's own
+	// settings, which are in the settings window as well.
+	SetEdits([](const Settings::Descriptor& setting) {
+		const std::string hudKeys = "Session HUD";
+		return setting.category == Settings::Category::Hud ||
+			(setting.category == Settings::Category::Display &&
+				setting.key.compare(0, hudKeys.size(), hudKeys) == 0);
+	});
+}
+
+// The sessions are only looked through, so nothing is said beside them.
+std::string SessionWindow::GetUpdated() {
+	return GetFrontPanel() == hud ? HudWindow::GetUpdated() : "";
 }
 
 std::vector<ChatCommand> SessionWindow::GetOwnCommands() {
@@ -39,15 +54,10 @@ std::vector<ChatCommand> SessionWindow::GetOwnCommands() {
 }
 
 // A window opened again is opened on the session being played, not on whichever
-// past one was last looked through. And the HUD's figures and look changed here
-// are settings, written as the window goes so that they are not left as unsaved
-// work for the settings window to offer to revert.
+// past one was last looked through.
 void SessionWindow::OnOpenStateChanged(bool open) {
-	if (open)
-		return;
-	if (!IsAside())
+	if (!open && !IsAside())
 		Session::ViewPast("");
-	Settings::Persist();
 }
 
 void SessionWindow::OnUserInput(const wchar_t* msg, bool fromGame, bool* block) {

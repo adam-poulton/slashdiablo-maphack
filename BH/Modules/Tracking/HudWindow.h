@@ -10,7 +10,7 @@ class HudWindow : public WindowModule {
 
 	protected:
 		// Out of the way of the HUD, to come back after, rather than closed.
-		bool IsAside() const { return aside; }
+		bool IsAside() const override { return aside; }
 
 		virtual bool IsHudBeingPlaced() = 0;
 		virtual void RequestHudPlacing(bool placing) = 0;

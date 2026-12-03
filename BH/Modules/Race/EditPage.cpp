@@ -118,6 +118,7 @@ void EditPage::SetShown(bool show) {
 
 void EditPage::Begin(const std::string& id, bool rename) {
 	editing = id;
+	hasBegan = hasEdits = false;
 	split = choice = -1;
 	done = false;
 	doneClicked = false;
@@ -310,6 +311,14 @@ void EditPage::AddChoice(int row, unsigned int at) {
 	Pick(place);
 }
 
+void EditPage::Revert() {
+	if (!hasBegan || !editable)
+		return;
+	DropName();
+	EditRoute([&](Splits::Route& each) { each = began; });
+	Pick(-1);
+}
+
 void EditPage::Pick(int newSplit) {
 	split = newSplit;
 	choice = -1;
@@ -328,6 +337,11 @@ void EditPage::Refresh() {
 	});
 
 	hasRoute = found;
+	if (hasRoute && !hasBegan) {
+		began = route;
+		hasBegan = true;
+	}
+	hasEdits = hasRoute && Splits::Write({ route }) != Splits::Write({ began });
 	if (!hasRoute) {
 		// The route has gone from under the page, which has nothing left to change.
 		route = Splits::Route();

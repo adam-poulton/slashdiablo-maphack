@@ -345,9 +345,9 @@ namespace Settings {
 		return notified;
 	}
 
-	static std::vector<Snapshot>& Persisted() {
-		static std::vector<Snapshot> persisted;
-		return persisted;
+	static std::vector<Snapshot>& Remembered() {
+		static std::vector<Snapshot> remembered;
+		return remembered;
 	}
 
 	// Settings registered since the last poll, which count as changed so that a
@@ -389,45 +389,45 @@ namespace Settings {
 		}
 	}
 
-	// A setting registered after the baseline was taken is not unsaved work, so it
-	// starts out matching itself rather than counting as a change.
-	static void SizePersisted() {
+	// A setting registered since anything was remembered starts out matching
+	// itself rather than counting as a change.
+	static void SizeRemembered() {
 		std::vector<Descriptor>& all = Store();
-		std::vector<Snapshot>& persisted = Persisted();
-		while (persisted.size() < all.size())
-			persisted.push_back(Read(all[persisted.size()]));
+		std::vector<Snapshot>& remembered = Remembered();
+		while (remembered.size() < all.size())
+			remembered.push_back(Read(all[remembered.size()]));
 	}
 
-	bool IsDirty() {
-		SizePersisted();
+	static bool Covers(const Scope& scope, const Descriptor& descriptor) {
+		return HasValue(descriptor) && (!scope || scope(descriptor));
+	}
+
+	void Remember(const Scope& scope) {
+		SizeRemembered();
 		std::vector<Descriptor>& all = Store();
-		std::vector<Snapshot>& persisted = Persisted();
 		for (unsigned int i = 0; i < all.size(); i++) {
-			if (!HasValue(all[i]))
-				continue;
-			if (Read(all[i]) != persisted[i])
+			if (Covers(scope, all[i]))
+				Remembered()[i] = Read(all[i]);
+		}
+	}
+
+	bool HasChanged(const Scope& scope) {
+		SizeRemembered();
+		std::vector<Descriptor>& all = Store();
+		for (unsigned int i = 0; i < all.size(); i++) {
+			if (Covers(scope, all[i]) && Read(all[i]) != Remembered()[i])
 				return true;
 		}
 		return false;
 	}
 
-	void Rebaseline() {
-		std::vector<Descriptor>& all = Store();
-		std::vector<Snapshot>& persisted = Persisted();
-		persisted.clear();
-		for (unsigned int i = 0; i < all.size(); i++)
-			persisted.push_back(Read(all[i]));
-	}
-
 	void Persist() {
-		// Written whether or not the shadows say anything changed. Each file does
-		// nothing when nothing differs from it, and the config also covers the
-		// settings that are read from it but never registered here, which the
-		// shadows know nothing about.
+		// Asked of every file, changed or not: each does nothing when nothing
+		// differs from it, and the config also covers the settings that are read
+		// from it but never registered here, which the shadows know nothing about.
 		BH::config->Write();
 		BH::forge->Save();
 		BH::itemForge->Save();
-		Rebaseline();
 	}
 
 	void MarkAllChanged() {
@@ -435,14 +435,12 @@ namespace Settings {
 		pending.assign(Store().size(), true);
 	}
 
-	void Revert() {
-		SizePersisted();
+	void Revert(const Scope& scope) {
+		SizeRemembered();
 		std::vector<Descriptor>& all = Store();
-		std::vector<Snapshot>& persisted = Persisted();
 		for (unsigned int i = 0; i < all.size(); i++) {
-			if (!HasValue(all[i]))
-				continue;
-			Restore(all[i], persisted[i]);
+			if (Covers(scope, all[i]))
+				Restore(all[i], Remembered()[i]);
 		}
 		// Told rather than left to be noticed: putting a value back is as much a
 		// change as moving it was, and the modules have to act on it. Which happens

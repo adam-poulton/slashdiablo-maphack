@@ -39,6 +39,11 @@ class EditPage {
 
 		std::string GetStatus() const { return status; }
 
+		// Whether the route differs from what it was when Begin was called, and
+		// putting it back to that.
+		bool HasEdits() const { return hasEdits; }
+		void Revert();
+
 	private:
 		// The page: the route's splits, a line, and the splits there are to add.
 		// The splits' pane is as wide as the run page's routes were, so the line
@@ -67,6 +72,11 @@ class EditPage {
 		Splits::Route route;
 		bool hasRoute;
 		bool editable;
+
+		// And as it was first read, which is what Revert goes back to.
+		Splits::Route began;
+		bool hasBegan = false;
+		bool hasEdits = false;
 
 		// What each list was last given.
 		std::vector<RaceRows::Row> splitRows;

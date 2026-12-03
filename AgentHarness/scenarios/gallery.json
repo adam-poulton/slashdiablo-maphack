@@ -176,6 +176,9 @@
      "drawn": {"text": "A level is from 1 to 99.", "color": 1, "below": {"text": "Level"}}},
     {"check": "a banner that warns starts with an icon",
      "drawn": {"icon": "warning", "row_of": {"contains": "its group is off"}, "left_of": {"contains": "its group is off"}}},
+    {"check": "the footer says what was changed, beside a green tick and the way to put it back",
+     "drawn": {"icon": "check", "color": 125, "row_of": {"text": "Revert changes"},
+               "left_of": {"text": "Settings updated"}}},
     {"shot": "more"},
     {"drawlog": "more"},
 

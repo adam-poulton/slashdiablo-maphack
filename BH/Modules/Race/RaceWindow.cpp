@@ -19,7 +19,17 @@ void RaceWindow::OnLoad() {
 		"Bound to nothing, it is still reached by typing .race in chat.");
 
 	CreateUI("Race", "Race", RACE_WINDOW_WIDTH, RACE_WINDOW_HEIGHT);
-	AddPanel(new RacePanel(GetUI()));
+	panel = new RacePanel(GetUI());
+	AddPanel(panel);
+}
+
+// What is changed here is a route, which is kept in a file of its own.
+std::string RaceWindow::GetUpdated() {
+	return panel->HasEdits() ? "Route updated" : "";
+}
+
+void RaceWindow::RevertUpdates() {
+	panel->RevertEdits();
 }
 
 std::vector<ChatCommand> RaceWindow::GetOwnCommands() {
@@ -30,8 +40,7 @@ std::vector<ChatCommand> RaceWindow::GetOwnCommands() {
 	};
 }
 
-// The route picked here is a setting, written as the window goes so that it is
-// not left as unsaved work for the settings window to offer to revert.
+// The route picked here is a setting, written as the window goes.
 void RaceWindow::OnOpenStateChanged(bool open) {
 	if (!open)
 		Settings::Persist();

@@ -63,7 +63,7 @@ class UIPanel {
 		virtual void Search(const std::string& text) {};
 
 		// What the panel has to say about what it is showing - a count, or why it
-		// is showing nothing. Drawn on the right of the window's footer while
+		// is showing nothing. Drawn on the left of the window's footer while
 		// this panel is in front, and read every frame, so it should be cheap.
 		virtual std::string GetStatus() { return std::string(); };
 

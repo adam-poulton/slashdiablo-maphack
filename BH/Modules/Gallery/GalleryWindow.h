@@ -11,6 +11,7 @@
 class GalleryWindow : public WindowModule {
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
+		std::string GetUpdated();
 
 	public:
 		GalleryWindow() : WindowModule("Gallery", "Show Gallery", "None") {};

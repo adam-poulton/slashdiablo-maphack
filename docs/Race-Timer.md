@@ -120,7 +120,9 @@ puts it back. Or click one: a split in the route has a cross at the end of its
 row to remove it, and an available one a plus to add it at the end. Ctrl with the
 up and down arrows moves the split you clicked.
 
-Every change is written to `BH_routes.json` as it is made. A run being timed
+Every change is written to `BH_routes.json` as it is made. `Revert changes`, at
+the foot of the window once there is one, puts the route back as it was when
+you started changing it. A run being timed
 keeps the splits it started with. A split for an area or a particular monster,
 one that wants several things at once, or one you mark by hand is written in
 the file, as below; the window shows such a split and can move or remove it.

@@ -327,6 +327,23 @@ A window is a `WindowModule` (`BH/Modules/Window/`): it makes its `UI` with
 and `Search()` for the window's search box. `GetMinWidth()` and
 `GetMinHeight()` say the least the window can be dragged to.
 
+### The footer
+
+The window draws it, the same in every window, and it is one height whatever is
+in it, so nothing moves as things come and go.
+
+- On the left is what the window says of itself, as the settings window does its
+  version, and then the panel's `GetStatus()`, cut short where it does not fit.
+- At the far end, once something has been changed, is what was: a green tick,
+  `Settings updated` and a `Revert changes` button, which puts it back as it was
+  when the window opened.
+- A window that changes settings says which with `SetEdits`. The rest is done for
+  it: they are remembered as it opens, compared while it is open and written to
+  their files as it closes. A change is in force as soon as it is made, so nothing
+  is written while the window is open.
+- A window that changes something else answers `GetUpdated()` and
+  `RevertUpdates()`, as the Race window does for the route being edited.
+
 ### Saying that something is wrong
 
 - What is true of a whole tab, such as a setting that keeps all of it from being

@@ -26,6 +26,9 @@
                "above": {"text": "Session XP rate"}}},
     {"check": "and on the HUD over the game at once",
      "drawn": {"text": "Played", "font": 6, "inside": [372, 0, 600, 22]}},
+    {"check": "with the footer saying that it was changed, and the way to put it back",
+     "drawn": {"text": "Revert changes", "row_of": {"text": "Settings updated"},
+               "right_of": {"text": "Settings updated"}}},
     {"shot": "hud-tab-carried"},
 
     {"do": [{"press": {"text": "Time played"}}, "wait:0.2", {"move": {"text": "Level progress"}}, "wait:0.2",
@@ -85,6 +88,8 @@
     {"do": [{"click": {"text": "Sessions", "row_of": {"text": "HUD"}}}, "wait:0.3", "move:900,600"]},
     {"check": "placing the HUD is not offered beside the sessions",
      "drawn": {"text": "Position HUD"}, "count": 0},
+    {"check": "nor is putting the HUD back",
+     "drawn": {"text": "Revert changes"}, "count": 0},
     {"do": [{"click": {"text": "HUD", "row_of": {"text": "Sessions"}}}, "wait:0.3",
             "move:900,600"]},
     {"check": "it is offered beside Show HUD",
@@ -102,6 +107,8 @@
      "drawn": {"contains": "Drag to move"}, "count": 0},
     {"check": "and the window comes back on the tab it was on",
      "drawn": {"text": "Position HUD", "within": {"window": "Session"}}},
+    {"check": "still with what was changed to put back",
+     "drawn": {"text": "Revert changes", "within": {"window": "Session"}}},
     {"check": "without the game's menu",
      "state": {"game.panels": []}},
 
@@ -109,6 +116,18 @@
             "key:enter", "wait:0.3", "text:.hud full", "key:enter", "wait:0.5", "move:900,600"]},
     {"check": "what was chosen is kept with the window shut and the view changed and back",
      "drawn": {"text": "Uniques", "font": 0}},
-    {"shot": "hud-kept", "crop": [300, 0, 744, 160]}
+    {"shot": "hud-kept", "crop": [300, 0, 744, 160]},
+
+    {"do": ["key:enter", "wait:0.3", "text:.session", "key:enter", "wait:0.5",
+            {"click": {"text": "HUD", "row_of": {"text": "Sessions"}}}, "wait:0.4",
+            {"click": {"text": "Unique kills"}}, "wait:0.3",
+            {"click": {"icon": "close", "row_of": {"text": "Unique kills"}}}, "wait:0.4", "move:900,600"]},
+    {"check": "a figure taken out can be had back",
+     "drawn": {"text": "Uniques", "font": 0}, "count": 0},
+    {"do": [{"click": {"text": "Revert changes"}}, "wait:0.6", "move:900,600"]},
+    {"check": "where it was, on the HUD as well",
+     "drawn": {"text": "Uniques", "font": 0}},
+    {"check": "with nothing left to put back",
+     "drawn": {"text": "Revert changes"}, "count": 0}
   ]
 }
