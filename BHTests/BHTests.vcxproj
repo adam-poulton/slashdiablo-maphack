@@ -101,6 +101,7 @@
     <ClCompile Include="LabelTokensTests.cpp" />
     <ClCompile Include="StatHelpTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />
+    <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="ItemNamesTests.cpp" />
     <ClCompile Include="ItemForgeImportTests.cpp" />

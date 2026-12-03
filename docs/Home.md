@@ -47,6 +47,20 @@ Here are some guides to creating your own configuration files:
 * [Chat Commands](Chat-Commands.md) - every command BH answers, and why
   the game's own list does not mention them
 
+### Opening BH's windows
+
+BH puts two buttons on the screen in a game, near the bottom left: `Tools` and
+`Settings`.
+
+* Ctrl-click `Settings` to open the settings.
+* Ctrl-click `Tools` for a menu of the Codex, the Forge, the Race window and the
+  Session window, and click the one you want. A tool's hotkey is shown beside it.
+* Shift-drag either button to move it. The position is remembered in `UI.ini`.
+
+The hotkeys for the menu and for each window are under **Panel hotkeys** on the
+Input tab of the settings. Untick `Show Tools button` on the Display tab to take
+the `Tools` button off the screen: the hotkeys still open the menu and the tools.
+
 ### Reference tables
 
 * [Classes](Classes.md)

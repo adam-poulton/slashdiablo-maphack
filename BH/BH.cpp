@@ -148,6 +148,7 @@ void BH::Initialize()
 	new CodexWindow();
 	new ForgeWindow();
 	new SettingsWindow();
+	new ToolsMenu();
 #ifdef BH_AGENT
 	new AgentDriver();
 	new GalleryWindow();

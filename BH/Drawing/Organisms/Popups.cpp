@@ -24,6 +24,7 @@ void Menuhook::Open(unsigned int x, unsigned int y, const std::vector<MenuItem>&
 	onPick = picked;
 	pressed = -1;
 	keyed = -1;
+	anchor = MenuPlace::Rect();
 	open = true;
 	Unlock();
 	SetActive(true);
@@ -41,19 +42,20 @@ void Menuhook::Open(unsigned int x, unsigned int y, const std::vector<MenuItem>&
 
 void Menuhook::OpenBy(Hook* anchor, unsigned int gap, const std::vector<MenuItem>& choices,
 		std::function<void(unsigned int)> picked) {
+	OpenBy(MenuPlace::Rect(anchor->GetX(), anchor->GetY(), anchor->GetXSize(), anchor->GetYSize()),
+		gap, MenuPlace::Under, choices, picked);
+}
+
+void Menuhook::OpenBy(const MenuPlace::Rect& by, unsigned int gap, MenuPlace::Side side,
+		const std::vector<MenuItem>& choices, std::function<void(unsigned int)> picked) {
 	Lock();
 	items = choices;
 	Unlock();
-	const unsigned int height = GetYSize();
-	const unsigned int top = anchor->GetY(), foot = top + anchor->GetYSize() + gap;
-	unsigned int x = anchor->GetX(), y = foot;
-	if (foot + height > Hook::GetScreenHeight()) {
-		if (top >= height + gap)
-			y = top - gap - height;
-		else
-			x += anchor->GetXSize() + gap;
-	}
-	Open(x, y, choices, picked);
+	const MenuPlace::Point at = MenuPlace::By(by, GetYSize(), gap, Hook::GetScreenHeight(), side);
+	Open(at.x, at.y, choices, picked);
+	Lock();
+	anchor = by;
+	Unlock();
 }
 
 void Menuhook::Close() {
@@ -66,11 +68,15 @@ void Menuhook::Close() {
 }
 
 unsigned int Menuhook::GetXSize() {
-	unsigned int widest = 0;
-	for (const MenuItem& item : items)
+	unsigned int widest = 0, widestHotkey = 0;
+	for (const MenuItem& item : items) {
 		widest = (std::max)(widest, (unsigned int)Texthook::GetTextSize(item.label, POPUP_FONT).x);
+		if (!item.hotkey.empty())
+			widestHotkey = (std::max)(widestHotkey, (unsigned int)MENU_HOTKEY_GAP +
+				(unsigned int)Texthook::GetTextSize(item.hotkey, POPUP_FONT).x);
+	}
 	return (std::max)((unsigned int)MENU_MIN_WIDTH,
-		widest + 2 * Tokens::Size::PadButton + 2 * MENU_PADDING);
+		widest + widestHotkey + 2 * Tokens::Size::PadButton + 2 * MENU_PADDING);
 }
 
 unsigned int Menuhook::GetYSize() {
@@ -89,11 +95,16 @@ int Menuhook::RowAt(unsigned int x, unsigned int y) {
 }
 
 // Claimed on the press and picked at the release, on the row the press was on.
-// A press off the menu is not the menu's, and is what sends it away.
+// A press off the menu is not the menu's, and is what sends it away. One on what
+// it was opened by is taken, release and all, or it would be opened again.
 bool Menuhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	if (!OverlayContains(x, y)) {
 		if (up)
 			pressed = -1;
+		else if (open && anchor.Contains(x, y)) {
+			Close();
+			return true;
+		}
 		return false;
 	}
 	const int row = RowAt(x, y);
@@ -163,9 +174,13 @@ void Menuhook::DrawOverlay() {
 				pressed == (int)i ? Tokens::Fill::Band : Tokens::Fill::Hover, BTNormal);
 		const TextColor tone = !items[i].enabled ? Tokens::Text::Disabled :
 			(items[i].danger ? Tokens::Text::Danger : (lit ? Tokens::Text::Body : Tokens::Text::Value));
-		Texthook::Draw(x + MENU_PADDING + Tokens::Size::PadButton,
-			rowY + (MENU_ROW_HEIGHT - BodyTextHeight) / 2, None, POPUP_FONT, tone, "%s",
-			items[i].label.c_str());
+		const unsigned int textY = rowY + (MENU_ROW_HEIGHT - BodyTextHeight) / 2;
+		Texthook::Draw(x + MENU_PADDING + Tokens::Size::PadButton, textY, None, POPUP_FONT, tone,
+			"%s", items[i].label.c_str());
+		if (!items[i].hotkey.empty())
+			Texthook::Draw(x + width - MENU_PADDING - Tokens::Size::PadButton -
+				(unsigned int)Texthook::GetTextSize(items[i].hotkey, POPUP_FONT).x, textY, None,
+				POPUP_FONT, Tokens::Text::Muted, "%s", items[i].hotkey.c_str());
 	}
 	Unlock();
 }

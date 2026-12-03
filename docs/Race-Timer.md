@@ -70,8 +70,8 @@ character, stash and so on) covers its half of the screen.
 
 ## The race window
 
-`.race`, or the `Race window` hotkey, opens it. It has two parts with a rule
-between them.
+`Race` in the menu of the `Tools` button, `.race`, or the `Race window` hotkey,
+opens it. It has two parts with a rule between them.
 
 **The routes**, on the left. Click one to pick it: it is white on a band, and
 the rest are gold. A route with a run going on it is marked `live`. Under the

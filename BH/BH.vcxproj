@@ -256,6 +256,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Settings\SettingsRegistry.cpp" />
     <ClCompile Include="Modules\Settings\SettingsPanel.cpp" />
     <ClCompile Include="Modules\Settings\SettingsWindow.cpp" />
+    <ClCompile Include="Modules\Tools\ToolsMenu.cpp" />
     <ClCompile Include="Drawing\Atoms\Scrollbar\Scrollbar.cpp" />
     <ClCompile Include="Drawing\Organisms\Scrollhook\Scrollhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Tabhook\Tabhook.cpp" />
@@ -402,6 +403,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Molecules\Choicehook.h" />
     <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
     <ClInclude Include="Drawing\Molecules\Noticehook.h" />
+    <ClInclude Include="Drawing\Organisms\MenuPlace.h" />
     <ClInclude Include="Drawing\Organisms\Popups.h" />
     <ClInclude Include="Drawing\Motion\Motion.h" />
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />
@@ -480,6 +482,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Settings\SettingsRegistry.h" />
     <ClInclude Include="Modules\Settings\SettingsPanel.h" />
     <ClInclude Include="Modules\Settings\SettingsWindow.h" />
+    <ClInclude Include="Modules\Tools\ToolsMenu.h" />
     <ClInclude Include="Drawing\Atoms\Scrollbar\Scrollbar.h" />
     <ClInclude Include="Drawing\Organisms\Scrollhook\Scrollhook.h" />
     <ClInclude Include="Drawing\Molecules\Tabhook\Tabhook.h" />
