@@ -23,6 +23,12 @@ void GalleryWindow::OnLoad() {
 	AddPanel(new GalleryMorePanel(GetUI()));
 }
 
+// The footer as it is once something has been changed. Nothing here has been, so
+// it stays.
+std::string GalleryWindow::GetUpdated() {
+	return "Settings updated";
+}
+
 std::vector<ChatCommand> GalleryWindow::GetOwnCommands() {
 	return {
 		{ "gallery", {}, "", "Opens the gallery of BH's controls" },

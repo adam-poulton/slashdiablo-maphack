@@ -1,11 +1,16 @@
 #include "Listhook.h"
+#include <algorithm>
 #include "../../Atoms/Badgehook.h"
 #include "../../Atoms/Scrollbar/Scrollbar.h"
 #include "../../Atoms/Boxhook/Boxhook.h"
 #include "../../Atoms/Framehook/Framehook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
 #include "../../../D2Ptrs.h"
+#include "../../../Common.h"
 #include "../../GroupStyle.h"
+#include "../../ListDrag.h"
+#include "../../RowAction.h"
+#include "../../RowCarry.h"
 #include "../../Molecules/Checkhook/Checkhook.h"
 
 using namespace std;
@@ -22,6 +27,12 @@ using namespace Drawing;
 // How far a floating list's panel is drawn outside its rows, so the border does
 // not sit against the text.
 #define LIST_FLOAT_PADDING	3
+
+// After the handle of a row that can be carried.
+#define LIST_HANDLE_GAP		Tokens::Space::S
+
+// The longest a list waits to be given its new rows after a drop.
+#define LIST_LANDING_MS			250
 
 // A group row is a heading, and what a heading looks like - its markers, its
 // colours, the column the marker sits in and how far its rows are indented - is
@@ -40,6 +51,8 @@ groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 foldingSuspended(false),
 selectedRow(-1),
+drops(DropsNothing), pressedRow(-1), pressX(0), pressY(0), carried(false),
+hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close), pressedAction(false),
 draggingThumb(false), thumbGrabOffset(0) {
 }
 
@@ -51,7 +64,16 @@ groupIndent(UI_GROUP_INDENT),
 hasGroups(false), floating(false),
 foldingSuspended(false),
 selectedRow(-1),
+drops(DropsNothing), pressedRow(-1), pressX(0), pressY(0), carried(false),
+hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close), pressedAction(false),
 draggingThumb(false), thumbGrabOffset(0) {
+}
+
+Listhook::Carry Listhook::carry = {};
+
+Listhook::~Listhook() {
+	if (carry.from == this || carry.to == this)
+		EndCarry();
 }
 
 void Listhook::SetSize(unsigned int newXSize, unsigned int newYSize) {
@@ -101,6 +123,9 @@ void Listhook::SetColumns(const std::vector<ListColumn>& newColumns) {
 }
 
 void Listhook::SetRows(const std::vector<ListRow>& newRows) {
+	// The rows a carried one was lifted from or would have landed among are gone.
+	if (carry.from == this || carry.to == this)
+		EndCarry();
 	Lock();
 	rows = newRows;
 	hasGroups = false;
@@ -293,8 +318,9 @@ void Listhook::Layout() {
 	layout.assign(columns.size(), ColumnLayout());
 
 	// Headings ignore all of this and run the full width from the edge.
-	unsigned int indent = hasGroups ? (GroupLabelX() + groupIndent) : 0;
+	unsigned int indent = LeadingWidth() + RowIndent();
 	unsigned int content = GetContentWidth();
+	content = (content > TrailingWidth()) ? (content - TrailingWidth()) : 0;
 	unsigned int available = (content > indent) ? (content - indent) : 0;
 	unsigned int fixed = 0, totalWeight = 0;
 	for (unsigned int c = 0; c < columns.size(); c++) {
@@ -389,7 +415,7 @@ void Listhook::FitRows() {
 				// so the line is only cut where it runs out.
 				unsigned int width = layout[c].width;
 				if (flows || (c + 1 < columns.size() && columns[c + 1].flow))
-					width = (content > x) ? (content - x) : 0;
+					width = (content > x + TrailingWidth()) ? (content - x - TrailingWidth()) : 0;
 
 				std::string cell = FitCell(rows[r].cells[c], width);
 				cursor = x + (unsigned int)Texthook::GetTextSize(cell, font).x;
@@ -526,6 +552,8 @@ bool Listhook::OverlayContains(unsigned int x, unsigned int y) {
 // under the cursor lights up behind whatever is covering it, and a panel that
 // follows the hovered row describes something the player cannot even see.
 int Listhook::GetHoveredRow() {
+	if (carry.from)
+		return -1;
 	unsigned int x = (unsigned int)Hook::GetMouseX();
 	unsigned int y = (unsigned int)Hook::GetMouseY();
 	if (IsCoveredAt(x, y))
@@ -542,6 +570,17 @@ bool Listhook::OnFocusKey(bool up, BYTE key) {
 	if (up)
 		return true;
 
+	if (drops == DropsInOrder && (key == VK_UP || key == VK_DOWN) &&
+			(GetKeyState(VK_CONTROL) & 0x8000)) {
+		const int to = selectedRow + (key == VK_UP ? -1 : 1);
+		if (selectedRow >= 0 && to >= 0 && to < (int)rows.size() && onRowDropped) {
+			std::function<void(const ListDrop&)> told = onRowDropped;
+			const ListDrop drop = { selectedRow, this, (unsigned int)to };
+			Post([told, drop]() { told(drop); });
+		}
+		return true;
+	}
+
 	if (acts) {
 		const int row = selectedRow;
 		if (row < 0 || row >= (int)rows.size())
@@ -550,6 +589,9 @@ bool Listhook::OnFocusKey(bool up, BYTE key) {
 			ToggleGroup(row);
 		} else if (onRowClicked) {
 			std::function<void(int)> told = onRowClicked;
+			Post([told, row]() { told(row); });
+		} else if (hasRowAction && rowActionOffered) {
+			std::function<void(int)> told = onRowAction;
 			Post([told, row]() { told(row); });
 		}
 		return true;
@@ -592,7 +634,7 @@ bool Listhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
 // the list gets.
 unsigned int Listhook::ScrollThumbHeight() {
 	return Scrollbar::ThumbHeight(ScrollTrackHeight(), GetVisibleRows(),
-		(unsigned int)shown.size(), GetRowHeight());
+		DrawnRows(), GetRowHeight());
 }
 
 unsigned int Listhook::ScrollThumbTop() {
@@ -624,6 +666,12 @@ void Listhook::DragThumbTo(unsigned int mouseY) {
 // row. Clicks on the scrollbar move the view instead, and clicks outside the list
 // are left alone.
 bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
+	// Nothing is held once the button is up, wherever it came up.
+	const bool onAction = pressedAction;
+	if (up) {
+		pressedRow = -1;
+		pressedAction = false;
+	}
 	// Let go of the thumb wherever the button comes up, since a drag usually
 	// ends with the mouse somewhere off the bar.
 	if (up && draggingThumb) {
@@ -634,6 +682,25 @@ bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	}
 	if (!IsActive())
 		return false;
+
+	// The release of a press that became a carry is the drop, or nothing where
+	// Escape has already put the row back.
+	if (up && carried) {
+		carried = false;
+		if (!IsCarryHeld())
+			return true;
+		const ListDrop drop = { carry.row, carry.to, carry.at };
+		const bool moved = drop.to && (drop.to != this || (int)drop.at != ShownPosition(drop.row));
+		if (!moved || !onRowDropped) {
+			EndCarry();
+			return true;
+		}
+		carry.landedAt = BHGetTickCount();
+		Overlays::Close(this);
+		std::function<void(const ListDrop&)> told = onRowDropped;
+		Post([told, drop]() { told(drop); });
+		return true;
+	}
 
 	if (InScrollbar(x, y)) {
 		Lock();
@@ -664,8 +731,26 @@ bool Listhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 
 	// Take the press so that the release is paired back to this list; which row
 	// was clicked is worked out on the release, as it is for every other control.
-	if (!up)
+	if (!up) {
+		if (IsCarrying())
+			EndCarry();
+		carried = false;
+		pressedAction = InRowAction(x, y);
+		pressedRow = drops != DropsNothing && !pressedAction ? RowAt(x, y) : -1;
+		if (IsGroupRow(pressedRow))
+			pressedRow = -1;
+		pressX = (int)x;
+		pressY = (int)y;
 		return true;
+	}
+	if (onAction) {
+		if (InRowAction(x, y) && onRowAction) {
+			std::function<void(int)> told = onRowAction;
+			const int row = selectedRow;
+			Post([told, row]() { told(row); });
+		}
+		return true;
+	}
 
 	unsigned int offset = (y - top) / rowHeight;
 	unsigned int position = GetFirstVisibleRow() + offset;
@@ -713,16 +798,16 @@ bool Listhook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
 
 unsigned int Listhook::GetLastVisibleRow() {
 	unsigned int last = scrollTop + GetVisibleRows();
-	if (last > shown.size())
-		last = shown.size();
+	if (last > DrawnRows())
+		last = DrawnRows();
 	return last;
 }
 
 unsigned int Listhook::GetMaxScrollTop() {
 	unsigned int visible = GetVisibleRows();
-	if (visible == 0 || shown.size() <= visible)
+	if (visible == 0 || DrawnRows() <= visible)
 		return 0;
-	return shown.size() - visible;
+	return DrawnRows() - visible;
 }
 
 void Listhook::SetScrollTop(unsigned int row) {
@@ -752,10 +837,169 @@ void Listhook::OnDraw() {
 	if (!IsActive()) {
 		// A list that has stopped being drawn can't be being dragged either.
 		draggingThumb = false;
+		pressedRow = -1;
+		if (IsCarrying())
+			EndCarry();
 		return;
 	}
+	FollowCarry();
 	if (!floating)
 		Paint();
+}
+
+void Listhook::SetDrops(Drops newDrops) {
+	Lock();
+	drops = newDrops;
+	Layout();
+	Unlock();
+}
+
+void Listhook::SetRowAction(Icons::Kind icon, std::function<void(int)> handler) {
+	Lock();
+	hasRowAction = true;
+	rowActionIcon = icon;
+	onRowAction = handler;
+	Layout();
+	Unlock();
+}
+
+unsigned int Listhook::LeadingWidth() {
+	return drops != DropsNothing ? RowCarry::HandleInset + RowCarry::HandleSize + LIST_HANDLE_GAP : 0;
+}
+
+unsigned int Listhook::RowIndent() {
+	return hasGroups ? GroupLabelX() + groupIndent : 0;
+}
+
+std::string Listhook::NameOf(int row) {
+	return fitted[row].empty() ? std::string() : fitted[row][0];
+}
+
+unsigned int Listhook::TrailingWidth() {
+	return hasRowAction ? RowAction::Width : 0;
+}
+
+// The end of the band, which starts outside the list by its outset.
+unsigned int Listhook::RowRight() {
+	return GetX() + GetContentWidth() - LIST_BAND_OUTSET;
+}
+
+bool Listhook::InRowAction(unsigned int x, unsigned int y) {
+	return hasRowAction && rowActionOffered && selectedRow >= 0 && !IsGroupRow(selectedRow) && !carry.from &&
+		x >= RowRight() - RowAction::Width && RowAt(x, y) == selectedRow;
+}
+
+std::vector<int> Listhook::DrawnOrder() {
+	const bool ordered = IsOrderedOver();
+	return ListDrag::Order((unsigned int)shown.size(),
+		ordered && IsCarrying() ? ShownPosition(carry.row) : -1,
+		ordered ? (int)carry.at : -1);
+}
+
+unsigned int Listhook::DrawnRows() {
+	return (unsigned int)shown.size() + (IsOrderedOver() && !IsCarrying() ? 1 : 0);
+}
+
+void Listhook::StartCarry() {
+	const int position = ShownPosition(pressedRow);
+	if (position < (int)scrollTop)
+		return;
+	const int top = (int)(GetY() + GetHeaderHeight() + (position - scrollTop) * GetRowHeight());
+	carry = Carry();
+	carry.from = this;
+	carry.row = pressedRow;
+	carry.grabX = pressX - (int)(GetX() + RowIndent());
+	carry.grabY = pressY - top;
+	carried = true;
+	Overlays::Open(this);
+}
+
+void Listhook::EndCarry() {
+	Listhook* const lists[] = { carry.from, carry.to };
+	carry = Carry();
+	for (Listhook* each : lists) {
+		if (!each)
+			continue;
+		if (!each->floating)
+			Overlays::Close(each);
+		each->ClampScroll();
+	}
+}
+
+// There is no mouse move event, so a row follows the cursor here, once a frame.
+void Listhook::FollowCarry() {
+	if (IsCarrying() && carry.landedAt) {
+		if (BHGetTickCount() - carry.landedAt > LIST_LANDING_MS)
+			EndCarry();
+		return;
+	}
+	if (pressedRow < 0)
+		return;
+	const int x = Hook::GetMouseX(), y = Hook::GetMouseY();
+	if (!IsCarrying()) {
+		if (carried || !RowCarry::HasMoved(x, y, pressX, pressY))
+			return;
+		StartCarry();
+		if (!IsCarrying())
+			return;
+	}
+
+	std::vector<Listhook*> lists(dropsTo);
+	if (drops == DropsInOrder)
+		lists.push_back(this);
+	Listhook* over = NULL;
+	for (Listhook* each : lists) {
+		const int reach = RowCarry::Reach * (int)each->GetRowHeight();
+		if (each->IsActive() && x >= (int)each->GetX() && x < (int)(each->GetX() + each->xSize) &&
+				y >= (int)each->GetY() - reach && y < (int)(each->GetY() + each->ySize) + reach)
+			over = each;
+	}
+	if (over != carry.to) {
+		Listhook* left = carry.to;
+		carry.to = over;
+		if (left)
+			left->ClampScroll();
+	}
+	if (!over || over->drops != DropsInOrder)
+		return;
+
+	const int top = (int)(over->GetY() + over->GetHeaderHeight());
+	const int rowHeight = (int)over->GetRowHeight();
+	const int bottom = top + (int)over->GetVisibleRows() * rowHeight;
+	const int middle = y - carry.grabY + (int)GetRowHeight() / 2;
+	const unsigned long long tick = BHGetTickCount();
+	if ((y < top || y >= bottom) && tick - carry.scrolledAt >= RowCarry::ScrollMs) {
+		over->Scroll(y < top ? -1 : 1);
+		carry.scrolledAt = tick;
+	}
+	// Held to the rows on screen, so that the slot is where it can be seen.
+	carry.at = ListDrag::PlaceAt((std::min)(middle, bottom - 1), top, rowHeight,
+		over->scrollTop, (unsigned int)over->shown.size() - (over == this ? 1 : 0));
+}
+
+void Listhook::DismissOverlay() {
+	if (IsCarrying())
+		EndCarry();
+}
+
+void Listhook::DrawOverlay() {
+	if (floating)
+		Paint();
+	if (IsCarryHeld())
+		RowCarry::DrawRow(NameOf(carry.row), font, LeadingWidth(), GetRowHeight(), carry.grabX, carry.grabY);
+}
+
+// Where the row would land, or where it has landed until the list is given it.
+void Listhook::DrawSlot(unsigned int y) {
+	const unsigned int x = GetX() - LIST_BAND_OUTSET, rowHeight = GetRowHeight();
+	Boxhook::Draw(x, y, GetContentWidth(), rowHeight, Tokens::Fill::Well, BTNormal);
+	if (!carry.landedAt) {
+		Framehook::DrawEdge(x, y, GetContentWidth(), rowHeight, Tokens::Fill::Accent);
+		return;
+	}
+	RowCarry::DrawHandle(GetX() + RowIndent(), y, rowHeight, Tokens::Fill::Mark);
+	Texthook::Draw(GetX() + LeadingWidth() + RowIndent(), y + TextInset(font, rowHeight), None, font,
+		Tokens::Text::Selected, "%s", carry.from->NameOf(carry.row).c_str());
 }
 
 void Listhook::Paint() {
@@ -803,8 +1047,13 @@ void Listhook::Paint() {
 	unsigned int first = GetFirstVisibleRow(), last = GetLastVisibleRow();
 	unsigned int textInset = TextInset(font, rowHeight);
 	unsigned int badgeInset = rowHeight > Badgehook::Height() ? (rowHeight - Badgehook::Height()) / 2 : 0;
+	const std::vector<int> order = DrawnOrder();
 	for (unsigned int position = first; position < last; position++, y += rowHeight) {
-		unsigned int r = shown[position];
+		if (order[position] == ListDrag::Slot) {
+			DrawSlot(y);
+			continue;
+		}
+		unsigned int r = shown[order[position]];
 		if (r >= fitted.size())
 			continue;
 		unsigned int textY = y + textInset;
@@ -830,7 +1079,10 @@ void Listhook::Paint() {
 			continue;
 		}
 
-		bool selected = ((int)r == selectedRow);
+		// The row being carried is left dim where it was, until it is over a place
+		// of its own list that it would move to.
+		const bool lifted = IsCarrying() && (int)r == carry.row;
+		bool selected = ((int)r == selectedRow) && !lifted;
 		// A band behind the selected row with the accent down its near edge,
 		// and a fainter one behind the row under the mouse where a click on
 		// the row does something, so the two are never taken for each other.
@@ -841,6 +1093,12 @@ void Listhook::Paint() {
 		} else if ((int)r == hovered && lifts) {
 			Boxhook::Draw(GetX() - LIST_BAND_OUTSET, y, contentWidth, rowHeight, Tokens::Fill::Hover, BTNormal);
 		}
+		if (drops != DropsNothing)
+			RowCarry::DrawHandle(GetX() + RowIndent(), y, rowHeight,
+				!lifted && (selected || (int)r == hovered) ? Tokens::Fill::Mark : Tokens::Fill::Edge);
+		if (selected && hasRowAction && rowActionOffered && !carry.from)
+			RowAction::Draw(rowActionIcon, RowRight(), y, rowHeight,
+				InRowAction(Hook::GetMouseX(), Hook::GetMouseY()));
 		if (rows[r].check >= 0 && !cellX[r].empty()) {
 			unsigned int boxY = y + (rowHeight > CHECK_BOX_SIZE ?
 				(rowHeight - CHECK_BOX_SIZE) / 2 : 0);
@@ -862,10 +1120,16 @@ void Listhook::Paint() {
 			// Over the top of either, so the lift is the last word.
 			if ((selected || (int)r == hovered) && columns[c].hoverColor != Disabled)
 				color = columns[c].hoverColor;
+			if (lifted)
+				color = Tokens::Text::Disabled;
 			Texthook::Draw(GetX() + cellX[r][c], textY, None, font, color, "%s",
 				fitted[r][c].c_str());
 		}
 	}
+
+	// The whole of a list a row would land in, wherever in it the row is let go.
+	if (carry.to == this && drops == DropsAnywhere && !carry.landedAt)
+		Framehook::DrawEdge(GetX() - LIST_BAND_OUTSET, GetY(), contentWidth, ySize, Tokens::Fill::Accent);
 
 	// The scrollbar: a shaded rail down the gutter with a lighter thumb whose
 	// length and position say how much of the list is on screen and where in it

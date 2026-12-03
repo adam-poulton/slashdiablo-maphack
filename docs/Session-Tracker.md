@@ -27,13 +27,18 @@ your experience per second down.
 ## The HUD
 
 The HUD shows the session over the game, at the top of the screen until you
-move it. It has three views:
+move it. It has three views, which show these until you
+[choose others](#choosing-what-the-hud-shows):
 
 * **Line** - one line: session time, the game's number and how long it has run,
   and experience per second over the session.
-* **Compact** - three rows: session time and time played, the game's time and
-  rate, and the session's rate beside the rate over the last minute.
-* **Full** - the Compact rows, then kills, deaths and the last drop.
+* **Compact** - two figures to a row, with short names: session time and time
+  played, the game's number and time, and the session's rate beside the rate over
+  the last minute.
+* **Full** - one figure to a row, with its name in full: session time, the game's
+  number and time, experience per second over the session and the game, the level
+  and how long the rest of it takes, kills and kills/m, champion and
+  unique kills, deaths, and the last drop.
 
 The HUD takes no clicks. Clicking, dragging or scrolling on it does what it
 would have done had the HUD not been there, so it cannot be moved or changed by
@@ -41,25 +46,106 @@ accident in a fight. To change it you ask:
 
 * `.hud line`, `.hud compact` or `.hud full` picks a view, as do the `HUD view`
   setting and the `Cycle HUD view` hotkey.
-* `.hud move`, the `Position HUD` hotkey or `position HUD` in the session
-  window lets you place it. The HUD is outlined: drag it anywhere, turn the
-  mouse wheel over it to step through its views, and press Escape when done.
+* `.hud move`, the `Position HUD` hotkey or the `Position HUD` button on the
+  `HUD` tab of the session window lets you place it. The HUD is outlined: drag it anywhere, turn the
+  mouse wheel over it to step through its views, and press Escape when done. The
+  session window gets out of the way meanwhile and comes back after.
 
 The HUD remembers the corner or edge it is nearest to, so one placed at the
 bottom right stays at the bottom right in another view or at another
 resolution. It is not drawn while one of the game's own panels (inventory,
 character, stash and so on) covers its half of the screen.
 
+### Choosing what the HUD shows
+
+The `HUD` tab of the session window sets what each view shows and how the HUD is
+drawn. Pick a view at the top: the HUD goes to that view, and both the HUD and
+the preview at the bottom of the tab change as you work.
+
+* `Shown` is what the view has, in order, and `Available` the rest, under headings
+  that a click folds and unfolds. The search box narrows `Available`.
+* Hold a figure and drag it to put it elsewhere in `Shown`, to add it from
+  `Available`, or to take it off by letting go of it over `Available`. Escape
+  puts it back.
+* Or click a figure, then the mark at the end of its row: the cross takes it off
+  and the plus adds it at the end. `Ctrl` with the up and down arrows moves the
+  one picked in `Shown`. A view always keeps at least one figure.
+
+| Figure | In the config | What it is |
+| --- | --- | --- |
+| **This session** | | |
+| Session time | `session` | Time since the session started, lobby included |
+| Time played | `played` | Time spent in games |
+| Average game time | `avggame` | How long your finished games took |
+| Games/h | `gameshour` | Finished games per hour, lobby included |
+| Deaths | `deaths` | Times you died this session |
+| Drops | `drops` | Items your filter pinged |
+| Last drop | `lastdrop` | The last item your filter pinged |
+| **This game** | | |
+| Game number | `game` | How many games you have joined |
+| Game time | `gametime` | How long this game has run |
+| Game name | `gamename` | What this game is called |
+| Players | `players` | Players in this game |
+| Area | `area` | The area you are in |
+| Area level | `arealevel` | The level of the area's monsters |
+| **Experience** | | |
+| Session XP rate | `xp` | Experience per second over the time played |
+| Recent XP rate | `recentxp` | Experience per second over the last minute |
+| Game XP rate | `gamexp` | Experience per second in this game |
+| XP gained | `gained` | Experience this session, less what deaths took |
+| Game XP gained | `gamegained` | Experience this game, less what deaths took |
+| Level progress | `progress` | How far through the level you are |
+| Time to level | `tolevel` | Time played to the next level, at the session's rate |
+| Games to level | `gamestolevel` | Games to the next level, at your average game |
+| Levels gained | `levels` | Levels gained this session |
+| **Kills this session** | | |
+| Kills | `kills` | Monsters of every kind that died in view |
+| Kills/m | `killsmin` | Per minute over the time played |
+| Kills/s | `killssec` | Per second over the time played |
+| Champion kills | `champions` | Champions that died in view |
+| Champions/m | `championsmin` | Per minute over the time played |
+| Champions/s | `championssec` | Per second over the time played |
+| Unique kills | `uniques` | Uniques, super uniques and act bosses that died in view |
+| Uniques/m | `uniquesmin` | Per minute over the time played |
+| Uniques/s | `uniquessec` | Per second over the time played |
+| **Kills this game** | | |
+| Game kills | `gamekills` | Monsters of every kind that died in view |
+| Game kills/m | `gamekillsmin` | Per minute over this game |
+| Game kills/s | `gamekillssec` | Per second over this game |
+| Game champion kills | `gamechampions` | Champions that died in view |
+| Game champions/m | `gamechampionsmin` | Per minute over this game |
+| Game champions/s | `gamechampionssec` | Per second over this game |
+| Game unique kills | `gameuniques` | Uniques, super uniques and act bosses that died in view |
+| Game uniques/m | `gameuniquesmin` | Per minute over this game |
+| Game uniques/s | `gameuniquessec` | Per second over this game |
+| **Last game** | | |
+| Last game time | `lasttime` | How long the game before this one took |
+| Last game XP gained | `lastgained` | Experience in it, less what deaths took |
+| Last game XP rate | `lastxp` | Experience per second in it |
+| Last game kills | `lastkills` | Monsters of every kind that died in view |
+| Last game champion kills | `lastchampions` | Champions that died in view |
+| Last game unique kills | `lastuniques` | Uniques, super uniques and act bosses that died in view |
+| **Clock and connection** | | |
+| Time of day | `clock` | The time on your computer's clock |
+| Ping | `ping` | Milliseconds to the game server and back |
+
+Every kind of monster counts towards `Kills`, champions and uniques among them.
+The rates under `Kills this session` are over the time played, and those under
+`Kills this game` over the game you are in. A figure there is nothing to say of
+yet, such as the last game's in the first game, is a dash, and the last drop is
+left out until there has been one.
+
 ## The session window
 
 `Session` in the menu of the `Tools` button, `.session`, or the `Session window`
-hotkey, opens a window on the session:
+hotkey, opens the window on its `Sessions` tab. The sessions are listed on the
+left, the one you are playing first, and the one picked is shown on the right:
+whose it is, when it began, and four tabs.
 
-* **Overview** - the character, when the session started, session time and time
-  played, games and deaths; experience gained, lost to deaths and per second,
-  over the session, with lobby time counted, and over the last minute and five;
-  levels gained and how long the next level is at this rate; and the game you
-  are in.
+* **Overview** - session time and time played, games, deaths, kills and drops;
+  experience gained, lost to deaths and per second, over the time played, with
+  lobby time counted, and over the last minute and five; levels gained and how
+  long the next level is at this rate; and the game you are in.
 * **Games** - every game of the session under the kind of run it was, with its
   length, experience, experience per second and level. A run is named for its
   games without the number they end in, so `baal-12` and `baal-13` are both
@@ -70,29 +156,29 @@ hotkey, opens a window on the session:
   unique monster, super unique and act boss, with when it died and where.
 * **Drops** - every drop the item filter pinged: when, the item in the colour
   it was announced in, where it fell, which game, and its ping tier.
-* **History** - the sessions before this one (below).
 
-The search box filters whichever tab is in front, by any text on the row: a
+The search box at the top filters the tab you are on, by any text on the row: a
 game's name, an area, a monster, an item.
 
-`.session new`, or the `New session` hotkey, ends the session and starts
-another from the game you are in.
+The `New session` button, `.session new` and the `New session` hotkey each end
+the session and start another from the game you are in. The button asks first.
 
 ### Past sessions
 
-The History tab lists every session there is a file of, newest first: when it
-started, the character and its level, time played, games, experience gained and
-per second, kills and drops. They are the sessions of every character and every
-game client of this install.
+Under `Past sessions` is every session there is a file of, newest first, with
+when it began and the character. They are the sessions of every character and
+every game client of this install.
 
-Click one to look through it: the Overview, Games, Kills and Drops tabs then
-show that session, and the footer says whose it is and when it began. Click
-`This session`, or close the window, to go back to the one you are playing. The
-HUD and the automap variables stay on the session you are playing throughout.
+Click one, or walk to it with the arrow keys, to show it on the right, on the
+tab you were on. The box over the list narrows it to the sessions whose
+character or date has the text typed, such as `sorc` or `27 Nov`, and a click on
+the heading folds them away. Click `This session`, or close the window, to go
+back to the one you are playing. The HUD and the automap variables stay on the
+session you are playing throughout.
 
-A session shows up here once `Keep session history` has written it. The first
-time the tab is opened on a folder of many sessions it reads them a few at a
-time, and the footer says how many are still to come.
+A session is listed once `Keep session history` has written it. The first time
+the window is opened on a folder of many sessions it reads them a few at a time,
+and the footer says how many are still to come.
 
 ### What counts as a kill
 
@@ -147,20 +233,37 @@ Keep Session History: True
 Session History Kept: 200
 Session HUD: True
 Session HUD View: 0
-Session HUD Background: 1
+Session HUD Text Size: Small
+Session HUD Name Color: Gray
+Session HUD Figure Color: White
+Session HUD Background Opacity: 50
 ```
 
 * **Session tracker** - turns the tracker on. With it off nothing is tracked,
   the HUD is not drawn and the variables above are empty.
 * **Keep session history** - writes each session to a file of its own, which is
-  what the History tab lists.
+  what the session window lists as a past session.
 * **Sessions kept** - how many of those files are kept. Past that the oldest
   are deleted, when BH loads and whenever a new one is started. 0 keeps them
   all.
 * **Session HUD** - shows the HUD.
 * **HUD view** - `Line` (0), `Compact` (1) or `Full` (2).
-* **HUD background** - what the HUD's text is drawn on: `None` (0),
-  `Translucent` (1) or `Solid` (2).
+* **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
+  with it.
+* **Name color** and **Figure color** - the colors of what names a figure and of
+  the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
+  `Orange`, `Yellow`, `Dark green` or `Purple`.
+* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
+  or 100 percent, where 0 is no panel at all.
+
+The last four are on the `HUD` tab of the session window too. What each view
+shows is set only there, and kept as the names in the table above, in order:
+
+```
+Session HUD Line Figures: session, game, gametime, xp
+Session HUD Compact Figures: session, played, game, gametime, xp, recentxp
+Session HUD Full Figures: session, game, gametime, xp, gamexp, progress, tolevel, kills, killsmin, champions, uniques, deaths, lastdrop
+```
 
 And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of
 them bound until you bind them:
@@ -221,7 +324,7 @@ since the session started and `e` is the kind of event.
 A tool reading these files should skip any line or kind of event it does not
 know, as later versions will add more.
 
-`index.json` in the same folder is what the History tab lists from: a summary
+`index.json` in the same folder is what the past sessions are listed from: a summary
 of each file, worked out by reading it once. It holds nothing the files do not,
 and BH writes it again from them if it is deleted.
 

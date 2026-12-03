@@ -5,6 +5,7 @@
 #include "../Module.h"
 #include "../../Config.h"
 #include "../../Drawing.h"
+#include "../Settings/SettingsRegistry.h"
 #include "UIPanel.h"
 
 // A module that owns one window: its hotkey, its panels, the chrome they share,
@@ -37,6 +38,9 @@ class WindowModule : public Module {
 		// release then leaves the window open after.
 		bool escapeWasBoxes = false;
 
+		bool editsSettings = false;	// whether the window changes settings
+		Settings::Scope edits;		// and which
+
 		void CyclePanel(int delta);
 
 		// Brings the search box and the footer up to date, and hands the panels
@@ -64,6 +68,20 @@ class WindowModule : public Module {
 		// box is emptied here for that reason, and anything else the window
 		// shares between its panels belongs here with it.
 		virtual void OnOpenStateChanged(bool open) {};
+
+		// Says which settings the window changes. Its footer then says when any of
+		// them has been, and offers them back as they were when the window opened.
+		// They are written to their files as the window closes.
+		void SetEdits(Settings::Scope scope);
+
+		// What the footer says has been changed since the window opened, or "" for
+		// nothing, and putting it back. For a window that changes something other
+		// than settings, or only on some of its panels.
+		virtual std::string GetUpdated();
+		virtual void RevertUpdates();
+
+		// Whether the window is away only for a moment, to come back as it was.
+		virtual bool IsAside() const { return false; };
 
 		// Builds the window. Called from the subclass's OnLoad before any panel
 		// is added, since a panel measures itself against the window. Made

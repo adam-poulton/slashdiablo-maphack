@@ -12,8 +12,29 @@ The numbers must be sequential with no gaps. If you comment a line out,
 renumber the ones below it, or the remaining lines will not all display.
 
 Any text you write is shown as-is; `%VARIABLE%` placeholders are substituted
-each frame. Colors work the same way as elsewhere, so
-`AutomapInfo[0]: %GREY%Area lvl: %WHITE%%AREALEVEL%` will do what you expect.
+each frame.
+
+## Text size, color and background
+
+Under `Automap text` on the Map tab of the settings window:
+
+```
+Automap Info Text Size: Medium
+Automap Info Text Color: Gold
+Automap Info Background Opacity: 0
+```
+
+* **Text size** - `Small`, `Medium` or `Large`. The lines are spaced to suit.
+* **Text color** - `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`,
+  `Tan`, `Orange`, `Yellow`, `Dark green` or `Purple`.
+* **Background opacity** - how solid the panel behind the lines is: 0, 25, 50, 75
+  or 100 percent, where 0 is no panel at all.
+
+The text color is what a line is drawn in until it says otherwise. The game's own
+color codes work in a line and win over it, as in
+`AutomapInfo[0]: ÿc5Area lvl: ÿc0%AREALEVEL%`, in a config file saved as ANSI
+rather than UTF-8. The item filter's color names, such as `%WHITE%`, do not work
+here.
 
 ## Kill tracking (as of BH 1.9.10)
 

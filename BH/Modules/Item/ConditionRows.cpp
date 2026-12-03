@@ -39,6 +39,24 @@ namespace ConditionRows {
 			{ "!INF", "Not inferior" },
 		};
 
+		const Named CharClassNames[CharClassChoices + 1] = {
+			{ "", "Any" },
+			{ "AMAZON", "Amazon" },
+			{ "SORCERESS", "Sorceress" },
+			{ "NECROMANCER", "Necromancer" },
+			{ "PALADIN", "Paladin" },
+			{ "BARBARIAN", "Barbarian" },
+			{ "DRUID", "Druid" },
+			{ "ASSASSIN", "Assassin" },
+			{ "!AMAZON", "Not Amazon" },
+			{ "!SORCERESS", "Not Sorceress" },
+			{ "!NECROMANCER", "Not Necromancer" },
+			{ "!PALADIN", "Not Paladin" },
+			{ "!BARBARIAN", "Not Barbarian" },
+			{ "!DRUID", "Not Druid" },
+			{ "!ASSASSIN", "Not Assassin" },
+		};
+
 		const char* const GameTypeLabels[GameTypeCount] = { "Either", "Expansion", "Classic" };
 		const char* const RuneLabels[Runes + 1] = { "Any", "El", "Eld", "Tir", "Nef", "Eth",
 			"Ith", "Tal", "Ral", "Ort", "Thul", "Amn", "Sol", "Shael", "Dol", "Hel", "Io", "Lum",
@@ -56,6 +74,7 @@ namespace ConditionRows {
 		const char* const EtherealWord = "ETH";
 		const char* const IdentifiedWord = "ID";
 		const char* const RunewordWord = "RW";
+		const char* const FoolsWord = "FOOLS";
 		const char* const ClassicWord = "CLASSIC";
 		const char* const ExpansionWord = "XP";
 		const char* const SocketsWord = "SOCK";
@@ -123,6 +142,16 @@ namespace ConditionRows {
 		// A word asked, or its opposite: yes, no, or neither of them.
 		unsigned int Asked(const Node& node, const char* word) {
 			return IsLeaf(node, word) ? Yes : IsNot(node, word) ? No : Either;
+		}
+
+		// The class asked for or against, 0 where the node asks neither.
+		unsigned int CharClassAsked(const Node& node) {
+			for (unsigned int each = 1; each <= CharClasses; each++) {
+				unsigned int said = Asked(node, CharClassNames[each].word);
+				if (said != Either)
+					return said == Yes ? each : CharClasses + each;
+			}
+			return 0;
 		}
 
 		// A number asked of something, as a bound on a range that runs from
@@ -245,21 +274,24 @@ namespace ConditionRows {
 	}
 
 	Rows::Rows() : quality(AnyQuality), grades(0), make(AnyMake), ethereal(EitherWay),
-		identified(Either), runeword(Either), minSockets(NoBound), maxSockets(NoBound),
+		identified(Either), runeword(Either), fools(Either),
+		minSockets(NoBound), maxSockets(NoBound),
 		minLevel(NoBound), maxLevel(NoBound), minRune(NoBound), maxRune(NoBound),
 		minGem(NoBound), maxGem(NoBound), gemType(0), gameType(EitherGame),
-		minFilter(NoBound), maxFilter(NoBound), minChar(NoBound), maxChar(NoBound),
-		difficulty(0) {}
+		charClass(0), minFilter(NoBound), maxFilter(NoBound), minChar(NoBound),
+		maxChar(NoBound), difficulty(0) {}
 
 	bool Rows::operator==(const Rows& other) const {
 		return items == other.items && notItems == other.notItems &&
 			quality == other.quality && grades == other.grades && make == other.make &&
 			ethereal == other.ethereal && identified == other.identified &&
-			runeword == other.runeword && minSockets == other.minSockets &&
+			runeword == other.runeword && fools == other.fools &&
+			minSockets == other.minSockets &&
 			maxSockets == other.maxSockets && minLevel == other.minLevel &&
 			maxLevel == other.maxLevel && minRune == other.minRune &&
 			maxRune == other.maxRune && minGem == other.minGem && maxGem == other.maxGem &&
 			gemType == other.gemType && stats == other.stats && gameType == other.gameType &&
+			charClass == other.charClass &&
 			minFilter == other.minFilter && maxFilter == other.maxFilter &&
 			minChar == other.minChar && maxChar == other.maxChar &&
 			difficulty == other.difficulty && more == other.more;
@@ -359,6 +391,11 @@ namespace ConditionRows {
 				rows.runeword = said;
 				continue;
 			}
+			said = Asked(node, FoolsWord);
+			if (said != Either && rows.fools == Either) {
+				rows.fools = said;
+				continue;
+			}
 			if (rows.make == AnyMake) {
 				unsigned int make = Asked(node, "SUP") == Yes ? Superior :
 					Asked(node, "SUP") == No ? NotSuperior :
@@ -376,6 +413,11 @@ namespace ConditionRows {
 					rows.gameType = (classic == Yes || expansion == No) ? Classic : Expansion;
 					continue;
 				}
+			}
+			if (rows.charClass == 0) {
+				rows.charClass = CharClassAsked(node);
+				if (rows.charClass != 0)
+					continue;
 			}
 			if (rows.grades == 0 && TakeGrades(node, rows.grades))
 				continue;
@@ -471,6 +513,7 @@ namespace ConditionRows {
 			parts.push_back(std::string("!") + EtherealWord);
 		WriteYesNo(IdentifiedWord, rows.identified, parts);
 		WriteYesNo(RunewordWord, rows.runeword, parts);
+		WriteYesNo(FoolsWord, rows.fools, parts);
 		WriteBounds(SocketsWord, rows.minSockets, rows.maxSockets, parts);
 		WriteBounds(LevelWord, rows.minLevel, rows.maxLevel, parts);
 		WriteBounds(RuneWord, rows.minRune, rows.maxRune, parts);
@@ -484,6 +527,8 @@ namespace ConditionRows {
 			parts.push_back(std::string("!") + ClassicWord);
 		else if (rows.gameType == Classic)
 			parts.push_back(ClassicWord);
+		if (rows.charClass >= 1 && rows.charClass <= CharClassChoices)
+			parts.push_back(CharClassNames[rows.charClass].word);
 		WriteBounds(FilterWord, rows.minFilter, rows.maxFilter, parts);
 		WriteBounds(CharWord, rows.minChar, rows.maxChar, parts);
 		if (rows.difficulty >= 1 && rows.difficulty <= Difficulties)
@@ -570,5 +615,9 @@ namespace ConditionRows {
 
 	const char* DifficultyLabel(unsigned int difficulty) {
 		return difficulty <= Difficulties ? DifficultyLabels[difficulty] : "";
+	}
+
+	const char* CharClassLabel(unsigned int charClass) {
+		return charClass <= CharClassChoices ? CharClassNames[charClass].label : "";
 	}
 }

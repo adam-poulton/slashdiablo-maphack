@@ -50,20 +50,6 @@ namespace {
 		return (amount >= 0 ? "+" : "") + Count(amount);
 	}
 
-	std::string Who(const SessionModel& model) {
-		const PlayEvents::Started& header = model.Header();
-		std::string who = header.character;
-		if (!model.Games().empty()) {
-			who += ", level " + std::to_string(model.Games().back().level);
-			const std::string named = ClassOf(header.classId);
-			if (!named.empty())
-				who += " " + named;
-		}
-		if (header.hardcore)
-			who += " (Hardcore)";
-		return who;
-	}
-
 	// How far through its level the character is, and how long the rest of it
 	// takes at the rate the session has kept.
 	std::string NextLevel(const SessionModel& model, unsigned long long now,
@@ -98,21 +84,6 @@ namespace {
 			std::to_string(game.startLevel) + " - " + std::to_string(game.level) :
 			std::to_string(game.level);
 		return row;
-	}
-
-	// "1,234", and what of them were more than ordinary: "1,234 (12 champion, 9 unique)".
-	std::string KillSummary(const SessionModel::KillCounts& kills) {
-		std::string text = Count(kills.Total());
-		const unsigned int champions = kills.byTier[PlayEvents::TierChampion];
-		const unsigned int uniques = kills.Uniques();
-		if (champions == 0 && uniques == 0)
-			return text;
-		text += " (";
-		if (champions > 0)
-			text += Count(champions) + " champion";
-		if (uniques > 0)
-			text += std::string(champions > 0 ? ", " : "") + Count(uniques) + " unique";
-		return text + ")";
 	}
 
 	// A count, or nothing where there is nothing to count: a column of zeroes
@@ -171,55 +142,70 @@ std::string RunNameOf(const std::string& game) {
 	return game.substr(0, end);
 }
 
-std::vector<Row> Overview(const SessionModel& model, unsigned long long now,
-		const Level& level, const std::string& startedAt) {
-	std::vector<Row> rows;
+std::string Who(const SessionModel& model) {
+	const PlayEvents::Started& header = model.Header();
+	std::string who = header.character;
+	if (!model.Games().empty()) {
+		who += ", level " + std::to_string(model.Games().back().level);
+		const std::string named = ClassOf(header.classId);
+		if (!named.empty())
+			who += " " + named;
+	}
+	if (header.hardcore)
+		who += " (Hardcore)";
+	return who;
+}
+
+OverviewRows Overview(const SessionModel& model, unsigned long long now, const Level& level) {
+	OverviewRows rows;
 	if (!model.HasStarted())
 		return rows;
 
-	const long long net = (long long)model.Gained() - (long long)model.Lost();
-
-	rows.push_back(Heading("Session"));
-	rows.push_back(Pair("Character", Who(model)));
-	if (!startedAt.empty())
-		rows.push_back(Pair("Started", startedAt));
-	rows.push_back(Pair("Session time", ShortClock(now)));
-	rows.push_back(Pair("Time played", ShortClock(model.PlayedMs(now))));
-	rows.push_back(Pair("Games", std::to_string(model.Games().size())));
-	rows.push_back(Pair("Deaths", std::to_string(model.Deaths())));
-	rows.push_back(Pair("Kills", KillSummary(model.KillTotals())));
-	rows.push_back(Pair("Drops", std::to_string(model.Drops().size())));
-
-	rows.push_back(Heading("Experience"));
-	rows.push_back(Pair("Gained", Count((long long)model.Gained())));
-	if (model.Lost() > 0) {
-		rows.push_back(Pair("Lost to deaths", Count((long long)model.Lost())));
-		rows.push_back(Pair("Net", Signed(net)));
-	}
-	rows.push_back(Pair("Per second played", ShortRate(model.PlayedRate(now))));
-	rows.push_back(Pair("Per second with lobby time", ShortRate(model.SessionRate(now))));
-	rows.push_back(Pair("Last minute", ShortRate(model.RecentRate(now, kMinute))));
-	rows.push_back(Pair("Last five minutes", ShortRate(model.RecentRate(now, 5 * kMinute))));
-	rows.push_back(Pair("Levels gained", std::to_string(model.LevelsGained())));
-	if (!model.Games().empty()) {
-		const std::string next = NextLevel(model, now, level);
-		if (!next.empty())
-			rows.push_back(Pair("Next level", next));
-	}
+	std::vector<Row>& play = rows.play;
+	play.push_back(Heading("Session"));
+	play.push_back(Pair("Session time", ShortClock(now)));
+	play.push_back(Pair("Time played", ShortClock(model.PlayedMs(now))));
+	play.push_back(Pair("Games", std::to_string(model.Games().size())));
+	play.push_back(Pair("Deaths", std::to_string(model.Deaths())));
+	const SessionModel::KillCounts& kills = model.KillTotals();
+	play.push_back(Pair("Kills", Count(kills.Total())));
+	play.push_back(Pair("Champions", Count(kills.Champions())));
+	play.push_back(Pair("Uniques", Count(kills.Uniques())));
+	play.push_back(Pair("Drops", std::to_string(model.Drops().size())));
 
 	if (model.InGame()) {
 		const SessionModel::Game& game = model.Games().back();
 		const std::string difficulty = DifficultyOf(game.difficulty);
-		rows.push_back(Heading("This game"));
-		rows.push_back(Pair("Game", difficulty.empty() ? GameLabel(game.name) :
-			GameLabel(game.name) + " (" + difficulty + ")"));
-		rows.push_back(Pair("Time", ShortClock(model.GameMs(now))));
-		rows.push_back(Pair("Experience", Signed(Net(game))));
-		rows.push_back(Pair("Per second", ShortRate(model.GameRate(now))));
+		play.push_back(Heading("This game"));
+		play.push_back(Pair("Game", GameLabel(game.name)));
+		if (!difficulty.empty())
+			play.push_back(Pair("Difficulty", difficulty));
+		play.push_back(Pair("Time", ShortClock(model.GameMs(now))));
+		play.push_back(Pair("Experience", Signed(Net(game))));
+		play.push_back(Pair("Per second", ShortRate(model.GameRate(now))));
 		if (game.players > 0)
-			rows.push_back(Pair("Players", std::to_string(game.players)));
+			play.push_back(Pair("Players", std::to_string(game.players)));
 		if (game.deaths > 0)
-			rows.push_back(Pair("Deaths", std::to_string(game.deaths)));
+			play.push_back(Pair("Deaths", std::to_string(game.deaths)));
+	}
+
+	std::vector<Row>& experience = rows.experience;
+	const long long net = (long long)model.Gained() - (long long)model.Lost();
+	experience.push_back(Heading("Experience"));
+	experience.push_back(Pair("Gained", Count((long long)model.Gained())));
+	if (model.Lost() > 0) {
+		experience.push_back(Pair("Lost to deaths", Count((long long)model.Lost())));
+		experience.push_back(Pair("Net", Signed(net)));
+	}
+	experience.push_back(Pair("Per second played", ShortRate(model.PlayedRate(now))));
+	experience.push_back(Pair("With lobby time", ShortRate(model.SessionRate(now))));
+	experience.push_back(Pair("Last minute", ShortRate(model.RecentRate(now, kMinute))));
+	experience.push_back(Pair("Last five minutes", ShortRate(model.RecentRate(now, 5 * kMinute))));
+	experience.push_back(Pair("Levels gained", std::to_string(model.LevelsGained())));
+	if (!model.Games().empty()) {
+		const std::string next = NextLevel(model, now, level);
+		if (!next.empty())
+			experience.push_back(Pair("Next level", next));
 	}
 	return rows;
 }
@@ -279,7 +265,7 @@ std::vector<Row> Kills(const SessionModel& model, unsigned long long now) {
 		Row row = { std::vector<std::string>(KillColumns), false, false };
 		row.cells[KillName] = AreaLabel(model, id);
 		row.cells[KillTotal] = Some(area.kills.Total());
-		row.cells[KillChampions] = Some(area.kills.byTier[TierChampion]);
+		row.cells[KillChampions] = Some(area.kills.Champions());
 		row.cells[KillUniques] = Some(area.kills.Uniques());
 		row.cells[KillTime] = ShortClock(model.AreaMs(id, now));
 		row.cells[KillDetail] = area.gained > 0 ? ShortAmount((long long)area.gained) + " xp" : "";
@@ -299,7 +285,7 @@ std::vector<Row> Kills(const SessionModel& model, unsigned long long now) {
 		Row row = { std::vector<std::string>(KillColumns), false, false };
 		row.cells[KillName] = monster.name.empty() ? "Monster " + std::to_string(id) : monster.name;
 		row.cells[KillTotal] = Some(monster.kills.Total());
-		row.cells[KillChampions] = Some(monster.kills.byTier[TierChampion]);
+		row.cells[KillChampions] = Some(monster.kills.Champions());
 		row.cells[KillUniques] = Some(monster.kills.Uniques());
 		rows.push_back(row);
 	}
@@ -337,7 +323,15 @@ std::vector<Row> Drops(const SessionModel& model) {
 
 namespace {
 	const char* const kSessionPrefix = "session:";
-	const char* const kMarker = "> ";
+
+	Row SessionRow(const std::string& file, const std::string& started,
+			const std::string& character, bool hardcore) {
+		Row row = { std::vector<std::string>(SessionColumns), false, false };
+		row.cells[SessionStarted] = started;
+		row.cells[SessionCharacter] = character + (hardcore ? " (HC)" : "");
+		row.key = SessionKey(file);
+		return row;
+	}
 }
 
 std::string SessionKey(const std::string& file) {
@@ -348,35 +342,52 @@ bool SessionOf(const std::string& key, std::string& file) {
 	return KeyRest(key, kSessionPrefix, file);
 }
 
-std::vector<Row> History(const std::vector<SessionIndex::Entry>& entries,
-		const HistoryShown& shown) {
+std::vector<Row> Sessions(const std::vector<SessionIndex::Entry>& entries,
+		const PlayEvents::Started* current, std::string (*started)(long long)) {
 	std::vector<Row> rows;
-	if (shown.hasCurrent) {
-		Row row = { std::vector<std::string>(HistoryColumns), false, false };
-		row.cells[HistoryStarted] = (shown.viewing.empty() ? kMarker : "") +
-			std::string("This session");
-		row.key = SessionKey("");
-		rows.push_back(row);
-	}
-
+	if (current)
+		rows.push_back(SessionRow("", "This session", current->character, current->hardcore));
 	if (!entries.empty())
 		rows.push_back(Heading("Past sessions"));
 	for (const SessionIndex::Entry& entry : entries) {
-		Row row = { std::vector<std::string>(HistoryColumns), false, false };
-		row.cells[HistoryStarted] = (entry.file == shown.viewing ? kMarker : "") +
-			(shown.started ? shown.started(entry.startedAt) : std::string());
-		row.cells[HistoryCharacter] = entry.character + (entry.hardcore ? " (HC)" : "");
-		row.cells[HistoryLevel] = entry.level > 0 ? std::to_string(entry.level) : std::string();
-		row.cells[HistoryPlayed] = ShortClock(entry.playedMs);
-		row.cells[HistoryGames] = std::to_string(entry.games);
-		row.cells[HistoryExperience] = ShortAmount(entry.experience);
-		row.cells[HistoryRate] = ShortRate(RateOf(entry.experience, entry.playedMs));
-		row.cells[HistoryKills] = Some(entry.kills);
-		row.cells[HistoryDrops] = Some(entry.drops);
-		row.key = SessionKey(entry.file);
-		rows.push_back(row);
+		// A damaged log has no header to say when or whose.
+		const bool damaged = entry.startedAt <= 0 && entry.character.empty();
+		rows.push_back(SessionRow(entry.file, damaged ? "Unreadable" : started(entry.startedAt),
+			entry.character, entry.hardcore));
 	}
 	return rows;
+}
+
+std::vector<Row> SessionsMatching(const std::vector<Row>& sessions, const std::string& text) {
+	if (text.empty())
+		return sessions;
+
+	std::vector<Row> kept, past;
+	const Row* heading = NULL;
+	for (const Row& row : sessions) {
+		if (row.heading)
+			heading = &row;
+		else if (heading)
+			past.push_back(row);
+		else
+			kept.push_back(row);
+	}
+
+	// Without their heading, whose own words would otherwise find all of them.
+	const std::vector<Row> matching = Matching(past, text);
+	if (!matching.empty())
+		kept.push_back(*heading);
+	kept.insert(kept.end(), matching.begin(), matching.end());
+	return kept;
+}
+
+int RowOfSession(const std::vector<Row>& sessions, const std::string& file) {
+	const std::string key = SessionKey(file);
+	for (size_t i = 0; i < sessions.size(); i++) {
+		if (sessions[i].key == key)
+			return (int)i;
+	}
+	return -1;
 }
 
 }

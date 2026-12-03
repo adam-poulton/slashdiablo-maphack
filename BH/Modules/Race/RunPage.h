@@ -64,6 +64,7 @@ class RunPage {
 		Drawing::Buttonhook* stop;
 		Drawing::Listhook* table;
 		Drawing::Checkhook* autoBox;
+		Drawing::Buttonhook* position;
 
 		bool shown;
 		bool deleting;			// deleting the route has been asked about and agreed to

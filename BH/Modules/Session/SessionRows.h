@@ -5,13 +5,18 @@
 #include "SessionHistory.h"
 #include "SessionModel.h"
 
-// What the session window's tabs list, as rows of text worked out from a
-// session without the game. A tab lays them out and draws them.
+// What the session window lists, as rows of text worked out without the game:
+// the sessions there are to pick from, and what each tab lists of the one
+// picked. The window lays them out and draws them.
 namespace SessionRows {
 
 using ListRows::Row;
 using ListRows::KeyRest;
 using ListRows::Matching;
+
+// Whose a session is, with the level and class once a game has been joined:
+// "Sorc_One, level 81 Sorceress".
+std::string Who(const SessionModel& model);
 
 // What the overview is told that a session's events do not hold.
 struct Level {
@@ -19,10 +24,14 @@ struct Level {
 	unsigned long long to;		// and the next one, or 0 where there is none
 };
 
-// A name and a figure to a row, under headings: the session, its experience,
-// and the game being played while there is one.
-std::vector<Row> Overview(const SessionModel& model, unsigned long long now,
-	const Level& level, const std::string& startedAt);
+// The overview in its two parts, read side by side or one after the other. Each
+// is a name and a figure to a row, under headings.
+struct OverviewRows {
+	std::vector<Row> play;			// the session, and the game being played while there is one
+	std::vector<Row> experience;
+};
+
+OverviewRows Overview(const SessionModel& model, unsigned long long now, const Level& level);
 
 // The columns of Games(), left to right.
 enum GameColumn {
@@ -71,25 +80,11 @@ enum DropColumn {
 // colour it was announced in.
 std::vector<Row> Drops(const SessionModel& model);
 
-// The columns of History(), left to right.
-enum HistoryColumn {
-	HistoryStarted,
-	HistoryCharacter,
-	HistoryLevel,
-	HistoryPlayed,
-	HistoryGames,
-	HistoryExperience,
-	HistoryRate,
-	HistoryKills,
-	HistoryDrops,
-	HistoryColumns
-};
-
-// What the History tab is told beside the sessions there have been.
-struct HistoryShown {
-	bool hasCurrent;						// there is a session being played to go back to
-	std::string viewing;					// the log being looked at, or "" for that session
-	std::string (*started)(long long);		// a moment, as the tab writes one
+// The columns of Sessions(), left to right.
+enum SessionColumn {
+	SessionStarted,
+	SessionCharacter,
+	SessionColumns
 };
 
 // The key of a session's row, and the log a key is of: "" for the session being
@@ -97,11 +92,20 @@ struct HistoryShown {
 std::string SessionKey(const std::string& file);
 bool SessionOf(const std::string& key, std::string& file);
 
-// The session being played, where there is one, and under it every session
-// there is a log of, as the index has them: when it began, whose it was, and
-// what it came to. The one being looked at is marked.
-std::vector<Row> History(const std::vector<SessionIndex::Entry>& entries,
-	const HistoryShown& shown);
+// The sessions to pick from: the one being played, whose header is given where
+// there is one, and under a heading every session there is a log of, as the
+// index has them. A row says when its session began, as `started` writes a
+// moment, and whose it was.
+std::vector<Row> Sessions(const std::vector<SessionIndex::Entry>& entries,
+	const PlayEvents::Started* current, std::string (*started)(long long));
+
+// Those rows with only the past sessions that have the text in when they began
+// or whose they were, whatever its case. The session being played stays, and
+// the heading goes where nothing is left under it.
+std::vector<Row> SessionsMatching(const std::vector<Row>& sessions, const std::string& text);
+
+// Where a session's row is among those, by its log, or -1.
+int RowOfSession(const std::vector<Row>& sessions, const std::string& file);
 
 // What kind of run a game is, by its name: the name without the number it ends
 // in or whatever sets that number off, so that "baal-12", "baal-13" and "baal7"

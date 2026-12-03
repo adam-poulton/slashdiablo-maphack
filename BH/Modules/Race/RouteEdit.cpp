@@ -1,6 +1,8 @@
 #include "RouteEdit.h"
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include "../../Drawing/ListDrag.h"
 
 using Splits::Route;
 using Splits::Split;
@@ -209,11 +211,10 @@ bool PresetsMissing(const std::vector<Route>& routes) {
 	return false;
 }
 
-unsigned int AddSplit(Route& route, const Split& split, int after) {
-	const bool inside = after >= 0 && (size_t)after < route.splits.size();
-	const size_t at = inside ? (size_t)after + 1 : route.splits.size();
-	route.splits.insert(route.splits.begin() + at, split);
-	return (unsigned int)at;
+unsigned int AddSplit(Route& route, const Split& split, unsigned int at) {
+	const unsigned int place = (std::min)(at, (unsigned int)route.splits.size());
+	route.splits.insert(route.splits.begin() + place, split);
+	return place;
 }
 
 void RemoveSplit(Route& route, unsigned int index) {
@@ -221,13 +222,8 @@ void RemoveSplit(Route& route, unsigned int index) {
 		route.splits.erase(route.splits.begin() + index);
 }
 
-bool MoveSplit(Route& route, unsigned int index, int by) {
-	if (index >= route.splits.size() || (by != -1 && by != 1))
-		return false;
-	if ((by < 0 && index == 0) || (by > 0 && index + 1 == route.splits.size()))
-		return false;
-	std::swap(route.splits[index], route.splits[index + by]);
-	return true;
+void MoveSplit(Route& route, unsigned int index, unsigned int at) {
+	Drawing::ListDrag::Move(route.splits, index, at);
 }
 
 }

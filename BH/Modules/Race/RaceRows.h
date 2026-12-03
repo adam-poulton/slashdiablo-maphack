@@ -77,7 +77,6 @@ std::vector<Row> RouteList(const std::vector<Splits::Route>& routes, const std::
 
 // The columns of RouteSplits(), left to right.
 enum RouteSplitColumn {
-	RouteSplitPlace,
 	RouteSplitName,
 	RouteSplitColumns
 };

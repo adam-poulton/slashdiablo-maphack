@@ -11,6 +11,7 @@
 namespace Drawing {
 	class UI;
 	class UITab;
+	class Flexhook;
 	class Inputhook;
 	class Texthook;
 	class Tooltiphook;
@@ -41,10 +42,11 @@ namespace Drawing {
 	#define SEARCH_BAND_TOP		3	// tab row to search box
 	#define SEARCH_BAND_GAP		7	// search box to contents
 	#define SEARCH_BUTTON_GAP	::Drawing::Tokens::Space::XS	// search box to the button beside it
-	#define FOOTER_BAND_GAP		::Drawing::Tokens::Space::S	// contents to footer line
-	#define FOOTER_BAND_HEIGHT	8	// the footer line itself
+	#define FOOTER_PADDING		::Drawing::Tokens::Space::S	// over and under what is in the footer
+	#define FOOTER_ROW_HEIGHT	::Drawing::Tokens::Size::ControlTall
 	#define FOOTER_RULE_CLEARANCE	::Drawing::Tokens::Space::S	// a scrollbar or divider run down a panel, to the footer's rule
-	#define FOOTER_ACTION_GAP	10	// between what the window says and what it offers
+	#define FOOTER_GAP			::Drawing::Tokens::Space::L	// between the things said in the footer
+	#define FOOTER_TICK_SIZE	11	// which draws it as tall as the capitals beside it
 	#define TITLE_SUBTITLE_GAP	::Drawing::Tokens::Space::S	// title bar name to the subtitle beside it
 
 	// A window that has never been sized takes a share of the canvas rather than
@@ -153,8 +155,15 @@ namespace Drawing {
 			// exactly as it always was.
 			UIChrome* chrome;
 			Inputhook* searchBox;
-			Texthook* footerLeft;
-			Texthook* footerRight;
+
+			// The footer's row: what the window says of itself, what the panel in
+			// front says, and at the far end that something was changed, with the
+			// button that puts it back.
+			Flexhook* footer;
+			Texthook* footerNote;
+			Texthook* footerStatus;
+			Flexhook* footerUpdated;
+			Texthook* footerUpdatedText;
 
 			// A square button on the end of the search row, and what to do when
 			// it is clicked. The search box gives up its width to it, so a
@@ -168,21 +177,8 @@ namespace Drawing {
 			// stats out of a class that draws frames.
 			unsigned int searchExtraHeight;
 
-			// Something in the footer the user can click, and what to do about it.
-			// A callback rather than the call, so a drawing class needs to know
-			// nothing about what the window it belongs to is for.
-			Texthook* footerAction;
-			std::function<void()> onFooterAction;
-
-
 			// Size the bands were last placed against, so a resize is noticed.
 			unsigned int chromeWidth, chromeHeight;
-
-			// Whatever should happen when the window is collapsed - writing the
-			// settings back out, for the window that owns them. A callback rather
-			// than the call itself, so a drawing class need know nothing about
-			// configuration.
-			std::function<void()> onMinimized;
 
 			void EnsureInBounds();
 
@@ -263,10 +259,6 @@ namespace Drawing {
 			void SetDragged(bool state); // never writes the config file
 			void SetZOrder(unsigned int newZ) { Lock(); zOrder = newZ; Unlock(); };
 
-			// Called when the window is collapsed, for whatever the owner wants
-			// done at that point.
-			void SetOnMinimized(std::function<void()> callback) { Lock(); onMinimized = callback; Unlock(); };
-
 			// Makes the window a bar and nothing more: opening it calls this, and
 			// the window is never shown.
 			void SetOnBarOpened(std::function<void()> callback) { Lock(); onBarOpened = callback; minimized = true; Unlock(); };
@@ -305,19 +297,19 @@ namespace Drawing {
 			unsigned int GetSearchExtraHeight() { return searchExtraHeight; };
 			unsigned int GetSearchExtraY();
 
-			// The footer band. Two lines sharing one strip: whatever the window
-			// has to say about itself on the left, whatever the panel in front has
-			// to say on the right.
-			void EnableFooter();
-			bool HasFooter() { return footerLeft != NULL; };
-			void SetFooterLeft(std::string text);
-			void SetFooterRight(std::string text);
+			// The footer band, and what its button does: putting back what has
+			// been changed in the window.
+			void EnableFooter(std::function<void()> onRevert);
+			bool HasFooter() { return footer != NULL; };
 
-			// A footer line that can be clicked, sitting after whatever the window
-			// has to say about itself. Empty text takes it away, so a window can
-			// offer something only while it is worth offering.
-			void SetFooterAction(std::string text, std::function<void()> onClick);
-			void InvokeFooterAction();
+			// What the window has to say about itself, and after it what the panel
+			// in front does, which is cut short where there is no room for it.
+			void SetFooterNote(std::string text);
+			void SetFooterStatus(std::string text);
+
+			// Says that something was changed, beside a green tick and the button
+			// that puts it back. Nothing said takes all three away.
+			void SetFooterUpdated(std::string text);
 
 			unsigned int GetFooterBandHeight();
 

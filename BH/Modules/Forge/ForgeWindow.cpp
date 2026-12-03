@@ -41,34 +41,28 @@ void ForgeWindow::OnLoad() {
 	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
 	AddPanel(items);
 
-	// Saved as it closes and offered back while open, as the settings window is.
-	// A file that cannot be saved is said across the top of every tab while the
-	// window is open, and here, as the window goes, where that can no longer be
-	// read.
-	GetUI()->SetOnMinimized([]() -> void {
-		Settings::Persist();
-		for (ForgeFile* file : { BH::forge, BH::itemForge }) {
-			const std::string& problem = file->GetProblem();
-			if (!problem.empty() && D2CLIENT_GetPlayerUnit())
-				PrintText(Red, "\377c4Forge:\377c1 %s, so your changes are not saved.",
-					problem.c_str());
-		}
+	SetEdits([](const Settings::Descriptor& setting) {
+		return setting.category == Settings::Category::Clickables ||
+			setting.category == Settings::Category::Monsters ||
+			setting.category == Settings::Category::Items;
 	});
+}
+
+// A file that cannot be saved is said across the top of every tab while the
+// window is open, and here, as the window goes, where that can no longer be read.
+void ForgeWindow::OnOpenStateChanged(bool open) {
+	if (open || !D2CLIENT_GetPlayerUnit())
+		return;
+	for (ForgeFile* file : { BH::forge, BH::itemForge }) {
+		const std::string& problem = file->GetProblem();
+		if (!problem.empty())
+			PrintText(Red, "\377c4Forge:\377c1 %s, so your changes are not saved.",
+				problem.c_str());
+	}
 }
 
 std::vector<ChatCommand> ForgeWindow::GetOwnCommands() {
 	std::vector<ChatCommand> commands;
 	commands.push_back(ChatCommand{ "forge", {}, "", "Opens the Forge" });
 	return commands;
-}
-
-void ForgeWindow::OnDraw() {
-	bool dirty = Settings::IsDirty();
-	if (dirty != showedDirty) {
-		showedDirty = dirty;
-		GetUI()->SetFooterAction(dirty ? "revert changes" : "",
-			[]() -> void { Settings::Revert(); });
-	}
-
-	WindowModule::OnDraw();
 }

@@ -171,7 +171,7 @@ Several conditions let you match items of certain quality:
 - SUP: matches superior items
 - MAG: matches magic items
 - RARE: matches rare items
-- SET: matches rare items
+- SET: matches set items
 - UNI: matches unique items
 - NMAG: matches nonmagical (white/gray) items
 - ETH: matches ethereal items
@@ -217,7 +217,7 @@ To display all ethereal paladin shields in purple, use this line:
 - WP7 or SPEAR: spears
 - WP8 or POLEARM: polearms
 - WP9 or BOW: bows
-- WP10 or XBOX: crossbows
+- WP10 or XBOW: crossbows
 - WP11 or STAFF: staves
 - WP12 or WAND: wands
 - WP13 or SCEPTER: scepters

@@ -245,16 +245,17 @@ TEST_CASE("the routes BH comes with are put back where they are missing, and no 
 	CHECK(routes.size() == all + 1);
 }
 
-TEST_CASE("a split is added after the one picked out, or at the end") {
+TEST_CASE("a split is added at a place, or at the end") {
 	Route route = Abc();
-	CHECK(RouteEdit::AddSplit(route, Plain("X"), 0) == 1);
+	CHECK(RouteEdit::AddSplit(route, Plain("X"), 1) == 1);
 	CHECK(Names(route) == std::vector<std::string>{ "A", "X", "B", "C" });
-	CHECK(RouteEdit::AddSplit(route, Plain("Y"), -1) == 4);
+	CHECK(RouteEdit::AddSplit(route, Plain("Y"), 4) == 4);
 	CHECK(RouteEdit::AddSplit(route, Plain("Z"), 99) == 5);
-	CHECK(Names(route) == std::vector<std::string>{ "A", "X", "B", "C", "Y", "Z" });
+	CHECK(RouteEdit::AddSplit(route, Plain("W"), 0) == 0);
+	CHECK(Names(route) == std::vector<std::string>{ "W", "A", "X", "B", "C", "Y", "Z" });
 
 	Route none = { "none", "None", {} };
-	CHECK(RouteEdit::AddSplit(none, Plain("First"), -1) == 0);
+	CHECK(RouteEdit::AddSplit(none, Plain("First"), 3) == 0);
 	CHECK(Names(none) == std::vector<std::string>{ "First" });
 }
 
@@ -266,16 +267,14 @@ TEST_CASE("a split is removed by its place") {
 	CHECK(route.splits.size() == 2);
 }
 
-TEST_CASE("a split moves a place at a time, and not past either end") {
+TEST_CASE("a split moves to any place, and the rest keep their order") {
 	Route route = Abc();
-	CHECK(RouteEdit::MoveSplit(route, 0, 1));
-	CHECK(Names(route) == std::vector<std::string>{ "B", "A", "C" });
-	CHECK(RouteEdit::MoveSplit(route, 2, -1));
+	RouteEdit::MoveSplit(route, 0, 2);
 	CHECK(Names(route) == std::vector<std::string>{ "B", "C", "A" });
+	RouteEdit::MoveSplit(route, 1, 0);
+	CHECK(Names(route) == std::vector<std::string>{ "C", "B", "A" });
 
-	CHECK_FALSE(RouteEdit::MoveSplit(route, 0, -1));
-	CHECK_FALSE(RouteEdit::MoveSplit(route, 2, 1));
-	CHECK_FALSE(RouteEdit::MoveSplit(route, 3, -1));
-	CHECK_FALSE(RouteEdit::MoveSplit(route, 1, 2));
-	CHECK(Names(route) == std::vector<std::string>{ "B", "C", "A" });
+	RouteEdit::MoveSplit(route, 0, 3);
+	RouteEdit::MoveSplit(route, 3, 0);
+	CHECK(Names(route) == std::vector<std::string>{ "C", "B", "A" });
 }

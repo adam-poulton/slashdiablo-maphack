@@ -2,6 +2,7 @@
 #ifdef BH_AGENT
 
 #include <string>
+#include "../Forge/MarkerList.h"
 #include "../Window/UIPanel.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
@@ -13,7 +14,7 @@ class GalleryControlsPanel : public UIPanel {
 		// What the controls show. A control keeps a pointer to its value, so
 		// each has one of its own here that outlives it.
 		bool flags[16];
-		unsigned int numbers[16];
+		unsigned int numbers[20];
 		unsigned int flagCount, numberCount;
 		MapIconStyle iconStyles[2];		// the icon dropdowns', switched on and off
 		unsigned int iconRow;
@@ -40,20 +41,25 @@ class GalleryControlsPanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
-class MarkerListhook;
-
 // The list in the two ways it is used: rows under headings that fold, with
 // more of them than fit so that it scrolls, and rows that are ticked. Beside
-// them the Forge's list, with groups under groups, one of them folded.
+// them the Forge's list, with groups under groups, one of them folded. Under them
+// two lists whose rows are carried from one to the other, the first in order.
 class GalleryListsPanel : public UIPanel {
 	private:
 		Drawing::Listhook* grouped;
 		Drawing::Listhook* ticked;
 		MarkerListhook* nested;
+		std::vector<MarkerListRow> tree;
+		Drawing::Listhook* ordered;
+		Drawing::Listhook* loose;
+		std::vector<std::string> orderedNames, looseNames;
+		bool namesChanged;
 		bool filled;
 		unsigned int laidOutWidth, laidOutHeight;
 
 		void Fill();
+		void Carry(bool fromOrdered, int row, bool toOrdered, unsigned int at);
 
 	public:
 		GalleryListsPanel(Drawing::UI* ui);

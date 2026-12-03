@@ -133,7 +133,11 @@ TEST_CASE("A condition is said in a few words, its items by name") {
 		"Magic items, not Ring, elite, not superior, identified, Faster cast rate 20, "
 		"Life 41+ or All resistances 20+");
 	// What the rows cannot hold is said as it is written.
-	CHECK(Describe(entries, ConditionRows::Read("amu FOOLS"), 40) == "Amulet, FOOLS");
+	CHECK(Describe(entries, ConditionRows::Read("amu FOOLS"), 40) == "Amulet, Fool's mod");
+	CHECK(Describe(entries, ConditionRows::Read("amu !FOOLS ASSASSIN"), 40) ==
+		"Amulet, no Fool's mod, playing Assassin");
+	CHECK(Describe(entries, ConditionRows::Read("!DRUID"), 40) == "Not playing Druid");
+	CHECK(Describe(entries, ConditionRows::Read("amu SET12"), 40) == "Amulet, SET12");
 	// A long row of items ends in a count.
 	CHECK(Describe(entries, ConditionRows::Read("MAG (7s8 OR rin OR amu OR r30)"), 17) ==
 		"Magic Thresher, Ring +2");

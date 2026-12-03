@@ -4,32 +4,27 @@
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
+#include "../../Drawing/Opacity/Opacity.h"
 
 using namespace Drawing;
 using namespace HudBlock;
 
 namespace {
-	// The small font, and the spacing that makes one line of it as tall as a
-	// collapsed window's title bar.
-	const unsigned int kFont = Tokens::Type::Caption;
-	const int kRowGap = 4;
-	const int kLabelGap = 5;
-	const int kGroupGap = 14;
-	const int kSectionGap = 3;
-	const int kPadding = 4;
-
-	TextColor ColorOf(Tone tone) {
+	// How a split stands is said by its colour, whatever the rest is written in.
+	TextColor ColorOf(Tone tone, const HudStyle::Style& style) {
 		switch (tone) {
-			case ToneValue:		return Tokens::Text::Body;
+			case ToneValue:		return HudStyle::ColorOf(style.valueColor);
 			case ToneAhead:		return Green;
 			case ToneBehind:	return Red;
 			case ToneBest:		return Gold;
-			default:			return Tokens::Text::Muted;
+			default:			return HudStyle::ColorOf(style.labelColor);
 		}
 	}
 
-	// The outline of a HUD being placed, and the gap to what is written by it.
+	// The outline of a HUD being placed, and what is written by it, in a font of
+	// its own whatever the HUD is in, and the gap to it.
 	const unsigned int kOutlineColor = Tokens::Fill::Accent;
+	const unsigned int kHintFont = Tokens::Type::Caption;
 	const int kHintGap = 5;
 	const char* const kHint = "Drag to move, wheel to change view, Escape when done";
 
@@ -58,20 +53,6 @@ namespace {
 	Size Placeable() {
 		const Size canvas = Canvas();
 		return { canvas.width - 2 * kFrameEdge, canvas.height - 2 * kFrameEdge };
-	}
-
-	Metrics GameMetrics() {
-		Metrics metrics;
-		metrics.width = [](const std::string& text) {
-			return (int)Texthook::GetTextSize(text, kFont).x;
-		};
-		metrics.textHeight = (int)BaselineOffset(kFont);
-		metrics.rowGap = kRowGap;
-		metrics.labelGap = kLabelGap;
-		metrics.groupGap = kGroupGap;
-		metrics.sectionGap = kSectionGap;
-		metrics.padding = kPadding;
-		return metrics;
 	}
 
 	std::string IniPath() {
@@ -141,8 +122,32 @@ void PlacedHud::Follow() {
 	place = PlaceOf(corner, size, within);
 }
 
-void PlacedHud::Draw(const std::vector<Section>& sections, unsigned int background) {
-	const Block block = ArrangeSections(sections, GameMetrics());
+Block PlacedHud::Arrange(const std::vector<Section>& sections, const HudStyle::Style& style) {
+	const unsigned int font = HudStyle::FontOf(style.textSize);
+	Metrics metrics = HudStyle::MetricsOf(style.textSize);
+	metrics.width = [font](const std::string& text) {
+		return (int)Texthook::GetTextSize(text, font).x;
+	};
+	return ArrangeSections(sections, metrics);
+}
+
+void PlacedHud::DrawBlock(const Block& block, int x, int y, const HudStyle::Style& style) {
+	if (block.cells.empty())
+		return;
+	if (style.background > 0) {
+		Framehook::Draw(x, y, block.size.width, block.size.height, Tokens::Fill::Base,
+			(BoxTrans)Opacity::BoxMode(style.background, BTNormal));
+	}
+	const unsigned int font = HudStyle::FontOf(style.textSize);
+	const int textTop = y + HudStyle::TextDropOf(style.textSize);
+	for (const Placed& cell : block.cells) {
+		Texthook::Draw(x + cell.at.x, textTop + cell.at.y, None, font, ColorOf(cell.tone, style),
+			"%s", cell.text.c_str());
+	}
+}
+
+void PlacedHud::Draw(const std::vector<Section>& sections, const HudStyle::Style& style) {
+	const Block block = Arrange(sections, style);
 	if (block.cells.empty()) {
 		size = { 0, 0 };
 		return;
@@ -164,15 +169,7 @@ void PlacedHud::Draw(const std::vector<Section>& sections, unsigned int backgrou
 			AnyOpen(kRightPanels)))
 		return;
 
-	if (background == BackgroundTranslucent)
-		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTOneHalf);
-	else if (background == BackgroundSolid)
-		Framehook::Draw(at.x, at.y, size.width, size.height, Tokens::Fill::Base, BTNormal);
-
-	for (const Placed& cell : block.cells) {
-		Texthook::Draw(at.x + cell.at.x, at.y + cell.at.y, None, kFont, ColorOf(cell.tone),
-			"%s", cell.text.c_str());
-	}
+	DrawBlock(block, at.x, at.y, style);
 }
 
 void PlacedHud::DrawOutline() {
@@ -183,8 +180,8 @@ void PlacedHud::DrawOutline() {
 
 	// Under the HUD, or over it where there is no room under, and kept on the
 	// canvas at either end.
-	const int hintWidth = (int)Texthook::GetTextSize(kHint, kFont).x;
-	const int hintHeight = (int)BaselineOffset(kFont);
+	const int hintWidth = (int)Texthook::GetTextSize(kHint, kHintFont).x;
+	const int hintHeight = (int)BaselineOffset(kHintFont);
 	const int canvasWidth = (int)Hook::GetScreenWidth();
 	const int canvasHeight = (int)Hook::GetScreenHeight();
 	int hintY = at.y + size.height + kHintGap;
@@ -192,7 +189,7 @@ void PlacedHud::DrawOutline() {
 		hintY = at.y - kHintGap - hintHeight;
 	const int hintX = (std::max)(0, (std::min)(at.x + (size.width - hintWidth) / 2,
 		canvasWidth - hintWidth));
-	Texthook::Draw(hintX, hintY, None, kFont, Gold, "%s", kHint);
+	Texthook::Draw(hintX, hintY, None, kHintFont, Gold, "%s", kHint);
 }
 
 PlacedHud::Handle::Handle(PlacedHud* hud) : Hook(InGame, 0, 0), hud(hud) {

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <mutex>
 #include "../Codex/StatVocabulary.h"
+#include "../Item/StatHelp.h"
 #include "../../StatDescriptions.h"
 #include "../../TableReader.h"
 
@@ -32,7 +33,8 @@ namespace TokenCompletions {
 			}
 			std::vector<StatVocabulary::Entry> worded = StatVocabulary::Worded(names, false);
 			for (size_t i = 0; i < worded.size(); i++)
-				stats.push_back({ numbers[i], worded[i].label, worded[i].stat });
+				stats.push_back({ numbers[i], worded[i].label, worded[i].stat,
+					StatHelp::For(worded[i].stat) });
 			std::stable_sort(stats.begin(), stats.end(),
 				[](const LabelTokens::StatEntry& one, const LabelTokens::StatEntry& two) {
 					return one.number < two.number;
@@ -47,8 +49,11 @@ namespace TokenCompletions {
 				each.detail = std::to_string(stat->number);
 				each.insert = LabelTokens::WrittenStat(stat->number);
 				each.caret = (unsigned int)each.insert.length();
-				each.help = "Written " + each.insert + ". ItemStatCost.txt calls it " +
-					stat->stat + ".";
+				each.help = stat->help;
+				// The table's name, where it is not the label: it finds the stat too,
+				// and tells apart two that are described alike.
+				if (stat->label != stat->stat)
+					each.help += (each.help.empty() ? "(" : " (") + stat->stat + ")";
 				found.offered.push_back(each);
 			}
 		}

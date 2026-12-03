@@ -362,6 +362,7 @@ TEST_CASE("a game remembers the most players it held at once") {
 	});
 
 	CHECK(model.Games()[0].players == 8);
+	CHECK(model.Games()[0].playersNow == 5);
 }
 
 TEST_CASE("kills are counted by tier, for the session, the game, the area and the kind") {
@@ -378,7 +379,7 @@ TEST_CASE("kills are counted by tier, for the session, the game, the area and th
 	CHECK(model.KillTotals().byTier[TierChampion] == 2);
 	CHECK(model.KillTotals().byTier[TierMinion] == 1);
 	CHECK(model.KillTotals().Uniques() == 0);
-	CHECK(model.Games()[0].kills == 7);
+	CHECK(model.Games()[0].kills.Total() == 7);
 	CHECK(model.Areas().at(131).kills.Total() == 7);
 	CHECK(model.Areas().at(131).name == "Throne of Destruction");
 
@@ -425,8 +426,8 @@ TEST_CASE("kills in a later game are that game's, and the session's as well") {
 		{ 21 * kSecond, Killed{ 131, 571, "Minion of Destruction", TierNormal, 3 } },
 	});
 
-	CHECK(model.Games()[0].kills == 4);
-	CHECK(model.Games()[1].kills == 3);
+	CHECK(model.Games()[0].kills.Total() == 4);
+	CHECK(model.Games()[1].kills.Total() == 3);
 	CHECK(model.KillTotals().Total() == 7);
 }
 

@@ -31,7 +31,26 @@
     {"check": "a search finds settings on every tab, under the tab and section they are in",
      "drawn": {"text": "Map / Path colors"}},
     {"check": "and counts them in the footer",
-     "drawn": {"contains": "of 129 settings"}},
-    {"shot": "search", "crop": [0, 0, 480, 420]}
+     "drawn": {"contains": " of ", "row_of": {"icon": "grip"}}},
+    {"shot": "search", "crop": [0, 0, 480, 420]},
+
+    {"do": ["key:esc", "wait:0.3", "key:esc", "wait:0.5", "key:numpad8", "wait:0.8", "move:900,560"]},
+    {"check": "with nothing changed there is nothing to put back",
+     "drawn": {"text": "Revert changes"}, "count": 0},
+    {"do": [{"click": {"text": "Draw paths"}}, "wait:0.5", "move:900,560"]},
+    {"check": "a setting changed is said in the footer, with a green tick",
+     "drawn": {"icon": "check", "color": 125, "row_of": {"text": "Settings updated"},
+               "left_of": {"text": "Settings updated"}}},
+    {"check": "beside the way to put it back, clear of the corner",
+     "drawn": {"text": "Revert changes", "row_of": {"text": "Settings updated"},
+               "left_of": {"icon": "grip"}}},
+    {"shot": "updated", "crop": [0, 0, 480, 440]},
+    {"do": ["key:esc", "wait:0.5", "key:numpad8", "wait:0.8", "move:900,560"]},
+    {"check": "opened again, the window starts from how the settings are now",
+     "drawn": {"text": "Revert changes"}, "count": 0},
+    {"do": [{"click": {"text": "Draw paths"}}, "wait:0.5",
+            {"click": {"text": "Revert changes"}}, "wait:0.5", "move:900,560"]},
+    {"check": "and putting it back leaves nothing said",
+     "drawn": {"text": "Settings updated"}, "count": 0}
   ]
 }

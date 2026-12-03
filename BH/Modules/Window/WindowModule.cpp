@@ -2,7 +2,6 @@
 #include <algorithm>
 #include "../../BH.h"
 #include "../../Common.h"
-#include "../Settings/SettingsRegistry.h"
 
 using namespace Drawing;
 
@@ -39,7 +38,21 @@ void WindowModule::CreateUI(std::string title, std::string configKey,
 	ui = new UI(title, configKey, xSize, ySize, hasBar);
 	// Safe because the panels measure themselves against the window.
 	ui->SetResizable(true);
-	ui->EnableFooter();
+	ui->EnableFooter([this]() { RevertUpdates(); });
+}
+
+void WindowModule::SetEdits(Settings::Scope scope) {
+	editsSettings = true;
+	edits = scope;
+}
+
+std::string WindowModule::GetUpdated() {
+	return editsSettings && Settings::HasChanged(edits) ? "Settings updated" : "";
+}
+
+void WindowModule::RevertUpdates() {
+	if (editsSettings)
+		Settings::Revert(edits);
 }
 
 void WindowModule::CreateTool(std::string title, std::string configKey,
@@ -211,6 +224,12 @@ void WindowModule::CheckOpenState() {
 				lastSearch.clear();
 			}
 		}
+		if (editsSettings) {
+			if (!open)
+				Settings::Persist();
+			else if (!IsAside())
+				Settings::Remember(edits);
+		}
 		OnOpenStateChanged(open);
 		Unlock();
 	}
@@ -303,7 +322,8 @@ void WindowModule::OnDraw() {
 	searchSubmitted = false;
 
 	// Likewise last, so the footer reports what the panels just worked out.
-	ui->SetFooterRight(front ? front->GetStatus() : std::string());
+	ui->SetFooterStatus(front ? front->GetStatus() : std::string());
+	ui->SetFooterUpdated(GetUpdated());
 	ApplyMinSize();
 	Unlock();
 }

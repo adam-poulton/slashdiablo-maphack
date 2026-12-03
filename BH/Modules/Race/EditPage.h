@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 #include "../../Drawing.h"
@@ -6,10 +7,10 @@
 #include "SplitRoute.h"
 
 // The race window while a route is being changed, in two parts with a rule
-// between them. On the left the route: its name in a box to type over, its
-// splits in the order they are run in, and under them what is done to the one
-// picked out. On the right the splits there are to add, under a box that
-// narrows them and is where a level to add is typed.
+// between them. On the left the route: its name in a box to type over, and its
+// splits in the order they are run in. On the right the splits there are to add,
+// under a box that narrows them and is where a level to add is typed. A split is
+// carried to its place from either, and carried out of the route to remove it.
 //
 // Every change is written as it is made. Done goes back to the run page.
 class EditPage {
@@ -38,36 +39,31 @@ class EditPage {
 
 		std::string GetStatus() const { return status; }
 
-	private:
-		enum Action {
-			ActNone,
-			ActUp,
-			ActDown,
-			ActRemove,
-			ActCount
-		};
+		// Whether the route differs from what it was when Begin was called, and
+		// putting it back to that.
+		bool HasEdits() const { return hasEdits; }
+		void Revert();
 
+	private:
 		// The page: the route's splits, a line, and the splits there are to add.
 		// The splits' pane is as wide as the run page's routes were, so the line
 		// does not move as the two pages change places.
 		Drawing::Flexhook* root;
 		Drawing::Flexhook* splits;
-		Drawing::Flexhook* splitActions;
 
-		// The route: its name, its splits, and what is done to the one picked.
+		// The route: its name and its splits.
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
 
 		// The splits there are to add, and the way back.
-		Drawing::Texthook* addTitle;
 		Drawing::Buttonhook* doneButton;
 		Drawing::Inputhook* findBox;
 		Drawing::Listhook* choiceList;
 
-		Drawing::Texthook* actions[ActCount];
-
 		std::string editing;	// the id of the route
-		int split;				// the split of it picked out, or -1
+		int split;				// the split of it picked, or -1
+		int choice;				// or the row of what there is to add that is
+		int splitPick, choicePick;	// the row of each list those were last put on
 		std::string notice;		// why what was last asked for was not done
 		bool done;
 		bool doneClicked;
@@ -77,6 +73,11 @@ class EditPage {
 		bool hasRoute;
 		bool editable;
 
+		// And as it was first read, which is what Revert goes back to.
+		Splits::Route began;
+		bool hasBegan = false;
+		bool hasEdits = false;
+
 		// What each list was last given.
 		std::vector<RaceRows::Row> splitRows;
 		std::vector<RaceRows::Row> choiceRows;
@@ -84,29 +85,30 @@ class EditPage {
 		std::string choicesFor;	// the text choiceRows were made for
 		bool choicesMade;
 		bool foldOwed;			// the difficulties after the first have not been folded yet
+		bool carries;			// the lists' rows can be carried
 
 		std::string status;
-		int asked;				// the action clicked, until it is done
 		unsigned long long refreshedAt;
 
 		bool nameWasFocused;
 		bool nameWanted;		// the caret goes to the name once it is the route's
 		bool cancelName;		// escape was pressed in the name box
 		bool nameSubmitted = false;	// enter was
-		int choiceClicked = -1;	// the split to add that was clicked, not yet added
 		bool escapeHeld;
 
 		bool columnsGiven;		// the lists have their columns, which wait for the first draw
-
-		void AddAction(Drawing::Flexhook* line, Action action, const char* text);
 
 		void TakeName();
 		void CommitName();
 		void DropName();
 		void TakeFind();
 		void TakePicks();
-		void AddChoice(const RaceRows::Row& row);
-		void TakeAction();
+		void TakeDoneClick();
+		void EditRoute(const std::function<void(Splits::Route&)>& change);
+		void SplitDropped(const Drawing::ListDrop& drop);
+		void RemoveSplit(int row);
+		void AddChoice(int row, unsigned int at);
+		void Pick(int newSplit);
 		void Changed();
 
 		void Refresh();
