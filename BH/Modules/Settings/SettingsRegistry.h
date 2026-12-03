@@ -36,6 +36,10 @@ namespace Settings {
 		const char* const Clickables = "Clickables";
 		const char* const Monsters = "Monsters";
 		const char* const Items = "Items";
+
+		// What each view of a HUD shows, picked on the HUD's own page of its window
+		// and not in the settings window.
+		const char* const Hud = "HUD";
 	}
 
 	// Headings that more than one module registers under. Two modules naming the

@@ -40,6 +40,14 @@ namespace {
 
 	const char* const kHeading = "Session";
 
+	std::string FiguresKey(int view) {
+		return std::string("Session HUD ") + HudLayout::NameOf((HudLayout::View)view) + " Figures";
+	}
+
+	// Experience at which a level starts is ExpByLevel[level - 1], and the table
+	// stops at the last level there is.
+	const unsigned int kLastLevel = 99;
+
 	// How many logs are kept where nobody has said, and the most that can be
 	// asked for.
 	const unsigned int kDefaultKept = 200;
@@ -77,6 +85,7 @@ bool Session::keepHistory = true;
 unsigned int Session::sessionsKept = kDefaultKept;
 bool Session::hudOn = true;
 unsigned int Session::hudView = HudLayout::ViewLine;
+std::string Session::hudFigures[HudLayout::ViewCount];
 HudStyle::Style Session::hudStyle = kHudStyle.defaults;
 unsigned int Session::cycleViewKey = 0;
 unsigned int Session::placeHudKey = 0;
@@ -121,8 +130,16 @@ void Session::OnLoad() {
 		views.push_back(HudLayout::NameOf((HudLayout::View)view));
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD View",
 		"HUD view", &hudView, views,
-		"How much the HUD shows, from one line upwards.", "Session HUD");
+		"How much the HUD shows, from one line upwards. What each view shows is picked "
+		"on the HUD tab of the session window.", "Session HUD");
 	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Session HUD", hudStyle);
+
+	for (int view = 0; view < HudLayout::ViewCount; view++) {
+		Settings::AddRecord(GetName(), Settings::Category::Hud, FiguresKey(view),
+			HudLayout::NameOf((HudLayout::View)view),
+			[view]() { return hudFigures[view]; },
+			[view](const std::string& text) { hudFigures[view] = text; });
+	}
 
 	Settings::AddHeading(GetName(), Settings::Category::Input, kHeading);
 	Settings::AddKey(GetName(), Settings::Category::Input, "Session HUD Cycle View",
@@ -145,6 +162,11 @@ void Session::LoadConfig() {
 	BH::config->ReadInt("Session HUD View", hudView, HudLayout::ViewLine);
 	if (hudView >= HudLayout::ViewCount)
 		hudView = HudLayout::ViewLine;
+	for (int view = 0; view < HudLayout::ViewCount; view++) {
+		if (hudFigures[view].empty())
+			hudFigures[view] = HudLayout::Write(HudLayout::DefaultOf((HudLayout::View)view));
+		BH::config->ReadString(FiguresKey(view), hudFigures[view]);
+	}
 	HudStyle::Read(kHudStyle, hudStyle);
 	BH::config->ReadKey("Session HUD Cycle View", "None", cycleViewKey);
 	BH::config->ReadKey("Session HUD Position", "None", placeHudKey);
@@ -187,9 +209,14 @@ void Session::OnDraw() {
 	std::lock_guard<std::mutex> held(lock);
 	if (!current)
 		return;
-	const HudLayout::Figures figures = HudLayout::FiguresOf(current->model,
-		NowOf(*current, BHGetTickCount()));
-	hud.Draw(HudLayout::Sections((HudLayout::View)hudView, figures), hudStyle);
+	const HudLayout::View view = (HudLayout::View)hudView;
+	const HudLayout::Choice choice = HudChoice(view);
+	std::vector<HudBlock::Section> sections = HudLayout::Sections(view, choice,
+		FiguresOf(*current, NowOf(*current, BHGetTickCount())));
+	// A HUD being placed has to be there to be taken hold of.
+	if (sections.empty() && hud.IsBeingPlaced())
+		sections = HudLayout::Sections(view, choice, HudLayout::Sample());
+	hud.Draw(sections, hudStyle);
 }
 
 void Session::OnGameExit() {
@@ -371,6 +398,35 @@ void Session::Write(Live& session) {
 	session.file.Flush();
 }
 
+SessionRows::Level Session::LevelOf(const SessionModel& model) {
+	const unsigned int reached = model.Level();
+	if (reached < 1 || reached >= kLastLevel)
+		return { 0, 0 };
+	return { ExpByLevel[reached - 1], ExpByLevel[reached] };
+}
+
+HudLayout::Figures Session::FiguresOf(const Live& session, unsigned long long now) {
+	return HudLayout::FiguresOf(session.model, now, LevelOf(session.model));
+}
+
+HudLayout::Choice Session::HudChoice(HudLayout::View view) {
+	return HudLayout::Read(hudFigures[view], view);
+}
+
+void Session::SetHudChoice(HudLayout::View view, const HudLayout::Choice& choice) {
+	hudFigures[view] = HudLayout::Write(choice);
+}
+
+HudLayout::Figures Session::HudFigures() {
+	Session* self = instance;
+	if (!self)
+		return HudLayout::Sample();
+	std::lock_guard<std::mutex> held(self->lock);
+	if (!self->current)
+		return HudLayout::Sample();
+	return FiguresOf(*self->current, self->NowOf(*self->current, BHGetTickCount()));
+}
+
 void Session::PublishTokens(unsigned long long tick) {
 	if (!screenInfo || !current || tick - publishedAt < kPublishEveryMs)
 		return;
@@ -504,6 +560,10 @@ void Session::RequestNew() {
 void Session::RequestHudView(HudLayout::View view) {
 	if (instance)
 		instance->wantsView = (int)view;
+}
+
+bool Session::IsHudBeingPlaced() {
+	return instance && instance->hud.IsBeingPlaced();
 }
 
 void Session::RequestHudPlacing(bool placing) {

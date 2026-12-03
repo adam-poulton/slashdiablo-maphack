@@ -27,13 +27,14 @@ your experience per second down.
 ## The HUD
 
 The HUD shows the session over the game, at the top of the screen until you
-move it. It has three views:
+move it. It has three views, which show these until you
+[choose others](#choosing-what-the-hud-shows):
 
 * **Line** - one line: session time, the game's number and how long it has run,
   and experience per second over the session.
 * **Compact** - three rows: session time and time played, the game's time and
   rate, and the session's rate beside the rate over the last minute.
-* **Full** - the Compact rows, then kills, deaths and the last drop.
+* **Full** - the Compact rows, then kills and deaths, and the last drop.
 
 The HUD takes no clicks. Clicking, dragging or scrolling on it does what it
 would have done had the HUD not been there, so it cannot be moved or changed by
@@ -41,19 +42,53 @@ accident in a fight. To change it you ask:
 
 * `.hud line`, `.hud compact` or `.hud full` picks a view, as do the `HUD view`
   setting and the `Cycle HUD view` hotkey.
-* `.hud move`, the `Position HUD` hotkey or `position HUD` in the session
-  window lets you place it. The HUD is outlined: drag it anywhere, turn the
-  mouse wheel over it to step through its views, and press Escape when done.
+* `.hud move`, the `Position HUD` hotkey or the `Position HUD` button on the
+  `HUD` tab of the session window lets you place it. The HUD is outlined: drag it anywhere, turn the
+  mouse wheel over it to step through its views, and press Escape when done. The
+  session window gets out of the way meanwhile and comes back after.
 
 The HUD remembers the corner or edge it is nearest to, so one placed at the
 bottom right stays at the bottom right in another view or at another
 resolution. It is not drawn while one of the game's own panels (inventory,
 character, stash and so on) covers its half of the screen.
 
+### Choosing what the HUD shows
+
+The `HUD` tab of the session window sets what each view shows and how the HUD is
+drawn. Pick a view at the top: the HUD goes to that view, and both the HUD and
+the preview at the bottom of the tab change as you work.
+
+* `Shown` is what the view has, in order, and `Available` the rest. The search
+  box narrows `Available`.
+* Hold a figure and drag it to put it elsewhere in `Shown`, to add it from
+  `Available`, or to take it off by letting go of it over `Available`. Escape
+  puts it back.
+* Or click a figure, then the mark at the end of its row: the cross takes it off
+  and the plus adds it at the end. `Ctrl` with the up and down arrows moves the
+  one picked in `Shown`. A view always keeps at least one figure.
+
+| Figure | In the config | What it is |
+| --- | --- | --- |
+| Session time | `session` | Time since the session started, lobby included |
+| Time played | `played` | Time spent in games |
+| Game | `game` | The game's number and how long it has run |
+| Game XP rate | `gamexp` | Experience per second in this game |
+| Session XP rate | `xp` | Experience per second over the time played |
+| Recent XP rate | `recentxp` | Experience per second over the last minute |
+| XP gained | `gained` | Experience gained, less what deaths took |
+| Level progress | `progress` | How far through the level you are |
+| Time to level | `tolevel` | How long the rest of the level takes at the session's rate |
+| Levels gained | `levels` | Levels gained this session |
+| Kills | `kills` | Monsters that died in view |
+| Unique kills | `uniques` | Uniques, super uniques and act bosses that died in view |
+| Deaths | `deaths` | Times you died this session |
+| Drops | `drops` | Items your filter pinged |
+| Last drop | `lastdrop` | The last item your filter pinged, once there has been one |
+
 ## The session window
 
-`.session`, or the `Session window` hotkey, opens the window. The sessions are
-listed on the left, the one you are playing first, and the one picked is shown
+`.session`, or the `Session window` hotkey, opens the window on its `Sessions`
+tab. The sessions are listed on the left, the one you are playing first, and the one picked is shown
 on the right: whose it is, when it began, and four tabs.
 
 * **Overview** - session time and time played, games, deaths, kills and drops;
@@ -169,6 +204,15 @@ Session HUD Background Opacity: 50
   `Orange`, `Yellow`, `Dark green` or `Purple`.
 * **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
   or 100 percent, where 0 is no panel at all.
+
+The last four are on the `HUD` tab of the session window too. What each view
+shows is set only there, and kept as the names in the table above, in order:
+
+```
+Session HUD Line Figures: session, game, xp
+Session HUD Compact Figures: session, played, game, gamexp, xp, recentxp
+Session HUD Full Figures: session, played, game, gamexp, xp, recentxp, kills, deaths, lastdrop
+```
 
 And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of
 them bound until you bind them:

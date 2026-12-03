@@ -197,6 +197,22 @@ TEST_CASE("sections stand one under the other, each in columns of its own") {
 	CHECK(block.size.height == 4 + 8 + 3 + 2 + 8 + 4);
 }
 
+TEST_CASE("a wide cell runs past its column, and the rows around it keep theirs") {
+	const Block block = Arrange({
+		{ { "Kills", ToneLabel }, { "12", ToneValue } },
+		{ { "Drop", ToneLabel }, { "Grand Charm", ToneValue, true, true } },
+		{ { "Drops", ToneLabel }, { "9", ToneValue } },
+	}, SixWide());
+
+	REQUIRE(block.cells.size() == 6);
+	// The figures' column is 12 wide and starts at 39, where the wide cell does too.
+	CHECK(block.cells[1].at.x == 4 + 30 + 5);
+	CHECK(block.cells[3].at.x == 4 + 30 + 5);
+	CHECK(block.cells[5].at.x == 4 + 30 + 5 + (12 - 6));
+	// The block is as wide as the wide cell needs.
+	CHECK(block.size.width == 4 + 30 + 5 + 66 + 4);
+}
+
 TEST_CASE("a cell that stands left takes a name's gap after it, whatever its tone") {
 	const Block block = Arrange({
 		{ { "Duriel", ToneLabel }, { "4:30", ToneValue } },

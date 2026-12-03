@@ -43,7 +43,8 @@ namespace {
 				widths.back().push_back(width);
 				if (c >= columns.size())
 					columns.push_back(0);
-				columns[c] = std::max(columns[c], width);
+				if (!row[c].wide)
+					columns[c] = std::max(columns[c], width);
 			}
 		}
 
@@ -58,7 +59,7 @@ namespace {
 					x += IsLeft(rows[r][c - 1]) ? metrics.labelGap : metrics.groupGap;
 				const int inset = IsLeft(cell) ? 0 : columns[c] - widths[r][c];
 				cells.push_back({ { x + inset, y }, cell.text, cell.tone });
-				x += columns[c];
+				x += cell.wide ? widths[r][c] : columns[c];
 			}
 			right = std::max(right, x);
 			y += metrics.textHeight;

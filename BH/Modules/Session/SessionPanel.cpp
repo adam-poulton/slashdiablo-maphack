@@ -5,7 +5,6 @@
 #include "../../Drawing/GroupStyle.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../StringUtil.h"
-#include "../ScreenInfo/ScreenInfo.h"
 #include "../Tracking/PlayFormat.h"
 #include "../Tracking/RowLists.h"
 
@@ -50,10 +49,6 @@ namespace {
 	const int kExperienceMin = 272;
 	const int kPlayNames = 84;
 	const int kExperienceNames = 120;
-
-	// Experience at which a level starts is ExpByLevel[level - 1], and the table
-	// stops at the last level there is.
-	const unsigned int kLastLevel = 99;
 
 	const char* const kTabLabels[] = { "Overview", "Games", "Kills", "Drops" };
 
@@ -125,14 +120,6 @@ namespace {
 		columns[SessionRows::DropGame] = ListColumn("Game", 34, 0, kColumnGap, Tokens::Text::Muted);
 		columns[SessionRows::DropPing] = ListColumn("Tier", 26, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
-	}
-
-	SessionRows::OverviewRows OverviewOf(const Session::View& view) {
-		SessionRows::Level level = { 0, 0 };
-		const unsigned int reached = view.model.Level();
-		if (reached >= 1 && reached < kLastLevel)
-			level = { ExpByLevel[reached - 1], ExpByLevel[reached] };
-		return SessionRows::Overview(view.model, view.now, level);
 	}
 
 	std::string Counted(unsigned long long count, const char* one, const char* many) {
@@ -425,7 +412,7 @@ void SessionPanel::Refresh() {
 				none = over ? "No drops" : "No drops yet";
 				break;
 			default:
-				overview = OverviewOf(view);
+				overview = SessionRows::Overview(view.model, view.now, Session::LevelOf(view.model));
 				break;
 		}
 	});

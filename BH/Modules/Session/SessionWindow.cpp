@@ -4,6 +4,7 @@
 #include "../../StringUtil.h"
 #include "../Settings/SettingsRegistry.h"
 #include "HudLayout.h"
+#include "HudPanel.h"
 #include "Session.h"
 #include "SessionPanel.h"
 
@@ -20,7 +21,7 @@ void SessionWindow::OnLoad() {
 		"Bound to nothing, it is still reached by typing .session in chat.");
 
 	CreateUI("Session", "Session", SESSION_WINDOW_WIDTH, SESSION_WINDOW_HEIGHT);
-	// One box for every tab of the session shown, saying what it searches.
+	// One box for whatever is shown, saying what it searches.
 	// The caret stays out of it on opening: the window is opened to be read,
 	// often in the middle of a game.
 	GetUI()->EnableSearch("Search");
@@ -28,10 +29,7 @@ void SessionWindow::OnLoad() {
 	SetSearchEveryPanel(false);
 
 	AddPanel(new SessionPanel(GetUI()));
-
-	GetUI()->SetFooterAction("position HUD", []() -> void {
-		Session::RequestHudPlacing(true);
-	});
+	AddPanel(new HudPanel(GetUI()));
 }
 
 std::vector<ChatCommand> SessionWindow::GetOwnCommands() {
@@ -41,14 +39,32 @@ std::vector<ChatCommand> SessionWindow::GetOwnCommands() {
 	};
 }
 
-// A HUD left being placed would go on taking the mouse with nothing on screen
-// to say why. And a window opened again is opened on the session being played,
-// not on whichever past one was last looked through.
+// The window stands where the HUD may be or be wanted, so it is put away while the
+// HUD is placed, however that was asked for, and comes back on the tab it was on.
+// Opening it meanwhile is being done with the placing.
+void SessionWindow::OnLoop() {
+	const bool placing = Session::IsHudBeingPlaced();
+	if (aside && (!placing || IsOpen())) {
+		aside = false;
+		Session::RequestHudPlacing(false);
+		ShowWindow(true);
+	} else if (placing && IsOpen()) {
+		aside = true;
+		ShowWindow(false);
+	}
+	WindowModule::OnLoop();
+}
+
+// A window opened again is opened on the session being played, not on whichever
+// past one was last looked through. And the HUD's figures and look changed here
+// are settings, written as the window goes so that they are not left as unsaved
+// work for the settings window to offer to revert.
 void SessionWindow::OnOpenStateChanged(bool open) {
 	if (open)
 		return;
-	Session::RequestHudPlacing(false);
-	Session::ViewPast("");
+	if (!aside)
+		Session::ViewPast("");
+	Settings::Persist();
 }
 
 void SessionWindow::OnUserInput(const wchar_t* msg, bool fromGame, bool* block) {

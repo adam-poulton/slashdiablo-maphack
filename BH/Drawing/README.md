@@ -229,7 +229,8 @@ the other lists a row can be let go of over.
   `Move down` beside it.
 
 `ListDrag.h` works out where a row would land and how the rows are drawn around
-the slot. It is pure, and tested. The Gallery's `Lists` tab is the one to copy.
+the slot. It is pure, and tested. The HUD tab of the Session window
+(`HudPanel`) and the Gallery's `Lists` tab are the two to copy.
 
 ## Clicks and other events
 
