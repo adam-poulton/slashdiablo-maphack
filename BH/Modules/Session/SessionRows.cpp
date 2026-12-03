@@ -169,7 +169,7 @@ OverviewRows Overview(const SessionModel& model, unsigned long long now, const L
 	play.push_back(Pair("Deaths", std::to_string(model.Deaths())));
 	const SessionModel::KillCounts& kills = model.KillTotals();
 	play.push_back(Pair("Kills", Count(kills.Total())));
-	play.push_back(Pair("Champions", Count(kills.byTier[PlayEvents::TierChampion])));
+	play.push_back(Pair("Champions", Count(kills.Champions())));
 	play.push_back(Pair("Uniques", Count(kills.Uniques())));
 	play.push_back(Pair("Drops", std::to_string(model.Drops().size())));
 
@@ -265,7 +265,7 @@ std::vector<Row> Kills(const SessionModel& model, unsigned long long now) {
 		Row row = { std::vector<std::string>(KillColumns), false, false };
 		row.cells[KillName] = AreaLabel(model, id);
 		row.cells[KillTotal] = Some(area.kills.Total());
-		row.cells[KillChampions] = Some(area.kills.byTier[TierChampion]);
+		row.cells[KillChampions] = Some(area.kills.Champions());
 		row.cells[KillUniques] = Some(area.kills.Uniques());
 		row.cells[KillTime] = ShortClock(model.AreaMs(id, now));
 		row.cells[KillDetail] = area.gained > 0 ? ShortAmount((long long)area.gained) + " xp" : "";
@@ -285,7 +285,7 @@ std::vector<Row> Kills(const SessionModel& model, unsigned long long now) {
 		Row row = { std::vector<std::string>(KillColumns), false, false };
 		row.cells[KillName] = monster.name.empty() ? "Monster " + std::to_string(id) : monster.name;
 		row.cells[KillTotal] = Some(monster.kills.Total());
-		row.cells[KillChampions] = Some(monster.kills.byTier[TierChampion]);
+		row.cells[KillChampions] = Some(monster.kills.Champions());
 		row.cells[KillUniques] = Some(monster.kills.Uniques());
 		rows.push_back(row);
 	}
