@@ -11,7 +11,7 @@
     {"leave": true},
     {"enter": true},
     {"check": "in the next game the session tracker counts a second game",
-     "drawn": {"text": "Game 2", "font": 6, "inside": [472, 0, 400, 22]}},
+     "drawn": {"text": "2", "font": 6, "inside": [472, 0, 400, 22], "right_of": {"text": "Game", "font": 6}}},
     {"check": "and the run carries on, still on its split",
      "drawn": {"text": "Andariel", "font": 6, "color": 0, "inside": [1150, 280, 194, 140]}},
 

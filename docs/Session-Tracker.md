@@ -32,9 +32,13 @@ move it. It has three views, which show these until you
 
 * **Line** - one line: session time, the game's number and how long it has run,
   and experience per second over the session.
-* **Compact** - three rows: session time and time played, the game's time and
-  rate, and the session's rate beside the rate over the last minute.
-* **Full** - the Compact rows, then kills and deaths, and the last drop.
+* **Compact** - two figures to a row, with short names: session time and time
+  played, the game's number and time, and the session's rate beside the rate over
+  the last minute.
+* **Full** - one figure to a row, with its name in full: session time, the game's
+  number and time, experience per second over the session and the game, the level
+  and how long the rest of it takes, kills and kills/m, champion and
+  unique kills, deaths, and the last drop.
 
 The HUD takes no clicks. Clicking, dragging or scrolling on it does what it
 would have done had the HUD not been there, so it cannot be moved or changed by
@@ -58,8 +62,8 @@ The `HUD` tab of the session window sets what each view shows and how the HUD is
 drawn. Pick a view at the top: the HUD goes to that view, and both the HUD and
 the preview at the bottom of the tab change as you work.
 
-* `Shown` is what the view has, in order, and `Available` the rest. The search
-  box narrows `Available`.
+* `Shown` is what the view has, in order, and `Available` the rest, under headings
+  that a click folds and unfolds. The search box narrows `Available`.
 * Hold a figure and drag it to put it elsewhere in `Shown`, to add it from
   `Available`, or to take it off by letting go of it over `Available`. Escape
   puts it back.
@@ -69,21 +73,67 @@ the preview at the bottom of the tab change as you work.
 
 | Figure | In the config | What it is |
 | --- | --- | --- |
+| **This session** | | |
 | Session time | `session` | Time since the session started, lobby included |
 | Time played | `played` | Time spent in games |
-| Game | `game` | The game's number and how long it has run |
-| Game XP rate | `gamexp` | Experience per second in this game |
-| Session XP rate | `xp` | Experience per second over the time played |
-| Recent XP rate | `recentxp` | Experience per second over the last minute |
-| XP gained | `gained` | Experience gained, less what deaths took |
-| Level progress | `progress` | How far through the level you are |
-| Time to level | `tolevel` | How long the rest of the level takes at the session's rate |
-| Levels gained | `levels` | Levels gained this session |
-| Kills | `kills` | Monsters that died in view |
-| Unique kills | `uniques` | Uniques, super uniques and act bosses that died in view |
+| Average game time | `avggame` | How long your finished games took |
+| Games/h | `gameshour` | Finished games per hour, lobby included |
 | Deaths | `deaths` | Times you died this session |
 | Drops | `drops` | Items your filter pinged |
-| Last drop | `lastdrop` | The last item your filter pinged, once there has been one |
+| Last drop | `lastdrop` | The last item your filter pinged |
+| **This game** | | |
+| Game number | `game` | How many games you have joined |
+| Game time | `gametime` | How long this game has run |
+| Game name | `gamename` | What this game is called |
+| Players | `players` | Players in this game |
+| Area | `area` | The area you are in |
+| Area level | `arealevel` | The level of the area's monsters |
+| **Experience** | | |
+| Session XP rate | `xp` | Experience per second over the time played |
+| Recent XP rate | `recentxp` | Experience per second over the last minute |
+| Game XP rate | `gamexp` | Experience per second in this game |
+| XP gained | `gained` | Experience this session, less what deaths took |
+| Game XP gained | `gamegained` | Experience this game, less what deaths took |
+| Level progress | `progress` | How far through the level you are |
+| Time to level | `tolevel` | Time played to the next level, at the session's rate |
+| Games to level | `gamestolevel` | Games to the next level, at your average game |
+| Levels gained | `levels` | Levels gained this session |
+| **Kills this session** | | |
+| Kills | `kills` | Monsters of every kind that died in view |
+| Kills/m | `killsmin` | Per minute over the time played |
+| Kills/s | `killssec` | Per second over the time played |
+| Champion kills | `champions` | Champions that died in view |
+| Champions/m | `championsmin` | Per minute over the time played |
+| Champions/s | `championssec` | Per second over the time played |
+| Unique kills | `uniques` | Uniques, super uniques and act bosses that died in view |
+| Uniques/m | `uniquesmin` | Per minute over the time played |
+| Uniques/s | `uniquessec` | Per second over the time played |
+| **Kills this game** | | |
+| Game kills | `gamekills` | Monsters of every kind that died in view |
+| Game kills/m | `gamekillsmin` | Per minute over this game |
+| Game kills/s | `gamekillssec` | Per second over this game |
+| Game champion kills | `gamechampions` | Champions that died in view |
+| Game champions/m | `gamechampionsmin` | Per minute over this game |
+| Game champions/s | `gamechampionssec` | Per second over this game |
+| Game unique kills | `gameuniques` | Uniques, super uniques and act bosses that died in view |
+| Game uniques/m | `gameuniquesmin` | Per minute over this game |
+| Game uniques/s | `gameuniquessec` | Per second over this game |
+| **Last game** | | |
+| Last game time | `lasttime` | How long the game before this one took |
+| Last game XP gained | `lastgained` | Experience in it, less what deaths took |
+| Last game XP rate | `lastxp` | Experience per second in it |
+| Last game kills | `lastkills` | Monsters of every kind that died in view |
+| Last game champion kills | `lastchampions` | Champions that died in view |
+| Last game unique kills | `lastuniques` | Uniques, super uniques and act bosses that died in view |
+| **Clock and connection** | | |
+| Time of day | `clock` | The time on your computer's clock |
+| Ping | `ping` | Milliseconds to the game server and back |
+
+Every kind of monster counts towards `Kills`, champions and uniques among them.
+The rates under `Kills this session` are over the time played, and those under
+`Kills this game` over the game you are in. A figure there is nothing to say of
+yet, such as the last game's in the first game, is a dash, and the last drop is
+left out until there has been one.
 
 ## The session window
 
@@ -209,9 +259,9 @@ The last four are on the `HUD` tab of the session window too. What each view
 shows is set only there, and kept as the names in the table above, in order:
 
 ```
-Session HUD Line Figures: session, game, xp
-Session HUD Compact Figures: session, played, game, gamexp, xp, recentxp
-Session HUD Full Figures: session, played, game, gamexp, xp, recentxp, kills, deaths, lastdrop
+Session HUD Line Figures: session, game, gametime, xp
+Session HUD Compact Figures: session, played, game, gametime, xp, recentxp
+Session HUD Full Figures: session, game, gametime, xp, gamexp, progress, tolevel, kills, killsmin, champions, uniques, deaths, lastdrop
 ```
 
 And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of

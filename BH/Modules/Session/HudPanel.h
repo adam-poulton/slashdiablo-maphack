@@ -52,7 +52,7 @@ class HudPanel : public UIPanel {
 
 		HudLayout::View view;		// the one the page was last drawn for
 		HudLayout::Choice choice;
-		HudLayout::Choice others;	// the rows of the other list, as searched
+		HudLayout::Choice others;	// the rows of the other list, as searched, FigureCount for a heading
 
 		// The one figure picked out of the two lists, or FigureCount, and the row
 		// of each list it was last put on.
@@ -65,6 +65,7 @@ class HudPanel : public UIPanel {
 
 		std::string search;			// what the window's search box holds
 		std::string status;
+		bool foldOwed;				// the groups but the first are still to be folded
 		unsigned long long refreshedAt;
 		bool measured;				// what waits for the first draw has been measured
 

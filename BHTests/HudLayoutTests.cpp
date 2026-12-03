@@ -1,7 +1,9 @@
 #include "doctest.h"
+#include <set>
 #include <string>
 #include <vector>
 #include "Modules/Session/HudLayout.h"
+#include "Modules/Tracking/PlayFormat.h"
 
 /*
  * The session HUD without the game: the figures chosen for its views, and what
@@ -26,6 +28,14 @@ Figures SomeFigures() {
 	figures.playedRate = 980400;
 	figures.recentRate = 1400000;
 	return figures;
+}
+
+SessionModel::KillCounts Killing(unsigned int normal, unsigned int champions, unsigned int uniques) {
+	SessionModel::KillCounts kills;
+	kills.byTier[TierNormal] = normal;
+	kills.byTier[TierChampion] = champions;
+	kills.byTier[TierUnique] = uniques;
+	return kills;
 }
 
 std::string Text(const Row& row) {
@@ -82,7 +92,7 @@ TEST_CASE("the compact view is three rows of names and figures") {
 	const Section& rows = sections[0];
 	REQUIRE(rows.size() == 3);
 	CHECK(Text(rows[0]) == "Session 1:12:34 Played 58:10");
-	CHECK(Text(rows[1]) == "Game 7 3:21 Game XP +1.25M/s");
+	CHECK(Text(rows[1]) == "Game 7 Game time 3:21");
 	CHECK(Text(rows[2]) == "Session XP +980.4K/s Recent +1.40M/s");
 }
 
@@ -96,22 +106,58 @@ TEST_CASE("a name is told from a figure") {
 	}
 }
 
-TEST_CASE("the full view is the compact one, and what has died and dropped") {
+TEST_CASE("the full view has a figure to a row, named in full") {
 	Figures figures = SomeFigures();
-	figures.kills = 1713;
+	figures.kills = Killing(1690, 14, 9);
 	figures.deaths = 1;
 	figures.lastDrop = "Ist Rune";
 
 	const std::vector<Section> sections = Shown(ViewFull, figures);
 	REQUIRE(sections.size() == 1);
-	REQUIRE(sections[0].size() == 5);
-	CHECK(Text(sections[0][0]) == "Session 1:12:34 Played 58:10");
-	CHECK(Text(sections[0][3]) == "Kills 1,713 Deaths 1");
-	CHECK(Text(sections[0][4]) == "Drop Ist Rune");
-	// A drop's name stands against the left, as a name does, and however long it
-	// is the figures over it stay where they were.
-	CHECK(sections[0][4][1].left);
-	CHECK(sections[0][4][1].wide);
+	const Section& rows = sections[0];
+	REQUIRE(rows.size() == DefaultOf(ViewFull).size());
+	for (const Row& row : rows)
+		CHECK(row.size() == 2);
+	CHECK(Text(rows[0]) == "Session time 1:12:34");
+	CHECK(Text(rows[1]) == "Game number 7");
+	CHECK(Text(rows[2]) == "Game time 3:21");
+	CHECK(Text(rows[7]) == "Kills 1,713");
+	CHECK(Text(rows[9]) == "Champion kills 14");
+	CHECK(Text(rows.back()) == "Last drop Ist Rune");
+	// With nothing beside it, a drop's name ends where the figures over it do.
+	CHECK_FALSE(rows.back()[1].left);
+}
+
+TEST_CASE("the same figures are told apart in every view") {
+	const Choice choice = { FigurePlayed, FigureKillsPerMinute, FigureChampions };
+	const Figures figures = SomeFigures();
+	CHECK(Sections(ViewLine, choice, figures)[0].size() == 1);
+	CHECK(Sections(ViewCompact, choice, figures)[0].size() == 2);
+	CHECK(Sections(ViewFull, choice, figures)[0].size() == 3);
+	CHECK(Text(Sections(ViewCompact, choice, figures)[0][0]) == "Played 58:10 Kills/m 0.00");
+	CHECK(Text(Sections(ViewFull, choice, figures)[0][1]) == "Kills/m 0.00");
+}
+
+TEST_CASE("text of any length has a row to itself, against the left, and widens nothing") {
+	Figures figures = SomeFigures();
+	figures.lastDrop = "Ist Rune";
+	figures.area = "Throne of Destruction";
+	for (Figure figure : { FigureLastDrop, FigureArea }) {
+		const Section rows = Sections(ViewCompact, { FigurePlayed, figure, FigureDeaths }, figures)[0];
+		REQUIRE(rows.size() == 3);
+		REQUIRE(rows[1].size() == 2);
+		CHECK(rows[1][1].left);
+		CHECK(rows[1][1].wide);
+	}
+}
+
+TEST_CASE("the game's number and its time are apart, and a line names the two once") {
+	const Figures figures = SomeFigures();
+	CHECK(ValueOf(FigureGameNumber, figures) == "7");
+	CHECK(ValueOf(FigureGameTime, figures) == "3:21");
+	CHECK(Text(Sections(ViewLine, { FigureGameNumber, FigureGameTime }, figures)[0][0]) == "Game 7 3:21");
+	CHECK(Text(Sections(ViewLine, { FigureGameTime, FigureGameNumber }, figures)[0][0]) ==
+		"Game time 3:21 Game 7");
 }
 
 TEST_CASE("there is no row for a drop until there has been one") {
@@ -134,7 +180,7 @@ TEST_CASE("figures are shown in the order they were chosen in") {
 TEST_CASE("a drop in the middle keeps its place, with the rest going on under it") {
 	Figures figures = SomeFigures();
 	figures.lastDrop = "Ist Rune";
-	const std::vector<Section> sections = Sections(ViewFull,
+	const std::vector<Section> sections = Sections(ViewCompact,
 		{ FigureSessionTime, FigureLastDrop, FigurePlayed }, figures);
 	REQUIRE(sections.size() == 1);
 	REQUIRE(sections[0].size() == 3);
@@ -146,7 +192,7 @@ TEST_CASE("a drop in the middle keeps its place, with the rest going on under it
 TEST_CASE("a choice is read back as it was written") {
 	for (int view = 0; view < ViewCount; view++)
 		CHECK(Read(Write(DefaultOf((View)view)), ViewLine) == DefaultOf((View)view));
-	CHECK(Write(DefaultOf(ViewLine)) == "session, game, xp");
+	CHECK(Write(DefaultOf(ViewLine)) == "session, game, gametime, xp");
 
 	const Choice every = Others({});
 	CHECK(every.size() == FigureCount);
@@ -161,35 +207,57 @@ TEST_CASE("a choice written by hand is read for what it names") {
 }
 
 TEST_CASE("a figure is put at a place, and only once") {
-	Choice choice = { FigureSessionTime, FigureGame };
+	Choice choice = { FigureSessionTime, FigureGameNumber };
 	Put(choice, FigureKills, 1);
-	CHECK(choice == Choice{ FigureSessionTime, FigureKills, FigureGame });
+	CHECK(choice == Choice{ FigureSessionTime, FigureKills, FigureGameNumber });
 	Put(choice, FigureDeaths, 99);
-	CHECK(choice == Choice{ FigureSessionTime, FigureKills, FigureGame, FigureDeaths });
+	CHECK(choice == Choice{ FigureSessionTime, FigureKills, FigureGameNumber, FigureDeaths });
 }
 
 TEST_CASE("a figure already there moves to the place it is put at") {
-	Choice choice = { FigureSessionTime, FigureGame, FigureKills };
+	Choice choice = { FigureSessionTime, FigureGameNumber, FigureKills };
 	Put(choice, FigureSessionTime, 2);
-	CHECK(choice == Choice{ FigureGame, FigureKills, FigureSessionTime });
+	CHECK(choice == Choice{ FigureGameNumber, FigureKills, FigureSessionTime });
 	Put(choice, FigureSessionTime, 0);
-	CHECK(choice == Choice{ FigureSessionTime, FigureGame, FigureKills });
-	Put(choice, FigureGame, 1);
-	CHECK(choice == Choice{ FigureSessionTime, FigureGame, FigureKills });
+	CHECK(choice == Choice{ FigureSessionTime, FigureGameNumber, FigureKills });
+	Put(choice, FigureGameNumber, 1);
+	CHECK(choice == Choice{ FigureSessionTime, FigureGameNumber, FigureKills });
 }
 
 TEST_CASE("the last figure of a view cannot be taken out") {
-	Choice choice = { FigureSessionTime, FigureGame };
+	Choice choice = { FigureSessionTime, FigureGameNumber };
 	CHECK_FALSE(Remove(choice, FigureKills));
 	CHECK(Remove(choice, FigureSessionTime));
-	CHECK_FALSE(Remove(choice, FigureGame));
-	CHECK(choice == Choice{ FigureGame });
+	CHECK_FALSE(Remove(choice, FigureGameNumber));
+	CHECK(choice == Choice{ FigureGameNumber });
 }
 
 TEST_CASE("what is not in a choice is offered in its own order") {
-	const Choice others = Others(DefaultOf(ViewFull));
-	CHECK(others == Choice{ FigureGained, FigureProgress, FigureToLevel, FigureLevels,
-		FigureUniques, FigureDrops });
+	const Choice others = Others({ FigureSessionTime, FigureAverageGame });
+	REQUIRE(others.size() == FigureCount - 2);
+	CHECK(others[0] == FigurePlayed);
+	CHECK(others[1] == FigureGamesPerHour);
+	CHECK(others.back() == FigurePing);
+}
+
+TEST_CASE("the figures of a group are offered together") {
+	std::set<std::string> groups;
+	std::string group;
+	for (int figure = 0; figure < FigureCount; figure++) {
+		const std::string now = GroupOf((Figure)figure);
+		CHECK(now != "");
+		if (now != group)
+			CHECK(groups.insert(now).second);
+		group = now;
+	}
+}
+
+TEST_CASE("no two figures share a name, in the window or in the config") {
+	std::set<std::string> names, words;
+	for (int figure = 0; figure < FigureCount; figure++) {
+		CHECK(names.insert(NameOf((Figure)figure)).second);
+		CHECK(words.insert(Write({ (Figure)figure })).second);
+	}
 }
 
 TEST_CASE("every figure has a name, something said of it, and a value") {
@@ -248,7 +316,113 @@ TEST_CASE("the figures say what has died and what last dropped") {
 	model.Apply({ 4 * kSecond, Dropped{ 2, "Ist Rune", "r24", 2, 8, 1, 131, "" } });
 
 	const Figures figures = FiguresOf(model, 10 * kSecond, { 0, 0 });
-	CHECK(figures.kills == 7);
+	CHECK(figures.kills.Total() == 7);
 	CHECK(figures.deaths == 1);
 	CHECK(figures.lastDrop == "Ist Rune");
+}
+
+TEST_CASE("kills are told by kind and by the minute and second, over the time played") {
+	SessionModel model;
+	model.Apply({ 0, Joined{ "a", 2, 80, 0 } });
+	model.Apply({ 0, Killed{ 131, 571, "Minion of Destruction", TierNormal, 90 } });
+	model.Apply({ 0, Killed{ 131, 571, "Minion of Destruction", TierChampion, 6 } });
+	model.Apply({ 60 * kSecond, Left() });
+	model.Apply({ 100 * kSecond, Joined{ "b", 2, 80, 0 } });
+	model.Apply({ 100 * kSecond, Killed{ 131, 571, "Minion of Destruction", TierNormal, 20 } });
+	model.Apply({ 100 * kSecond, Killed{ 131, 571, "Minion of Destruction", TierChampion, 4 } });
+	model.Apply({ 100 * kSecond, Notable{ 131, 571, "Lister the Tormentor", "Minion of Destruction",
+		TierSuperUnique, 65 } });
+
+	// A minute, and then another with forty seconds between them.
+	const Figures figures = FiguresOf(model, 160 * kSecond, { 0, 0 });
+	CHECK(ValueOf(FigureKills, figures) == "121");
+	CHECK(ValueOf(FigureKillsPerMinute, figures) == "60.5");
+	CHECK(ValueOf(FigureKillsPerSecond, figures) == "1.01");
+	CHECK(ValueOf(FigureChampions, figures) == "10");
+	CHECK(ValueOf(FigureChampionsPerMinute, figures) == "5.00");
+	CHECK(ValueOf(FigureChampionsPerSecond, figures) == "0.08");
+	CHECK(ValueOf(FigureUniques, figures) == "1");
+	CHECK(ValueOf(FigureUniquesPerMinute, figures) == "0.50");
+	CHECK(ValueOf(FigureUniquesPerSecond, figures) == "0.01");
+
+	CHECK(ValueOf(FigureGameKills, figures) == "25");
+	CHECK(ValueOf(FigureGameKillsPerMinute, figures) == "25.0");
+	CHECK(ValueOf(FigureGameKillsPerSecond, figures) == "0.42");
+	CHECK(ValueOf(FigureGameChampions, figures) == "4");
+	CHECK(ValueOf(FigureGameChampionsPerMinute, figures) == "4.00");
+	CHECK(ValueOf(FigureGameUniques, figures) == "1");
+	CHECK(ValueOf(FigureGameUniquesPerMinute, figures) == "1.00");
+
+	CHECK(ValueOf(FigureLastKills, figures) == "96");
+	CHECK(ValueOf(FigureLastChampions, figures) == "6");
+	CHECK(ValueOf(FigureLastUniques, figures) == "0");
+}
+
+TEST_CASE("what games come to is worked out of those that are over") {
+	SessionModel model;
+	model.Apply({ 0, Joined{ "a", 2, 80, 1000 } });
+	model.Apply({ 100 * kSecond, Experience{ 3000 } });
+	Figures figures = FiguresOf(model, 100 * kSecond, { 0, 10000 });
+	for (Figure figure : { FigureAverageGame, FigureGamesPerHour, FigureGamesToLevel, FigureLastTime,
+			FigureLastGained, FigureLastRate, FigureLastKills, FigureLastChampions, FigureLastUniques })
+		CHECK(ValueOf(figure, figures) == "-");
+
+	model.Apply({ 100 * kSecond, Left() });
+	model.Apply({ 120 * kSecond, Joined{ "b", 2, 80, 3000 } });
+	model.Apply({ 170 * kSecond, Experience{ 4000 } });
+	model.Apply({ 180 * kSecond, Left() });
+	model.Apply({ 200 * kSecond, Joined{ "c", 2, 80, 4000 } });
+	model.Apply({ 210 * kSecond, Experience{ 4500 } });
+	figures = FiguresOf(model, 210 * kSecond, { 0, 10000 });
+	CHECK(ValueOf(FigureAverageGame, figures) == "1:20");
+	CHECK(ValueOf(FigureGamesPerHour, figures) == "40.0");
+	// 5,500 to go at 1,500 a game.
+	CHECK(ValueOf(FigureGamesToLevel, figures) == "4");
+	CHECK(ValueOf(FigureGameGained, figures) == PlayFormat::ShortAmount(500));
+	CHECK(ValueOf(FigureLastTime, figures) == "1:00");
+	CHECK(ValueOf(FigureLastGained, figures) == PlayFormat::ShortAmount(1000));
+	CHECK(ValueOf(FigureLastRate, figures) == PlayFormat::ShortRate(1000.0 / 60.0));
+}
+
+TEST_CASE("a game is told by its name, its players and where the character is in it") {
+	SessionModel model;
+	model.Apply({ 0, Joined{ "baal-1", 2, 80, 0 } });
+	model.Apply({ 0, AreaEntered{ 131, false, "Throne of Destruction" } });
+	model.Apply({ 0, Players{ 8 } });
+	model.Apply({ 10 * kSecond, Players{ 5 } });
+	Scene scene;
+	scene.areaLevel = 85;
+	Figures figures = FiguresOf(model, 20 * kSecond, { 0, 0 }, scene);
+	CHECK(ValueOf(FigureGameName, figures) == "baal-1");
+	CHECK(ValueOf(FigurePlayers, figures) == "5");
+	CHECK(ValueOf(FigureArea, figures) == "Throne of Destruction");
+	CHECK(ValueOf(FigureAreaLevel, figures) == "85");
+
+	model.Apply({ 20 * kSecond, Left() });
+	figures = FiguresOf(model, 30 * kSecond, { 0, 0 });
+	for (Figure figure : { FigureGameName, FigurePlayers, FigureArea, FigureAreaLevel })
+		CHECK(ValueOf(figure, figures) == "-");
+}
+
+TEST_CASE("the time of day is told on a twelve hour clock") {
+	Figures figures = {};
+	const auto at = [&figures](int hour, int minute) {
+		figures.scene.hour = hour;
+		figures.scene.minute = minute;
+		return ValueOf(FigureTimeOfDay, figures);
+	};
+	CHECK(at(0, 5) == "12:05 AM");
+	CHECK(at(9, 30) == "9:30 AM");
+	CHECK(at(12, 0) == "12:00 PM");
+	CHECK(at(21, 26) == "9:26 PM");
+	CHECK(at(-1, 0) == "-");
+}
+
+TEST_CASE("how often something happens is told to about three figures") {
+	CHECK(PlayFormat::Often(0.0) == "0.00");
+	CHECK(PlayFormat::Often(0.476) == "0.48");
+	CHECK(PlayFormat::Often(9.996) == "10.0");
+	CHECK(PlayFormat::Often(29.44) == "29.4");
+	CHECK(PlayFormat::Often(99.96) == "100");
+	CHECK(PlayFormat::Often(1250.4) == "1,250");
 }

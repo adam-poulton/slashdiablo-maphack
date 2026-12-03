@@ -4,6 +4,8 @@
 #include "../../BH.h"
 #include "../../Common.h"
 #include "../../Constants.h"
+#include "../../D2Ptrs.h"
+#include "../Item/ItemFactsLive.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
@@ -130,8 +132,9 @@ void Session::OnLoad() {
 		views.push_back(HudLayout::NameOf((HudLayout::View)view));
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD View",
 		"HUD view", &hudView, views,
-		"How much the HUD shows, from one line upwards. What each view shows is picked "
-		"on the HUD tab of the session window.", "Session HUD");
+		"Line is one line, Compact has two figures to a row, and Full has one to a row "
+		"with its name in full. What each shows is picked on the HUD tab of the session "
+		"window.", "Session HUD");
 	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Session HUD", hudStyle);
 
 	for (int view = 0; view < HudLayout::ViewCount; view++) {
@@ -199,6 +202,7 @@ void Session::OnLoop() {
 	probe.Sample(tick, seen);
 	Take(seen);
 	TakeDrops(tick);
+	ReadScene();
 	PublishTokens(tick);
 }
 
@@ -225,6 +229,7 @@ void Session::OnGameExit() {
 	probe.Leave(BHGetTickCount(), seen);
 	Take(seen);
 	hud.SetBeingPlaced(false);
+	scene = HudLayout::Scene();
 	{
 		std::lock_guard<std::mutex> dropsHeld(dropLock);
 		notedDrops.clear();
@@ -405,8 +410,23 @@ SessionRows::Level Session::LevelOf(const SessionModel& model) {
 	return { ExpByLevel[reached - 1], ExpByLevel[reached] };
 }
 
-HudLayout::Figures Session::FiguresOf(const Live& session, unsigned long long now) {
-	return HudLayout::FiguresOf(session.model, now, LevelOf(session.model));
+void Session::ReadScene() {
+	const time_t now = time(NULL);
+	std::tm local = {};
+	localtime_s(&local, &now);
+	scene.hour = local.tm_hour;
+	scene.minute = local.tm_min;
+	scene.ping = (int)*p_D2CLIENT_Ping;
+
+	// The path of a character between two areas has no room.
+	const UnitAny* player = D2CLIENT_GetPlayerUnit();
+	if (player && player->pPath && player->pPath->pRoom1 && player->pPath->pRoom1->pRoom2 &&
+			player->pPath->pRoom1->pRoom2->pLevel)
+		scene.areaLevel = GetAreaLevel(player->pPath->pRoom1->pRoom2->pLevel->dwLevelNo);
+}
+
+HudLayout::Figures Session::FiguresOf(const Live& session, unsigned long long now) const {
+	return HudLayout::FiguresOf(session.model, now, LevelOf(session.model), scene);
 }
 
 HudLayout::Choice Session::HudChoice(HudLayout::View view) {
@@ -424,7 +444,7 @@ HudLayout::Figures Session::HudFigures() {
 	std::lock_guard<std::mutex> held(self->lock);
 	if (!self->current)
 		return HudLayout::Sample();
-	return FiguresOf(*self->current, self->NowOf(*self->current, BHGetTickCount()));
+	return self->FiguresOf(*self->current, self->NowOf(*self->current, BHGetTickCount()));
 }
 
 void Session::PublishTokens(unsigned long long tick) {

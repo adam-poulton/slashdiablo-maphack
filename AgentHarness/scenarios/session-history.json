@@ -3,7 +3,7 @@
   "start": "game",
   "steps": [
     {"check": "the session has begun: its HUD is up",
-     "drawn": {"text": "Game 1", "font": 6, "inside": [472, 0, 400, 22]}},
+     "drawn": {"text": "1", "font": 6, "inside": [472, 0, 400, 22], "right_of": {"text": "Game", "font": 6}}},
     {"do": ["key:enter", "wait:0.3", "text:.session", "key:enter", "move:700,650"]},
     {"check": "the window opens with the session being played picked out on the left",
      "drawn": {"text": "This session", "color": 0}},

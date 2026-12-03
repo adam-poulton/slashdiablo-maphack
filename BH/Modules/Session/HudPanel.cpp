@@ -30,6 +30,7 @@ namespace {
 	const unsigned int kLookGap = Tokens::Space::M;		// a name to its control
 	const unsigned int kPreviewGap = Tokens::Space::L;
 	const unsigned int kPreviewPad = Tokens::Space::M;
+	const unsigned int kPreviewMax = 128;				// of the HUD, so that a tall one leaves room for the lists
 
 	// What widths are built at, before there is a window to measure text in.
 	const unsigned int kSeed = 120;
@@ -52,34 +53,67 @@ namespace {
 
 	int PlaceOf(const HudLayout::Choice& figures, HudLayout::Figure figure) {
 		const auto found = std::find(figures.begin(), figures.end(), figure);
-		return found == figures.end() ? -1 : (int)(found - figures.begin());
+		return figure == HudLayout::FigureCount || found == figures.end() ? -1 :
+			(int)(found - figures.begin());
 	}
 
-	ListRows::Row RowOf(const std::vector<std::string>& cells) {
+	ListRows::Row RowOf(HudLayout::Figure figure, const std::vector<std::string>& cells) {
 		ListRows::Row row = { cells, false, false };
-		row.key = cells[0];
+		row.key = std::to_string((int)figure);
 		return row;
+	}
+
+	// The figures a view could have, under what they are offered under.
+	std::vector<ListRows::Row> Offered(const HudLayout::Choice& choice) {
+		std::vector<ListRows::Row> rows;
+		std::string group;
+		for (HudLayout::Figure figure : HudLayout::Others(choice)) {
+			if (group != HudLayout::GroupOf(figure)) {
+				group = HudLayout::GroupOf(figure);
+				rows.push_back(ListRows::Heading(group));
+			}
+			rows.push_back(RowOf(figure, { HudLayout::NameOf(figure), HudLayout::AboutOf(figure) }));
+		}
+		return rows;
 	}
 }
 
 // The HUD as it is drawn over the game, in a box lighter than the HUD's own
-// background, so that how much of it shows through can be seen.
+// background, so that how much of it shows through can be seen. One too tall to
+// be shown whole is shown from its top, with how much there is below that.
 class HudPreview : public Hook {
 	private:
 		HudBlock::Block block;
 		HudStyle::Style style;
+		std::string more;			// what there is below, or ""
+		unsigned int moreSize;		// with the gap over it
 		unsigned int xSize, ySize;
+
+		unsigned int ShownSize() { return block.size.height + moreSize; }
 
 	public:
 		explicit HudPreview(HookGroup* group) : Hook(group, 0, 0), block(), style(),
-			xSize(0), ySize(0) {}
+			moreSize(0), xSize(0), ySize(0) {}
 
 		// Measures text, so from the draw thread.
 		void Show(const std::vector<HudBlock::Section>& sections, const HudStyle::Style& drawnIn) {
-			const HudBlock::Block arranged = PlacedHud::Arrange(sections, drawnIn);
+			HudBlock::Block arranged = PlacedHud::Arrange(sections, drawnIn);
+			std::string rest;
+			unsigned int restSize = 0;
+			if (arranged.size.height > (int)kPreviewMax) {
+				HudBlock::Section rows = sections.front();
+				const size_t all = rows.size();
+				restSize = kPartGap + Texthook::GetTextSize("0", Tokens::Type::Body).y;
+				rows.resize((std::max)((size_t)1,
+					all * (kPreviewMax - restSize) / arranged.size.height));
+				rest = "and " + std::to_string(all - rows.size()) + " more";
+				arranged = PlacedHud::Arrange({ rows }, drawnIn);
+			}
 			Lock();
 			block = arranged;
 			style = drawnIn;
+			more = rest;
+			moreSize = restSize;
 			Unlock();
 		}
 
@@ -87,7 +121,7 @@ class HudPreview : public Hook {
 		unsigned int GetYSize() { return ySize; }
 		unsigned int GetNaturalXSize() { return 0; }
 		unsigned int GetNaturalYSize() {
-			return (std::max)(kLookRows * kLookRow, block.size.height + 2 * kPreviewPad);
+			return (std::max)(kLookRows * kLookRow, ShownSize() + 2 * kPreviewPad);
 		}
 		void Resize(unsigned int width, unsigned int height) {
 			Lock();
@@ -102,9 +136,12 @@ class HudPreview : public Hook {
 			Lock();
 			const int left = (int)GetX(), top = (int)GetY();
 			Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Band, BTNormal);
-			if (block.size.width + 2 <= (int)xSize && block.size.height + 2 <= (int)ySize) {
-				PlacedHud::DrawBlock(block, left + ((int)xSize - block.size.width) / 2,
-					top + ((int)ySize - block.size.height) / 2, style);
+			if (block.size.width + 2 <= (int)xSize && ShownSize() + 2 <= ySize) {
+				const int blockTop = top + ((int)ySize - (int)ShownSize()) / 2;
+				PlacedHud::DrawBlock(block, left + ((int)xSize - block.size.width) / 2, blockTop, style);
+				if (!more.empty())
+					Texthook::Draw(left + (int)xSize / 2, blockTop + block.size.height + kPartGap,
+						Center, Tokens::Type::Body, Tokens::Text::Body, "%s", more.c_str());
 			} else {
 				Texthook::Draw(left + (int)xSize / 2,
 					top + TextInset(Tokens::Type::Body, ySize), Center, Tokens::Type::Body,
@@ -115,7 +152,8 @@ class HudPreview : public Hook {
 };
 
 HudPanel::HudPanel(UI* ui) : UIPanel("HUD", ui), view(HudLayout::ViewCount),
-		picked(HudLayout::FigureCount), shownPick(-1), otherPick(-1), refreshedAt(0), measured(false) {
+		picked(HudLayout::FigureCount), shownPick(-1), otherPick(-1), foldOwed(true),
+		refreshedAt(0), measured(false) {
 	typedef Flexhook::Rule Rule;
 
 	root = new Flexhook(tab, Flexhook::Column);
@@ -268,7 +306,7 @@ void HudPanel::Measure() {
 // A figure carried within the view moves, one carried into it is added where it
 // was let go, and one carried out of it is taken out.
 void HudPanel::Dropped(const HudLayout::Choice& from, const ListDrop& drop) {
-	if (drop.row < 0 || (size_t)drop.row >= from.size())
+	if (drop.row < 0 || (size_t)drop.row >= from.size() || from[drop.row] == HudLayout::FigureCount)
 		return;
 	const HudLayout::Figure figure = from[drop.row];
 	if (drop.to == shownList)
@@ -279,13 +317,15 @@ void HudPanel::Dropped(const HudLayout::Choice& from, const ListDrop& drop) {
 	Keep();
 }
 
-// What is picked after either is the next one, for doing the same to several.
+// What is picked after either is the next one, for doing the same to several, and
+// is not one of another group.
 void HudPanel::Add(int row) {
-	if (row < 0 || (size_t)row >= others.size())
+	if (row < 0 || (size_t)row >= others.size() || others[row] == HudLayout::FigureCount)
 		return;
 	const HudLayout::Figure figure = others[row];
-	picked = (size_t)row + 1 < others.size() ? others[row + 1] :
-		row > 0 ? others[row - 1] : HudLayout::FigureCount;
+	picked = (size_t)row + 1 < others.size() ? others[row + 1] : HudLayout::FigureCount;
+	if (picked == HudLayout::FigureCount && row > 0)
+		picked = others[row - 1];
 	HudLayout::Put(choice, figure, (int)choice.size());
 	Keep();
 }
@@ -303,19 +343,31 @@ void HudPanel::Keep() {
 }
 
 void HudPanel::Refresh() {
-	std::vector<ListRows::Row> shownNow, othersNow;
+	std::vector<ListRows::Row> shownNow;
 	for (HudLayout::Figure figure : choice)
-		shownNow.push_back(RowOf({ HudLayout::NameOf(figure) }));
+		shownNow.push_back(RowOf(figure, { HudLayout::NameOf(figure) }));
+	const std::vector<ListRows::Row> othersNow = ListRows::Matching(Offered(choice), search);
 	others.clear();
-	for (HudLayout::Figure figure : HudLayout::Others(choice)) {
-		const ListRows::Row row = RowOf({ HudLayout::NameOf(figure), HudLayout::AboutOf(figure) });
-		if (!search.empty() && ListRows::Matching({ row }, search).empty())
-			continue;
-		othersNow.push_back(row);
-		others.push_back(figure);
-	}
+	for (const ListRows::Row& row : othersNow)
+		others.push_back(row.heading ? HudLayout::FigureCount : (HudLayout::Figure)std::stoi(row.key));
 	RowLists::Push(shownList, shownRows, shownNow);
+
+	// A search shows what it found, under whichever heading that is.
+	otherList->SetFoldingSuspended(!search.empty());
 	RowLists::Push(otherList, otherRows, othersNow);
+	// Once, the first time they are listed whole: all of them open at once is a
+	// long way to scroll.
+	if (foldOwed && search.empty()) {
+		foldOwed = false;
+		bool first = true;
+		for (size_t i = 0; i < othersNow.size(); i++) {
+			if (!othersNow[i].heading)
+				continue;
+			if (!first)
+				otherList->SetGroupFolded((int)i, true);
+			first = false;
+		}
+	}
 
 	// A view always shows something, so its last figure stays.
 	const bool removable = choice.size() > 1;
@@ -339,6 +391,15 @@ void HudPanel::ReadPick() {
 void HudPanel::ShowPick() {
 	shownPick = PlaceOf(choice, picked);
 	otherPick = PlaceOf(others, picked);
+
+	// The arrows stop on a heading as they walk past it, and it is no figure.
+	const int at = otherList->GetSelectedRow();
+	if (picked == HudLayout::FigureCount && otherList->IsGroupRow(at))
+		otherPick = at;
+	// One put back under a heading folded away is shown there.
+	const int group = otherList->GetGroupRowFor(otherPick);
+	if (otherPick != group && otherList->IsGroupFolded(group))
+		otherList->SetGroupFolded(group, false);
 	if (shownList->GetSelectedRow() != shownPick)
 		shownList->SetSelectedRow(shownPick);
 	if (otherList->GetSelectedRow() != otherPick)

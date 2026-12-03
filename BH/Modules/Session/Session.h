@@ -92,6 +92,7 @@ class Session : public Module {
 		std::map<std::string, std::unique_ptr<Live>> sessions;	// by whose they are
 		std::unique_ptr<Live> shown;
 		Live* current;
+		HudLayout::Scene scene;			// as it was at the last turn of the game loop
 
 		PlacedHud hud;
 
@@ -144,7 +145,8 @@ class Session : public Module {
 		void StartNew();
 
 		void ActOnRequests(unsigned long long tick);
-		static HudLayout::Figures FiguresOf(const Live& session, unsigned long long now);
+		void ReadScene();
+		HudLayout::Figures FiguresOf(const Live& session, unsigned long long now) const;
 		void PublishTokens(unsigned long long tick);
 		void ClearTokens();
 
