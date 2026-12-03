@@ -34,10 +34,6 @@ namespace Drawing {
 	#define MINIMIZED_Y_POS 585
 	#define MINIMIZED_X_POS 234
 
-	// How far to the side of the stack of collapsed windows the bars of the
-	// windows that are not part of it are first put.
-	#define MINIMIZED_ASIDE 130
-
 	// The inset kept down either side of a window's contents, and the spacing of
 	// the search and footer bands the window draws around whichever panel is in
 	// front. The window owns the bands, so every panel is laid out to these.
@@ -112,9 +108,13 @@ namespace Drawing {
 			// window away, which is what a release on it then acts on.
 			bool closePressed;
 
-			// Whether the window's collapsed bar has a place in the stack the
-			// others are first put in.
-			bool stacked;
+			// Whether the window is a bar on screen while it is collapsed, or
+			// nothing at all.
+			bool hasBar;
+
+			// What opening the bar does in place of opening the window, for a bar
+			// that stands for something else.
+			std::function<void()> onBarOpened;
 
 			// What a collapsed bar asks for is not what a button asks for, so the
 			// bar under the mouse says so. One tip between all the windows, since
@@ -214,11 +214,10 @@ namespace Drawing {
 			// window can be titled whatever suits it without its remembered
 			// position being lost every time that title changes.
 			//
-			// A window that is away until it is asked for is made unstacked: its
-			// collapsed bar is first put beside the stack of the others, which
-			// are then where they would be were it not there at all.
+			// A window made without a bar is drawn only while it is open, so
+			// whoever owns it has to offer another way to it.
 			UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
-				bool stacked = true);
+				bool hasBar = true);
 			UI(std::string name, unsigned int xSize, unsigned int ySize);
 			~UI();
 
@@ -231,6 +230,9 @@ namespace Drawing {
 			unsigned int GetYSize() { return ySize; };
 			unsigned int GetMinimizedX() { return minimizedX; };
 			unsigned int GetMinimizedY() { return minimizedY; };
+
+			// How wide the collapsed bar is. Measures text, so from the draw thread.
+			unsigned int GetBarWidth() { return TitleTextWidth() + 8; };
 			bool IsActive() { return active; };
 			bool IsMinimized() { return minimized; };
 			bool IsDragged() { return dragged; };
@@ -264,6 +266,10 @@ namespace Drawing {
 			// Called when the window is collapsed, for whatever the owner wants
 			// done at that point.
 			void SetOnMinimized(std::function<void()> callback) { Lock(); onMinimized = callback; Unlock(); };
+
+			// Makes the window a bar and nothing more: opening it calls this, and
+			// the window is never shown.
+			void SetOnBarOpened(std::function<void()> callback) { Lock(); onBarOpened = callback; minimized = true; Unlock(); };
 
 			UITab* GetActiveTab() { if (!currentTab) { currentTab = (*Tabs.begin()); } return currentTab; };
 			void SetCurrentTab(UITab* tab) { Lock(); currentTab = tab; Unlock(); };

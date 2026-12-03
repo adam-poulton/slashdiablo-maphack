@@ -65,7 +65,7 @@ UI::UI(std::string name, unsigned int xSize, unsigned int ySize) :
 }
 
 UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
-		bool stacked) : stacked(stacked) {
+		bool hasBar) : hasBar(hasBar) {
 	InitializeCriticalSection(&crit);
 	// Start from a known state; the setters below read these back and windows
 	// are constructed before the game has told us the screen size.
@@ -106,15 +106,14 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	int y = GetPrivateProfileInt(configKey.c_str(), "Y", 0, path.c_str());
 	SetY(y);
 	int minX = GetPrivateProfileInt(configKey.c_str(), "minimizedX",
-		MINIMIZED_X_POS + (stacked ? 0 : MINIMIZED_ASIDE), path.c_str());
+		MINIMIZED_X_POS, path.c_str());
 	SetMinimizedX(minX);
-	// Stack the default positions by creation order so windows that have never
-	// been moved don't sit on top of each other: the stack in one column, and
-	// the windows that are not part of it in another. Once saved to UI.ini the
-	// position is used as-is, so a collapsed window never moves on its own.
+	// Stack the default positions by creation order so bars that have never been
+	// moved don't sit on top of each other. Once saved to UI.ini the position is
+	// used as-is, so a bar never moves on its own.
 	int above = 0;
 	for (UI* each : UIs) {
-		if (each->stacked == stacked)
+		if (each->hasBar)
 			above++;
 	}
 	int minY = GetPrivateProfileInt(configKey.c_str(), "minimizedY",
@@ -137,8 +136,10 @@ UI::~UI() {
 	WritePrivateProfileString(configKey.c_str(), "XSize", to_string<unsigned int>(GetXSize()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "YSize", to_string<unsigned int>(GetYSize()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "Minimized", to_string<bool>(IsMinimized()).c_str(), string(BH::path + "UI.ini").c_str());
-	WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
-	WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+	if (hasBar) {
+		WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
+		WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+	}
 
 	while(Tabs.size() > 0) {
 		delete (*Tabs.begin());
@@ -604,13 +605,13 @@ void UI::DrawTitleText(unsigned int x, unsigned int y, bool hovered) {
 }
 
 void UI::OnDraw() {
-	if (!IsVisible()) {
+	if (!IsVisible() || (IsMinimized() && !hasBar)) {
 		ShowChipTip(false, 0, 0, 0);
 		return;
 	}
 	EnsureInBounds();
 	if (IsMinimized()) {
-		int xSize = TitleTextWidth() + 8;
+		int xSize = GetBarWidth();
 
 		if (IsDragged()) {
 			int newX = Hook::GetMouseX() - dragX;
@@ -630,7 +631,8 @@ void UI::OnDraw() {
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
 		Framehook::Draw(GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTOneHalf);
 		DrawTitleText(GetMinimizedX() + 4, yPos + 3, inPos != 0);
-		ShowChipTip(inPos != 0 && !IsDragged(), GetMinimizedX(), (unsigned int)yPos, (unsigned int)xSize);
+		// Not while a menu is up, which would be over the bar where the tip goes.
+		ShowChipTip(inPos != 0 && !IsDragged() && !Overlays::AnyTransient(), GetMinimizedX(), (unsigned int)yPos, (unsigned int)xSize);
 	} else {
 		ShowChipTip(false, 0, 0, 0);
 		if (IsDragged()) {
@@ -708,8 +710,7 @@ void UI::EnsureInBounds() {
 		// A collapsed window is only as wide as its title bar, so clamping it
 		// against the full window width would drag wide windows back off their
 		// saved position every frame.
-		unsigned int titleWidth = TitleTextWidth() + 8;
-		SetMinimizedX(WithinScreen((int)GetMinimizedX(), (int)titleWidth, (int)screenWidth));
+		SetMinimizedX(WithinScreen((int)GetMinimizedX(), (int)GetBarWidth(), (int)screenWidth));
 		SetMinimizedY(WithinScreen((int)GetMinimizedY(), TITLE_BAR_HEIGHT, (int)screenHeight));
 	}
 	else {
@@ -740,8 +741,10 @@ void UI::SetDragged(bool state, bool write_file) {
 	if (!state && write_file) {
 		WritePrivateProfileString(configKey.c_str(), "X", to_string<unsigned int>(GetX()).c_str(), string(BH::path + "UI.ini").c_str());
 		WritePrivateProfileString(configKey.c_str(), "Y", to_string<unsigned int>(GetY()).c_str(), string(BH::path + "UI.ini").c_str());
-		WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
-		WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+		if (hasBar) {
+			WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
+			WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+		}
 	}
 	Unlock(); 
 }
@@ -779,15 +782,17 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		SetResizing(false, true);
 		return true;
 	}
-	if (IsMinimized()) {
+	if (IsMinimized() && hasBar) {
 		int yPos = GetMinimizedY();
-		int xSize = TitleTextWidth() + 8;
+		int xSize = GetBarWidth();
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
 		if (inPos /*&& GetAsyncKeyState(VK_CONTROL)*/) 
 		{
 			if(GetAsyncKeyState(VK_CONTROL))
 			{
-				if (up) {
+				if (up && onBarOpened) {
+					onBarOpened();
+				} else if (up) {
 					SetMinimized(false);
 					SetActive(true);
 					Sort(this);

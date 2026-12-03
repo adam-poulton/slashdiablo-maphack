@@ -31,7 +31,7 @@
     {"check": "a search finds settings on every tab, under the tab and section they are in",
      "drawn": {"text": "Map / Path colors"}},
     {"check": "and counts them in the footer",
-     "drawn": {"contains": "of 127 settings"}},
+     "drawn": {"contains": "of 129 settings"}},
     {"shot": "search", "crop": [0, 0, 480, 420]}
   ]
 }

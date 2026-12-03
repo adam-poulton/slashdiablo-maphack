@@ -52,7 +52,8 @@ character, stash and so on) covers its half of the screen.
 
 ## The session window
 
-`.session`, or the `Session window` hotkey, opens a window on the session:
+`Session` in the menu of the `Tools` button, `.session`, or the `Session window`
+hotkey, opens a window on the session:
 
 * **Overview** - the character, when the session started, session time and time
   played, games and deaths; experience gained, lost to deaths and per second,

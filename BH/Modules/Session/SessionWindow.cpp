@@ -19,7 +19,7 @@ void SessionWindow::OnLoad() {
 		"the sessions before it. "
 		"Bound to nothing, it is still reached by typing .session in chat.");
 
-	CreateUI("Session", "Session", SESSION_WINDOW_WIDTH, SESSION_WINDOW_HEIGHT);
+	CreateTool("Session", "Session", SESSION_WINDOW_WIDTH, SESSION_WINDOW_HEIGHT);
 	// One box for every tab, each saying what it searches as it comes forward.
 	// The caret stays out of it on opening: the window is opened to be read,
 	// often in the middle of a game.

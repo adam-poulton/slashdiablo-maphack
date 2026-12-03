@@ -29,7 +29,7 @@ void CodexWindow::OnLoad() {
 	RegisterToggleKey(Settings::Category::Input, "Codex",
 		"Opens the codex of runewords, uniques, sets, recipes and bases.");
 
-	CreateUI("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);
+	CreateTool("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);
 
 	// One search box for every panel. Each panel supplies its own hint as it
 	// comes forward, so the box still says what searching it will do.

@@ -237,7 +237,8 @@ every click and key while it is up.
 
 - `Menuhook`: a short list of things to do. `Open` puts it at a point, for a
   right click; `OpenBy` puts it under the button or link it was asked for
-  from, or over it where the screen has no room under.
+  from, or over it where the screen has no room under. A row can name
+  the hotkey that does the same thing (`MenuItem::hotkey`).
 - `Dialoghook`: a question that has to be answered, in the middle of the
   screen with everything behind it dimmed.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
@@ -278,10 +279,15 @@ jumps.
 ## Windows and panels
 
 A window is a `WindowModule` (`BH/Modules/Window/`): it makes its `UI` with
-`CreateUI` and adds a `UIPanel` for each tab. A panel builds its tree into its
-`tab`, resizes the root in `OnDraw`, and answers `GetStatus()` for the footer
-and `Search()` for the window's search box. `GetMinWidth()` and
-`GetMinHeight()` say the least the window can be dragged to.
+`CreateTool` and adds a `UIPanel` for each tab. A window made with `CreateTool`
+is listed in the menu of the `Tools` button by its title and draws nothing
+while it is closed, so a new tool takes up no more of the screen. `CreateUI` is
+for a window that is not one of the tools: it has a bar of its own while it is
+closed, as `Settings` does, or neither a bar nor a row in the menu. A panel
+builds its tree into its `tab`, resizes the root in `OnDraw`, and answers
+`GetStatus()` for the footer and `Search()` for the window's search box.
+`GetMinWidth()` and `GetMinHeight()` say the least the window can be dragged
+to.
 
 ## Seeing your work
 

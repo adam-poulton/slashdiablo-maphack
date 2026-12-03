@@ -695,6 +695,7 @@ void GalleryMorePanel::OnDraw() {
 		std::vector<MenuItem> items;
 		items.push_back(MenuItem("Favourite"));
 		items.push_back(MenuItem("Label"));
+		items.back().hotkey = "F2";
 		items.push_back(MenuItem("Sign in", false));
 		items.push_back(MenuItem("Forget", true, true));
 		menu->OpenBy(menuButton, 0, items,

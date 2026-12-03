@@ -19,7 +19,7 @@ void RaceWindow::OnLoad() {
 		"run being timed. "
 		"Bound to nothing, it is still reached by typing .race in chat.");
 
-	CreateUI("Race", "Race", RACE_WINDOW_WIDTH, RACE_WINDOW_HEIGHT);
+	CreateTool("Race", "Race", RACE_WINDOW_WIDTH, RACE_WINDOW_HEIGHT);
 	AddPanel(new RacePanel(GetUI()));
 
 	GetUI()->SetFooterAction("position HUD", []() -> void {

@@ -22,7 +22,7 @@ void ForgeWindow::OnLoad() {
 		"the map is styled, and the rules items are shown by are made. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
 
-	CreateUI("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
+	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
 	// The tabs are what the Forge styles, so they are shown even where there is
 	// only one of them.
 	GetUI()->SetLoneTabShown(true);
