@@ -2,9 +2,31 @@ name: Pull Request Builder
 
 on:
   pull_request:
-    types: ['opened', 'edited', 'reopened', 'synchronize']
+    types: ['opened', 'reopened', 'synchronize']
 
+# A newer push makes the build of the one before it worth nothing.
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# Each job is a full compile that needs nothing of the others, and takes about as
+# long as they do, so they run side by side.
 jobs:
+  tests:
+
+    runs-on: windows-latest
+
+    steps:
+    - name: Setup MSBuild.exe
+      uses: microsoft/setup-msbuild@v1.0.2
+    - uses: actions/checkout@master
+    - name: Run agent harness tests
+      run: python -m unittest discover -s AgentHarness
+    - name: Build tests
+      run: msbuild /t:BHTests:Rebuild /p:Configuration=Release BH.sln
+    - name: Run tests
+      run: .\Tests\Release\BHTests.exe
+
   build:
 
     runs-on: windows-latest
@@ -13,23 +35,24 @@ jobs:
     - name: Setup MSBuild.exe
       uses: microsoft/setup-msbuild@v1.0.2
     - uses: actions/checkout@master
-    # Tests build and run before the DLL: they are far cheaper than a full
-    # rebuild, so a logic regression reports without waiting for one.
-    - name: Build tests
-      run: msbuild /t:BHTests:Rebuild /p:Configuration=Release BH.sln
-    - name: Run tests
-      run: .\Tests\Release\BHTests.exe
-    - name: Run agent harness tests
-      run: python -m unittest discover -s AgentHarness
     - name: MSBuild
       run: |
         $sha = $env:GITHUB_SHA.substring(0,7)
         msbuild /t:BH:Rebuild /p:Configuration=Release /p:CustomDefinitions="SHA=$sha" BH.sln
-    # Nothing players get is built from these, so only a compile catches them
-    # breaking: the agent build's driver and the harness's launcher.
-    - name: Build agent harness
-      run: msbuild /t:AgentLaunch /t:BH /p:Configuration=Release /p:BHAgent=true BH.sln
     - uses: actions/upload-artifact@v4
       with:
         name: BH.dll
         path: Release/BH.dll
+
+  # Nothing players get is built from these, so only a compile catches them
+  # breaking: the agent build's driver and the harness's launcher.
+  agent-harness:
+
+    runs-on: windows-latest
+
+    steps:
+    - name: Setup MSBuild.exe
+      uses: microsoft/setup-msbuild@v1.0.2
+    - uses: actions/checkout@master
+    - name: Build agent harness
+      run: msbuild /t:AgentLaunch /t:BH /p:Configuration=Release /p:BHAgent=true BH.sln
