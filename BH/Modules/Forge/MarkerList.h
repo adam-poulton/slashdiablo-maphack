@@ -6,6 +6,7 @@
 #include "../../Drawing/ListDrag.h"
 #include "../../Drawing/ListTree.h"
 #include "../../Drawing/Overlay.h"
+#include "../../Drawing/RowCarry.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 
@@ -162,11 +163,12 @@ struct MarkerListMove {
 // is open, and the folds come back once it is cleared.
 //
 // A list with rows that can be moved has a handle ahead of each, and one held and
-// dragged is carried: a line is drawn where it would land, at the depth it would
-// have there, or a group that is folded is edged where it would go into that. What
-// is under a group goes with it. The rows stay where they are until whoever owns
-// them has moved it and given them again. While there is a search there is
-// nothing to carry a row among, so none can be.
+// dragged is carried: the row stays in its place, dimmed, and a copy the list is
+// seen through follows the mouse. A line is drawn where it would land, at the
+// depth it would have there, or a group that is folded is edged where it would go
+// into that. What is under a group goes with it. The rows stay where they are
+// until whoever owns them has moved it and given them again. While there is a
+// search there is nothing to carry a row among, so none can be.
 //
 // A row's tick box and its cross are asked after in the same way: the list
 // changes nothing itself, and says which row was to be switched or taken out.
@@ -209,7 +211,9 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		int pressX, pressY;
 		bool carrying;				// it has moved since, and is carried
 		bool carried;				// the press became a carry, so its release is no click
-		int grabX, grabY;			// from the row's corner to where it was taken hold of
+		int grabX, grabY;			// from the copy's corner to the mouse
+		Drawing::RowCarry::Copy copy;
+		bool overList;
 		unsigned long long scrolledAt;
 		bool lands;					// it is over somewhere it could be put
 		Drawing::ListDrag::Landing landing;
@@ -254,8 +258,15 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		void FollowCarry();
 		void Land(unsigned int index, int middle);
 		void DrawLanding(unsigned int width);
+		unsigned int CopyWidth(unsigned int place);
 		void DrawGuides(unsigned int place, unsigned int y, int lit);
 		void DrawRow(unsigned int place, unsigned int y, unsigned int width, bool hovered, Part over);
+
+		// What is on a row that is no caption, from its handle to its name, with x
+		// and y its corner.
+		enum Look { AtRest, Chosen, LeftBehind, InHand };
+		void DrawContent(unsigned int place, unsigned int x, unsigned int y, Look look,
+			bool hovered, Part over);
 
 	public:
 		MarkerListhook(Drawing::HookGroup* group, unsigned int x, unsigned int y);

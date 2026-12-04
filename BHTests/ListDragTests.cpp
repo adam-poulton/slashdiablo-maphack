@@ -10,49 +10,47 @@ using namespace Drawing;
  */
 
 namespace {
-	unsigned int Place(int middle, unsigned int first, unsigned int rows) {
-		return ListDrag::PlaceAt(middle, 100, 14, first, rows);
+	unsigned int Gap(int middle, unsigned int first, unsigned int last) {
+		return ListDrag::GapAt(middle, 100, 14, first, last);
 	}
 }
 
-TEST_CASE("a carried row lands where the middle of it is") {
-	CHECK(Place(107, 0, 5) == 0);
-	CHECK(Place(113, 0, 5) == 0);
-	CHECK(Place(114, 0, 5) == 1);
-	CHECK(Place(107 + 3 * 14, 0, 5) == 3);
+TEST_CASE("a carried row lands in the gap nearest the middle of it") {
+	CHECK(Gap(100, 0, 5) == 0);
+	CHECK(Gap(106, 0, 5) == 0);
+	CHECK(Gap(107, 0, 5) == 1);
+	CHECK(Gap(114 + 6, 0, 5) == 1);
+	CHECK(Gap(100 + 3 * 14, 0, 5) == 3);
 }
 
 TEST_CASE("a row carried past either end lands at that end") {
-	CHECK(Place(20, 0, 5) == 0);
-	CHECK(Place(900, 0, 5) == 5);
-	CHECK(Place(107, 0, 0) == 0);
+	CHECK(Gap(20, 0, 5) == 0);
+	CHECK(Gap(900, 0, 5) == 5);
+	CHECK(Gap(107, 0, 0) == 0);
 }
 
-TEST_CASE("a place is counted from the top of the list, however far it is scrolled") {
-	CHECK(Place(107, 4, 20) == 4);
-	CHECK(Place(90, 4, 20) == 4);
-	CHECK(Place(107 + 14, 4, 20) == 5);
+TEST_CASE("a row lands in a gap that is in view, however far the list is scrolled") {
+	CHECK(Gap(100, 4, 9) == 4);
+	CHECK(Gap(20, 4, 9) == 4);
+	CHECK(Gap(100 + 14, 4, 9) == 5);
+	CHECK(Gap(900, 4, 9) == 9);
 }
 
-TEST_CASE("a row picked up and not moved is over the place it left") {
-	// The third of five, of which there are four beside it.
-	CHECK(Place(107 + 2 * 14, 0, 4) == 2);
-	CHECK(ListDrag::Order(5, 2, 2) == std::vector<int>{ 0, 1, ListDrag::Slot, 3, 4 });
+TEST_CASE("a row in its own list is placed as if it had already left") {
+	CHECK(ListDrag::PlaceIn(0, 2) == 0);
+	CHECK(ListDrag::PlaceIn(1, 2) == 1);
+	CHECK(ListDrag::PlaceIn(4, 2) == 3);
+	CHECK(ListDrag::PlaceIn(5, 2) == 4);
 }
 
-TEST_CASE("the rows close up over the one carried and open where it would land") {
-	CHECK(ListDrag::Order(4, 0, 3) == std::vector<int>{ 1, 2, 3, ListDrag::Slot });
-	CHECK(ListDrag::Order(4, 3, 0) == std::vector<int>{ ListDrag::Slot, 0, 1, 2 });
+TEST_CASE("the gaps either side of a row are the place it has") {
+	CHECK(ListDrag::PlaceIn(2, 2) == 2);
+	CHECK(ListDrag::PlaceIn(3, 2) == 2);
 }
 
-TEST_CASE("a list a row is carried into is a row longer") {
-	CHECK(ListDrag::Order(2, -1, 1) == std::vector<int>{ 0, ListDrag::Slot, 1 });
-	CHECK(ListDrag::Order(0, -1, 0) == std::vector<int>{ ListDrag::Slot });
-	CHECK(ListDrag::Order(2, -1, 9) == std::vector<int>{ 0, 1, ListDrag::Slot });
-}
-
-TEST_CASE("a list with nothing carried over it is drawn as it is") {
-	CHECK(ListDrag::Order(3, -1, -1) == std::vector<int>{ 0, 1, 2 });
+TEST_CASE("a row from another list is placed in the gap it is let go of in") {
+	CHECK(ListDrag::PlaceIn(0, -1) == 0);
+	CHECK(ListDrag::PlaceIn(3, -1) == 3);
 }
 
 namespace {

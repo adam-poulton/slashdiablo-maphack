@@ -5,7 +5,6 @@
 #include "../../D2Ptrs.h"
 #include "../../Drawing/GroupStyle.h"
 #include "../../Drawing/RowAction.h"
-#include "../../Drawing/RowCarry.h"
 #include "../../Drawing/Atoms/Boxhook/Boxhook.h"
 #include "../../Drawing/Atoms/Framehook/Framehook.h"
 #include "../../Drawing/Atoms/Scrollbar/Scrollbar.h"
@@ -39,11 +38,10 @@ static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
 
 // The columns the handles and the tick boxes stand in, in a list that has any,
 // ahead of everything but the captions however deep a row is, so that which are
-// on reads straight down the list. And how thick the line is where a row would land.
+// on reads straight down the list.
 #define ML_HANDLE_COLUMN	(RowCarry::HandleInset + RowCarry::HandleSize + Tokens::Space::XXS)
 #define ML_BOX_GAP			Tokens::Space::XXS
 #define ML_BOX_COLUMN		(CHECK_BOX_SIZE + ML_BOX_GAP)
-#define ML_LANDING_HEIGHT	2
 
 // Between a group's fold marker and its guide below it.
 #define ML_GUIDE_GAP		Tokens::Space::XXS
@@ -71,7 +69,7 @@ MarkerListhook::MarkerListhook(HookGroup* group, unsigned int x, unsigned int y)
 		Hook(group, x, y), fittedWidth(0), refit(true), xSize(0), ySize(0), first(0),
 		selected(-1), reveal(false), dragging(false), grabOffset(0), handles(false),
 		boxes(false), marks(false),
-		pressed(-1), pressX(0), pressY(0), carrying(false), carried(false), grabX(0), grabY(0),
+		pressed(-1), pressX(0), pressY(0), carrying(false), carried(false), grabX(0), grabY(0), overList(false),
 		scrolledAt(0), lands(false), landing(), hasMoved(false), moved(),
 		pressedPart(OnRow), pressedOn(-1), toSwitch(-1), toRemove(-1) {
 }
@@ -492,9 +490,10 @@ bool MarkerListhook::TakeRemove(int& id) {
 
 void MarkerListhook::StartCarry() {
 	const int place = PlaceOf(IndexOf(pressed));
-	if (place < (int)first)
+	if (place < (int)first || refit)
 		return;
-	grabX = pressX - (int)GetX();
+	grabX = RowCarry::GrabAlong(pressX - (int)GetX(), CopyWidth((unsigned int)place));
+	copy.PickUp((int)GetX(), RowWidth());
 	grabY = pressY - (int)PlaceTop((unsigned int)place);
 	carrying = carried = true;
 	lands = false;
@@ -538,7 +537,9 @@ void MarkerListhook::FollowCarry() {
 	const int top = (int)GetY(), bottom = (int)PlaceTop(first + VisibleCount());
 	const int reach = RowCarry::Reach * MM_ROW_HEIGHT;
 	lands = false;
-	if (x < (int)GetX() || x >= (int)(GetX() + xSize) || y < top - reach || y >= top + (int)ySize + reach)
+	overList = x >= (int)GetX() && x < (int)(GetX() + xSize) &&
+		y >= top - reach && y < top + (int)ySize + reach;
+	if (!overList)
 		return;
 	const unsigned long long tick = BHGetTickCount();
 	if ((y < top || y >= bottom) && tick - scrolledAt >= RowCarry::ScrollMs) {
@@ -600,17 +601,32 @@ void MarkerListhook::DrawLanding(unsigned int width) {
 		landing.before) - shown.begin());
 	const unsigned int left = RowLeft(rows[index]);
 	const unsigned int y = PlaceTop(place);
-	Boxhook::Draw(GetX() + left, (std::max)(y, GetY() + 1) - ML_LANDING_HEIGHT / 2,
-		width > left ? width - left : 0, ML_LANDING_HEIGHT, Tokens::Fill::Accent, BTNormal);
+	RowCarry::DrawLanding(GetX() + left, (std::max)(y, GetY() + 1), width > left ? width - left : 0);
+}
+
+// To the end of the row's name, or of what a folded group says it hides.
+unsigned int MarkerListhook::CopyWidth(unsigned int place) {
+	const unsigned int end = counts[place].empty() ?
+		RowLeft(rows[shown[place]]) + LabelLeft() +
+			(unsigned int)Texthook::GetTextSize(fitted[place], Tokens::Type::Body).x :
+		countX[place] + (unsigned int)Texthook::GetTextSize(counts[place], Tokens::Type::Body).x;
+	return (std::min)(RowWidth(), end + ML_LIST_PAD);
 }
 
 void MarkerListhook::DrawOverlay() {
 	Lock();
-	const int index = IndexOf(pressed);
-	if (carrying && index >= 0)
-		RowCarry::DrawRow(Texthook::Fit(rows[index].label, RowWidth(), Tokens::Type::Body),
-			Tokens::Type::Body, RowCarry::HandleInset + RowCarry::HandleSize + Tokens::Space::S,
-			MM_ROW_HEIGHT, grabX, grabY);
+	const int place = carrying ? PlaceOf(IndexOf(pressed)) : -1;
+	if (place >= 0 && !refit) {
+		RowCarry::Copy::Place at = RowCarry::InHand(grabX, grabY, CopyWidth((unsigned int)place));
+		if (overList) {
+			at.x = (int)GetX();
+			at.width = RowWidth();
+		}
+		at = copy.Toward(overList ? this : NULL, at);
+		RowCarry::DrawCopy(at, MM_ROW_HEIGHT);
+		DrawLanding(RowWidth());
+		DrawContent((unsigned int)place, at.x, at.y, InHand, false, OnRow);
+	}
 	Unlock();
 }
 
@@ -814,29 +830,41 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 		bool hovered, Part over) {
 	unsigned int index = shown[place];
 	const MarkerListRow& row = rows[index];
-	unsigned int left = GetX() + RowLeft(row);
 	if (row.caption) {
-		Texthook::Draw(left, y + MM_CAPTION_TEXT_TOP, None, Tokens::Type::Body,
+		Texthook::Draw(GetX() + RowLeft(row), y + MM_CAPTION_TEXT_TOP, None, Tokens::Type::Body,
 			ML_CAPTION_COLOR, "%s", fitted[place].c_str());
 		return;
 	}
 
 	// What is under a group being carried goes with it.
 	const int held = carrying ? IndexOf(pressed) : -1;
-	const bool lifted = held >= 0 && index >= (unsigned int)held &&
-		index < ListTree::End(nodes, (unsigned int)held);
-	bool chosen = (row.id == selected) && !lifted;
+	if (held >= 0 && index >= (unsigned int)held && index < ListTree::End(nodes, (unsigned int)held)) {
+		RowCarry::DrawPlaceholder(GetX(), y, width, MM_ROW_HEIGHT);
+		DrawContent(place, GetX(), y, LeftBehind, false, OnRow);
+		return;
+	}
+	const bool chosen = row.id == selected;
 	if (chosen)
 		Boxhook::Draw(GetX(), y, width, MM_ROW_HEIGHT, ML_ROW_BAND, BTNormal);
-	if (row.movable && !Searching())
-		RowCarry::DrawHandle(GetX(), y, MM_ROW_HEIGHT,
-			!lifted && (chosen || hovered) ? Tokens::Fill::Mark : Tokens::Fill::Edge);
-
-	if (row.state != MarkerListRow::Unstated)
-		Checkhook::DrawBox(GetX() + BoxLeft(), y + (MM_ROW_HEIGHT - CHECK_BOX_SIZE) / 2,
-			row.state == MarkerListRow::On, !row.muted || chosen, hovered && over == OnBox);
 	if (chosen && row.removable && !carrying)
 		RowAction::Draw(Icons::Close, GetX() + width, y, MM_ROW_HEIGHT, hovered && over == OnCross);
+	DrawContent(place, GetX(), y, chosen ? Chosen : AtRest, hovered, over);
+}
+
+void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned int y, Look look,
+		bool hovered, Part over) {
+	unsigned int index = shown[place];
+	const MarkerListRow& row = rows[index];
+	unsigned int left = x + RowLeft(row);
+	const bool picked = look == Chosen || look == InHand;
+	if (row.movable && !Searching())
+		RowCarry::DrawHandle(x, y, MM_ROW_HEIGHT, look == InHand ? Tokens::Fill::Lit :
+			picked || hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge);
+
+	if (row.state != MarkerListRow::Unstated)
+		Checkhook::DrawBox(x + BoxLeft(), y + (MM_ROW_HEIGHT - CHECK_BOX_SIZE) / 2,
+			row.state == MarkerListRow::On, look != LeftBehind && (!row.muted || picked),
+			hovered && over == OnBox);
 
 	int iconX = (int)left + ML_ROW_ICON_CENTRE;
 	int centreY = (int)y + MM_ROW_HEIGHT / 2;
@@ -858,9 +886,9 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 	}
 
 	TextColor color = row.group ? ML_GROUP_COLOR : ML_ROW_COLOR;
-	if (lifted)
+	if (look == LeftBehind)
 		color = ML_ROW_OFF;
-	else if (chosen)
+	else if (picked)
 		color = ML_ROW_SELECTED;
 	else if (hovered && over != OnBox)
 		color = row.group ? ML_GROUP_HOVER : ML_ROW_HOVER;
@@ -871,7 +899,7 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 	Texthook::Draw(left + LabelLeft(), y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
 		color, "%s", fitted[place].c_str());
 	if (!counts[place].empty())
-		Texthook::Draw(GetX() + countX[place], y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
+		Texthook::Draw(x + countX[place], y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
 			ML_COUNT_COLOR, "%s", counts[place].c_str());
 }
 
@@ -918,7 +946,6 @@ void MarkerListhook::OnDraw() {
 		DrawGuides(place, y, lit);
 		y += RowHeight(rows[shown[place]]);
 	}
-	DrawLanding(width);
 
 	if (Scrolls()) {
 		bool litBar = dragging || InBar(mouseX, mouseY);

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../../Overlay.h"
+#include "../../RowCarry.h"
 #include "../../Atoms/Icons/Icons.h"
 #include "../../Atoms/Texthook/Texthook.h"
 
@@ -49,13 +50,17 @@ namespace Drawing {
 		// own, small, for something said about the row rather than read off it.
 		bool badge;
 
+		// Whether the column goes along on the copy of a row that is carried. Off
+		// for one at the end of a row that only explains it.
+		bool carried;
+
 		ListColumn() : minWidth(0), weight(0), gap(0), color(Tokens::Text::Body),
-			hoverColor(Disabled), flow(false), badge(false) {};
+			hoverColor(Disabled), flow(false), badge(false), carried(true) {};
 		ListColumn(std::string header, unsigned int minWidth, unsigned int weight,
 				unsigned int gap, TextColor color, TextColor hoverColor = Disabled,
 				bool flow = false) :
 			header(header), minWidth(minWidth), weight(weight), gap(gap),
-			color(color), hoverColor(hoverColor), flow(flow), badge(false) {};
+			color(color), hoverColor(hoverColor), flow(flow), badge(false), carried(true) {};
 	};
 
 	// One row of a Listhook. A group row is a heading over the rows that follow:
@@ -123,7 +128,7 @@ namespace Drawing {
 			// What a row let go of over the list does.
 			enum Drops {
 				DropsNothing,
-				DropsInOrder,	// lands between the rows, in a slot that opens for it
+				DropsInOrder,	// lands between the rows, where a line is drawn
 				DropsAnywhere	// lands in the list, whose order is not the user's
 			};
 
@@ -186,12 +191,13 @@ namespace Drawing {
 				Listhook* from;			// NULL for none
 				int row;
 				Listhook* to;			// NULL while it is over nowhere it could land
-				unsigned int at;
-				int grabX, grabY;		// from the row's handle and top to where it was taken hold of
+				unsigned int gap;		// of a list in order, as ListDrag counts them
+				int grabX, grabY;		// from the copy's corner to the mouse
+				RowCarry::Copy copy;
 				unsigned long long scrolledAt;
 
-				// When it was let go of, or 0. The lists are drawn as it left them
-				// until they are given their new rows.
+				// When it was let go of, or 0. The row is still drawn as a placeholder
+				// until the lists are given their new rows.
 				unsigned long long landedAt;
 			};
 			static Carry carry;
@@ -211,23 +217,32 @@ namespace Drawing {
 
 			bool IsCarrying() { return carry.from == this; };
 			bool IsCarryHeld() { return IsCarrying() && !carry.landedAt; };
-			bool IsOrderedOver() { return carry.to == this && drops == DropsInOrder; };
 			void StartCarry();
 			void FollowCarry();
 			static void EndCarry();
-			void DrawSlot(unsigned int y);
 
-			// The rows as drawn, as places in shown: closed up over a row that has
-			// been lifted and open where one would land.
-			std::vector<int> DrawnOrder();
-			unsigned int DrawnRows();
+			// Where the carried row would land in this list, and whether that is
+			// anywhere but where it is.
+			unsigned int LandingPlace();
+			bool WouldMove();
+			void DrawLanding();
+
+			// How wide the copy of a row is over no list that would take it: from its
+			// handle, not the indent ahead of it, to after the last thing on it.
+			unsigned int CopyWidth(unsigned int row);
+
+			// What is on a row, from its handle to its last cell, with x where the
+			// list's left edge would be. One in hand is cut at the end given, for a
+			// copy over a list narrower than what is on it.
+			enum RowLook { RowAtRest, RowLit, RowLeftBehind, RowInHand };
+			void DrawRow(unsigned int row, unsigned int x, unsigned int y, RowLook look,
+				unsigned int end = 0);
 
 			// What the columns do not get of the list's width: the handles ahead of
 			// them and the row's action after them.
 			unsigned int LeadingWidth();
 			unsigned int TrailingWidth();
 			unsigned int RowIndent();	// of a row in a list with headings
-			std::string NameOf(int row);	// its first cell, which it goes by while it is carried
 			bool InRowAction(unsigned int x, unsigned int y);
 			unsigned int RowRight();
 

@@ -225,13 +225,25 @@ until it is cleared. It is pure, and tested.
 
 ## Lists whose rows are carried
 
+A row that is dragged looks the same in every list. The row stays in its place as
+a placeholder, dimmed on a fill of its own, and no other row moves until it is let
+go of. A copy of it goes with the mouse, on a fill the list is seen through. Over a list
+that would take it, it is as wide as that list's rows and in line with them, and
+moves only up and down. Over anywhere else it is as wide as what is on it, and is
+held where the row was taken hold of. It slides from one to the other. Where it would
+land is drawn over its fill in the accent, so the copy never hides it, and nothing is
+drawn where letting go would leave the row where it is.
+
 `Listhook::SetDrops` lets a list's rows be held and dragged, and draws a handle
 ahead of each to say so. `DropsInOrder` is for a list whose order is the
-user's: a slot opens where the row would land, and Ctrl with the up and down
-arrows moves the selected row. `DropsAnywhere` is for one that only holds what
-is not in the other: it is edged in the accent as a whole. `SetDropsTo` names
-the other lists a row can be let go of over.
+user's: a line is drawn between the rows it would land between, and Ctrl with the
+up and down arrows moves the selected row. `DropsAnywhere` is for one that only
+holds what is not in the other: it is edged in the accent as a whole. `SetDropsTo`
+names the other lists a row can be let go of over.
 
+- What is on the copy is every column but those whose `ListColumn::carried` is off.
+  Turn it off for a description at the end of a row, as the Session window's HUD tab
+  and the Race window do, so that only the name is carried.
 - The list moves nothing itself. It tells `SetOnRowDropped` which row it was,
   the list it was let go of over and its place there, counted as it is once the
   row has landed; whoever owns the rows moves it and gives the lists their rows.
@@ -244,11 +256,11 @@ the other lists a row can be let go of over.
 - A list with headings can be `DropsAnywhere`, as the Race window's is of the
   splits there are to add. Its headings are not carried.
 
-The Forge's list, whose groups nest, carries the rows given as `Movable()`. It
-opens no slot, which would make whole groups jump: it draws a line where the row
-would land, stepped in as the row would be, or edges a folded group the row would
-go into. A row goes to any group as deep as its own, and a group takes what is
-under it along. The panel asks `TakeMove` as it draws, and moves what it was told.
+The Forge's list, whose groups nest, carries the rows given as `Movable()`. Its
+line is stepped in as the row would be, and a folded group the row would go into
+is edged instead. A row goes to any group as deep as its own, and a group takes
+what is under it along, which is part of the placeholder. The panel asks
+`TakeMove` as it draws, and moves what it was told.
 
 - A row given as `Removable()` has the same cross while it is the one picked, and
   `Delete` does what the cross does. The panel asks `TakeRemove`, and where what
@@ -261,8 +273,8 @@ under it along. The panel asks `TakeMove` as it draws, and moves what it was tol
 - The end of a row is for what acts on it, so how a row is set is never said there.
 
 `ListDrag.h` works out where a row would land in either kind of list. It is pure,
-and tested. `RowCarry.h` has what they share: the handle, the row in the mouse's
-hand, and how far the mouse moves before a press is a drag. `RowAction.h` has the
+and tested. `RowCarry.h` has what they share: the handle, the placeholder, the copy
+in the mouse's hand, the line, and how far the mouse moves before a press is a drag. `RowAction.h` has the
 icon at the end of the selected row. Copy the HUD tab of
 the Session window (`HudPanel`) for two lists, and the Forge's `MonsterPanel` for
 the one that nests. The Gallery's `Lists` tab shows both.
@@ -335,7 +347,7 @@ cost a press until it is clicked into or typed in.
 
 `Tween` moves a position or a size toward where it should be, in at most 120
 milliseconds: a switch's knob, the mark under a tab, a toast rising, a part of a
-form folding. Colour
+form folding, the copy of a row fitting itself to the list it is carried over. Colour
 does not fade. Everything else answers on the frame the input arrives.
 `Toward` is for where it is sent, and `Follow` for where its place has moved
 to, as a tab's does while its window is resized, so a resize is never seen as
