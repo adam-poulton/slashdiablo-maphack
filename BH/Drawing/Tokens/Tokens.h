@@ -36,6 +36,7 @@ namespace Tokens {
 		constexpr int AccentDimLit = 0x0D;	// that fill under the mouse
 		constexpr int AccentDeep = 0x07;	// that fill pressed
 		constexpr int Danger = 0x0A;	// red
+		constexpr int DangerDeep = 0x05;	// a dark red: a fill with words on it
 		constexpr int Warning = 0x69;	// amber, well clear of the accent's gold
 
 		// What says that something is on, and that it is off, as a switch does.

@@ -36,15 +36,19 @@ unsigned int Bannerhook::TextInset() {
 	return BANNER_MARK + BANNER_PADDING + (tone == Warning ? BANNER_ICON + BANNER_PADDING : 0);
 }
 
-std::vector<std::string> Bannerhook::Lines() {
+std::vector<std::string> Bannerhook::Lines(unsigned int across) {
 	const unsigned int taken = TextInset() + BANNER_PADDING;
-	if (text.empty() || width <= taken)
+	if (text.empty() || across <= taken)
 		return std::vector<std::string>();
-	return Texthook::Wrap(text, width - taken, NOTICE_FONT);
+	return Texthook::Wrap(text, across - taken, NOTICE_FONT);
 }
 
 unsigned int Bannerhook::GetYSize() {
-	const unsigned int lines = (unsigned int)Lines().size();
+	return GetHeightFor(width);
+}
+
+unsigned int Bannerhook::GetHeightFor(unsigned int across) {
+	const unsigned int lines = (unsigned int)Lines(across).size();
 	return lines == 0 ? 0 : lines * BANNER_LINE_HEIGHT + 2 * BANNER_PADDING;
 }
 
@@ -52,10 +56,11 @@ void Bannerhook::OnDraw() {
 	if (!IsActive())
 		return;
 	Lock();
-	const std::vector<std::string> lines = Lines();
+	const std::vector<std::string> lines = Lines(width);
 	if (!lines.empty()) {
 		const unsigned int height = (unsigned int)lines.size() * BANNER_LINE_HEIGHT + 2 * BANNER_PADDING;
-		Boxhook::Draw(GetX(), GetY(), width, height, Tokens::Fill::Raised, BTNormal);
+		Boxhook::Draw(GetX(), GetY(), width, height,
+			tone == Danger ? Tokens::Fill::DangerDeep : Tokens::Fill::Raised, BTNormal);
 		const int mark = tone == Danger ? Tokens::Fill::Danger :
 			tone == Warning ? Tokens::Fill::Warning :
 			tone == Success ? Tokens::Fill::Success : Tokens::Fill::Accent;

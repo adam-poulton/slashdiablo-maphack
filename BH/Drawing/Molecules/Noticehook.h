@@ -43,7 +43,8 @@ namespace Drawing {
 	// Something a panel has to say about itself, where the reader is already
 	// looking: that a file could not be saved, that a change is waiting. A band
 	// on the raised tone with a mark down its near edge in the colour of what
-	// kind of thing it says, and its text wrapped to the width it is given. A
+	// kind of thing it says, and its text wrapped to the width it is given. One
+	// that says something went wrong is red all over, so it is not read past. A
 	// warning, for what is set but has no effect as things stand, starts with an
 	// icon.
 	class Bannerhook : public Hook {
@@ -57,7 +58,7 @@ namespace Drawing {
 
 			// How far in from the near edge the text starts.
 			unsigned int TextInset();
-			std::vector<std::string> Lines();
+			std::vector<std::string> Lines(unsigned int across);
 
 		public:
 			Bannerhook(HookGroup* group, unsigned int x, unsigned int y, std::string text,
@@ -69,6 +70,7 @@ namespace Drawing {
 			unsigned int GetXSize() { return width; };
 			unsigned int GetYSize();
 			unsigned int GetNaturalXSize() { return 0; };
+			unsigned int GetHeightFor(unsigned int across);
 			void Resize(unsigned int newWidth, unsigned int height) { Lock(); width = newWidth; Unlock(); };
 			void OnDraw();
 	};

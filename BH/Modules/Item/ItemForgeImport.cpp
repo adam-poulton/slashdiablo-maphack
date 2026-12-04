@@ -96,10 +96,14 @@ namespace ItemForge {
 		std::string text = Trimmed(line);
 		const std::string start = LineStart;
 		if (text.compare(0, start.length(), start) != 0)
-			return Fail(error, "Not an ItemDisplay line: it starts ItemDisplay[");
+			return Fail(error, "Not an ItemDisplay line: it has to start with ItemDisplay[");
+		// Looked for past where a comment starts as well: pasted into one line, the
+		// lines after a commented one are in its comment.
+		if (text.find(start, start.length()) != std::string::npos)
+			return Fail(error, "More than one ItemDisplay line: paste them one at a time");
 		size_t closes = text.find("]:");
 		if (closes == std::string::npos)
-			return Fail(error, "Not an ItemDisplay line: nothing follows its condition");
+			return Fail(error, "Not an ItemDisplay line: its condition has to end with ]:");
 
 		std::string condition = Expanded(text.substr(start.length(), closes - start.length()),
 			aliases);

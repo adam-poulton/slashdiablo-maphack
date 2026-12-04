@@ -122,6 +122,7 @@
     <ClCompile Include="OpacityTests.cpp" />
     <ClCompile Include="CaretStopsTests.cpp" />
     <ClCompile Include="ShownRunTests.cpp" />
+    <ClCompile Include="WrappedLinesTests.cpp" />
     <ClCompile Include="StringUtilTests.cpp" />
     <ClCompile Include="RoomFrontierTests.cpp" />
     <ClCompile Include="ChestKindTests.cpp" />

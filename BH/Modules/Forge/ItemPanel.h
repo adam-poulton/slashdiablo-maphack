@@ -10,10 +10,13 @@
 #include "../Item/ConditionRows.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/ItemForge.h"
+#include "../Item/ItemForgeImport.h"
 #include "../Item/ItemForgeShared.h"
 #include "../Item/ItemNames.h"
 
 namespace Drawing {
+	class Bannerhook;
+	class Buttonhook;
 	class Checkhook;
 	class Combohook;
 	class Emptyhook;
@@ -55,6 +58,9 @@ class ItemNamePreview;
 //
 // A rule can also be made from a line of a BH.cfg filter, pasted in, or handed
 // over from another window, as the Codex does.
+//
+// A row is renamed where it is with a double click, and a right click on it has a
+// menu that switches it, moves a rule to another group and deletes it.
 //
 // The controls edit a copy of what is in hand, which is put back into the
 // filter whenever it differs. Nothing holds a pointer into the filter itself,
@@ -250,11 +256,15 @@ class ItemPanel : public MarkerPanel {
 		unsigned int testShownStamp;	// made of the items as they were last shown
 		unsigned int testShownRevision;
 
-		Drawing::Texthook* importHint;
+		Drawing::Inputhook* importNameBox;
+		Drawing::Togglehook* importToggle;
 		Drawing::Inputhook* importBox;
-		Drawing::Texthook* importResult;		// what is wrong with the line
-		Drawing::Texthook* importAdvice;		// and what to do about it
-		std::string importSaid;
+		Drawing::Flexhook* importProblemRow;
+		Drawing::Bannerhook* importProblemBanner;
+		Drawing::Buttonhook* importSubmit;
+		bool importEnabled;
+		std::string importProblem;		// what was wrong with the line, as last looked at,
+		std::string importRead;			// and the line it was wrong with
 
 		// The two previews: what the item's is of, and its box; the marker's,
 		// which is put away for what has no marker, and the style it draws.
@@ -283,10 +293,18 @@ class ItemPanel : public MarkerPanel {
 		bool wantGoToRule;
 		bool wantPlay;
 		int wantView = -1;					// the tab clicked over the list
-		bool importSubmitted = false;		// Enter was pressed on a pasted line
+		bool importSubmitted = false;
+		bool importCancelled = false;
+		bool wantNameFocus = false;			// what is in hand was just made, and is to be named
 		std::vector<ItemForge::Rule> handedRules;	// by another window, to be put in
 
-		// What the dialog was asked to remove, and whether it was answered yes.
+		// What was picked from the menu of a row, the row's id, and the group a rule
+		// is to be moved to.
+		enum MenuAsk { AskNothing, AskRename, AskSwitch, AskMove, AskDelete };
+		MenuAsk menuAsk = AskNothing;
+		int menuRow = -1, menuGroup = -1;
+
+		// What the dialog was asked to delete, and whether it was answered yes.
 		Kind removeKind;
 		int removeGroup, removeIndex;
 		bool removeConfirmed;
@@ -304,7 +322,7 @@ class ItemPanel : public MarkerPanel {
 		unsigned int lookWidth;
 
 		void BuildControls();
-		void AskToRemoveEditing();
+		void AskToDeleteEditing();
 		void SizeLookChoices();
 		unsigned int HeldSound();
 		bool ShowSilence();
@@ -335,7 +353,10 @@ class ItemPanel : public MarkerPanel {
 		bool IsInHand(const Held& held) const {
 			return held.kind == editingKind && held.group == editingGroup && held.index == editingIndex;
 		}
+		bool* SwitchOf(const Held& held);
 		void DoSwitch(const Held& held);
+		void DoRename(const Held& held, const std::string& typed);
+		void OpenMenu(int id, unsigned int x, unsigned int y);
 		void CloseFoldGap(int removed);
 
 		void LoadNothing();
@@ -360,7 +381,9 @@ class ItemPanel : public MarkerPanel {
 		void CollectTest();
 		void CheckCondition(const std::string& condition);
 		void DoRequests();
+		bool ReadImport(ItemForge::Imported& imported);
 		void DoImport();
+		void StopImporting();
 		void UpdateActions();
 		void UpdatePreview();
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);

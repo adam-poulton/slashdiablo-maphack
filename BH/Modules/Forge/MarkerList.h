@@ -9,6 +9,7 @@
 #include "../../Drawing/RowCarry.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 
 // Above a tab's first row and below whatever is lowest in it, clear of the
 // footer's rule.
@@ -60,12 +61,18 @@ struct MarkerListRow {
 	// It can be taken out, by the cross at its end while it is the one picked.
 	bool removable;
 
+	// What it stands for has a name that is the user's to give, written over the
+	// row on a double click. A row with none goes by what it is, so the name is not
+	// always what the row says.
+	bool nameable;
+	std::string name;
+
 	std::string label;
 	std::string help;		// shown over the row while it is pointed at
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
 	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
-		state(Unstated), muted(false), movable(false), removable(false) {};
+		state(Unstated), muted(false), movable(false), removable(false), nameable(false) {};
 
 	// The same row, saying how it is set.
 	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
@@ -93,6 +100,14 @@ struct MarkerListRow {
 	MarkerListRow Removable() const {
 		MarkerListRow row = *this;
 		row.removable = true;
+		return row;
+	};
+
+	// The same row, able to be renamed from what it is called now.
+	MarkerListRow Named(const std::string& called) const {
+		MarkerListRow row = *this;
+		row.nameable = true;
+		row.name = called;
 		return row;
 	};
 
@@ -133,6 +148,7 @@ struct MarkerListRow {
 		return caption == other.caption && group == other.group && depth == other.depth &&
 			id == other.id && plain == other.plain && state == other.state &&
 			muted == other.muted && movable == other.movable && removable == other.removable &&
+			nameable == other.nameable && name == other.name &&
 			label == other.label && help == other.help && style == other.style;
 	};
 };
@@ -172,6 +188,12 @@ struct MarkerListMove {
 //
 // A row's tick box and its cross are asked after in the same way: the list
 // changes nothing itself, and says which row was to be switched or taken out.
+//
+// A double click on the name of a row that can be renamed puts a box over it, with
+// the name in it selected. Enter or a click anywhere else keeps what is typed, for
+// whoever owns the rows to take, and Escape leaves the name as it was. A right
+// click picks the row it is on and is handed over with where it was, where the
+// owner has a menu for its rows.
 //
 // The rows are given whole, as often as every frame, and only measured again
 // when they differ. A list with more rows than room scrolls by whole rows, with
@@ -226,6 +248,21 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		int pressedOn;				// the id of its row, or -1
 		int toSwitch, toRemove;		// the id of the row asked for and not yet taken, or -1
 
+		Drawing::Inputhook* renameBox;
+		int renaming;				// the id of the row the box is over, or -1
+		bool renameDropped;			// Escape was pressed in it
+		int toRename;				// the id of the row to be renamed and not yet put in the box, or -1
+		int renamed;				// the id of a row with a new name nobody has taken yet, or -1
+		std::string renamedTo;
+		int clickedOn;				// the id of the row last clicked by its name, or -1,
+		unsigned int clickedAt;		// and when
+		bool doubled;				// the press now held is the second of a double click
+
+		bool menus;					// the owner has a menu for its rows
+		int menuPressed;			// the id of the row the right button went down on, or -1
+		int menuFor;				// the id of a row whose menu nobody has taken yet, or -1
+		unsigned int menuX, menuY;
+
 		static unsigned int RowHeight(const MarkerListRow& row);
 
 		// All of these assume the lock is held.
@@ -259,6 +296,9 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		void Land(unsigned int index, int middle);
 		void DrawLanding(unsigned int width);
 		unsigned int CopyWidth(unsigned int place);
+		void FollowRename();
+		void EndRename();
+		bool InRenameBox(unsigned int x, unsigned int y);
 		void DrawGuides(unsigned int place, unsigned int y, int lit);
 		void DrawRow(unsigned int place, unsigned int y, unsigned int width, bool hovered, Part over);
 
@@ -319,6 +359,20 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		bool TakeSwitch(int& id);
 		bool TakeRemove(int& id);
 
+		// Puts the box over a row's name, as a double click on it does. The last row
+		// given another name, once, and the name as typed, which may be nothing.
+		// Renaming is given up, and what was typed with it, where the rows turn out
+		// not to be the ones there were.
+		void Rename(int id);
+		bool TakeRename(int& id, std::string& name);
+		void CancelRename();
+		bool IsRenaming();
+
+		// Whether a right click asks for a menu, and the last row one was asked
+		// for, once, with where to open it.
+		void SetHasMenus(bool has);
+		bool TakeMenu(int& id, unsigned int& x, unsigned int& y);
+
 		// Whether the group with the id is folded, and folding it, which leaves
 		// the pick where it is, for a caller moving folds about as its groups
 		// move. A group not given yet is folded as soon as it is. A fold made
@@ -344,6 +398,8 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		const MarkerListRow* GetRow(unsigned int index);
 
 		bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+		bool OnRightClick(bool up, unsigned int x, unsigned int y);
+		bool OnKey(bool up, BYTE key, LPARAM lParam);
 		bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 		void OnDraw();
 

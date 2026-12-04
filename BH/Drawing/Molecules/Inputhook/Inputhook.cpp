@@ -1,8 +1,10 @@
 #include "Inputhook.h"
 #include "CaretStops.h"
+#include "PastedText.h"
 #include "ShownRun.h"
 #include "../../../D2Ptrs.h"
 #include "../../Atoms/Framehook/Framehook.h"
+#include "../../Atoms/Scrollbar/Scrollbar.h"
 #include "../../../Common.h"
 
 using namespace std;
@@ -40,6 +42,10 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	ResetCursorTick();
 	ResetSelection();
 	textPos = 0;
+	maxLines = 0;
+	firstLine = 0;
+	goalX = -1;
+	linesRoom = 0;
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);
@@ -66,6 +72,10 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	ResetCursorTick();
 	ResetSelection();
 	textPos = 0;
+	maxLines = 0;
+	firstLine = 0;
+	goalX = -1;
+	linesRoom = 0;
 	char buffer[4096];
 	va_list arg;
 	va_start(arg, formatString);
@@ -183,6 +193,73 @@ bool Inputhook::Fits(const std::string& shown) {
 	return (unsigned int)Texthook::GetTextSize(shown, GetFont()).x <= GetTextRoom();
 }
 
+const std::vector<TextLine>& Inputhook::WrappedLines(unsigned int room) {
+	if (lines.empty() || linesRoom != room || linesText != text) {
+		lines = WrapLines(text, room,
+			[this](unsigned int at, unsigned int count) { return ShownWidth(at, count); });
+		linesText = text;
+		linesRoom = room;
+	}
+	return lines;
+}
+
+unsigned int Inputhook::VisibleLines(unsigned int lineCount) {
+	return (std::min)(lineCount, maxLines);
+}
+
+unsigned int Inputhook::HeightOf(unsigned int lineCount) {
+	return BaselineOffset(GetFont()) + paddingTop + paddingBottom +
+		(lineCount > 1 ? (lineCount - 1) * INPUT_LINE_HEIGHT + INPUT_LINES_BELOW : 0);
+}
+
+unsigned int Inputhook::MaxFirstLine() {
+	const unsigned int count = (unsigned int)WrappedLines(GetTextRoom()).size();
+	return count - VisibleLines(count);
+}
+
+unsigned int Inputhook::GetYSize() {
+	return GetHeightFor(GetXSize());
+}
+
+unsigned int Inputhook::GetHeightFor(unsigned int width) {
+	if (maxLines == 0)
+		return HeightOf(1);
+	Lock();
+	const unsigned int room = width > 2 * INPUT_PADDING_X ? width - 2 * INPUT_PADDING_X : 0;
+	const unsigned int count = room > 0 ? (unsigned int)WrappedLines(room).size() : 1;
+	Unlock();
+	return HeightOf(VisibleLines(count));
+}
+
+void Inputhook::SetWraps(unsigned int mostLines) {
+	Lock();
+	maxLines = mostLines;
+	firstLine = 0;
+	textPos = 0;
+	Unlock();
+}
+
+std::vector<TextLine> Inputhook::ShownLines() {
+	if (maxLines == 0) {
+		TextLine run;
+		GetShownRun(run.from, run.length);
+		return { run };
+	}
+	const std::vector<TextLine>& all = WrappedLines(GetTextRoom());
+	firstLine = (std::min)(firstLine, MaxFirstLine());
+	return std::vector<TextLine>(all.begin() + firstLine,
+		all.begin() + firstLine + VisibleLines((unsigned int)all.size()));
+}
+
+int Inputhook::ShownCursorLine() {
+	if (maxLines == 0)
+		return 0;
+	const std::vector<TextLine>& all = WrappedLines(GetTextRoom());
+	const unsigned int line = LineOf(all, cursorPos);
+	return line >= firstLine && line < firstLine + VisibleLines((unsigned int)all.size()) ?
+		(int)(line - firstLine) : -1;
+}
+
 void Inputhook::GetShownRun(unsigned int& from, unsigned int& length) {
 	from = (textPos < text.length()) ? textPos : (unsigned int)text.length();
 	length = ShownLength((unsigned int)text.length(), from, GetTextRoom(),
@@ -190,6 +267,18 @@ void Inputhook::GetShownRun(unsigned int& from, unsigned int& length) {
 }
 
 void Inputhook::ShowCursorRun() {
+	goalX = -1;
+	if (maxLines > 0) {
+		const std::vector<TextLine>& all = WrappedLines(GetTextRoom());
+		const unsigned int line = LineOf(all, cursorPos);
+		const unsigned int visible = VisibleLines((unsigned int)all.size());
+		if (line < firstLine)
+			firstLine = line;
+		else if (line >= firstLine + visible)
+			firstLine = line - visible + 1;
+		firstLine = (std::min)(firstLine, MaxFirstLine());
+		return;
+	}
 	textPos = FirstShown((unsigned int)text.length(), textPos, cursorPos, GetTextRoom(),
 		[this](unsigned int at, unsigned int count) { return ShownWidth(at, count); });
 }
@@ -198,17 +287,62 @@ unsigned int Inputhook::ShownWidth(unsigned int from, unsigned int length) {
 	return (unsigned int)Texthook::GetTextSize(text.substr(from, length), GetFont()).x;
 }
 
-unsigned int Inputhook::CursorStopAt(int x) {
-	unsigned int shownFrom, shownLength;
-	GetShownRun(shownFrom, shownLength);
+unsigned int Inputhook::CursorStopAt(int x, int y) {
+	const std::vector<TextLine> shown = ShownLines();
+	if (maxLines == 0)
+		return StopOnLine(shown[0], shown[0].End(), x);
+	const int top = (int)(GetY() + paddingTop) - INPUT_SELECTION_ABOVE;
+	const int row = y < top ? 0 : (y - top) / INPUT_LINE_HEIGHT;
+	const unsigned int line = (std::min)((unsigned int)row, (unsigned int)shown.size() - 1);
+	return StopOnLine(shown[line], LastStop(WrappedLines(GetTextRoom()), firstLine + line), x);
+}
 
+unsigned int Inputhook::StopOnLine(const TextLine& line, unsigned int last, int x) {
 	//Each stop is measured as the caret's is when it is drawn, as the width of
 	//the text before it, so the caret lands where the click saw it would.
-	std::vector<int> stops(shownLength + 1, 0);
-	for (unsigned int i = 1; i <= shownLength; i++)
-		stops[i] = (int)ShownWidth(shownFrom, i);
+	std::vector<int> stops(last - line.from + 1, 0);
+	for (unsigned int i = 1; i < stops.size(); i++)
+		stops[i] = (int)ShownWidth(line.from, i);
 
-	return shownFrom + NearestCaretStop(stops, x - (int)(GetX() + INPUT_PADDING_X));
+	return line.from + NearestCaretStop(stops, x - (int)(GetX() + INPUT_PADDING_X));
+}
+
+void Inputhook::StepCursorTo(unsigned int stop, bool select) {
+	//The end of the selection the cursor is not at stays where it is.
+	unsigned int anchor = cursorPos;
+	if (IsSelected())
+		anchor = cursorPos == selectPos ? selectPos + selectLength : selectPos;
+	CollapseSelection(stop);
+	if (select && stop != anchor) {
+		selectPos = (std::min)(stop, anchor);
+		selectLength = (std::max)(stop, anchor) - selectPos;
+	}
+}
+
+//Up and down go to the nearest place on the next line to where they set out
+//from, however short the lines between are, and off the first and the last line
+//to the end of the text. Home and End go to the ends of the line.
+bool Inputhook::OnLineKey(bool up, BYTE key, bool select) {
+	if (key != VK_UP && key != VK_DOWN && key != VK_HOME && key != VK_END)
+		return false;
+	if (up)
+		return true;
+	const std::vector<TextLine> all = WrappedLines(GetTextRoom());
+	const unsigned int line = LineOf(all, cursorPos);
+	if (key == VK_HOME || key == VK_END) {
+		StepCursorTo(key == VK_HOME ? all[line].from : LastStop(all, line), select);
+		return true;
+	}
+	const int aim = goalX >= 0 ? goalX :
+		(int)(GetX() + INPUT_PADDING_X + ShownWidth(all[line].from, cursorPos - all[line].from));
+	unsigned int stop = key == VK_UP ? 0 : (unsigned int)text.length();
+	if (key == VK_UP ? line > 0 : line + 1 < all.size()) {
+		const unsigned int to = key == VK_UP ? line - 1 : line + 1;
+		stop = StopOnLine(all[to], LastStop(all, to), aim);
+	}
+	StepCursorTo(stop, select);
+	goalX = aim;
+	return true;
 }
 
 void Inputhook::MoveCursorTo(unsigned int stop) {
@@ -230,25 +364,35 @@ void Inputhook::CollapseSelection(unsigned int stop) {
 	Unlock();
 }
 
-void Inputhook::BeginDrag(int x) {
+void Inputhook::BeginDrag(int x, int y) {
 	Lock();
 	ResetSelection();
-	MoveCursorTo(CursorStopAt(x));
+	goalX = -1;
+	MoveCursorTo(CursorStopAt(x, y));
 	dragging = true;
 	dragAnchor = cursorPos;
 	dragScrollTick = GetTickCount();
 	Unlock();
 }
 
-void Inputhook::DragTo(int x) {
+void Inputhook::DragTo(int x, int y) {
 	Lock();
 	//The owner can put other text in the box while the button is held.
 	if (dragAnchor > text.length())
 		dragAnchor = (unsigned int)text.length();
 
 	//A drag held past either end of the box brings the text beyond it into
-	//view, a character at a time.
-	if ((GetTickCount() - dragScrollTick) >= INPUT_DRAG_SCROLL_MS) {
+	//view, a character at a time, or a line at a time past its top or bottom.
+	if (maxLines > 0) {
+		const bool above = y < (int)GetY(), below = y >= (int)(GetY() + GetYSize());
+		if ((above || below) && (GetTickCount() - dragScrollTick) >= INPUT_DRAG_SCROLL_MS) {
+			if (above && firstLine > 0)
+				firstLine--;
+			else if (below && firstLine < MaxFirstLine())
+				firstLine++;
+			dragScrollTick = GetTickCount();
+		}
+	} else if ((GetTickCount() - dragScrollTick) >= INPUT_DRAG_SCROLL_MS) {
 		unsigned int shownFrom, shownLength;
 		GetShownRun(shownFrom, shownLength);
 		if (x < (int)GetX() && shownFrom > 0) {
@@ -261,7 +405,7 @@ void Inputhook::DragTo(int x) {
 		}
 	}
 
-	unsigned int stop = CursorStopAt(x);
+	unsigned int stop = CursorStopAt(x, y);
 	MoveCursorTo(stop);
 	selectPos = (stop < dragAnchor) ? stop : dragAnchor;
 	selectLength = (stop < dragAnchor) ? (dragAnchor - stop) : (stop - dragAnchor);
@@ -279,7 +423,7 @@ void Inputhook::DragTo(int x) {
 	 //There is no mouse move event to hang a drag off, so the selection catches
 	 //up with the cursor here, once per frame.
 	 if (dragging)
-		 DragTo(Hook::GetMouseX());
+		 DragTo(Hook::GetMouseX(), Hook::GetMouseY());
 	 unsigned int baseline = BaselineOffset(GetFont());
 
 	 //The box is solid whether or not it has the caret. Its edge is what says
@@ -290,19 +434,21 @@ void Inputhook::DragTo(int x) {
 	 TextColor textColor = !IsEnabled() ? Tokens::Text::Disabled :
 		 (focused ? GetFocusedColor() : GetColor());
 
-	 //Every offset below is measured against the run on screen and clamped into
+	 //Every offset below is measured against a run on screen and clamped into
 	 //it - substr throws past the end, and the offsets being unsigned, a
 	 //subtraction that overshoots wraps rather than going negative.
-	 unsigned int shownFrom, shownLength;
-	 GetShownRun(shownFrom, shownLength);
+	 const std::vector<TextLine> shown = ShownLines();
+	 const int caretLine = ShownCursorLine();
 
 	 //A cursor outside the shown run belongs at whichever edge it is past, or
 	 //the caret draws outside its own box.
-	 unsigned int caretAt = GetCursorPosition();
-	 caretAt = (caretAt < shownFrom) ? 0 : (caretAt - shownFrom);
-	 if (caretAt > shownLength)
-		 caretAt = shownLength;
-	 unsigned int caretX = ShownWidth(shownFrom, caretAt);
+	 unsigned int caretX = 0;
+	 if (caretLine >= 0) {
+		 const TextLine& run = shown[caretLine];
+		 unsigned int caretAt = GetCursorPosition();
+		 caretAt = (caretAt < run.from) ? 0 : (caretAt - run.from);
+		 caretX = ShownWidth(run.from, (std::min)(caretAt, run.length));
+	 }
 
 	 D2GFX_DrawRectangle(GetX(), GetY(), GetX() + GetXSize(), GetY() + boxHeight,
 		 Tokens::Fill::Base, BTNormal);
@@ -321,51 +467,65 @@ void Inputhook::DragTo(int x) {
 		 D2WIN_SetTextSize(placeholderFont);
 	 }
 
-	 //The selection is a block behind the text, drawn before it.
-	 if (IsSelected()) {
-		 //Selection offsets are kept against the whole text, so both ends come
-		 //into the shown run before they are measured.
-		 unsigned int from = GetSelectionPosition();
-		 unsigned int to = from + GetSelectionLength();
-		 from = (from < shownFrom) ? 0 : (from - shownFrom);
-		 to = (to < shownFrom) ? 0 : (to - shownFrom);
-		 if (from > shownLength)
-			 from = shownLength;
-		 if (to > shownLength)
-			 to = shownLength;
-		 //None of the selection is on screen, so there is no block to draw.
-		 if (to > from) {
-			 unsigned int textLeft = GetX() + INPUT_PADDING_X;
-			 unsigned int above = (paddingTop > INPUT_SELECTION_ABOVE + INPUT_BORDER) ?
-				 (paddingTop - INPUT_SELECTION_ABOVE) : INPUT_BORDER;
-			 unsigned int below = (std::min)(paddingTop + baseline + INPUT_SELECTION_BELOW,
-				 boxHeight - INPUT_BORDER);
-			 D2GFX_DrawRectangle(textLeft + ShownWidth(shownFrom, from), GetY() + above,
-				 textLeft + ShownWidth(shownFrom, to), GetY() + below,
-				 INPUT_SELECTION_COLOR, BTNormal);
+	 for (size_t i = 0; i < shown.size(); i++) {
+		 const TextLine& run = shown[i];
+		 const unsigned int lineTop = paddingTop + (unsigned int)i * INPUT_LINE_HEIGHT;
+
+		 //The selection is a block behind the text, drawn before it.
+		 if (IsSelected()) {
+			 //Selection offsets are kept against the whole text, so both ends come
+			 //into the shown run before they are measured.
+			 unsigned int from = GetSelectionPosition();
+			 unsigned int to = from + GetSelectionLength();
+			 from = (from < run.from) ? 0 : (std::min)(from - run.from, run.length);
+			 to = (to < run.from) ? 0 : (std::min)(to - run.from, run.length);
+			 //None of the selection is in this run, so there is no block to draw.
+			 if (to > from) {
+				 unsigned int textLeft = GetX() + INPUT_PADDING_X;
+				 unsigned int above = (lineTop > INPUT_SELECTION_ABOVE + INPUT_BORDER) ?
+					 (lineTop - INPUT_SELECTION_ABOVE) : INPUT_BORDER;
+				 unsigned int below = (std::min)(lineTop + baseline + INPUT_SELECTION_BELOW,
+					 boxHeight - INPUT_BORDER);
+				 //The spaces a line breaks at can hang past the edge.
+				 unsigned int right = (std::min)(textLeft + ShownWidth(run.from, to),
+					 GetX() + GetXSize() - INPUT_BORDER);
+				 D2GFX_DrawRectangle(textLeft + ShownWidth(run.from, from), GetY() + above,
+					 right, GetY() + below, INPUT_SELECTION_COLOR, BTNormal);
+			 }
 		 }
+
+		 //Draw the text in!
+		 string drawnText = text.substr(run.from, run.length);
+
+		 DWORD oldFont = D2WIN_SetTextSize(GetFont());
+		 wchar_t* wText = AnsiToUnicode(drawnText.c_str());
+		 D2WIN_DrawText(wText, GetX() + INPUT_PADDING_X,
+			 GetY() + lineTop + baseline, textColor, 0);
+		 delete[] wText;
+		 D2WIN_SetTextSize(oldFont);
 	 }
 
-	 //Draw the text in!
-	 string drawnText = text.substr(shownFrom, shownLength);
-
-	 DWORD oldFont = D2WIN_SetTextSize(GetFont());
-	 wchar_t* wText = AnsiToUnicode(drawnText.c_str());
-	 D2WIN_DrawText(wText, GetX() + INPUT_PADDING_X,
-		 GetY() + paddingTop + baseline, textColor, 0);
-	 delete[] wText;
-	 D2WIN_SetTextSize(oldFont);
+	 //In the space kept clear of text down the right, for how much there is above
+	 //and below what is shown.
+	 if (maxLines > 0 && MaxFirstLine() > 0) {
+		 const unsigned int track = boxHeight - 2 * INPUT_BORDER;
+		 const unsigned int thumb = Scrollbar::ThumbHeight(track, (unsigned int)shown.size(),
+			 (unsigned int)WrappedLines(GetTextRoom()).size(), INPUT_LINE_HEIGHT);
+		 Scrollbar::Draw(GetX() + GetXSize() - INPUT_BORDER - Scrollbar::Width(), GetY() + INPUT_BORDER,
+			 track, Scrollbar::ThumbTop(GetY() + INPUT_BORDER, track, thumb, firstLine, MaxFirstLine()),
+			 thumb, false);
+	 }
 
 	 //Draw the cursor! Drawn as a character rather than a line, because a line
 	 //in a palette colour never showed up here, while the text beside it plainly
 	 //does.
 	 CursorTick();
-	 if (ShowCursor() && focused) {
+	 if (ShowCursor() && focused && caretLine >= 0) {
 		 DWORD cursorFont = D2WIN_SetTextSize(GetFont());
 		 wchar_t caret[] = { L'|', 0 };
 		 D2WIN_DrawText(caret,
 			 GetX() + INPUT_PADDING_X + caretX - INPUT_CARET_NUDGE,
-			 GetY() + paddingTop + baseline, textColor, 0);
+			 GetY() + paddingTop + caretLine * INPUT_LINE_HEIGHT + baseline, textColor, 0);
 		 D2WIN_SetTextSize(cursorFont);
 	 }
 
@@ -387,6 +547,10 @@ void Inputhook::DragTo(int x) {
 	 }
 	 if (!up && key != VK_ESCAPE && key != VK_TAB && key != VK_RETURN)
 		 engaged = true;
+	 if (maxLines > 0 && OnLineKey(up, key, shiftState)) {
+		 Unlock();
+		 return true;
+	 }
 	 switch(key) {
 		case VK_BACK:
 			if (!up)
@@ -480,7 +644,10 @@ void Inputhook::DragTo(int x) {
 						Unlock();
 						return true;
 					}
-					InputText((char*)GlobalLock(pHandle));
+					const char* copied = (const char*)GlobalLock(pHandle);
+					if (copied)
+						InputText(PastedText(copied));
+					GlobalUnlock(pHandle);
 				}
 				//Copy & Cut
 				if (key == 0x43 || key == 0x58) {
@@ -606,7 +773,7 @@ void Inputhook::DragTo(int x) {
 			 else if (takingFocus && selectOnFocus)
 				 SelectAll();
 			 else
-				 BeginDrag((int)x);
+				 BeginDrag((int)x, (int)y);
 			 SetFocused(true);
 			 Lock();
 			 engaged = true;
@@ -629,14 +796,29 @@ void Inputhook::DragTo(int x) {
 		return true;
  }
 
+ bool Inputhook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
+	 if (maxLines == 0 || !InRange(x, y))
+		 return false;
+	 Lock();
+	 const int most = (int)MaxFirstLine();
+	 firstLine = (unsigned int)(std::min)((std::max)((int)firstLine - notches, 0), most);
+	 Unlock();
+	 return most > 0;
+ }
+
  unsigned int Inputhook::XOfPosition(unsigned int pos) {
 	 Lock();
-	 unsigned int shownFrom, shownLength;
-	 GetShownRun(shownFrom, shownLength);
-	 unsigned int at = (pos < shownFrom) ? 0 : (pos - shownFrom);
-	 if (at > shownLength)
-		 at = shownLength;
-	 unsigned int x = GetX() + INPUT_PADDING_X + ShownWidth(shownFrom, at);
+	 TextLine run;
+	 if (maxLines > 0) {
+		 const std::vector<TextLine>& all = WrappedLines(GetTextRoom());
+		 run = all[LineOf(all, pos)];
+	 } else {
+		 GetShownRun(run.from, run.length);
+	 }
+	 unsigned int at = (pos < run.from) ? 0 : (pos - run.from);
+	 if (at > run.length)
+		 at = run.length;
+	 unsigned int x = GetX() + INPUT_PADDING_X + ShownWidth(run.from, at);
 	 Unlock();
 	 return x;
  }

@@ -1,5 +1,6 @@
 #include "MarkerList.h"
 #include <algorithm>
+#include <cstdlib>
 #include "../../Common.h"
 #include "../../Constants.h"
 #include "../../D2Ptrs.h"
@@ -31,6 +32,7 @@ static_assert(MM_ROW_HEIGHT >= MapIcon::ChestHeight + 4,
 #define ML_ROW_ICON_SIZE	4
 #define ML_ROW_LABEL_LEFT	24
 #define ML_PLAIN_LABEL_LEFT	Tokens::Space::XS
+#define ML_RENAME_GAP		Tokens::Space::XXS
 #define ML_ROW_NONE_HALF	4
 #define ML_ROW_NONE_COLOR	Tokens::Fill::Mark
 static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
@@ -42,6 +44,9 @@ static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
 #define ML_HANDLE_COLUMN	(RowCarry::HandleInset + RowCarry::HandleSize + Tokens::Space::XXS)
 #define ML_BOX_GAP			Tokens::Space::XXS
 #define ML_BOX_COLUMN		(CHECK_BOX_SIZE + ML_BOX_GAP)
+
+// What a double click may wander between its two presses, either way.
+#define ML_DOUBLE_REACH		4
 
 // Between a group's fold marker and its guide below it.
 #define ML_GUIDE_GAP		Tokens::Space::XXS
@@ -71,7 +76,15 @@ MarkerListhook::MarkerListhook(HookGroup* group, unsigned int x, unsigned int y)
 		boxes(false), marks(false),
 		pressed(-1), pressX(0), pressY(0), carrying(false), carried(false), grabX(0), grabY(0), overList(false),
 		scrolledAt(0), lands(false), landing(), hasMoved(false), moved(),
-		pressedPart(OnRow), pressedOn(-1), toSwitch(-1), toRemove(-1) {
+		pressedPart(OnRow), pressedOn(-1), toSwitch(-1), toRemove(-1),
+		renaming(-1), renameDropped(false), toRename(-1), renamed(-1), clickedOn(-1), clickedAt(0),
+		doubled(false), menus(false), menuPressed(-1), menuFor(-1), menuX(0), menuY(0) {
+	// Beside the list in its group, which is what draws it, over the list, and what
+	// deletes it.
+	renameBox = new Inputhook(group, 0, 0, 0, "");
+	renameBox->SetCompact(true);
+	renameBox->SetActive(false);
+	renameBox->SetOnSubmit([this]() { renameBox->SetFocused(false); });
 }
 
 unsigned int MarkerListhook::RowHeight(const MarkerListRow& row) {
@@ -488,6 +501,129 @@ bool MarkerListhook::TakeRemove(int& id) {
 	return id >= 0;
 }
 
+void MarkerListhook::Rename(int id) {
+	Lock();
+	toRename = id;
+	Unlock();
+}
+
+bool MarkerListhook::TakeRename(int& id, std::string& name) {
+	Lock();
+	// A click elsewhere can be acted on before the list is next drawn.
+	if (renaming >= 0 && !renameBox->IsFocused())
+		EndRename();
+	id = renamed;
+	name = renamedTo;
+	renamed = -1;
+	Unlock();
+	return id >= 0;
+}
+
+void MarkerListhook::CancelRename() {
+	Lock();
+	renameDropped = true;
+	EndRename();
+	toRename = renamed = -1;
+	Unlock();
+}
+
+void MarkerListhook::EndRename() {
+	if (renaming < 0)
+		return;
+	if (!renameDropped) {
+		renamed = renaming;
+		renamedTo = renameBox->GetText();
+	}
+	renaming = -1;
+	renameBox->SetFocused(false);
+	renameBox->SetActive(false);
+}
+
+bool MarkerListhook::InRenameBox(unsigned int x, unsigned int y) {
+	return renaming >= 0 && renameBox->InRange(x, y);
+}
+
+// The box is over the name of its row, clear of the widest icon a row can have,
+// and is done with once the caret leaves it or its row is out of view.
+void MarkerListhook::FollowRename() {
+	if (toRename >= 0) {
+		const int index = IndexOf(toRename);
+		if (index >= 0 && rows[index].nameable) {
+			renaming = toRename;
+			renameDropped = false;
+			renameBox->SetText("%s", rows[index].name.c_str());
+			renameBox->SetTextPos(0);
+			renameBox->SetPlaceholder(rows[index].label);
+			renameBox->SetActive(true);
+			renameBox->SetFocused(true);
+			renameBox->SelectAll();
+		}
+		toRename = -1;
+	}
+	if (renaming < 0)
+		return;
+	const int index = IndexOf(renaming), place = PlaceOf(index);
+	if (!renameBox->IsFocused() || place < (int)first || place >= (int)(first + VisibleCount())) {
+		EndRename();
+		return;
+	}
+	const MarkerListRow& row = rows[index];
+	const unsigned int left = RowLeft(row) + LabelLeft() - INPUT_PADDING_X +
+		(marks ? ML_RENAME_GAP : 0);
+	const unsigned int right = RowWidth() - (row.removable ? RowAction::Width : ML_ROW_INSET);
+	renameBox->SetBaseX(GetBaseX() + left);
+	renameBox->SetBaseY(GetBaseY() + PlaceTop((unsigned int)place) - GetY() + ML_ROW_TEXT_TOP -
+		renameBox->GetTextInset());
+	renameBox->SetXSize(right > left ? right - left : 0);
+}
+
+// Escape takes the caret out of the box as it is let go of, which keeps what is
+// typed unless it is known by then that it was Escape.
+bool MarkerListhook::OnKey(bool up, BYTE key, LPARAM lParam) {
+	if (!up && key == VK_ESCAPE && renaming >= 0)
+		renameDropped = true;
+	return false;
+}
+
+void MarkerListhook::SetHasMenus(bool has) {
+	Lock();
+	menus = has;
+	Unlock();
+}
+
+bool MarkerListhook::TakeMenu(int& id, unsigned int& x, unsigned int& y) {
+	Lock();
+	id = menuFor;
+	x = menuX;
+	y = menuY;
+	menuFor = -1;
+	Unlock();
+	return id >= 0;
+}
+
+// Asked for as the button comes up: the press is what sends away a menu that is
+// already up.
+bool MarkerListhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
+	if (!IsActive() || !menus)
+		return false;
+	Lock();
+	const int place = PlaceAt(x, y);
+	const int over = place < 0 || carrying || rows[shown[place]].caption ? -1 : rows[shown[place]].id;
+	if (!up) {
+		menuPressed = over;
+	} else {
+		if (over >= 0 && over == menuPressed) {
+			EndRename();
+			selected = menuFor = over;
+			menuX = x;
+			menuY = y;
+		}
+		menuPressed = -1;
+	}
+	Unlock();
+	return over >= 0;
+}
+
 void MarkerListhook::StartCarry() {
 	const int place = PlaceOf(IndexOf(pressed));
 	if (place < (int)first || refit)
@@ -673,6 +809,13 @@ unsigned int MarkerListhook::GetFoundCount() {
 	return count;
 }
 
+bool MarkerListhook::IsRenaming() {
+	Lock();
+	const bool is = renaming >= 0;
+	Unlock();
+	return is;
+}
+
 int MarkerListhook::GetHoveredRow() {
 	if (!IsActive())
 		return -1;
@@ -726,7 +869,7 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		Unlock();
 		return true;
 	}
-	if (!IsActive())
+	if (!IsActive() || (!up && InRenameBox(x, y)))
 		return false;
 
 	Lock();
@@ -778,6 +921,13 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		pressedPart = part;
 		pressedOn = row.id;
 		pressed = row.movable && !Searching() && part == OnRow ? row.id : -1;
+		const unsigned int now = GetTickCount();
+		doubled = row.nameable && part == OnRow && row.id == clickedOn &&
+			now - clickedAt <= GetDoubleClickTime() &&
+			std::abs((int)x - pressX) <= ML_DOUBLE_REACH && std::abs((int)y - pressY) <= ML_DOUBLE_REACH;
+		// The third press of three is a click of its own.
+		clickedOn = part == OnRow && !doubled ? row.id : -1;
+		clickedAt = now;
 		pressX = (int)x;
 		pressY = (int)y;
 	} else if (pressedPart == OnBox || pressedPart == OnCross) {
@@ -787,6 +937,8 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		Fold(index, IsOpen(index));
 	} else if (!row.caption) {
 		selected = row.id;
+		if (doubled && row.id == pressedOn)
+			toRename = row.id;
 	}
 	Unlock();
 	return true;
@@ -896,6 +1048,8 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 		color = ML_ROW_OFF;
 	else if (!row.plain && !row.style.Draws() && row.state == MarkerListRow::Unstated)
 		color = ML_ROW_OFF;
+	if (row.id == renaming)
+		return;
 	Texthook::Draw(left + LabelLeft(), y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
 		color, "%s", fitted[place].c_str());
 	if (!counts[place].empty())
@@ -907,12 +1061,14 @@ void MarkerListhook::OnDraw() {
 	if (!IsActive()) {
 		dragging = false;
 		EndCarry();
+		EndRename();
 		return;
 	}
 	Lock();
 	FollowCarry();
 	if (reveal)
 		Reveal();
+	FollowRename();
 	// There is no mouse move event to hang a drag off, so the thumb catches up
 	// with the cursor here, once per frame.
 	if (dragging && Scrolls()) {

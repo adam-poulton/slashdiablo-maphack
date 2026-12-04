@@ -4,6 +4,7 @@
 #include "../../Hook.h"
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
+#include "WrappedLines.h"
 
 namespace Drawing {
 	// Space between the border and the text inside it. A little more above than
@@ -37,6 +38,14 @@ namespace Drawing {
 	#define INPUT_SELECTION_BELOW	1
 	#define INPUT_BORDER			1
 
+	// From one line to the next in a box that wraps: what the selection behind a
+	// line takes, so that one over several lines is a single block.
+	#define INPUT_LINE_HEIGHT		(::Drawing::BodyTextHeight + INPUT_SELECTION_ABOVE + INPUT_SELECTION_BELOW)
+
+	// Space under the last of several lines, on top of what is under one: what is
+	// over the first, so that the letters stand evenly between the edges.
+	#define INPUT_LINES_BELOW		3
+
 	// How long a drag held past the end of the box waits between bringing one
 	// more character into view and the next, in milliseconds.
 	#define INPUT_DRAG_SCROLL_MS	40
@@ -63,12 +72,40 @@ namespace Drawing {
 			//many are drawn from there.
 			void GetShownRun(unsigned int& from, unsigned int& length);
 
+			//A box that wraps is as tall as its text, up to so many lines, and
+			//scrolls by whole lines past that. 0 for a box of one line, whose text
+			//runs off its edges.
+			unsigned int maxLines;
+			unsigned int firstLine; //The line at the top
+			int goalX; //Where along a line the up and down arrows aim for, or -1
+			std::vector<TextLine> lines; //As last broken, and what they were broken from
+			std::string linesText;
+			unsigned int linesRoom;
+
+			const std::vector<TextLine>& WrappedLines(unsigned int room);
+			unsigned int VisibleLines(unsigned int lineCount);
+			unsigned int HeightOf(unsigned int lineCount);
+			unsigned int MaxFirstLine();
+
+			//The runs on screen from the top down, whichever kind of box it is, and
+			//which of them the cursor is on: -1 for a line scrolled out of view.
+			std::vector<TextLine> ShownLines();
+			int ShownCursorLine();
+
+			//Moves the cursor with a key, taking the selection's end with it or
+			//letting the selection go.
+			void StepCursorTo(unsigned int stop, bool select);
+			bool OnLineKey(bool up, BYTE key, bool select);
+
 			//How wide a run of the text is drawn, in pixels.
 			unsigned int ShownWidth(unsigned int from, unsigned int length);
 
-			//The character boundary on screen nearest a screen x, as a position
-			//in the whole text.
-			unsigned int CursorStopAt(int x);
+			//The character boundary on screen nearest a point, as a position in the
+			//whole text.
+			unsigned int CursorStopAt(int x, int y);
+
+			//And nearest an x along a run of the text.
+			unsigned int StopOnLine(const TextLine& line, unsigned int last, int x);
 
 			//Moves the cursor, and shows it if that moved it.
 			void MoveCursorTo(unsigned int stop);
@@ -87,8 +124,8 @@ namespace Drawing {
 			bool dragging;
 			unsigned int dragAnchor; //Position in the text the drag started at
 			unsigned int dragScrollTick; //When a drag last scrolled the text, in ticks
-			void BeginDrag(int x);
-			void DragTo(int x);
+			void BeginDrag(int x, int y);
+			void DragTo(int x, int y);
 		public:
 			Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize, std::string formatString, ...);
 			Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize, std::string formatString, ...);
@@ -146,7 +183,13 @@ namespace Drawing {
 
 			//Y Size. This is the height of the box as drawn, not just of the
 			//text, so that the clickable area matches what the user sees.
-			unsigned int GetYSize() { return BaselineOffset(GetFont()) + paddingTop + paddingBottom; };
+			unsigned int GetYSize();
+			unsigned int GetHeightFor(unsigned int width);
+
+			//Whether text too long for the box is broken into lines and the box grows
+			//to hold them, up to so many; past that the wheel and the cursor scroll
+			//it. For text worth seeing whole. 0 for a box of one line.
+			void SetWraps(unsigned int mostLines);
 
 			//Hint shown in place of the text while the box is empty
 			std::string GetPlaceholder() { return placeholder; };
@@ -199,6 +242,7 @@ namespace Drawing {
 		
 			bool OnKey(bool up, BYTE key, LPARAM lParam);
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
+			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 
 			//The keyboard being on a box and the box having the caret are one
 			//thing: Tab arriving gives it the caret, and taking the caret any other
