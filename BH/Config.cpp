@@ -18,9 +18,10 @@ bool Config::Parse() {
 		return false;
 
 	//Open the configuration file
-	fstream file(BH::path + configName);
-	if (!file.is_open())
+	string text;
+	if (WholeFile::Read(BH::path + configName, text) != WholeFile::Found::Text)
 		return false;
+	std::istringstream file(text);
 
 	//Lock Critical Section then wipe contents incase we are reloading.
 	contents.erase(contents.begin(), contents.end());
@@ -31,6 +32,8 @@ bool Config::Parse() {
 	int lineNo = 0;
 	while (std::getline(file, line)) {
 		lineNo++;
+		if (!line.empty() && line.back() == '\r')
+			line.pop_back();
 		std::string comment;
 		//Remove any comments from the config
 		if (line.find("//") != string::npos) {
@@ -55,7 +58,6 @@ bool Config::Parse() {
 		contents.insert(pair<string, ConfigEntry>(entry.key, entry));
 		ordered.push_back(entry);
 	}
-	file.close();
 	return true;
 }
 
@@ -79,7 +81,7 @@ bool Config::Write() {
 	const string path = BH::path + configName;
 	WholeFile::Lock lock(kLockTag, path);
 	string text;
-	if (!lock.Taken() || !WholeFile::Read(path, text))
+	if (!lock.Taken() || WholeFile::Read(path, text) != WholeFile::Found::Text)
 		return false;
 
 	const string updated = ConfigText::Apply(text, changed);

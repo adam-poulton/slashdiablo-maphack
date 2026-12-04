@@ -80,7 +80,7 @@ void Race::OnLoad() {
 	routeFile.Load(routes);
 	probe.Watch(Splits::ItemCodes(routes));
 	std::string kept;
-	if (WholeFile::Read(BH::path + DataFiles::RaceBests, kept))
+	if (WholeFile::Read(BH::path + DataFiles::RaceBests, kept) == WholeFile::Found::Text)
 		bests.Read(kept);
 
 	Settings::AddHeading(GetName(), Settings::Category::Display, kHeading);
@@ -368,14 +368,16 @@ void Race::EndRun(Timing& timing, unsigned long long at, bool finished) {
 
 	WholeFile::Lock held(kBestsLock, path);
 	std::string kept;
-	if (held.Taken() && WholeFile::Read(path, kept) && !WholeFile::IsBlank(kept))
+	const WholeFile::Found found = held.Taken() ?
+		WholeFile::Read(path, kept) : WholeFile::Found::Unreadable;
+	if (found == WholeFile::Found::Text && !WholeFile::IsBlank(kept))
 		bests.Read(kept);
 	const RunStore::Best* before = bests.Find(key);
 	timing.hadBest = before != NULL;
 	if (before)
 		timing.bestBefore = *before;
 	bests.Record(key, run);
-	if (held.Taken())
+	if (found != WholeFile::Found::Unreadable)
 		WholeFile::Write(path, bests.Write());
 }
 

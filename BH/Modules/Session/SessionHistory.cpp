@@ -146,7 +146,8 @@ std::string SessionHistory::IndexPath() const {
 
 void SessionHistory::Load() {
 	std::string text;
-	if (!WholeFile::Read(IndexPath(), text) || !SessionIndex::Read(text, entries))
+	if (WholeFile::Read(IndexPath(), text) != WholeFile::Found::Text ||
+			!SessionIndex::Read(text, entries))
 		entries.clear();
 	Sort(entries);
 }

@@ -133,6 +133,7 @@
     <ClCompile Include="RouteEditTests.cpp" />
     <ClCompile Include="RouteFileTests.cpp" />
     <ClCompile Include="ConfigTextTests.cpp" />
+    <ClCompile Include="WholeFileTests.cpp" />
     <ClCompile Include="RunEvaluatorTests.cpp" />
     <ClCompile Include="RunStoreTests.cpp" />
     <ClCompile Include="PlayEventsTests.cpp" />

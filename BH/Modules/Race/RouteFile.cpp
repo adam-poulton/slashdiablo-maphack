@@ -10,7 +10,10 @@ namespace {
 
 	Found ReadFrom(const std::string& path, std::vector<Route>& into) {
 		std::string text;
-		if (!WholeFile::Read(path, text) || WholeFile::IsBlank(text))
+		const WholeFile::Found found = WholeFile::Read(path, text);
+		if (found == WholeFile::Found::Unreadable)
+			return Unreadable;
+		if (found == WholeFile::Found::Nothing || WholeFile::IsBlank(text))
 			return Nothing;
 		return Splits::Read(text, into, NULL) ? Read : Unreadable;
 	}

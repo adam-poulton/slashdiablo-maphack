@@ -9,8 +9,11 @@ ForgeFile::ForgeFile(const std::string& path) : path(path), name(WholeFile::Name
 bool ForgeFile::Load() {
 	problem.clear();
 	std::string text;
-	if (!WholeFile::Read(path, text))
-		text.clear();
+	if (WholeFile::Read(path, text) == WholeFile::Found::Unreadable) {
+		store.Load("");
+		problem = "Could not read " + name;
+		return false;
+	}
 	std::string where;
 	if (store.Load(text, &where))
 		return true;
@@ -29,8 +32,10 @@ bool ForgeFile::Save() {
 	}
 
 	std::string onDisk, text, where;
-	if (!WholeFile::Read(path, onDisk))
-		onDisk.clear();
+	if (WholeFile::Read(path, onDisk) == WholeFile::Found::Unreadable) {
+		problem = "Could not read " + name;
+		return false;
+	}
 	if (!store.SaveOnto(onDisk, text, &where)) {
 		problem = "Error in " + name + " at " + where;
 		return false;
