@@ -137,15 +137,6 @@ static std::string MonsterMarkerKey(MonsterMarks::Rank rank) {
 	return std::string(MonsterTab) + "." + MonsterMarkers[rank].id;
 }
 
-// Every icon but the game's chest sprite, which is a chest wherever it is drawn.
-static std::vector<MapIcon::Icon> MonsterIcons() {
-	std::vector<MapIcon::Icon> icons;
-	for (int icon = 0; icon < MapIcon::IconCount; icon++)
-		if (icon != MapIcon::Chest)
-			icons.push_back((MapIcon::Icon)icon);
-	return icons;
-}
-
 // A setting's entries whose bracketed key is a number, as (key, value), in the
 // order of their keys. Its other entries are named ones, read elsewhere.
 static std::vector<std::pair<unsigned int, unsigned int>> NumberedEntries(
@@ -160,18 +151,6 @@ static std::vector<std::pair<unsigned int, unsigned int>> NumberedEntries(
 	}
 	std::sort(numbered.begin(), numbered.end());
 	return numbered;
-}
-
-// The line first, so the icon sits on the end of it. A marker that is only an
-// outline is drawn as the monster X is.
-static void DrawMonsterMarker(const MapIconStyle& style, POINT at, POINT player) {
-	if (style.line)
-		Linehook::Draw(player.x, player.y, at.x, at.y, style.lineColor, style.lineOpacity);
-	if (MonsterMarks::IsOutlineOnly(style))
-		MapIcon::DrawOutline(style.Icon(), style.size, at.x, at.y, style.borderColor,
-			style.borderOpacity);
-	else
-		MapIcon::Draw(style.Icon(), style.size, at.x, at.y, style.Look());
 }
 
 static void DrawChestMarker(const MapIconStyle& style, int x, int y, POINT player) {
@@ -366,7 +345,7 @@ void Maphack::ReadMonsterMarks() {
 	ForgeStore& forge = BH::forge->GetStore();
 	for (int rank = 0; rank < MonsterMarks::RankCount; rank++)
 		forge.BindStyle(MonsterTab, MonsterMarkers[rank].id, &monsterStyles[rank],
-			MonsterMarks::CrossStyle(colors[rank] % MapIcon::PaletteSize));
+			UnitMarks::CrossStyle(colors[rank] % MapIcon::PaletteSize));
 	// The file's rules, or with none there, or none that can be read, the
 	// ones BH starts with: the Cow King's herd, and what the old settings amount
 	// to.
@@ -402,6 +381,7 @@ void Maphack::ReadConfig() {
 		opacity = Opacity::Snap(opacity, Opacity::Quarters);
 	}
 	ReadMonsterMarks();
+	townsfolk.ReadConfig();
 
 	TextColorMap["\377c0"] = 0x20;  // white
 	TextColorMap["\377c1"] = 0x0A;  // red
@@ -581,6 +561,7 @@ void Maphack::OnLoad() {
 	ReadConfig();
 	ResetPatches();*/
 	diabloDeadMessage->Install();
+	townsfolk.Install();
 
 	// Said rather than drawn. Where these land, how wide they are and what happens
 	// when the window is resized is the settings window's business; this only says
@@ -655,13 +636,15 @@ void Maphack::OnLoad() {
 	for (int rank = 0; rank < MonsterMarks::RankCount; rank++)
 		Settings::AddMapIcon(GetName(), Settings::Category::Monsters,
 			MonsterMarkerKey((MonsterMarks::Rank)rank), MonsterMarkers[rank].label,
-			&monsterStyles[rank], MapIconOptions(MonsterIcons(), true, true),
+			&monsterStyles[rank], MapIconOptions(UnitMarks::Icons(), true, true),
 			MonsterMarkers[rank].help, "Show Monsters");
 	Settings::AddRecord(GetName(), Settings::Category::Monsters,
 		std::string(MonsterTab) + ".rules", "Rules",
 		[this]() { return monsterRules.Json(); },
 		[this](const std::string& text) { monsterRules.SetJson(text); },
 		"", "Show Monsters");
+
+	townsfolk.Register(GetName());
 
 	Settings::AddHeading(GetName(), Settings::Category::Map, "Missile colors");
 	for (const char* relation : MissileRelations)
@@ -714,6 +697,7 @@ void Maphack::OnUnload() {
 	skipNpcMessages3->Remove();
 	skipNpcMessages4->Remove();
 	diabloDeadMessage->Remove();
+	townsfolk.Remove();
 }
 
 void Maphack::OnLoop() {
@@ -959,7 +943,7 @@ void Maphack::OnAutomapDraw() {
 							Drawing::Texthook::Draw(automapLoc.x, automapLoc.y - 8, Drawing::Center, 6, White, immunityText);
 						if (enchantText.length() > 0)
 							Drawing::Texthook::Draw(automapLoc.x, automapLoc.y - 14, Drawing::Center, 6, White, enchantText);
-						DrawMonsterMarker(style, automapLoc, MyPos);
+						UnitMarks::Draw(style, automapLoc.x, automapLoc.y, MyPos.x, MyPos.y);
 					});
 				}
 				else if (unit->dwType == UNIT_MISSILE && Toggles["Show Missiles"].state) {

@@ -36,6 +36,19 @@ namespace Drawing {
 // this one. It gives rows of its own after the markers, under ids from
 // ExtraIdBase up, and lays out whatever edits the one of them that is picked.
 class MarkerPanel : public UIPanel {
+	protected:
+		// Text down a column of a form, a row to each line it is broken into at the
+		// column's width.
+		struct Passage {
+			Drawing::Flexhook* column;
+			std::vector<Drawing::Flexhook*> rows;
+			std::vector<Drawing::Texthook*> lines;
+			std::string text;		// what the lines were last filled with,
+			unsigned int width;		// and broken to
+
+			Passage() : column(NULL), width(0) {};
+		};
+
 	private:
 		struct Attached {
 			std::string key;
@@ -93,12 +106,9 @@ class MarkerPanel : public UIPanel {
 		// is what it covers said in full and whatever is attached to it.
 		Drawing::Flexhook* markerForm;
 		Drawing::Flexhook* looks;
-		Drawing::Flexhook* covers;
+		Drawing::Flexhook* moreLooks;
+		Passage covers;
 		Drawing::Flexhook* attachedRows;
-		std::vector<Drawing::Flexhook*> coversRows;		// a row for each line
-		std::vector<Drawing::Texthook*> coversLines;
-		int coversMarker;				// what the lines were last filled for,
-		unsigned int coversWidth;		// and broken to
 
 		// Not in the tab: a tip sits wherever there is room for it, which may be
 		// outside the window.
@@ -122,7 +132,6 @@ class MarkerPanel : public UIPanel {
 		void FindParent(Marker& marker, const std::string& parentKey);
 		void PushRows();
 		void Layout();
-		void FillCovers(int selected);
 		Drawing::Texthook* StartWithLabel(Drawing::Flexhook* line, const char* label);
 
 		void UpdateTip();
@@ -169,12 +178,27 @@ class MarkerPanel : public UIPanel {
 			Drawing::Texthook** made = NULL);
 
 		// A row that holds two fields, and a field of such a row, which starts
-		// with its label as a form row does.
+		// with its label as a form row does. One with no label starts with what is
+		// added to it, for a control that names itself.
 		Drawing::Flexhook* AddPairRow(Drawing::Flexhook* column);
-		Drawing::Flexhook* AddField(Drawing::Flexhook* pair, const char* label);
+		Drawing::Flexhook* AddField(Drawing::Flexhook* pair, const char* label,
+			Drawing::Texthook** made = NULL);
 
 		// A row that heads what is laid after it.
 		Drawing::Flexhook* AddSection(Drawing::Flexhook* column, const char* text);
+
+		// The column under a marker's own editor, for a derived panel that says more
+		// of how each marker looks than its style holds.
+		Drawing::Flexhook* LooksColumn() { return moreLooks; };
+
+		// A marker's own editor, for a derived panel that lays rows to its columns or
+		// names its marker in its preview.
+		Drawing::MapIconhook* MarkerEditor(unsigned int index) { return markers[index].editor; };
+
+		// Adds a passage to a column, and says what it reads. Filled once the column
+		// has been laid out, since it is broken to the column's width.
+		void AddPassage(Passage& passage, Drawing::Flexhook* column);
+		void FillPassage(Passage& passage, const std::string& text);
 
 		// Lays the whole tab out now, for a derived panel that has to read
 		// where something of its own went before the frame is drawn.

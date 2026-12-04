@@ -68,14 +68,29 @@ namespace Drawing {
 			void OnDraw();
 	};
 
+	// A name the map writes over a marker: centred on it, on a baseline so many
+	// rows above the marker's centre. No text is no name.
+	struct MapIconName {
+		std::string text;
+		unsigned int font;
+		TextColor color;
+		int rise;
+
+		MapIconName() : font(Tokens::Type::Body), color(White), rise(0) {};
+		MapIconName(const std::string& text, unsigned int font, TextColor color, int rise) :
+			text(text), font(font), color(color), rise(rise) {};
+	};
+
 	// The style as it will look on the automap: the icon on a patch of map, with
 	// its line running in to it from where the player might be, in a box of
 	// whatever size it is given. A shape is drawn at the size the map draws it,
 	// and the two buttons in the corner of the box magnify it, as far as there
-	// is room for, to make out its border and fill.
+	// is room for, to make out its border and fill. A name is drawn with it at
+	// life size only, as text cannot be magnified.
 	class MapIconPreviewhook : public Hook {
 		private:
 			MapIconStyle* style;
+			MapIconName name;
 			unsigned int xSize, ySize;
 			unsigned int zoom;		// how many times life size a shape is asked for
 			unsigned int scale;		// and was last drawn, which is no more than fits
@@ -90,6 +105,7 @@ namespace Drawing {
 				MapIconStyle* style);
 			~MapIconPreviewhook();
 
+			void SetName(const MapIconName& shown);
 			void SetSize(unsigned int width, unsigned int height);
 			void Resize(unsigned int width, unsigned int height) { SetSize(width, height); };
 			void OnDraw();
@@ -238,6 +254,10 @@ namespace Drawing {
 			// it lines up with the rows around it, or 0 for one column.
 			void SetSecondColumn(unsigned int x);
 
+			// Where the second column starts at the width the editor has, or 0 where
+			// it is laid in one, for a row under the editor to share its columns.
+			unsigned int GetSecondColumn() { return (unsigned int)ColumnsFor(xSize).second; };
+
 			// The column the labels are written in, ahead of the controls they name.
 			// The editor measures what its own labels need; a panel with labelled
 			// rows of its own under the editor widens it, so every control starts at
@@ -252,6 +272,9 @@ namespace Drawing {
 			// what is left, and changes height only in Refresh(), which whoever
 			// lays it out calls before asking how tall it is.
 			void SetCompact(bool leavesOut);
+
+			// The name the preview shows over the marker, where there is a preview.
+			void SetName(const MapIconName& name);
 
 			// Lays the editor out again if the style has come to have a use for
 			// other rows than are there, and brings the controls up to date.

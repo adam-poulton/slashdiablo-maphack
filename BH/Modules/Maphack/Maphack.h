@@ -9,6 +9,7 @@
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 #include "ChestKind.h"
 #include "MonsterMarks.h"
+#include "Townsfolk.h"
 
 enum MaphackReveal {
 	MaphackRevealGame = 0,
@@ -71,6 +72,8 @@ class Maphack : public Module {
 		std::vector<unsigned int> drawnMonsterAuras;
 		unsigned int drawnMonsterRevision;
 
+		Townsfolk townsfolk;
+
 		void ReadMonsterMarks();
 		map<std::string, Toggle> Toggles;
 		std::map<DWORD, std::vector<BaseSkill>> Skills;
@@ -113,8 +116,9 @@ class Maphack : public Module {
 
 	void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 
-	// The rules, for the window that edits them.
+	// The rules and the townsfolk, for the window that edits them.
 	MonsterMarks::RuleList& MonsterRules() { return monsterRules; }
+	Townsfolk& GetTownsfolk() { return townsfolk; }
 
 	void RevealGame();
 	void RevealAct(int act);

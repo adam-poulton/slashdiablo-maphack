@@ -41,6 +41,10 @@ class ForgeStore {
 		void BindStyle(const std::string& tab, const std::string& marker,
 			MapIconStyle* style, const MapIconStyle& defaults);
 
+		// Something that is on or off.
+		void BindFlag(const std::string& tab, const std::string& marker,
+			const std::string& field, bool* value, bool defaultValue);
+
 		// One of a list, kept as its position and written as its name. Names are
 		// matched whatever their case.
 		void BindNamed(const std::string& tab, const std::string& marker,

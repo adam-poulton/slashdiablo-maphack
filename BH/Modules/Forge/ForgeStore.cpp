@@ -281,6 +281,11 @@ void ForgeStore::BindStyle(const std::string& tab, const std::string& marker,
 		defaults.lineOpacity, MapIconStyle::LineOpacitySteps));
 }
 
+void ForgeStore::BindFlag(const std::string& tab, const std::string& marker,
+		const std::string& field, bool* value, bool defaultValue) {
+	impl->Bind(tab, marker, BoolField(field, value, defaultValue));
+}
+
 void ForgeStore::BindNamed(const std::string& tab, const std::string& marker,
 		const std::string& field, unsigned int* value,
 		const std::vector<std::string>& names, unsigned int defaultValue) {

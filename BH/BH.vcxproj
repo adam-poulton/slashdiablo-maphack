@@ -249,6 +249,10 @@ if defined D2Path (
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
     <ClCompile Include="Modules\Maphack\ChestKind.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
+    <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
+    <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
+    <ClCompile Include="Modules\Maphack\TownsfolkMarks.cpp" />
+    <ClCompile Include="Modules\Maphack\Townsfolk.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterNames.cpp" />
     <ClCompile Include="Modules\Maphack\RoomFrontier.cpp" />
     <ClCompile Include="Modules\Module.cpp" />
@@ -272,6 +276,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Forge\MarkerPanel.cpp" />
     <ClCompile Include="Modules\Forge\MarkerList.cpp" />
     <ClCompile Include="Modules\Forge\MonsterPanel.cpp" />
+    <ClCompile Include="Modules\Forge\TownsfolkPanel.cpp" />
     <ClCompile Include="WholeFile.cpp" />
     <ClCompile Include="ConfigText.cpp" />
     <ClCompile Include="Modules\Codex\CodexSummary.cpp" />
@@ -480,6 +485,10 @@ if defined D2Path (
     <ClInclude Include="Modules\Maphack\Maphack.h" />
     <ClInclude Include="Modules\Maphack\ChestKind.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
+    <ClInclude Include="Modules\Maphack\SharedList.h" />
+    <ClInclude Include="Modules\Maphack\UnitMarks.h" />
+    <ClInclude Include="Modules\Maphack\TownsfolkMarks.h" />
+    <ClInclude Include="Modules\Maphack\Townsfolk.h" />
     <ClInclude Include="Modules\Maphack\MonsterNames.h" />
     <ClInclude Include="Modules\Maphack\RoomFrontier.h" />
     <ClInclude Include="Modules\Module.h" />
@@ -507,6 +516,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Forge\MarkerPanel.h" />
     <ClInclude Include="Modules\Forge\MarkerList.h" />
     <ClInclude Include="Modules\Forge\MonsterPanel.h" />
+    <ClInclude Include="Modules\Forge\TownsfolkPanel.h" />
     <ClInclude Include="WholeFile.h" />
     <ClInclude Include="ConfigText.h" />
     <ClInclude Include="DataFiles.h" />

@@ -190,6 +190,8 @@ VARPTR(D2CLIENT, MouseOffsetX, int, 0x119960, 0x106844)
 
 VARPTR(D2CLIENT, AutomapOn, DWORD, 0xFADA8, 0x11C8B8)
 VARPTR(D2CLIENT, AutomapMode, int, 0xF16B0, 0xF34F8)
+// 1.13c only. The automap options' Show Names.
+VARPTR(D2CLIENT, AutomapShowNames, DWORD, 0xF16BC, 0xF16BC)
 VARPTR(D2CLIENT, Offset, POINT, 0x11C1F8, 0x11CF5C)
 VARPTR(D2CLIENT, xShake, int, 0x11BF00, 0x11CA6C) //ScreenShake
 VARPTR(D2CLIENT, yShake, int, 0x10B9DC, 0xFC3DC) //ScreenShake
@@ -339,6 +341,12 @@ ASMPTR(D2CLIENT, ClickParty_II, 0x773A0, 0x88A50)
 ASMPTR(D2CLIENT, ShopAction_I, 0x47D60, 0x7D030)
 
 ASMPTR(D2CLIENT, GetUnitName_I, 0xA5D90, 0x622E0)
+
+// 1.13c only. Inside the drawing of one unit on the automap: where it marks a
+// unit it has worked out a place and a colour for, past what BH's jump is written
+// over, and where it leaves having drawn it.
+ASMPTR(D2CLIENT, AutomapMarkUnit_I, 0x61B45, 0x61B45)
+ASMPTR(D2CLIENT, AutomapUnitDone_I, 0x61CEA, 0x61CEA)
 ASMPTR(D2CLIENT, GetItemDesc_I, 0x560B0, 0x2E380)
 
 ASMPTR(D2CLIENT, AssignPlayer_I, 0xA7630, 0x63C70)

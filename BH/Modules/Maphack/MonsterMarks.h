@@ -1,9 +1,9 @@
 #pragma once
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
-#include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "SharedList.h"
+#include "UnitMarks.h"
 
 // How a monster is marked on the automap.
 //
@@ -14,6 +14,8 @@
 // Pure, so it can be tested without the game. What it is told about a monster is
 // read off the unit by the caller.
 namespace MonsterMarks {
+	using namespace UnitMarks;
+
 	// In the order they are offered in.
 	enum Rank {
 		Normal,
@@ -77,14 +79,9 @@ namespace MonsterMarks {
 		Aura			// id is a states.txt row; only an aura enchanted monster's is asked
 	};
 
-	enum LineChange {
-		LineUnchanged,
-		LineOff,
-		LineOn,
-		LineChangeCount
-	};
-
-	struct Rule {
+	// What the rule does to a marker is its Change; the rest is which monsters it
+	// does it to.
+	struct Rule : Change {
 		std::string name;		// empty for one named after what it matches
 
 		// Which monsters, all of which have to hold. Naming no monsters, no super
@@ -99,12 +96,6 @@ namespace MonsterMarks {
 		unsigned int modifierId;
 		unsigned int minLevel, maxLevel;		// 0 for no bound
 
-		// What it changes. The style's icon, size, fill and border are the icon;
-		// its line colour is the line's. The style's own line flag is not used.
-		bool setsIcon;
-		unsigned int line;						// a LineChange
-		MapIconStyle style;
-
 		Rule();
 
 		bool operator==(const Rule& other) const;
@@ -117,9 +108,6 @@ namespace MonsterMarks {
 	};
 
 	bool Matches(const Rule& rule, const Facts& facts);
-
-	// The style with what the rule changes changed.
-	void Apply(const Rule& rule, MapIconStyle& style);
 
 	// The base with every rule the monster matches applied, in order.
 	MapIconStyle Resolve(const MapIconStyle& base, const std::vector<Rule>& rules,
@@ -193,39 +181,5 @@ namespace MonsterMarks {
 	// of them.
 	std::vector<Rule> FromLegacy(const Legacy& legacy);
 
-	// The monster X as it has always been drawn: an outline, in one colour.
-	MapIconStyle CrossStyle(unsigned int color);
-
-	// Whether the style is a shape drawn as nothing but its one pixel outline.
-	bool IsOutlineOnly(const MapIconStyle& style);
-
-	// The rules, held for the map that draws by them and the window that
-	// edits them, which need not be on one thread: each takes a copy and gives a
-	// whole list back.
-	class RuleList {
-		private:
-			mutable std::mutex guard;
-			std::vector<Rule> rules;
-			std::string json;		// the rules as ToJson() writes them, kept in step
-			unsigned int revision;
-		public:
-			RuleList();
-
-			std::vector<Rule> Get() const;
-
-			// Takes the rules, each put in its one form. Nothing changes where
-			// they are the rules already held.
-			void Set(std::vector<Rule> newRules);
-
-			// The rules as JSON text, which costs a copy and no more: it is asked
-			// every frame by whatever watches for a change.
-			std::string Json() const;
-
-			// Takes the rules FromJson() reads, and answers whether it could.
-			bool SetJson(const std::string& text);
-
-			// Moves on each time the rules change, so a copy can be told from
-			// what is held without comparing the two.
-			unsigned int Revision() const;
-	};
+	typedef SharedList<Rule> RuleList;
 }

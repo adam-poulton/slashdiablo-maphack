@@ -210,7 +210,7 @@ TEST_CASE("A rule changes the icon, the line, or both, and leaves the rest") {
 
 	Rule icon = Colour(0x9B);
 	MapIconStyle styled = base;
-	Apply(icon, styled);
+	icon.Apply(styled);
 	CHECK(styled.borderColor == 0x9B);
 	CHECK(styled.line);
 	CHECK(styled.lineColor == 0x20);
@@ -218,7 +218,7 @@ TEST_CASE("A rule changes the icon, the line, or both, and leaves the rest") {
 	Rule off;
 	off.line = LineOff;
 	styled = base;
-	Apply(off, styled);
+	off.Apply(styled);
 	CHECK_FALSE(styled.line);
 	CHECK(styled.borderColor == 0x5B);
 
@@ -226,7 +226,7 @@ TEST_CASE("A rule changes the icon, the line, or both, and leaves the rest") {
 	on.line = LineOn;
 	on.style.lineColor = 0x84;
 	styled = CrossStyle(0x5B);
-	Apply(on, styled);
+	on.Apply(styled);
 	CHECK(styled.line);
 	CHECK(styled.lineColor == 0x84);
 	CHECK(styled.borderColor == 0x5B);
@@ -371,7 +371,7 @@ TEST_CASE("A rule that changes the icon or the line brings their opacities with 
 	rule.line = LineOn;
 	rule.style.lineOpacity = 20;
 	MapIconStyle style = base;
-	Apply(rule, style);
+	rule.Apply(style);
 	CHECK(style.borderOpacity == 25);
 	CHECK(style.lineOpacity == 20);
 }
