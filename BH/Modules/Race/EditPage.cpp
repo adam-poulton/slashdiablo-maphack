@@ -47,6 +47,7 @@ namespace {
 			Tokens::Text::Selected);
 		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 3, kMarkGap, Tokens::Text::Muted,
 			Tokens::Text::Label);
+		columns[RaceRows::ChoiceMarkedBy].carried = false;
 		return columns;
 	}
 

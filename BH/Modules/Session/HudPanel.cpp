@@ -288,8 +288,9 @@ void HudPanel::Search(const std::string& text) {
 void HudPanel::Measure() {
 	const ListColumn name = NameColumn();
 	shownList->SetColumns({ name });
-	otherList->SetColumns({ name, ListColumn("", 0, 1, kColumnGap, Tokens::Text::Muted,
-		Tokens::Text::Label) });
+	ListColumn description("", 0, 1, kColumnGap, Tokens::Text::Muted, Tokens::Text::Label);
+	description.carried = false;
+	otherList->SetColumns({ name, description });
 	lists->SetRule(shown, Flexhook::Rule::Fixed(shownList->GetWidthFor(name.minWidth + kColumnGap)));
 
 	unsigned int labels = 0;

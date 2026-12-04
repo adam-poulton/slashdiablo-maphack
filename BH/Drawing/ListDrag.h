@@ -4,41 +4,29 @@
 #include "ListTree.h"
 
 namespace Drawing {
-	// Where a row being carried over a list would land, and how the list is drawn
-	// meanwhile: with a slot open where the row would stand. A place is counted as
-	// it will be once the row has landed, so in the list the row came from it is
-	// counted without the row.
+	// Where a row being carried over a list would land. The rows stay as they are
+	// meanwhile, the one carried among them, so it lands in a gap between two of
+	// them. The place it is given is counted as it will be once it has landed, so
+	// in the list the row came from it is counted without the row.
 	//
 	// Pure, so it can be tested without the game.
 	namespace ListDrag {
-		// What stands for the slot among the rows drawn.
-		const int Slot = -1;
-
-		// The place the middle of a carried row is over, of a list whose rows
-		// start at top and whose view starts at its row first. Rows is how many
-		// there are beside the one carried: past the last of them is the end.
-		inline unsigned int PlaceAt(int middle, int top, unsigned int rowHeight,
-				unsigned int first, unsigned int rows) {
-			if (rowHeight == 0)
-				return 0;
-			const int over = middle < top ? 0 : (middle - top) / (int)rowHeight;
-			const unsigned int place = first + (unsigned int)over;
-			return place < rows ? place : rows;
+		// The gap nearest the middle of a carried row, of the ones in view in a list
+		// whose rows start at top: those above the rows from first up to last, and
+		// the one below them. A gap goes by the row it is above.
+		inline unsigned int GapAt(int middle, int top, unsigned int rowHeight,
+				unsigned int first, unsigned int last) {
+			if (rowHeight == 0 || middle <= top)
+				return first;
+			const unsigned int gap = first + ((unsigned int)(middle - top) + rowHeight / 2) / rowHeight;
+			return gap < last ? gap : last;
 		}
 
-		// The rows to draw, in order, of a list of so many: less the one carried,
-		// and with the slot at its place. Either is -1 for a list without it.
-		inline std::vector<int> Order(unsigned int rows, int carried, int slot) {
-			std::vector<int> order;
-			order.reserve(rows + 1);
-			for (unsigned int row = 0; row < rows; row++)
-				if ((int)row != carried)
-					order.push_back((int)row);
-			if (slot >= 0) {
-				const size_t at = (size_t)slot < order.size() ? (size_t)slot : order.size();
-				order.insert(order.begin() + at, Slot);
-			}
-			return order;
+		// The place a row let go of in a gap has once it has landed. Carried is where
+		// in the same list it was, or -1 for a row from another. The gaps above and
+		// below a row are both the place it has already.
+		inline unsigned int PlaceIn(unsigned int gap, int carried) {
+			return carried >= 0 && (int)gap > carried ? gap - 1 : gap;
 		}
 
 		// Moves one of some things to another place, counted as it is once it is
