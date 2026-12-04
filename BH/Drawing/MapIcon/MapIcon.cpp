@@ -28,8 +28,8 @@ namespace MapIcon {
 			int x, y;
 		};
 
-		// The monster X as it has always been drawn, at the size it is drawn at as
-		// size 4.
+		// The corners of the game's own X (D2Client 0xD2DE8, which it doubles), from
+		// the one it starts at and the way round it goes. Size 4 is that X.
 		const Point CrossOutline[] = {
 			{ 0, -2 }, { 4, -4 }, { 8, -2 }, { 4, 0 }, { 8, 2 }, { 4, 4 }, { 0, 2 },
 			{ -4, 4 }, { -8, 2 }, { -4, 0 }, { -8, -2 }, { -4, -4 },
@@ -288,6 +288,16 @@ namespace MapIcon {
 			}
 		}
 		return raster;
+	}
+
+	std::vector<Line> CrossSides(unsigned int size) {
+		const std::vector<Point> points = Corners(Cross, Clamp(size));
+		std::vector<Line> sides;
+		for (size_t i = 0; i < points.size(); i++) {
+			const Point& to = points[(i + 1) % points.size()];
+			sides.push_back(Line{ points[i].x, points[i].y, to.x, to.y });
+		}
+		return sides;
 	}
 
 	bool IsShape(Icon icon) {

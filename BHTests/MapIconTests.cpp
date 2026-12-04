@@ -113,6 +113,19 @@ TEST_CASE("the X at size 4 is the monster X, its outline a pixel wide") {
 	CHECK(Covered(Rasterize(Cross, 4, MinBorder).border) == outline);
 }
 
+TEST_CASE("the sides of the X at size 4 are the lines the game draws its own from") {
+	// D2Client 0xD2DE8, which the game doubles: each corner is joined to the next.
+	const int corners[][2] = {
+		{ 0, -1 }, { 2, -2 }, { 4, -1 }, { 2, 0 }, { 4, 1 }, { 2, 2 }, { 0, 1 },
+		{ -2, 2 }, { -4, 1 }, { -2, 0 }, { -4, -1 }, { -2, -2 }, { 0, -1 },
+	};
+	std::vector<Line> game;
+	for (int i = 0; i < 12; i++)
+		game.push_back(Line{ corners[i][0] * 2, corners[i][1] * 2,
+			corners[i + 1][0] * 2, corners[i + 1][1] * 2 });
+	CHECK(CrossSides(4) == game);
+}
+
 TEST_CASE("a square at size 1 is the 2x2 box chests have always been") {
 	Raster raster = Rasterize(Square, 1, 0);
 

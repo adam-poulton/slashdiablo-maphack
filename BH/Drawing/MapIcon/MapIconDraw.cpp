@@ -50,10 +50,28 @@ namespace MapIcon {
 					color, mode);
 		}
 
+		// Kept as the rasters are.
+		void DrawCross(unsigned int size, int x, int y, unsigned int color,
+				unsigned int opacity) {
+			static std::map<unsigned int, std::vector<Line>> cache;
+			auto found = cache.find(size);
+			if (found == cache.end())
+				found = cache.emplace(size, CrossSides(size)).first;
+			for (const Line& side : found->second)
+				Drawing::Linehook::Draw(x + side.x1, y + side.y1, x + side.x2, y + side.y2,
+					color, opacity);
+		}
+
 		void DrawShape(Icon icon, unsigned int size, int x, int y, const Look& look,
 				int scale) {
 			if (!look.Draws())
 				return;
+			if (icon == Cross && scale == 1 && look.fill == NoColor &&
+					look.borderWidth == MinBorder &&
+					Drawing::Linehook::DrawsAt(look.borderOpacity)) {
+				DrawCross(size, x, y, look.border, look.borderOpacity);
+				return;
+			}
 			// Without a border the fill is the whole shape, and without a fill the
 			// border is drawn alone.
 			bool bordered = look.border != NoColor;
@@ -110,6 +128,10 @@ namespace MapIcon {
 	// The border a pixel wide, as Draw() draws it, but at any opacity.
 	void DrawOutline(Icon icon, unsigned int size, int x, int y, unsigned int color,
 			unsigned int opacity) {
+		if (icon == Cross && Drawing::Linehook::DrawsAt(opacity)) {
+			DrawCross(size, x, y, color, opacity);
+			return;
+		}
 		for (const Rect& rect : Cached(icon, size, MinBorder).border)
 			Drawing::Linehook::DrawRows(x + rect.x, y + rect.y, (unsigned int)rect.width,
 				(unsigned int)rect.height, color, opacity);
