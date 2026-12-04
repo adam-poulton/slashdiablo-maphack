@@ -40,6 +40,14 @@ the picture is left out when the two together would be taller than the screen.
 A picture is read from your game's archives the first time you point at
 something that shows it.
 
+To have the descriptions without pictures, untick **Show item images**, under
+**Codex** on the Display tab of the settings window, or set it in
+`BH_settings.cfg`:
+
+```
+Codex Item Images: False
+```
+
 ## Searching by what something grants
 
 Searching matches words. To ask what something *grants* - every unique that can

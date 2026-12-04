@@ -4,7 +4,8 @@
 
 // The frame every panel of the codex is built in: its list, and what the row in
 // hand says about itself, which is the description the game would give the
-// item, as lines of text, under a picture of it where it has one.
+// item, as lines of text, under a picture of it where it has one and pictures
+// are shown.
 //
 // Where the panel is wide enough the description is docked in a pane of its own
 // down the panel's right side, and the list gives up that much width to it. The
@@ -32,7 +33,9 @@ class CodexSummary {
 		Drawing::Emptyhook* hint;
 
 		std::vector<Drawing::TooltipLine> lines;
-		const Drawing::ItemImage* image;		// NULL for none
+		Drawing::ItemPicture picture;
+		const Drawing::ItemImage* image;		// NULL for none, or none shown
+		bool imageWanted;						// whether images were shown when it was found
 		bool docked;
 		bool shown;
 
@@ -40,6 +43,9 @@ class CodexSummary {
 		// width as it is drawn, so the lines are wrapped again once it has
 		// changed.
 		unsigned int filledWidth;
+
+		// Finds the picture, where pictures are shown.
+		void FindImage();
 
 		// Fills the pane with the lines, wrapped to the width it has now.
 		void FillPane();
@@ -49,6 +55,10 @@ class CodexSummary {
 
 	public:
 		CodexSummary(Drawing::UITab* tab);
+
+		// Whether any panel pictures its items. A description on screen follows it
+		// from the next frame.
+		static void SetImagesShown(bool shown);
 
 		// The panel's list, which is given whatever the pane leaves it.
 		Drawing::Listhook* GetList() { return list; };
@@ -61,7 +71,7 @@ class CodexSummary {
 		// has a picture. Measures text, and reads the picture the first time it is
 		// wanted, so call it from the draw thread.
 		void SetLines(const std::vector<Drawing::TooltipLine>& newLines,
-			const Drawing::ItemPicture& picture = Drawing::ItemPicture());
+			const Drawing::ItemPicture& newPicture = Drawing::ItemPicture());
 
 		// Called every frame: Show() while there is a row to describe, after
 		// SetLines() where the row has changed, and Hide() while there is none.

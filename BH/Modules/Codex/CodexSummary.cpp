@@ -32,6 +32,8 @@ using namespace Drawing;
 
 namespace {
 
+bool imagesShown = true;
+
 // The picture in the docked pane, shown a band at a time as the pane scrolls.
 class SummaryImage : public Hook, public Banded {
 	private:
@@ -67,8 +69,12 @@ class SummaryImage : public Hook, public Banded {
 
 }	// namespace
 
-CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), docked(false), shown(false),
-		filledWidth(0) {
+void CodexSummary::SetImagesShown(bool shown) {
+	imagesShown = shown;
+}
+
+CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(false), docked(false),
+		shown(false), filledWidth(0) {
 	typedef Flexhook::Rule Rule;
 
 	// Placed and switched on by Show().
@@ -105,9 +111,14 @@ void CodexSummary::Fit() {
 	const bool wasDocked = docked;
 	docked = content >= SUMMARY_LIST_MIN + SUMMARY_GAP + SUMMARY_PANE_MIN;
 	side->SetActive(docked);
+
+	const bool imageStale = shown && imageWanted != imagesShown;
+	if (imageStale)
+		FindImage();
+
 	if (!docked) {
 		floating->SetMaxWidth(content);
-		if (wasDocked && shown)
+		if (shown && (wasDocked || imageStale))
 			floating->SetLines(lines, image);
 		return;
 	}
@@ -121,8 +132,13 @@ void CodexSummary::Fit() {
 
 	hint->SetActive(!shown);
 	floating->SetActive(false);
-	if (shown && pane->GetContentWidth() != filledWidth)
+	if (shown && (imageStale || pane->GetContentWidth() != filledWidth))
 		FillPane();
+}
+
+void CodexSummary::FindImage() {
+	imageWanted = imagesShown;
+	image = imageWanted ? ItemImage::Find(picture) : NULL;
 }
 
 // The picture, then one row of the box to each line of text, and one hook to each
@@ -159,9 +175,10 @@ void CodexSummary::FillPane() {
 }
 
 void CodexSummary::SetLines(const std::vector<TooltipLine>& newLines,
-		const ItemPicture& picture) {
+		const ItemPicture& newPicture) {
 	lines = newLines;
-	image = ItemImage::Find(picture);
+	picture = newPicture;
+	FindImage();
 	if (docked)
 		FillPane();
 	else
