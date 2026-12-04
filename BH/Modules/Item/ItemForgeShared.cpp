@@ -6,12 +6,14 @@ typedef ForgeCodec::Json JsonValue;
 
 namespace ItemForge {
 	namespace {
-		const char* const ListKeys[Shared::ListCount] = { "tiers", "nameParts", "groups" };
+		const char* const ListKeys[Shared::ListCount] = { "tiers", "nameParts", "groups",
+			"testItems" };
 
 		std::string ListText(const Filter& filter, Shared::List list) {
 			switch (list) {
 			case Shared::Tiers: return TiersToJson(filter.tiers);
 			case Shared::NameParts: return NamePartsToJson(filter.nameParts);
+			case Shared::TestItems: return TestItemsToJson(filter.testItems);
 			default: return GroupsToJson(filter.groups);
 			}
 		}
@@ -27,6 +29,10 @@ namespace ItemForge {
 			case Shared::NameParts:
 				if (!text || !NamePartsFromJson(*text, filter.nameParts))
 					filter.nameParts = fresh.nameParts;
+				break;
+			case Shared::TestItems:
+				if (!text || !TestItemsFromJson(*text, filter.testItems))
+					filter.testItems = fresh.testItems;
 				break;
 			default:
 				if (!text || !GroupsFromJson(*text, filter.groups))

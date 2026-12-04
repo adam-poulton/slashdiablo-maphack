@@ -404,6 +404,46 @@ TEST_CASE("A sample of nothing the tables hold is an item of no kind") {
 	CHECK(sample.Values()["SOCKETS"] == "0");
 }
 
+TEST_CASE("A sample is as it drops where the rows do not say") {
+	ItemSample::Sample unique(Read("7s8 UNI"), LookUp);
+	CHECK_FALSE(unique.Facts().identified);
+	CHECK(ItemSample::Sample(Read("7s8 UNI ID"), LookUp).Facts().identified);
+	CHECK(ItemSample::Sample(Read("7s8 NMAG"), LookUp).Facts().identified);
+	CHECK(ItemSample::Sample(Read("7s8 NMAG SUP"), LookUp).Facts().quality ==
+		ITEM_QUALITY_SUPERIOR);
+}
+
+TEST_CASE("A sample has the stats the rows ask for") {
+	ItemSample::Sample sample(Read("7s8 SK117>2 FCR=20 LIFE>39 ED<10"), LookUp);
+	CHECK(sample.Facts().stats->Stat(STAT_SINGLESKILL, 117) == 3);
+	CHECK(sample.Facts().stats->Stat(STAT_FASTERCAST, 0) == 20);
+	CHECK(sample.Facts().stats->Stat(STAT_MAXHP, 0) > 39 * 256);
+}
+
+TEST_CASE("A sample can be named by a rune's number or a gem's grade and type") {
+	CHECK(ItemSample::Sample(Read("RUNE=30"), LookUp).Name() == "Ber Rune");
+	std::string asked;
+	ItemSample::Lookup noting = [&asked](const std::string& code) -> ItemAttributes* {
+		asked = code;
+		return NULL;
+	};
+	ItemSample::Sample topaz(Read("GEM=5 GEMTYPE=6"), noting);
+	CHECK(asked == "gpy");
+	ItemSample::Sample skull(Read("GEM=4 GEMTYPE=7"), noting);
+	CHECK(asked == "skl");
+}
+
+TEST_CASE("A sample is judged in the game the rows ask for, or else the expansion") {
+	FilterContext context = ItemSample::Sample(Read("7s8"), LookUp).Context();
+	CHECK(context.charFlags == PLAYER_TYPE_EXPANSION);
+	CHECK(context.difficulty == 2);
+	ItemSample::Sample classic(Read("7s8 CLASSIC DIFF=0 CLVL<15"), LookUp);
+	context = classic.Context();
+	CHECK(context.charFlags == 0);
+	CHECK(context.difficulty == 0);
+	CHECK(context.charStats->Stat(STAT_LEVEL, 0) == 14);
+}
+
 TEST_CASE("A label is filled in with what its tokens stand for") {
 	std::map<std::string, std::string> values;
 	values["NAME"] = "Thresher";

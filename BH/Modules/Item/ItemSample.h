@@ -17,9 +17,10 @@ struct ItemFilterSettings;
  * A rule is previewed before anything it matches has dropped, so there has to
  * be an item to show it on. This one is put together from what the rule's own
  * rows ask for: the first item they name, of the quality they ask, ethereal and
- * socketed as they ask, at the level they ask. It is an item the rows would
- * match, which is all it has to be: whether a rule matches a real item is not
- * what a preview answers.
+ * socketed as they ask, at the level and with the stats they ask. What they do
+ * not ask is as it is on an item that has just dropped, so one that can be
+ * identified has not been. It is an item the rows would match, which is all it
+ * has to be: whether a rule matches a real item is not what a preview answers.
  *
  * Pure. What the game's tables say of a base is handed in.
  */
@@ -42,8 +43,10 @@ namespace ItemSample {
 			// sample is an item of no particular kind.
 			bool Known() const { return known; }
 
-			// A world for the item to be judged in: a character far enough on that
-			// nothing a rule usually asks of one rules the item out.
+			// A world for the item to be judged in: the game, the difficulty and the
+			// character the rows ask for, or else an expansion game in Hell with a
+			// character far enough on that nothing a rule usually asks of one rules
+			// the item out. The filter hides nothing more than it always does.
 			FilterContext Context() const;
 
 			// What the item is called before any rule has a say.
@@ -63,10 +66,13 @@ namespace ItemSample {
 				const std::vector<StatEntry>& Stats() const override { return entries; }
 			};
 
+			void Become(const std::string& code, const Lookup& lookup);
+
 			ItemAttributes attrs;
 			Held stats;
 			Held characterStats;
 			ItemFacts facts;
+			FilterContext world;
 			std::string name;
 			bool known;
 	};

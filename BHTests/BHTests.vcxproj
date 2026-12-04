@@ -106,6 +106,7 @@
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="WholeRowsTests.cpp" />
     <ClCompile Include="ItemNamesTests.cpp" />
+    <ClCompile Include="TestItemsTests.cpp" />
     <ClCompile Include="ItemForgeImportTests.cpp" />
     <ClCompile Include="AreaConditionTests.cpp" />
     <ClCompile Include="ItemFactsCatalogueTests.cpp" />
@@ -249,6 +250,7 @@
     <ClCompile Include="..\BH\Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ConditionRows.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\TestItems.cpp" />
     <ClCompile Include="..\BH\Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="..\BH\Modules\Item\StatHelp.cpp" />
     <ClCompile Include="..\BH\Modules\Item\DropSounds.cpp" />

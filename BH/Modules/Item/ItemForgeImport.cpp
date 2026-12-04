@@ -2,17 +2,12 @@
 #include <sstream>
 #include <vector>
 #include "ItemFilter.h"
+#include "ItemForgeMatch.h"
 
 namespace ItemForge {
 	namespace {
 		const char* const LineStart = "ItemDisplay[";
 		const char* const NameToken = "%NAME%";
-
-		// The squares the older filter's colours draw, as marker sizes: its border
-		// and map boxes are 8 pixels across, its dot 4 and its pixel 2.
-		const unsigned int BoxSize = 4;
-		const unsigned int DotSize = 2;
-		const unsigned int PixelSize = 1;
 
 		std::string Trimmed(const std::string& text) {
 			size_t start = text.find_first_not_of(" \t\r\n");
@@ -45,36 +40,6 @@ namespace ItemForge {
 				expanded += alias == aliases.end() ? word : "(" + Trimmed(alias->second) + ")";
 			}
 			return expanded;
-		}
-
-		// What the line's colours draw, as one marker. The older filter stacks
-		// its boxes; the outermost one is the marker's shape and the next one in
-		// is its fill.
-		void ReadMarker(const Action& action, MapIconStyle& marker) {
-			marker = Look().marker;
-			if (IsColor(action.borderColor) || IsColor(action.colorOnMap)) {
-				marker.icon = MapIcon::Square;
-				marker.size = BoxSize;
-				bool both = IsColor(action.borderColor) && IsColor(action.colorOnMap) &&
-					action.borderColor != action.colorOnMap;
-				marker.fillColor = IsColor(action.colorOnMap) ? action.colorOnMap :
-					action.borderColor;
-				marker.borderColor = both ? action.borderColor : MapIcon::NoColor;
-			} else if (IsColor(action.dotColor)) {
-				marker.icon = MapIcon::Square;
-				marker.size = DotSize;
-				marker.fillColor = action.dotColor;
-				marker.borderColor = MapIcon::NoColor;
-			} else if (IsColor(action.pxColor)) {
-				marker.icon = MapIcon::Square;
-				marker.size = PixelSize;
-				marker.fillColor = action.pxColor;
-				marker.borderColor = MapIcon::NoColor;
-			}
-			if (IsColor(action.lineColor)) {
-				marker.line = true;
-				marker.lineColor = action.lineColor;
-			}
 		}
 
 		bool HasMapColor(const Action& action) {
@@ -180,7 +145,7 @@ namespace ItemForge {
 
 		Look look;
 		look.label = named ? label : std::string(NameToken);
-		ReadMarker(action, look.marker);
+		look.marker = MarkerFor({ &action }, PING_LEVEL_ALL);
 		look.notify = action.notifyColor == DEAD_COLOR ? NotifyOff :
 			(action.notifyColor >= 0 && action.notifyColor < (int)NotifyColors) ?
 				action.notifyColor : NotifyDefault;

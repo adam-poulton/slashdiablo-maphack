@@ -80,6 +80,21 @@ namespace ForgeControls {
 		box->SetTextPos(0);
 	}
 
+	// A line cut to a width, as Texthook::Fit() cuts it, without leaving half of
+	// one of the game's colour codes at the cut.
+	inline std::string FitColoured(const std::string& text, unsigned int width) {
+		std::string cut = Drawing::Texthook::Fit(text, width, Drawing::Tokens::Type::Body);
+		const size_t dots = sizeof(TEXT_ELLIPSIS) - 1;
+		if (cut == text || cut.length() < dots)
+			return cut;
+		std::string kept = cut.substr(0, cut.length() - dots);
+		if (kept.length() >= 2 && kept.compare(kept.length() - 2, 2, "\377c") == 0)
+			kept.erase(kept.length() - 2);
+		else if (!kept.empty() && kept.back() == '\377')
+			kept.erase(kept.length() - 1);
+		return kept + TEXT_ELLIPSIS;
+	}
+
 	// Puts text in a box that is not being typed in, where it holds other text.
 	inline void ShowText(Drawing::Inputhook* box, const std::string& text) {
 		if (box->IsFocused() || box->GetText() == text)

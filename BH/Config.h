@@ -53,7 +53,7 @@ class Config {
 private:
 	std::string configName;
 	std::map<std::string, ConfigEntry> contents;
-	vector<pair<string, string>> orderedKeyVals;
+	std::vector<ConfigEntry> ordered;	// every line, as the file has them
 
 	static bool HasChanged(ConfigEntry entry, string& value);
 	static bool StringToBool(std::string input);
@@ -91,5 +91,9 @@ public:
 	map<string, string> ReadAssoc(std::string key, std::map<string, string>& value);
 	map<string, unsigned int> ReadAssoc(std::string key, std::map<string, unsigned int>& value);
 	map<string, bool> ReadAssoc(std::string key, std::map<string, bool>& value);
-	vector<pair<string, string>> ReadMapList(std::string key, vector<pair<string,string>>& value);
+
+	// Every entry of a key, in the order of the file, and where it is wanted the
+	// number of the line each is on, counted from 1.
+	vector<pair<string, string>> ReadMapList(std::string key, vector<pair<string,string>>& value,
+		std::vector<int>* lines = NULL);
 };

@@ -36,7 +36,8 @@ class FormPage;
 class ConditionForm {
 	public:
 		// What the form is for: a condition, of lists within lists; or one item
-		// described, by at most one thing of each kind that says what an item is.
+		// described, by at most one thing of each kind that says what an item is
+		// and by as many stats as it has.
 		enum Use { Asks, Describes };
 
 		// Built on the thread that can measure text. The list the pickers share
@@ -48,6 +49,10 @@ class ConditionForm {
 		void BuildPicker();
 
 		void Load(const std::string& condition);
+
+		// Adds a row of a kind to the list the rest are in, as its menu does. One
+		// to fill in asks nothing until it has been.
+		void AddRow(ConditionBuilder::Kind kind);
 
 		// Writes the condition the rows now amount to, where they ask something
 		// other than they did when they were last loaded or collected. A

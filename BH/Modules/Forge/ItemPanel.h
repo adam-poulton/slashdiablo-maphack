@@ -6,7 +6,9 @@
 #include "FieldPairs.h"
 #include "FormPage.h"
 #include "MarkerPanel.h"
+#include "TestBoard.h"
 #include "../Item/ConditionRows.h"
+#include "../Item/ItemDisplay.h"
 #include "../Item/ItemForge.h"
 #include "../Item/ItemForgeShared.h"
 #include "../Item/ItemNames.h"
@@ -15,6 +17,7 @@ namespace Drawing {
 	class Checkhook;
 	class Combohook;
 	class Emptyhook;
+	class Paragraphhook;
 	class Inputhook;
 	class Listhook;
 	class MapIconPreviewhook;
@@ -35,8 +38,11 @@ class ItemNamePreview;
 //   Tiers   the looks a rule's item takes: what it is called, how it is marked
 //           on the map, how it is announced
 //   Names   what is done to an item's name before a rule's label goes round it
-//   Tester  which rule, or which line of the filter source, decides about an
-//           item, and what the item comes to be called
+//   Tester  items the filter is tried on: some to start with, whatever the
+//           player adds, which is kept with the filter, and the one last pointed
+//           at. Together, each is a line of its name, its marker and its label.
+//           One by itself is also said which rule, or which line of the filter
+//           source, decides about it
 //
 // What is picked is edited under its name, on one page that scrolls. A rule's
 // page says how its item looks, where each part of the look is the tier's
@@ -55,14 +61,24 @@ class ItemNamePreview;
 class ItemPanel : public MarkerPanel {
 	private:
 		enum View { RulesView, TiersView, NamesView, TesterView, ViewCount };
-		enum Kind { NoKind, TierKind, RuleKind, GroupKind, PartKind };
+		enum Kind { NoKind, TierKind, RuleKind, GroupKind, PartKind, TestKind };
 
-		// What the tester's list offers to test.
-		enum TestSource { PointedAt, MadeUp, TestSourceCount };
+		// What a row of the tester's list is of: every item there is, the ones of
+		// a group that comes with the Forge, or one item, which is the last
+		// pointed at, one of such a group or one of the player's.
+		struct TestPick {
+			enum Of { Nothing, All, Group, PointedAt, Preset, Own };
+			Of of;
+			unsigned int group, index;
+
+			TestPick(Of of = Nothing, unsigned int group = 0, unsigned int index = 0) :
+				of(of), group(group), index(index) {};
+			bool IsMany() const { return of == All || of == Group; };
+			bool IsOne() const { return of == PointedAt || of == Preset || of == Own; };
+		};
 
 		// What the tester says of an item, a line each.
-		enum TestLine { TestItem, TestOwner, TestTier, TestParts, TestLabel,
-			TestDescription, TestLineCount };
+		enum TestLine { TestWhat, TestOwner, TestTier, TestParts, TestMap, TestLineCount };
 
 		ItemForge::Shared* shared;
 		ItemForge::Filter model;		// the filter as last taken or given
@@ -94,12 +110,13 @@ class ItemPanel : public MarkerPanel {
 		size_t itemEntriesFrom;				// how many items the game had when they were listed
 
 		// The page what is picked is edited on, with the rows that say what it
-		// matches, and the tester's page of the rows a made-up item is described
-		// by.
+		// matches, and the tester's page: of many items together, or of what is
+		// made of one, with the rows one of the player's is described by.
 		FormPage* editPage;
 		ConditionForm* form;
 		FormPage* testPage;
 		ConditionForm* testForm;
+		TestBoard* testBoard;
 
 		// The rule's look, as the controls hold it. Its style keeps what was last
 		// chosen for a part that is handed back to the tier.
@@ -127,17 +144,12 @@ class ItemPanel : public MarkerPanel {
 		// What is laid down the editor's column, each part of it put away whole
 		// while the tab has no use for it: what to do with a list that has
 		// nothing in it, in the middle of the column, the line being pasted in,
-		// the tester, and what edits the one picked. Within the last, the room
-		// its page is laid in, and the preview.
+		// and what edits or says the rest of the one picked. Within the last, its
+		// name, the room its page is laid in, and the preview.
 		Drawing::Emptyhook* emptyHint;
 		Drawing::Flexhook* importForm;
-		Drawing::Flexhook* testerForm;
-		Drawing::Flexhook* testMade;		// a made-up item's rows, and the gap under them
-		Drawing::Flexhook* testRegion;
-		Drawing::Flexhook* testHintRow;
-		Drawing::Flexhook* testLines[TestLineCount];
-		Drawing::Flexhook* testGoRow;
 		Drawing::Flexhook* editForm;
+		Drawing::Flexhook* nameRow;
 		Drawing::Flexhook* pageRegion;
 		Drawing::Flexhook* previewForm;
 
@@ -153,6 +165,7 @@ class ItemPanel : public MarkerPanel {
 		// what a name part does, what a group holds, and the condition as it is
 		// written with what is wrong with it.
 		Drawing::Fold nameFold;
+		Drawing::Fold testItemFold, testVerdictFold;
 		Drawing::Flexhook* lookSection;
 		Drawing::Flexhook* nameSection;
 		Drawing::Flexhook* matchSection;
@@ -205,16 +218,36 @@ class ItemPanel : public MarkerPanel {
 
 		Drawing::Inputhook* rawBox;				// the condition as it is written
 
+		// The rows of the tester's page, with the labels that start them, which
+		// share a column as the other page's do.
+		Drawing::Flexhook* testItemSection;
+		Drawing::Flexhook* testVerdictSection;
+		Drawing::Flexhook* testLevelsRow;
+		Drawing::Flexhook* testHintRow;
+		Drawing::Flexhook* testLines[TestLineCount];
+		Drawing::Flexhook* testGoRow;
+		Drawing::Flexhook* testCopyRow;
+		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> testPageLabels;
+		Drawing::Texthook* testLevels;
 		Drawing::Texthook* testHint;
 		Drawing::Texthook* testLabels[TestLineCount];
-		Drawing::Texthook* testValues[TestLineCount];
-		Drawing::Texthook* testGoAction;
+		Drawing::Paragraphhook* testValues[TestLineCount];
 		std::string testSaid[TestLineCount];
-		bool testForge;					// the item tested is a rule's, which can be gone to
-		unsigned int testGroup, testRule;
-		ConditionRows::Rows testRows;
-		unsigned int testStamp, testGeneration;
-		int testSource;					// a TestSource, or -1 before anything is tested
+
+		// What is made of each item, by the groups that come with the Forge and
+		// for the player's, what those were, and what the game judged them by.
+		std::vector<std::vector<ItemTrace>> presetTraces;
+		std::vector<ItemTrace> ownTraces;
+		std::vector<std::string> ownTested;
+		unsigned int testGeneration;
+		size_t testsFrom;
+		unsigned int testsRevision;		// moves on whenever any of that is made again
+
+		TestPick testPick;				// what is picked
+		ItemTrace testTrace;			// of one item, what was made of it
+		int testShown;					// the row picked, the filter and what was
+		unsigned int testShownStamp;	// made of the items as they were last shown
+		unsigned int testShownRevision;
 
 		Drawing::Texthook* importHint;
 		Drawing::Inputhook* importBox;
@@ -230,6 +263,8 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* markerColumn;
 		Drawing::MapIconPreviewhook* markerPreview;
 		MapIconStyle markerShown;
+		int pageNameWidth;				// what the page laid the item's to, 0 for half
+		int nameWidth;					// and what it is laid to
 		unsigned int previewStamp;		// the model the preview was last worked out for
 
 		Drawing::Texthook* addRuleAction;
@@ -237,10 +272,13 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Texthook* importAction;
 		Drawing::Texthook* addTierAction;
 		Drawing::Texthook* addPartAction;
+		Drawing::Texthook* addTestAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.
 		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport;
+		bool wantAddTest, wantCopyTest;
+		int wantTest = -1;					// the row of the item clicked on the board
 		bool wantGoToRule;
 		bool wantPlay;
 		int wantView = -1;					// the tab clicked over the list
@@ -302,15 +340,21 @@ class ItemPanel : public MarkerPanel {
 		void LoadRule(int group, int index);
 		void LoadGroup(int index);
 		void LoadPart(int index);
+		void LoadTest(int index);
 		void LoadCondition(const std::string& condition);
 		bool CollectCondition(std::string& condition);
 		void EnsureItemEntries();
+		TestPick PickedTest(int id) const;
+		void JudgeTests();
+		void ShowBoard();
 		void UpdateTester();
+		void AddTest(const ItemForge::TestItem& added);
 		void DropFocus();
 		void CollectTier();
 		void CollectRule();
 		void CollectGroup();
 		void CollectPart();
+		void CollectTest();
 		void CheckCondition(const std::string& condition);
 		void DoRequests();
 		void DoImport();
@@ -318,6 +362,8 @@ class ItemPanel : public MarkerPanel {
 		void UpdatePreview();
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);
 		void ShowPage(bool editing);
+		void ShowTestPage(bool testing);
+		void SharePreview(int width);
 
 		void FillNotifyOptions(int held);
 		void FillSoundOptions(unsigned int held);

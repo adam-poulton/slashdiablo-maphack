@@ -5,6 +5,7 @@
 #include "Item.h"
 #include "../../D2Helpers.h"
 #include "../../StampedCache.h"
+#include "../../WholeFile.h"
 #include <atomic>
 #include <optional>
 #include <utility>
@@ -13,6 +14,7 @@
 
 std::map<std::string, int> UnknownItemCodes;
 vector<pair<string, string>> rules;
+static std::vector<int> rule_lines;		// the number of the line each of them is on
 map<string, string> condition_group;
 vector<Rule*> RuleList;
 vector<Rule*> NameRuleList;
@@ -489,6 +491,7 @@ static ItemFilterSettings ReadFilterSettings() {
 
 		item_display_initialized = true;
 		rules.clear();
+		rule_lines.clear();
 		ResetCaches();
 
 		condition_group.clear();
@@ -498,7 +501,7 @@ static ItemFilterSettings ReadFilterSettings() {
 		held_settings = settings;
 		forge_matcher_stale = true;
 
-		BH::itemConfig->ReadMapList("ItemDisplay", rules);
+		BH::itemConfig->ReadMapList("ItemDisplay", rules, &rule_lines);
 		for (unsigned int i = 0; i < rules.size(); i++) {
 			string buf;
 			stringstream ss(rules[i].first);
@@ -609,11 +612,20 @@ RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
 	return MatchRules(lists, facts, context, pingLevel);
 }
 
-// The line of the filter source a rule was read from, as the file writes it.
-static std::string LegacyLine(unsigned int index) {
+// Says which line of the filter source a rule was read from, as the file has it.
+static void TraceLine(ItemTrace &trace, unsigned int index) {
 	if (index >= rules.size())
-		return std::string();
-	return "ItemDisplay[" + rules[index].first + "]: " + rules[index].second;
+		return;
+	trace.lineNumber = rule_lines[index];
+	trace.line = "ItemDisplay[" + rules[index].first + "]: " + rules[index].second;
+}
+
+// The colour the game writes an item's name in as it lies on the ground. A plain
+// one with sockets, or that is ethereal, is grey.
+static TextColor GroundColor(const ItemFacts &facts) {
+	if (facts.quality <= ITEM_QUALITY_SUPERIOR && (facts.ethereal || facts.sockets > 0))
+		return Grey;
+	return (TextColor)ItemColorFromQuality(facts.quality);
 }
 
 // What both filters decided, bar what the item comes to be called, which
@@ -622,7 +634,17 @@ static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &conte
 		const RuleMatch &match, const ItemForge::Verdict &forge) {
 	ItemTrace trace;
 	trace.judged = true;
+	trace.color = GroundColor(facts);
 	trace.hidden = match.blocked;
+	if (!match.blocked) {
+		const unsigned int pingLevel = Item::GetPingLevel();
+		trace.marker = ItemForge::MarkerFor(match.mapActions, pingLevel);
+		for (const Action *action : match.mapActions)
+			if (action->pingLevel > pingLevel &&
+					ItemForge::MarkerFor({ action }, action->pingLevel).Draws() &&
+					(trace.markedFrom == 0 || action->pingLevel < trace.markedFrom))
+				trace.markedFrom = action->pingLevel;
+	}
 	trace.forge = forge.claimed;
 	if (forge.claimed) {
 		trace.group = forge.group;
@@ -631,13 +653,14 @@ static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &conte
 		return trace;
 	}
 
+	trace.file = WholeFile::NameOf(BH::itemConfig->GetConfigName());
 	if (match.blocked) {
-		trace.line = LegacyLine(match.ignoreIndex);
+		TraceLine(trace, match.ignoreIndex);
 	} else {
 		std::vector<const Action*> named = MatchingActions(NameRuleList, facts, context,
 			PING_LEVEL_ALL);
 		if (!named.empty())
-			trace.line = LegacyLine(named.back()->index);
+			TraceLine(trace, named.back()->index);
 	}
 	return trace;
 }

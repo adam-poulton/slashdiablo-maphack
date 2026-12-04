@@ -77,15 +77,29 @@ RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
 struct ItemTrace {
 	bool judged;				// false where there was no item to judge
 	std::string item;			// what the game calls it
+	TextColor color;			// what the game writes it in, where the label names no colour
 	bool forge;					// a rule of the Forge's claimed it
 	bool hidden;
 	unsigned int group, rule;	// which rule, where one of the Forge's did
 	std::vector<unsigned int> nameParts;
 	std::string label;			// as the game writes it, colour codes and all
 	std::string description;
-	std::string line;			// the filter source's line, where it had the say
 
-	ItemTrace() : judged(false), forge(false), hidden(false), group(0), rule(0) {}
+	// The file the filter source was read from, where it had the say, and the
+	// line of it that did: its number, counted from 1, and what it says. 0 and
+	// nothing where no line did.
+	std::string file;
+	int lineNumber;
+	std::string line;
+
+	MapIconStyle marker;		// on the automap, at the ping level in force
+	// The least ping level that draws more than that, or 0 where none does.
+	unsigned int markedFrom;
+
+	ItemTrace() : judged(false), color(White), forge(false), hidden(false), group(0), rule(0),
+			lineNumber(0), markedFrom(0) {
+		marker.icon = MapIcon::None;
+	}
 };
 
 // The trace of an item that is made up: values is what each token of a label
