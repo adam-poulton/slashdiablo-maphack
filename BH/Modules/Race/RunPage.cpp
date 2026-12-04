@@ -17,6 +17,7 @@ namespace {
 	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
 	const unsigned int kButtonGap = Tokens::Space::S;	// the route's name to a button, and one button to the next
 	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list, and the list to what is under it
+	const unsigned int kTopPad = Tokens::Space::M;		// the title bar to each part's top line
 	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
 	const unsigned int kActionGap = Tokens::Space::M;	// between two actions on a line
 	const unsigned int kNoteGap = 6;		// a route's name to what is said after it
@@ -33,7 +34,7 @@ namespace {
 	const unsigned int kRoutesMin = 130;
 	const unsigned int kRoutesMax = 200;
 	const unsigned int kDetailMin = 425;
-	const unsigned int kMinHeight = 220;
+	const unsigned int kMinHeight = 228;
 
 	unsigned int Within(unsigned int value, unsigned int least, unsigned int most) {
 		return (std::max)(least, (std::min)(value, most));
@@ -55,11 +56,13 @@ namespace {
 
 	std::vector<ListColumn> TableColumns() {
 		std::vector<ListColumn> columns(RaceRows::SplitColumns);
-		columns[RaceRows::SplitName] = ListColumn("", 110, 1, 0, Tokens::Text::Body);
-		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 0, kColumnGap, Tokens::Text::Body);
-		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 0, kColumnGap, Tokens::Text::Muted);
-		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 0, kColumnGap, Tokens::Text::Muted);
-		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 0, kColumnGap, Tokens::Text::Muted);
+		// The figures spread with the names, so that in a wide window a split's
+		// are not all at the far side from its name.
+		columns[RaceRows::SplitName] = ListColumn("", 120, 3, 0, Tokens::Text::Body);
+		columns[RaceRows::SplitTime] = ListColumn("Time", 50, 1, kColumnGap, Tokens::Text::Body);
+		columns[RaceRows::SplitDelta] = ListColumn("+/-", 46, 1, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitBest] = ListColumn("Best run", 56, 1, kColumnGap, Tokens::Text::Muted);
+		columns[RaceRows::SplitSegment] = ListColumn("Best split", 60, 1, kColumnGap, Tokens::Text::Muted);
 		columns[RaceRows::SplitLevel] = ListColumn("Level", 34, 0, kColumnGap, Tokens::Text::Muted);
 		return columns;
 	}
@@ -79,7 +82,7 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	// Nothing is measured here: the lists' columns wait for the first draw,
 	// which is on the thread allowed to ask the game how wide text is.
 	root = new Flexhook(group, Flexhook::Row);
-	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, kBottomPad);
+	root->SetPadding(UI_CONTENT_MARGIN, kTopPad, UI_CONTENT_MARGIN, kBottomPad);
 	root->SetAlign(Flex::AlignStretch);
 
 	// The routes, over what is done to the list of them. Putting the presets

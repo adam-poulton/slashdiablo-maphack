@@ -13,11 +13,6 @@
 using namespace Drawing;
 using namespace MonsterMarks;
 
-// The list is held at one width whatever the rules come to be called: a
-// name is typed a letter at a time, and a list that widened with it would move
-// the editor it is typed in. A longer name is cut short in its row.
-#define MP_LIST_WIDTH		193
-
 // The least the list is shown in: the ranks under their caption, the rules'
 // caption and two of them. With more it scrolls.
 #define MP_LIST_MIN_HEIGHT	(2 * MM_CAPTION_HEIGHT + 6 * MM_ROW_HEIGHT)
@@ -28,9 +23,12 @@ using namespace MonsterMarks;
 #define MP_FOOTER_FOOT		Tokens::Space::XXS
 #define MP_ADD_INSET		2
 
-// Between what a rule matches and how it is drawn.
+// Between a rule's name and how it draws, and between that and what it matches;
+// and the rows of a rule's editor beside those of its look where none goes next to
+// another: its name, what heads each part, and what it matches.
+#define MP_NAME_GAP			Tokens::Space::XS
 #define MP_SECTION_GAP		Tokens::Space::M
-#define MP_CONDITION_ROWS	6
+#define MP_FORM_ROWS		8
 
 // The least a box that names things is laid out at, and what sits between the
 // ticks of a row of them and either side of the word between the level boxes.
@@ -137,12 +135,21 @@ void MonsterPanel::BuildControls() {
 	nameBox = row->Add(Box(row->GetContent(), MP_INPUT_MIN, ""), Rule::Grow());
 	nameBox->SetSelectOnFocus(true);
 
+	form->AddSpace(MP_NAME_GAP);
+	AddSection(form, "Look");
+	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
+		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
+	form->AddSpace(MP_SECTION_GAP);
+	AddSection(form, "Matches");
+
 	row = AddFormRow(form, "Monsters");
 	monstersBox = row->Add(Box(row->GetContent(), MP_INPUT_MIN, "Any monster"), Rule::Grow());
 	// What it shows at rest is what was picked, not something to search for.
 	monstersBox->SetClearOnFocus(true);
 
-	row = AddFormRow(form, "Rank");
+	Flexhook* pair = AddPairRow(form);
+	row = AddField(pair, "Rank");
+	fields.Add(pair, row);
 	rankWidth = 0;
 	for (int i = 0; i < RankCount; i++) {
 		if (i > 0)
@@ -154,7 +161,8 @@ void MonsterPanel::BuildControls() {
 		rankWidth += rankChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
-	row = AddFormRow(form, "Difficulty");
+	row = AddField(pair, "Difficulty");
+	fields.Add(pair, row);
 	difficultyWidth = 0;
 	for (int i = 0; i < DifficultyCount; i++) {
 		if (i > 0)
@@ -166,7 +174,9 @@ void MonsterPanel::BuildControls() {
 		difficultyWidth += difficultyChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
-	row = AddFormRow(form, "Modifier");
+	pair = AddPairRow(form);
+	row = AddField(pair, "Modifier");
+	fields.Add(pair, row);
 	std::vector<std::string> modifiers;
 	modifiers.push_back(ModifierLabel(AnyModifier, 0));
 	modifierValues.push_back({ AnyModifier, 0 });
@@ -183,7 +193,8 @@ void MonsterPanel::BuildControls() {
 		&modifierIndex, modifiers), Rule::Fixed((int)modifierWidth));
 	modifierBox->SetMaxVisible(MP_PICKER_ROWS);
 
-	row = AddFormRow(form, "Level");
+	row = AddField(pair, "Level");
+	fields.Add(pair, row);
 	unsigned int boxWidth = 2 * INPUT_PADDING_X + 4 + (std::max)(
 		(unsigned int)Texthook::GetTextSize("999", Tokens::Type::Body).x,
 		(unsigned int)Texthook::GetTextSize("Any", Tokens::Type::Body).x);
@@ -198,10 +209,6 @@ void MonsterPanel::BuildControls() {
 	levelWidth = 2 * boxWidth + 2 * MP_LEVEL_GAP + toLabel->GetXSize();
 	conditionsWidth = (std::max)((std::max)((std::max)(rankWidth, difficultyWidth), modifierWidth),
 		(std::max)(levelWidth, (unsigned int)MP_INPUT_MIN));
-
-	form->AddSpace(MP_SECTION_GAP);
-	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
-		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
 
 	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
@@ -602,10 +609,8 @@ void MonsterPanel::AppendRows(std::vector<MarkerListRow>& rows) {
 			ShownStyle(model[i]), rowHelps[i]).Movable().Removable());
 }
 
-void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
-		unsigned int& detailMinWidth, unsigned int& detailHeight,
-		unsigned int& listMinHeight) {
-	listWidth = MP_LIST_WIDTH;
+void MonsterPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
+		unsigned int& detailHeight, unsigned int& listMinHeight) {
 	listMinHeight = (std::min)(listMinHeight, (unsigned int)MP_LIST_MIN_HEIGHT);
 	if (!built)
 		return;
@@ -615,12 +620,13 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editor->GetMinXSize(), labelWidth + conditionsWidth));
-	detailHeight = (std::max)(detailHeight, MP_CONDITION_ROWS * MAP_ICON_ROW_HEIGHT +
-		MP_SECTION_GAP + editor->GetYSize());
+	detailHeight = (std::max)(detailHeight, MP_FORM_ROWS * MAP_ICON_ROW_HEIGHT +
+		MP_NAME_GAP + MP_SECTION_GAP + editor->GetHeightFor(editor->GetMinXSize()));
 }
 
-// The form lays itself out, so all that is left is to say whether it is there
-// and to hang the list of monsters off its box.
+// The form lays itself out, so all that is left is to say whether it is there,
+// to share its width among the fields that go two to a row, and to hang the list
+// of monsters off its box.
 void MonsterPanel::ShowExtra(int selectedId) {
 	if (!built)
 		return;
@@ -631,6 +637,8 @@ void MonsterPanel::ShowExtra(int selectedId) {
 	if (!on)
 		return;
 	editor->SetLabelWidth(LabelWidth());
+	LayOutNow();
+	fields.Share(form->GetXSize());
 
 	// Under the box it is filled from, or over it where the screen has no room
 	// under. The list is the tab's and the box its row's, so the box is asked

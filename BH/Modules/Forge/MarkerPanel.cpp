@@ -1,6 +1,8 @@
 #include "MarkerPanel.h"
 #include <algorithm>
 #include <set>
+#include "FieldPairs.h"
+#include "ForgeControls.h"
 #include "ForgeFile.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
@@ -20,12 +22,21 @@ using namespace Drawing;
 // the one in hand does not sit against what is drawn on it.
 #define MM_ROW_INSET		2
 
-// The most the list takes before it cuts the names short instead.
-#define MM_LIST_MAX			180
+// The list's share of the tab, whatever its rows come to be called: a name is
+// typed a letter at a time, and a list that widened with it would move the editor
+// it is typed in. A longer name is cut short in its row. The least holds the tabs
+// and the links of the Items tab over and under its list.
+#define MM_LIST_PERCENT		28
+#define MM_LIST_LEAST		220
+#define MM_LIST_MOST		320
+
+// Between how a marker is drawn and what it matches, and the lines the longest
+// of what one covers is broken into at the narrowest.
+#define MM_SECTION_GAP		Tokens::Space::M
+#define MM_COVERS_LINES		2
 
 // Either side of the line between the list and the editor.
 #define MM_DIVIDER_GAP		Tokens::Space::M
-
 
 // A list setting under the editor, as wide as the settings window draws one.
 #define MM_ATTACHED_WIDTH	120
@@ -39,7 +50,8 @@ using namespace Drawing;
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
 		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
-		tip(NULL), shownTip(-1), confirm(NULL), listWidth(0),
+		markerForm(NULL), looks(NULL), covers(NULL), attachedRows(NULL), coversMarker(-1),
+		coversWidth(0), tip(NULL), shownTip(-1), confirm(NULL),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
@@ -52,11 +64,10 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	banner = bannerRow->Add(new Bannerhook(bannerRow->GetContent(), 0, 0, "", Bannerhook::Danger));
 	bannerRow->SetActive(false);
 
-	// How wide the list and the editor's column are is said once the markers
-	// have been measured.
 	root = frame->Add(new Flexhook(frame->GetContent(), Flexhook::Row), Rule::Grow());
 	root->SetAlign(Flex::AlignStretch);
-	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Fixed(0));
+	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column),
+		Rule::Fixed(MM_LIST_LEAST));
 	listHead = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
 	list = listColumn->Add(new MarkerListhook(listColumn->GetContent(), 0, 0), Rule::Grow());
 	listFoot = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
@@ -64,6 +75,14 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	root->AddDivider();
 	root->AddSpace(MM_DIVIDER_GAP);
 	detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
+
+	markerForm = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Column));
+	AddSection(markerForm, "Look");
+	looks = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	markerForm->AddSpace(MM_SECTION_GAP);
+	AddSection(markerForm, "Matches");
+	covers = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	attachedRows = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
 
 	// Placed and switched on by UpdateTip().
 	tip = new Tooltiphook(InGame, 0, 0);
@@ -90,16 +109,42 @@ Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {
 	return line;
 }
 
-Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label, Texthook** made) {
+Texthook* MarkerPanel::StartWithLabel(Flexhook* line, const char* label) {
 	FormRow row;
-	row.line = AddPlainRow(column);
-	row.label = row.line->Add(new Texthook(row.line->GetContent(), 0, 0, "%s", label),
+	row.line = line;
+	row.label = line->Add(new Texthook(line->GetContent(), 0, 0, "%s", label),
 		Flexhook::Rule::Fixed((int)labelWidth));
 	row.label->SetColor(MM_LABEL_COLOR);
 	formRows.push_back(row);
+	return row.label;
+}
+
+Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label, Texthook** made) {
+	Flexhook* line = AddPlainRow(column);
+	Texthook* name = StartWithLabel(line, label);
 	if (made)
-		*made = row.label;
-	return row.line;
+		*made = name;
+	return line;
+}
+
+Flexhook* MarkerPanel::AddPairRow(Flexhook* column) {
+	Flexhook* pair = column->Add(new Flexhook(column->GetContent(), Flexhook::Row));
+	FieldPairs::MakePair(pair, MAP_ICON_ROW_HEIGHT);
+	return pair;
+}
+
+Flexhook* MarkerPanel::AddField(Flexhook* pair, const char* label) {
+	Flexhook* field = pair->Add(new Flexhook(pair->GetContent(), Flexhook::Row),
+		Flexhook::Rule::Grow().Aligned(Flex::AlignStart));
+	field->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	StartWithLabel(field, label);
+	return field;
+}
+
+Flexhook* MarkerPanel::AddSection(Flexhook* column, const char* text) {
+	Flexhook* row = AddPlainRow(column);
+	ForgeControls::HeadSection(row, text);
+	return row;
 }
 
 // Only a setting that can be off says anything about whether the marker is drawn.
@@ -147,7 +192,7 @@ void MarkerPanel::EnsureMarkers() {
 		marker.label = setting->label;
 		marker.style = setting->styleValue;
 		marker.options = setting->styleOptions;
-		marker.editor = detail->Add(new MapIconhook(detail->GetContent(), 0, 0,
+		marker.editor = looks->Add(new MapIconhook(looks->GetContent(), 0, 0,
 			setting->styleValue, setting->styleOptions));
 		marker.help = setting->help;
 		FindParent(marker, setting->parent);
@@ -166,7 +211,7 @@ void MarkerPanel::EnsureMarkers() {
 			built.insert(setting->key);
 			Attached attached;
 			attached.key = setting->key;
-			attached.line = AddFormRow(detail, setting->label.c_str());
+			attached.line = AddFormRow(attachedRows, setting->label.c_str());
 			attached.control = attached.line->Add(new Combohook(attached.line->GetContent(),
 				0, 0, MM_ATTACHED_WIDTH, setting->intValue, setting->options),
 				Flexhook::Rule::Fixed(MM_ATTACHED_WIDTH));
@@ -199,18 +244,16 @@ void MarkerPanel::PushRows() {
 // Everything here measures text, so it is worked out once per set of markers
 // rather than every frame.
 void MarkerPanel::Measure() {
-	listWidth = list->GetNaturalXSize();
 	labelWidth = 0;
 	for (const Marker& marker : markers)
 		labelWidth = (std::max)(labelWidth, marker.editor->GetNaturalLabelWidth());
 	for (const FormRow& row : formRows)
 		labelWidth = (std::max)(labelWidth,
 			row.label->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
-	listWidth = (std::min)(listWidth, (unsigned int)MM_LIST_MAX);
 
 	unsigned int detailHeight = 0, listMinHeight = list->GetNaturalYSize();
 	detailMinWidth = 0;
-	MeasureExtra(listWidth, labelWidth, detailMinWidth, detailHeight, listMinHeight);
+	MeasureExtra(labelWidth, detailMinWidth, detailHeight, listMinHeight);
 
 	for (Marker& marker : markers) {
 		marker.editor->SetLabelWidth(labelWidth);
@@ -218,19 +261,15 @@ void MarkerPanel::Measure() {
 		for (const Attached& attached : marker.attached)
 			detailMinWidth = (std::max)(detailMinWidth,
 				labelWidth + attached.control->GetXSize());
-		detailHeight = (std::max)(detailHeight, marker.editor->GetYSize() +
-			(unsigned int)marker.attached.size() * MAP_ICON_ROW_HEIGHT);
+		detailHeight = (std::max)(detailHeight,
+			marker.editor->GetHeightFor(marker.editor->GetMinXSize()) + MM_SECTION_GAP +
+			(2 + MM_COVERS_LINES + (unsigned int)marker.attached.size()) * MAP_ICON_ROW_HEIGHT);
 	}
 
-	// What was measured is what the containers are told: the list's width, the
-	// most the editor's column grows to, and the column every label is given.
-	root->SetRule(listColumn, Flexhook::Rule::Fixed((int)listWidth));
-	root->SetRule(detail, Flexhook::Rule::Grow().AtMost(
-		(int)(std::max)(DetailMaxWidth(), detailMinWidth)));
 	for (const FormRow& row : formRows)
 		row.line->SetRule(row.label, Flexhook::Rule::Fixed((int)labelWidth));
 
-	unsigned int detailX = UI_CONTENT_MARGIN - MM_ROW_INSET + listWidth +
+	unsigned int detailX = UI_CONTENT_MARGIN - MM_ROW_INSET + MM_LIST_LEAST +
 		MM_DIVIDER_GAP + DIVIDER_WIDTH + MM_DIVIDER_GAP;
 	minWidth = !HasRows() ? 0 : detailX + detailMinWidth + UI_CONTENT_MARGIN;
 
@@ -246,7 +285,11 @@ void MarkerPanel::Measure() {
 void MarkerPanel::Layout() {
 	frame->SetActive(HasRows());
 
+	root->SetRule(listColumn, Flexhook::Rule::Fixed(Columns::Side((int)tab->GetXSize(),
+		MM_LIST_PERCENT, MM_LIST_LEAST, MM_LIST_MOST)));
+
 	int selected = list->GetSelected();
+	markerForm->SetActive(selected >= 0 && selected < (int)markers.size());
 	for (unsigned int i = 0; i < markers.size(); i++) {
 		bool editing = ((int)i == selected);
 		markers[i].editor->SetActive(editing);
@@ -255,8 +298,34 @@ void MarkerPanel::Layout() {
 	}
 
 	frame->Resize(tab->GetXSize(), tab->GetYSize());
+	if (markerForm->IsShown()) {
+		LayOutNow();
+		FillCovers(selected);
+	}
 	if (HasRows())
 		ShowExtra(selected);
+}
+
+// What the marker in hand covers, a row to each line it is broken into at the
+// column's width.
+void MarkerPanel::FillCovers(int selected) {
+	const unsigned int width = covers->GetXSize();
+	if (selected == coversMarker && width == coversWidth)
+		return;
+	coversMarker = selected;
+	coversWidth = width;
+	const std::vector<std::string> lines =
+		Texthook::Wrap(markers[selected].help, width, Tokens::Type::Body);
+	while (coversLines.size() < lines.size()) {
+		Flexhook* row = AddPlainRow(covers);
+		coversLines.push_back(row->Add(new Texthook(row->GetContent(), 0, 0, "")));
+		coversLines.back()->SetColor(MM_LABEL_COLOR);
+		coversRows.push_back(row);
+	}
+	for (size_t i = 0; i < coversLines.size(); i++) {
+		coversRows[i]->SetActive(i < lines.size());
+		coversLines[i]->SetText("%s", i < lines.size() ? lines[i].c_str() : "");
+	}
 }
 
 // Each file's problem a sentence of its own, said the way the chat says it as

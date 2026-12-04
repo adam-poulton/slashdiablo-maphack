@@ -100,6 +100,7 @@
     <ClCompile Include="ListTreeTests.cpp" />
     <ClCompile Include="LabelTokensTests.cpp" />
     <ClCompile Include="StatHelpTests.cpp" />
+    <ClCompile Include="ColumnsTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />

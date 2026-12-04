@@ -10,6 +10,7 @@
 #include "../../Molecules/Checkhook/Checkhook.h"
 #include "../Colorhook/Colorhook.h"
 #include "../../Molecules/Sliderhook/Sliderhook.h"
+#include "../../Layout/Columns.h"
 
 using namespace Drawing;
 
@@ -39,9 +40,11 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 // marker, so there is still something to choose between: a grey outline.
 #define MIH_BARE_LOOK			MapIcon::Look(MapIcon::NoColor, Tokens::Fill::Mark, 1)
 
-// The editor's preview across its top, under its name, and the gap under it.
-#define MIH_PREVIEW_LABEL_TEXT	"Preview"
-#define MIH_PREVIEW_GAP			Tokens::Space::M
+// Between the editor's columns, and the width its preview is drawn at: past the
+// most, the box only gets emptier.
+#define MIH_COLUMN_GAP			Tokens::Space::XL
+#define MIH_PREVIEW_LEAST		150
+#define MIH_PREVIEW_MOST		260
 
 // A shape is drawn at the size the map draws it, or up to so many times that,
 // where its border and fill can be made out, for as long as it keeps clear of
@@ -65,9 +68,11 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 // window has them.
 #define MIH_INDENT				Tokens::Space::L
 
-// The sliders' rail, which both share so their thumbs line up; and the least it
-// is drawn at once the editor is narrower than it would like.
+// The sliders' rail, which both share so their thumbs line up: what the editor
+// asks room for, the most it grows to, and the least it is drawn at once the
+// editor is narrower than it asks.
 #define MIH_RAIL_WIDTH			96
+#define MIH_RAIL_MOST			150
 #define MIH_RAIL_MIN			40
 #define MIH_BORDER_UNIT			" px"
 
@@ -340,8 +345,8 @@ HookGroup* MapIconContent::GetWindow() {
 
 /* MapIconhook
  */
-static Texthook* Label(HookGroup* group, unsigned int x, const char* text) {
-	Texthook* label = new Texthook(group, x, 0, text);
+static Texthook* Label(HookGroup* group, const char* text) {
+	Texthook* label = new Texthook(group, 0, 0, text);
 	label->SetColor(Tokens::Text::Label);
 	return label;
 }
@@ -371,16 +376,16 @@ MapIconhook::MapIconhook(HookGroup* group, unsigned int x, unsigned int y,
 void MapIconhook::Build() {
 	content = new MapIconContent(this);
 	if (options.preview) {
-		previewLabel = Label(content, 0, MIH_PREVIEW_LABEL_TEXT);
+		previewLabel = Label(content, MAP_ICON_PREVIEW_LABEL);
 		preview = new MapIconPreviewhook(content, 0, 0, &shown);
 	}
 	if (!options.icons.empty()) {
-		iconLabel = Label(content, 0, "Icon");
+		iconLabel = Label(content, "Icon");
 		icon = new MapIconCombohook(content, 0, 0, style, options.icons,
 			overrides ? &partial : NULL);
 	}
 	if (options.size) {
-		sizeLabel = Label(content, 0, "Size");
+		sizeLabel = Label(content, "Size");
 		size = new Sliderhook(content, 0, 0, MIH_RAIL_WIDTH, &style->size,
 			MapIcon::MinSize, MapIcon::MaxSize, 1);
 	}
@@ -390,7 +395,7 @@ void MapIconhook::Build() {
 	border = new Colorhook(content, 0, 0, &style->borderColor, "Border color");
 	border->SetAllowNone(true);
 	border->SetOpacity(&style->borderOpacity, MapIconStyle::IconOpacitySteps);
-	widthLabel = Label(content, MIH_INDENT, "Width");
+	widthLabel = Label(content, "Width");
 	width = new Sliderhook(content, 0, 0, MIH_RAIL_WIDTH, &style->borderWidth,
 		MapIcon::MinBorder, MapIcon::MaxBorder, 1, MIH_BORDER_UNIT);
 	if (options.line) {
@@ -400,7 +405,7 @@ void MapIconhook::Build() {
 			for (const std::string& change : changes)
 				widest = (std::max)(widest,
 			(unsigned int)Texthook::GetTextSize(change, Tokens::Type::Body).x);
-			lineLabel = Label(content, 0, "Line");
+			lineLabel = Label(content, "Line");
 			lineChange = new Combohook(content, 0, 0,
 				COMBO_PADDING_X + widest + MIH_OPTION_ARROW_ROOM +
 					(unsigned int)Texthook::GetTextSize("v", Tokens::Type::Body).x + COMBO_PADDING_X,
@@ -410,9 +415,18 @@ void MapIconhook::Build() {
 			line->SetTextColor(Tokens::Text::Action);
 			line->SetHoverColor(Tokens::Text::ActionHover);
 		}
-		lineColor = new Colorhook(content, MIH_INDENT, 0, &style->lineColor, "Line color");
+		lineColor = new Colorhook(content, 0, 0, &style->lineColor, "Line color");
 		lineColor->SetOpacity(&style->lineOpacity, MapIconStyle::LineOpacitySteps);
 	}
+	parts = {
+		{ IconRow, iconLabel, icon, false, false },
+		{ SizeRow, sizeLabel, size, true, false },
+		{ FillRow, NULL, fill, false, false },
+		{ BorderRow, NULL, border, false, false },
+		{ WidthRow, widthLabel, width, true, true },
+		{ LineRow, lineLabel, lineChange ? (Hook*)lineChange : (Hook*)line, false, false },
+		{ LineColorRow, NULL, lineColor, true, true },
+	};
 	labelWidth = GetNaturalLabelWidth();
 	xSize = GetMinXSize();
 	Layout();
@@ -438,18 +452,13 @@ MapIconhook::~MapIconhook() {
 	delete content;
 }
 
-unsigned int MapIconhook::RowY(unsigned int rowTop, Hook* hook) {
-	return rowTop + MAP_ICON_ROW_TEXT_TOP - hook->GetTextInset();
-}
-
 // A label's reach is from the column's left edge, so an indented one counts its
 // indent.
 unsigned int MapIconhook::GetNaturalLabelWidth() {
 	unsigned int widest = 0;
-	Texthook* labels[] = { iconLabel, sizeLabel, widthLabel, lineLabel };
-	for (Texthook* label : labels) {
-		if (label && label->GetBaseX() + label->GetXSize() > widest)
-			widest = label->GetBaseX() + label->GetXSize();
+	for (const Part& part : parts) {
+		if (part.label)
+			widest = (std::max)(widest, (part.depends ? MIH_INDENT : 0) + part.label->GetXSize());
 	}
 	return widest > 0 ? widest + MAP_ICON_LABEL_GAP : 0;
 }
@@ -464,13 +473,17 @@ unsigned int MapIconhook::ReadoutRoom() {
 	return room;
 }
 
-unsigned int MapIconhook::GetMinXSize() {
+unsigned int MapIconhook::GetColumnWidth() {
 	unsigned int controls = MIH_RAIL_WIDTH + ReadoutRoom();
 	if (icon && icon->GetXSize() > controls)
 		controls = icon->GetXSize();
 	if (lineChange && lineChange->GetXSize() > controls)
 		controls = lineChange->GetXSize();
 	return labelWidth + controls;
+}
+
+unsigned int MapIconhook::GetMinXSize() {
+	return GetColumnWidth() + (preview ? MIH_COLUMN_GAP + MIH_PREVIEW_LEAST : 0);
 }
 
 void MapIconhook::SetXSize(unsigned int newWidth) {
@@ -487,6 +500,21 @@ void MapIconhook::SetLabelWidth(unsigned int newWidth) {
 	Layout();
 }
 
+void MapIconhook::SetSecondColumn(unsigned int x) {
+	if (x == givenSecond)
+		return;
+	givenSecond = x;
+	Layout();
+}
+
+Columns::Previewed MapIconhook::ColumnsFor(unsigned int wide) {
+	if (preview)
+		return Columns::WithPreview((int)wide, MIH_COLUMN_GAP, (int)GetColumnWidth(),
+			MIH_PREVIEW_LEAST, MIH_PREVIEW_MOST);
+	Columns::Previewed given = { (int)wide - (int)givenSecond, (int)givenSecond, 0, 0 };
+	return given;
+}
+
 // The rows the style in hand has a use for, as bits of Row. All of them, unless
 // the editor leaves out what has none.
 unsigned int MapIconhook::Applicable() {
@@ -494,7 +522,7 @@ unsigned int MapIconhook::Applicable() {
 		return ~0u;
 	const bool shape = MapIcon::IsShape(style->Icon()) && (!overrides || *partial.setsIcon);
 	const bool lined = overrides ? *partial.line == MapIconOverride::LineOn : style->line;
-	unsigned int rows = (1u << PreviewRow) | (1u << IconRow) | (1u << LineRow);
+	unsigned int rows = (1u << IconRow) | (1u << LineRow);
 	if (shape)
 		rows |= (1u << SizeRow) | (1u << FillRow) | (1u << BorderRow);
 	if (shape && style->borderColor != MapIcon::NoColor)
@@ -504,104 +532,105 @@ unsigned int MapIconhook::Applicable() {
 	return rows;
 }
 
-// Row by row from the top, each a band. Where things are placed depends on the
-// width, and on the style only in which rows there are.
-void MapIconhook::Layout() {
-	laidFor = Applicable();
-	bands.clear();
-
-	// One rail for both sliders, cut short only by an editor too narrow for it.
-	unsigned int readout = ReadoutRoom();
-	unsigned int room = xSize > labelWidth + readout ? xSize - labelWidth - readout : 0;
-	unsigned int rail = room < MIH_RAIL_WIDTH ? room : MIH_RAIL_WIDTH;
-	if (rail < MIH_RAIL_MIN)
-		rail = MIH_RAIL_MIN;
-
-	unsigned int row = 0;
-	if (AddBand(PreviewRow, MAP_ICON_PREVIEW_LABEL_HEIGHT + MAP_ICON_PREVIEW_HEIGHT +
-			MIH_PREVIEW_GAP, previewLabel, preview)) {
-		previewLabel->SetBaseY(0);
-		preview->SetBaseX(0);
-		preview->SetBaseY(MAP_ICON_PREVIEW_LABEL_HEIGHT);
-		preview->SetSize(xSize, MAP_ICON_PREVIEW_HEIGHT);
-		row += bands.back().height;
-	}
-	if (AddBand(IconRow, MIH_ICON_ROW_HEIGHT, iconLabel, icon)) {
-		// A row of its own height, its label centred on it as the others are.
-		unsigned int textTop = TextInset(Tokens::Type::Body, MIH_ICON_ROW_HEIGHT);
-		iconLabel->SetBaseY(row + textTop);
-		icon->SetBaseX(labelWidth);
-		icon->SetBaseY(row + textTop - icon->GetTextInset());
-		row += MIH_ICON_ROW_HEIGHT;
-	}
-	if (AddBand(SizeRow, MAP_ICON_ROW_HEIGHT, sizeLabel, size)) {
-		size->SetXSize(rail + size->ReadoutWidth() + SLIDER_READOUT_GAP);
-		sizeLabel->SetBaseY(RowY(row, sizeLabel));
-		size->SetBaseX(labelWidth);
-		size->SetBaseY(RowY(row, size));
-		row += MAP_ICON_ROW_HEIGHT;
-	}
-	if (AddBand(FillRow, MAP_ICON_ROW_HEIGHT, fill)) {
-		fill->SetBaseY(RowY(row, fill));
-		row += MAP_ICON_ROW_HEIGHT;
-	}
-	if (AddBand(BorderRow, MAP_ICON_ROW_HEIGHT, border)) {
-		border->SetBaseY(RowY(row, border));
-		row += MAP_ICON_ROW_HEIGHT;
-	}
-	if (AddBand(WidthRow, MAP_ICON_ROW_HEIGHT, widthLabel, width)) {
-		width->SetXSize(rail + width->ReadoutWidth() + SLIDER_READOUT_GAP);
-		widthLabel->SetBaseY(RowY(row, widthLabel));
-		width->SetBaseX(labelWidth);
-		width->SetBaseY(RowY(row, width));
-		row += MAP_ICON_ROW_HEIGHT;
-	}
-	if (AddBand(LineRow, MAP_ICON_ROW_HEIGHT, lineChange ? (Hook*)lineLabel : (Hook*)line,
-			lineChange)) {
-		if (lineChange) {
-			lineLabel->SetBaseY(RowY(row, lineLabel));
-			lineChange->SetBaseX(labelWidth);
-			lineChange->SetBaseY(RowY(row, lineChange));
+// A row that follows another shares its band where there is a second column to
+// put it in, as long as the row it follows is there.
+std::vector<MapIconhook::Band> MapIconhook::BandsFor(bool two, unsigned int rows) {
+	std::vector<Band> made;
+	const Part* last = NULL;
+	for (const Part& part : parts) {
+		if (!part.control || !(rows & (1u << part.row)))
+			continue;
+		if (two && part.follows && last && last->row + 1 == part.row) {
+			made.back().second = &part;
 		} else {
-			line->SetBaseY(RowY(row, line));
+			Band band = { part.row == IconRow ? (unsigned int)MIH_ICON_ROW_HEIGHT :
+				(unsigned int)MAP_ICON_ROW_HEIGHT, &part, NULL };
+			made.push_back(band);
 		}
-		row += MAP_ICON_ROW_HEIGHT;
+		last = &part;
 	}
-	if (AddBand(LineColorRow, MAP_ICON_ROW_HEIGHT, lineColor)) {
-		lineColor->SetBaseY(RowY(row, lineColor));
-		row += MAP_ICON_ROW_HEIGHT;
-	}
-	ySize = row;
-	ShowBands(shownFirst, shownCount);
+	return made;
 }
 
-// Makes a band of a row the editor has and the style has a use for, and puts
-// away the controls of one that is left out.
-bool MapIconhook::AddBand(Row row, unsigned int height, Hook* first, Hook* second) {
-	if (!first)
-		return false;
-	if (!(laidFor & (1u << row))) {
-		first->SetActive(false);
-		if (second)
-			second->SetActive(false);
-		return false;
+// The preview is under its name, which is on the first band's line.
+unsigned int MapIconhook::HeightOf(const std::vector<Band>& of) {
+	unsigned int height = 0;
+	for (const Band& band : of)
+		height += band.height;
+	if (preview && !of.empty())
+		height = (std::max)(height, of[0].height + MAP_ICON_PREVIEW_HEIGHT);
+	return height;
+}
+
+unsigned int MapIconhook::GetHeightFor(unsigned int wide) {
+	return HeightOf(BandsFor(ColumnsFor(wide).second > 0, Applicable()));
+}
+
+// Band by band from the top. Where things are placed depends on the width, and on
+// the style only in which rows there are.
+void MapIconhook::Layout() {
+	laidFor = Applicable();
+	const Columns::Previewed columns = ColumnsFor(xSize);
+	bands = BandsFor(columns.second > 0, laidFor);
+	ySize = HeightOf(bands);
+
+	const int readout = (int)ReadoutRoom();
+	const int rail = (std::max)(MIH_RAIL_MIN, (std::min)(MIH_RAIL_MOST,
+		columns.column - (int)labelWidth - readout));
+	for (Sliderhook* slider : { size, width }) {
+		if (slider)
+			slider->SetXSize(rail + slider->ReadoutWidth() + SLIDER_READOUT_GAP);
 	}
-	Band band = { height, { first, second } };
-	bands.push_back(band);
-	return true;
+
+	unsigned int top = 0;
+	for (const Band& band : bands) {
+		// The icon's row is of its own height, with its text centred on it.
+		const unsigned int line = top + (band.height == MAP_ICON_ROW_HEIGHT ?
+			MAP_ICON_ROW_TEXT_TOP : TextInset(Tokens::Type::Body, band.height));
+		for (const Part* part : { band.first, band.second }) {
+			if (!part)
+				continue;
+			const unsigned int column = part == band.second ? columns.second : 0;
+			const unsigned int indent = part == band.first && part->depends ? MIH_INDENT : 0;
+			if (part->label) {
+				part->label->SetBaseX(column + indent);
+				part->label->SetBaseY(line - part->label->GetTextInset());
+			}
+			part->control->SetBaseX(column + (part->label ? labelWidth : indent));
+			part->control->SetBaseY(line - part->control->GetTextInset());
+		}
+		top += band.height;
+	}
+
+	if (preview && !bands.empty()) {
+		const unsigned int under = bands[0].height;
+		previewLabel->SetBaseX(columns.previewAt);
+		previewLabel->SetBaseY(TextInset(Tokens::Type::Body, under));
+		preview->SetBaseX(columns.previewAt);
+		preview->SetBaseY(under);
+		preview->SetSize(columns.previewWidth, ySize - under);
+	}
+	ShowBands(shownFirst, shownCount);
 }
 
 void MapIconhook::ShowBands(unsigned int first, unsigned int count) {
 	shownFirst = first;
 	shownCount = count;
-	for (unsigned int i = 0; i < bands.size(); i++) {
-		for (Hook* hook : bands[i].hooks) {
-			if (hook)
-				hook->SetActive(i >= first && i - first < count);
-		}
+	for (const Part& part : parts) {
+		bool on = false;
+		for (unsigned int i = first; i < bands.size() && i - first < count; i++)
+			on = on || bands[i].first == &part || bands[i].second == &part;
+		if (part.label)
+			part.label->SetActive(on);
+		if (part.control)
+			part.control->SetActive(on);
+	}
+	if (preview) {
+		const bool whole = first == 0 && count >= bands.size();
+		previewLabel->SetActive(whole);
+		preview->SetActive(whole);
 	}
 }
-
 void MapIconhook::SetCompact(bool leavesOut) {
 	if (leavesOut == compact)
 		return;

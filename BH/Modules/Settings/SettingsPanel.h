@@ -26,11 +26,15 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 // One tab of the settings window, laid out from the registry.
 //
 // The only place a setting is positioned or sized. A module says what its
-// settings are; how they are drawn is decided here, once, for all of them - one
-// column, label and control on a line, the control against the right edge so it
+// settings are; how they are drawn is decided here, once, for all of them - label
+// and control on a line, the control against the right edge of its column so it
 // tracks the window, a setting that depends on another indented under it and
 // greyed out while it is off, help on hover, and what happens when the window is
 // resized or the settings are filtered.
+//
+// A window wide enough for two columns lays the settings under each heading in
+// two, read down the first and then the second, so a control is never far from its
+// name. Headings and notes run the whole width.
 //
 // A row is a container: what is on it says how it shares the row's width and
 // the container puts each thing there, every hook's text on one line. The panel
@@ -93,6 +97,7 @@ class SettingsPanel : public UIPanel {
 
 			unsigned int indent;
 			unsigned int height;		// as laid out; a note grows with its text
+			unsigned int boxRow;		// the row of the box it is on, which two can share
 			bool enabled;				// its parent is on, or it has no parent
 
 			// Lowercased label and config key. Not the category: every row in a tab
@@ -113,7 +118,7 @@ class SettingsPanel : public UIPanel {
 			Row() : setting(NULL), line(NULL), label(NULL), control(NULL), hotkey(NULL),
 				nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
 				heading(false), indent(0),
-				height(0), enabled(true), headingRow(-1) {};
+				height(0), boxRow(0), enabled(true), headingRow(-1) {};
 		};
 
 		std::string category;
@@ -243,6 +248,7 @@ class SettingsPanel : public UIPanel {
 
 		// Focus moves by position on screen; what it lands on is a setting.
 		int FocusPosition();
+		int FirstPositionInView();
 		void SetFocusPosition(int position);
 		void MoveFocus(int delta);
 		void ActuateFocused();

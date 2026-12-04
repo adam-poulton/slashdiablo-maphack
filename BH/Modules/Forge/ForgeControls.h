@@ -5,7 +5,9 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "../../Drawing/Atoms/Dividerhook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Layout/Flexhook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
@@ -25,6 +27,17 @@ namespace ForgeControls {
 		label->SetColor(Drawing::Tokens::Text::Label);
 		label->SetActive(false);
 		return label;
+	}
+
+	// Makes a row one that heads a part of an editor: what the part is of, with a
+	// line from it to the far edge.
+	inline void HeadSection(Drawing::Flexhook* row, const char* text) {
+		typedef Drawing::Flexhook::Rule Rule;
+		Drawing::Texthook* name = row->Add(new Drawing::Texthook(row->GetContent(), 0, 0, text));
+		name->SetColor(Drawing::Tokens::Text::Muted);
+		row->AddSpace(Drawing::Tokens::Space::M);
+		row->Add(new Drawing::Dividerhook(row->GetContent(), false),
+			Rule::Grow().Aligned(Drawing::Flex::AlignCenter));
 	}
 
 	inline Drawing::Texthook* Link(Drawing::HookGroup* group, const char* text,

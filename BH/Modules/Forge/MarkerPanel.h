@@ -21,10 +21,11 @@ namespace Drawing {
 // a marker; any other setting whose parent is a marker is shown with it, under
 // its editor.
 //
-// The list is as wide as its names, and what each marker covers is the tip over
-// its name. The editor takes the rest of the width, up to a width past which a
-// form only gets harder to read. What the two need between them is the smallest
-// the window can be made.
+// The list is a share of the tab's width, the same in every tab built from this,
+// so the line beside it stays where it is as the tabs are turned. The editor takes
+// the rest of the width, and what the two need between them is the smallest the
+// window can be made. What each marker covers is the tip over its name, and said
+// under its editor.
 //
 // The list, the line and the editor's column are a row of containers. The
 // editor of a marker and what is attached to it are laid down that column, and
@@ -88,6 +89,17 @@ class MarkerPanel : public UIPanel {
 		Drawing::Flexhook* listFoot;
 		Drawing::Flexhook* detail;
 
+		// A marker's part of that column: its editor, then what it matches, which
+		// is what it covers said in full and whatever is attached to it.
+		Drawing::Flexhook* markerForm;
+		Drawing::Flexhook* looks;
+		Drawing::Flexhook* covers;
+		Drawing::Flexhook* attachedRows;
+		std::vector<Drawing::Flexhook*> coversRows;		// a row for each line
+		std::vector<Drawing::Texthook*> coversLines;
+		int coversMarker;				// what the lines were last filled for,
+		unsigned int coversWidth;		// and broken to
+
 		// Not in the tab: a tip sits wherever there is room for it, which may be
 		// outside the window.
 		Drawing::Tooltiphook* tip;
@@ -96,10 +108,9 @@ class MarkerPanel : public UIPanel {
 		// Over the screen rather than in the tab, as a dialog is.
 		Drawing::Dialoghook* confirm;
 
-		// Measured when the markers are built: the list's width, the label column
-		// the editors and what is attached to them share, and the least the
-		// editor column and the whole panel can be.
-		unsigned int listWidth;
+		// Measured when the markers are built: the label column the editors and
+		// what is attached to them share, and the least the editor column and the
+		// whole panel can be.
 		unsigned int labelWidth;
 		unsigned int detailMinWidth;
 		unsigned int minWidth, minHeight;
@@ -111,6 +122,8 @@ class MarkerPanel : public UIPanel {
 		void FindParent(Marker& marker, const std::string& parentKey);
 		void PushRows();
 		void Layout();
+		void FillCovers(int selected);
+		Drawing::Texthook* StartWithLabel(Drawing::Flexhook* line, const char* label);
 
 		void UpdateTip();
 		void HideTip();
@@ -155,6 +168,14 @@ class MarkerPanel : public UIPanel {
 		Drawing::Flexhook* AddFormRow(Drawing::Flexhook* column, const char* label,
 			Drawing::Texthook** made = NULL);
 
+		// A row that holds two fields, and a field of such a row, which starts
+		// with its label as a form row does.
+		Drawing::Flexhook* AddPairRow(Drawing::Flexhook* column);
+		Drawing::Flexhook* AddField(Drawing::Flexhook* pair, const char* label);
+
+		// A row that heads what is laid after it.
+		Drawing::Flexhook* AddSection(Drawing::Flexhook* column, const char* text);
+
 		// Lays the whole tab out now, for a derived panel that has to read
 		// where something of its own went before the frame is drawn.
 		void LayOutNow() { frame->LayOut(); };
@@ -183,17 +204,12 @@ class MarkerPanel : public UIPanel {
 		// Its rows, after the markers.
 		virtual void AppendRows(std::vector<MarkerListRow>& rows) {};
 
-		// Widens what was measured to what its own controls need: the list, the
-		// label column it shares with the editors, the least the editor column
-		// can be, the tallest the editor column gets, and the least the list can
-		// be shown in, which is all of its rows unless the panel says less.
-		virtual void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
-			unsigned int& detailMinWidth, unsigned int& detailHeight,
-			unsigned int& listMinHeight) {};
-
-		// The widest the editor's column is laid out. Past it a marker's preview
-		// only gets emptier; a panel that lays fields side by side says more.
-		virtual unsigned int DetailMaxWidth() { return 360; };
+		// Widens what was measured to what its own controls need: the label
+		// column it shares with the editors, the least the editor column can be,
+		// the tallest the editor column gets, and the least the list can be shown
+		// in, which is all of its rows unless the panel says less.
+		virtual void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
+			unsigned int& detailHeight, unsigned int& listMinHeight) {};
 
 		// Says which of its controls the row picked has a use for, and puts the
 		// rest away. The containers place whatever is left.

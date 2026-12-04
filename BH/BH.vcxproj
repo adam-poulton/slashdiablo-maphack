@@ -412,6 +412,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />
     <ClInclude Include="Drawing\Atoms\Icons\Icons.h" />
     <ClInclude Include="Drawing\Layout\Flexhook.h" />
+    <ClInclude Include="Drawing\Layout\Columns.h" />
     <ClInclude Include="Drawing\Layout\FlexSolver.h" />
     <ClInclude Include="Drawing\Stats\StatsDisplay.h" />
     <ClInclude Include="Drawing\UI\UI.h" />
@@ -470,6 +471,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Forge\ItemPanel.h" />
     <ClInclude Include="Modules\Forge\TokenCompletions.h" />
     <ClInclude Include="Modules\Forge\ConditionForm.h" />
+    <ClInclude Include="Modules\Forge\FieldPairs.h" />
     <ClInclude Include="Modules\Forge\ForgeControls.h" />
     <ClInclude Include="Modules\Forge\FormPage.h" />
     <ClInclude Include="Modules\Item\ItemDisplay.h" />

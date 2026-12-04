@@ -9,10 +9,10 @@
 #include "../../BH.h"
 #include "../../D2Ptrs.h"
 
-// What a window nobody has sized yet opens at. The panels keep it from being
-// made smaller than their contents, whatever it is asked to open at.
-#define FORGE_WINDOW_WIDTH	400
-#define FORGE_WINDOW_HEIGHT	300
+// What a window nobody has sized yet opens at: wide enough for the editors to lay
+// their fields in two columns, and no taller than a rule then needs.
+#define FORGE_WINDOW_WIDTH	880
+#define FORGE_WINDOW_HEIGHT	480
 
 void ForgeWindow::OnLoad() {
 	LoadConfig();

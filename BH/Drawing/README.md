@@ -20,7 +20,7 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 | `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `Dividerhook`, `Badgehook`, `Scrollbar` |
 | `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook` |
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
-| `Layout/` | `Flexhook`, the container, and the solver under it |
+| `Layout/` | `Flexhook`, the container, the solver under it, and `Columns.h`, which cuts a width into columns |
 | `Motion/` | `Tween`, and the switch that turns motion off |
 | `Opacity/` | What an opacity is drawn as, for a line and for a box |
 | `UI/` | The window, its tabs and its chrome |
@@ -109,8 +109,12 @@ root->Resize(tab->GetXSize(), tab->GetYSize());
   that a label changed. A panel that has to read where a child went before the
   frame is drawn calls `LayOut()` on the root first.
 - A responsive panel is one whose rules follow the room: the Codex puts its
-  description pane away below a width, and the list takes the room. There are
-  no breakpoints anywhere else.
+  description pane away below a width, and the list takes the room. A form goes
+  to two columns where two fit, not at a width picked by eye: `Columns.h` works
+  out where from what the fields need, and is tested without a game. The Forge's
+  `FieldPairs`, `MapIconhook` and the Settings panel are the worked examples.
+- A list beside an editor takes a share of the width between a least and a most
+  (`Columns::Side`), so the line between them stays put as tabs are turned.
 - `SetWrap(true, lineHeight)` makes a row put its children on a further line
   where they do not all fit on one: two fields given `Grow(1, least)` sit side
   by side in a wide panel and one under the other in a narrow one. Such a row
