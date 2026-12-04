@@ -82,6 +82,13 @@ void Overlays::DrawFront(HookVisibility screen) {
 	drawn.clear();
 }
 
+bool Overlays::At(HookVisibility screen, unsigned int x, unsigned int y) {
+	for (Overlay* each : open)
+		if (IsUp(each) && each->OverlayHook()->AnswersOn(screen) && each->OverlayContains(x, y))
+			return true;
+	return false;
+}
+
 bool Overlays::Covers(Hook* below, unsigned int x, unsigned int y) {
 	for (Overlay* each : open) {
 		Hook* hook = each->OverlayHook();

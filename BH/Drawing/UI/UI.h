@@ -110,6 +110,10 @@ namespace Drawing {
 			// window away, which is what a release on it then acts on.
 			bool closePressed;
 
+			// Whether the right button went down on the title bar, which a
+			// release there then puts the window away for.
+			bool titleRightPressed;
+
 			// Whether the window is a bar on screen while it is collapsed, or
 			// nothing at all.
 			bool hasBar;
@@ -349,6 +353,15 @@ namespace Drawing {
 			// Whether an open window in front of this one, on the same screen,
 			// lies over the point.
 			bool IsCoveredAt(unsigned int x, unsigned int y);
+
+			// Whether the window is open on a screen and lies over the point.
+			bool IsOpenAt(HookVisibility screen, unsigned int x, unsigned int y) {
+				return visible && !minimized && visibility == screen && InWindow(x, y);
+			};
+
+			// Whether any window does. The mouse there is on that window, whether
+			// or not anything in it has a use for what the mouse did.
+			static bool At(HookVisibility screen, unsigned int x, unsigned int y);
 
 			bool OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY);
 			static bool LeftClick(HookVisibility screen, bool up, unsigned int mouseX, unsigned int mouseY);

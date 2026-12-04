@@ -73,5 +73,8 @@ namespace Drawing {
 			// it. One whose window is behind another there covers nothing of
 			// that window.
 			static bool Covers(Hook* below, unsigned int x, unsigned int y);
+
+			// Whether any overlay up on a screen lies over a point of it.
+			static bool At(HookVisibility screen, unsigned int x, unsigned int y);
 	};
 };

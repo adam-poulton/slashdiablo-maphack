@@ -78,6 +78,7 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	dragX = dragY = startX = startY = 0;
 	resizable = resizing = false;
 	closePressed = false;
+	titleRightPressed = false;
 	loneTabShown = false;
 	resizeGrabX = resizeGrabY = 0;
 	minXOverride = minYOverride = 0;
@@ -868,15 +869,17 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 }
 
 bool UI::OnRightClick(bool up, unsigned int mouseX, unsigned int mouseY) {
-	// A window that isn't being drawn must not swallow the click.
-	if (!IsVisible())
+	const bool pressed = titleRightPressed;
+	titleRightPressed = false;
+	if (!IsOpenAt(GetVisibility(), mouseX, mouseY))
 		return false;
-	if (InTitle(mouseX, mouseY) && !IsMinimized()) {
-		if (up) 
+	if (InTitle(mouseX, mouseY)) {
+		if (!up)
+			titleRightPressed = true;
+		else if (pressed)
 			SetMinimized(true);
-		return true;
 	}
-	return false;
+	return true;
 }
 
 bool UI::IsCoveredAt(unsigned int x, unsigned int y) {
@@ -884,12 +887,16 @@ bool UI::IsCoveredAt(unsigned int x, unsigned int y) {
 		UI* other = *it;
 		if (other == this || other->GetZOrder() >= GetZOrder())
 			continue;
-		if (!other->IsVisible() || other->IsMinimized() ||
-				other->GetVisibility() != GetVisibility())
-			continue;
-		if (other->InWindow(x, y))
+		if (other->IsOpenAt(GetVisibility(), x, y))
 			return true;
 	}
+	return false;
+}
+
+bool UI::At(HookVisibility screen, unsigned int x, unsigned int y) {
+	for (UI* each : UIs)
+		if (each->IsOpenAt(screen, x, y))
+			return true;
 	return false;
 }
 
