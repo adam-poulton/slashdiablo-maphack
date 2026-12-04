@@ -17,6 +17,7 @@ namespace ItemForge {
 				Tiers,
 				NameParts,
 				Groups,
+				TestItems,
 				ListCount
 			};
 

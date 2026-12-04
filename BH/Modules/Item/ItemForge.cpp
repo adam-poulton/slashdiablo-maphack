@@ -260,6 +260,11 @@ namespace ItemForge {
 				rule.look = kept;
 			}
 		}
+
+		for (TestItem& test : filter.testItems) {
+			test.name = Trimmed(test.name);
+			test.item = Trimmed(test.item);
+		}
 	}
 
 	Filter Defaults() {

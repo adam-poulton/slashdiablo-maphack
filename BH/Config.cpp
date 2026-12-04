@@ -24,7 +24,7 @@ bool Config::Parse() {
 
 	//Lock Critical Section then wipe contents incase we are reloading.
 	contents.erase(contents.begin(), contents.end());
-	orderedKeyVals.clear();
+	ordered.clear();
 
 	//Begin to loop the configuration file one line at a time.
 	std::string line;
@@ -53,7 +53,7 @@ bool Config::Parse() {
 
 		//Store them!
 		contents.insert(pair<string, ConfigEntry>(entry.key, entry));
-		orderedKeyVals.push_back(pair<string, string>(entry.key, entry.value));
+		ordered.push_back(entry);
 	}
 	file.close();
 	return true;
@@ -352,16 +352,19 @@ map<string, unsigned int> Config::ReadAssoc(std::string key, map<string, unsigne
 	return value;
 }
 
-vector<pair<string, string>> Config::ReadMapList(std::string key, vector<pair<string, string>>& values) {
+vector<pair<string, string>> Config::ReadMapList(std::string key, vector<pair<string, string>>& values,
+		std::vector<int>* lines) {
 
-	for (vector<pair<string, string>>::iterator it = orderedKeyVals.begin(); it != orderedKeyVals.end(); it++) {
-		if (!(*it).first.find(key + "[")) {
+	for (const ConfigEntry& entry : ordered) {
+		if (!entry.key.find(key + "[")) {
 			pair<string, string> assoc;
 			//Pull the value from between the []'s
-			assoc.first = (*it).first.substr((*it).first.find("[") + 1, (*it).first.length() - (*it).first.find("[") - 2);
+			assoc.first = entry.key.substr(entry.key.find("[") + 1, entry.key.length() - entry.key.find("[") - 2);
 			//Also store the value
-			assoc.second = (*it).second;
+			assoc.second = entry.value;
 			values.push_back(assoc);
+			if (lines)
+				lines->push_back(entry.line);
 		}
 	}
 

@@ -69,6 +69,9 @@ class FormPage {
 		// A row of the page, put away until it is given.
 		Drawing::Flexhook* MakeRow();
 
+		// The heading of a part that folds, for BeginPart().
+		Drawing::Flexhook* MakeHeading(const std::string& text, Drawing::Fold* fold);
+
 		// Takes an editor built into Content() as part of the page.
 		void Keep(Drawing::MapIconhook* editor);
 

@@ -7,7 +7,9 @@
 #include "../Item/DropSounds.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/ItemForgeImport.h"
+#include "../Item/Item.h"
 #include "../Item/ItemSample.h"
+#include "../Item/TestItems.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
 #include "../../MPQInit.h"
@@ -19,7 +21,7 @@
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
-#include "../../Drawing/Molecules/Sectionhook.h"
+#include "../../Drawing/Molecules/Paragraphhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
@@ -59,14 +61,21 @@ using namespace ItemForge;
 
 #define IP_NEW_TIER_NAME	"New tier"
 #define IP_NEW_GROUP_NAME	"New group"
+#define IP_NEW_TEST_NAME	"New item"
 #define IP_RULES_GROUP		"Rules"
 
-// The rows of the form shown for describing a made-up item before it scrolls,
-// and the most of a line the tester writes before it cuts it short.
-#define IP_TEST_FORM_ROWS	6
-#define IP_TEST_CHARS		32
+// The rows of the tester's list that are not the player's items, as they are
+// numbered after RuleId(0).
+#define IP_TEST_ALL			0
+#define IP_TEST_POINTED		1
+#define IP_TEST_GROUPS		2
+#define IP_TEST_PRESETS		100
 
+#define IP_TEST_OWN			"Your items"
+#define IP_TEST_OTHERS		"Presets"
 #define IP_TEST_HINT		"Point at an item in your inventory, stash or a shop."
+#define IP_TEST_NO_ITEM		"Choose an item to see its label and marker."
+#define IP_TEST_UNKNOWN		"\377c5No item chosen"
 
 #define IP_IMPORT_HINT		"Paste one ItemDisplay line and press Enter."
 
@@ -82,9 +91,7 @@ namespace {
 	// In the order of ItemPanel's views.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
 
-	const char* const TestSourceLabels[] = { "Item last pointed at", "A made-up item" };
-	const char* const TestLineLabels[] = { "Item", "Decided by", "Tier", "Name parts",
-		"Shown as", "Description" };
+	const char* const TestLineLabels[] = { "Item", "Decided by", "Tier", "Name parts", "On map" };
 
 	// What a part of the filter with nothing in it says in the editor's place.
 	const char* const EmptyHints[] = {
@@ -164,29 +171,57 @@ namespace {
 		return text;
 	}
 
-	// Text cut to a length, with dots where it was cut.
-	std::string Fitted(const std::string& text, size_t most) {
-		return text.length() <= most ? text : text.substr(0, most - 3) + "...";
-	}
-
 	// A row's number, for a tier, a name part or a group by its place, and for a
 	// rule by its place among all the rules.
 	int PlaceId(int index) { return 1000 + index; }
 	int RuleId(int flat) { return 1000 + IP_RULE_ID_OFFSET + flat; }
 
-	// A line cut to a width, as Texthook::Fit() cuts it, without leaving half
-	// of one of the game's colour codes at the cut.
-	std::string FitColoured(const std::string& text, unsigned int width) {
-		std::string cut = Texthook::Fit(text, width, Tokens::Type::Body);
-		const size_t dots = sizeof(TEXT_ELLIPSIS) - 1;
-		if (cut == text || cut.length() < dots)
-			return cut;
-		std::string kept = cut.substr(0, cut.length() - dots);
-		if (kept.length() >= 2 && kept.compare(kept.length() - 2, 2, "\377c") == 0)
-			kept.erase(kept.length() - 2);
-		else if (!kept.empty() && kept.back() == '\377')
-			kept.erase(kept.length() - 1);
-		return kept + TEXT_ELLIPSIS;
+	// And for a row of the tester's that is not one of the player's items.
+	int TestId(int row) { return RuleId(row); }
+
+	// The row of an item that comes with the Forge, by its group and its place
+	// there.
+	int PresetId(unsigned int group, unsigned int index) {
+		unsigned int flat = index;
+		for (unsigned int g = 0; g < group; g++)
+			flat += (unsigned int)TestItems::Presets()[g].items.size();
+		return TestId(IP_TEST_PRESETS + (int)flat);
+	}
+
+	// What a test item is, in words.
+	std::string TestSaid(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
+		return ItemNames::Describe(entries, ConditionRows::Read(test.item), SaidItems,
+			ConditionForm::SkillName);
+	}
+
+	std::string TestLabel(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
+		if (!test.name.empty())
+			return test.name;
+		return test.item.empty() ? std::string(IP_NEW_TEST_NAME) : TestSaid(test, entries);
+	}
+
+	// What both filters make of a test item, under the levels set and in the kind
+	// of game being played. Not judged where no item is named.
+	ItemTrace Judged(const std::string& item) {
+		ItemSample::Sample sample(ConditionRows::Read(item), LookUpItem);
+		if (!sample.Known())
+			return ItemTrace();
+		FilterContext context = sample.Context();
+		context.filterLevel = Item::GetFilterLevel();
+		if (D2CLIENT_GetPlayerUnit() && *p_D2LAUNCH_BnData)
+			context.charFlags = (*p_D2LAUNCH_BnData)->nCharFlags;
+		return TraceSample(sample.Facts(), context, sample.Values());
+	}
+
+	TestCard CardOf(int id, const std::string& name, const ItemTrace& trace) {
+		TestCard card;
+		card.id = id;
+		card.name = name;
+		card.label = !trace.judged ? std::string(IP_TEST_UNKNOWN) :
+			trace.hidden ? std::string(IP_HIDDEN_TEXT) : OneLine(trace.label);
+		card.color = trace.color;
+		card.marker = trace.marker;
+		return card;
 	}
 }
 
@@ -197,14 +232,18 @@ namespace {
 class ItemNamePreview : public Hook {
 	private:
 		std::string label, description;
+		TextColor color;		// the label's, where it names none
 		unsigned int xSize, ySize;
 	public:
-		ItemNamePreview(HookGroup* group) : Hook(group, 0, 0), xSize(0), ySize(0) {};
+		ItemNamePreview(HookGroup* group) :
+			Hook(group, 0, 0), color(Tokens::Text::Body), xSize(0), ySize(0) {};
 
-		void SetLines(const std::string& newLabel, const std::string& newDescription) {
+		void SetLines(const std::string& newLabel, const std::string& newDescription,
+				TextColor newColor = Tokens::Text::Body) {
 			Lock();
 			label = newLabel;
 			description = newDescription;
+			color = newColor;
 			Unlock();
 		};
 
@@ -231,7 +270,7 @@ class ItemNamePreview : public Hook {
 			int y = top + ((int)ySize - (count - 1) * IP_PREVIEW_LINE - MM_TEXT_HEIGHT) / 2;
 			for (int i = 0; i < count; i++) {
 				Texthook::Draw(left + (int)xSize / 2, y + i * IP_PREVIEW_LINE, Center,
-					Tokens::Type::Body, Tokens::Text::Body, "%s",
+					Tokens::Type::Body, i == 0 ? color : Tokens::Text::Body, "%s",
 					FitColoured(*lines[i], xSize - 2 * IP_PREVIEW_PAD).c_str());
 			}
 			Unlock();
@@ -243,15 +282,15 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		modelStamp(1), built(false), view(RulesView), importing(false), importPicked(-1),
 		editingKind(NoKind), editingIndex(-1), editingGroup(-1),
 		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),
+		testBoard(NULL),
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
 		ownSound(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
-		testForge(false),
-		testGroup(0), testRule(0), testStamp(0), testGeneration(0), testSource(-1),
-		previewStamp(0),
+		testGeneration(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
+		testShownRevision(0), pageNameWidth(0), nameWidth(0), previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantGoToRule(false), wantPlay(false),
+		wantImport(false), wantAddTest(false), wantCopyTest(false), wantGoToRule(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
@@ -315,6 +354,7 @@ void ItemPanel::BuildControls() {
 	importAction = link(line, "+ BH.cfg line", [this]() { wantImport = true; });
 	addTierAction = link(line, "+ Tier", [this]() { wantAddTier = true; });
 	addPartAction = link(line, "+ Name part", [this]() { wantAddPart = true; });
+	addTestAction = link(line, "+ Item", [this]() { wantAddTest = true; });
 
 	Flexhook* column = DetailColumn();
 
@@ -329,32 +369,15 @@ void ItemPanel::BuildControls() {
 	importResult = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
 	importAdvice = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
 
-	// The tester: the room a made-up item is described in, or what to point
-	// at, then what was decided about the item, a line for each thing there is
-	// to say.
-	testerForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
-	testMade = testerForm->Add(new Flexhook(testerForm->GetContent(), Flexhook::Column));
-	testRegion = testMade->Add(new Flexhook(testMade->GetContent(), Flexhook::Column),
-		Rule::Fixed(IP_TEST_FORM_ROWS * MAP_ICON_ROW_HEIGHT));
-	testMade->AddSpace(IP_SECTION_GAP);
-	testHintRow = AddPlainRow(testerForm);
-	testHint = label(testHintRow, IP_TEST_HINT, Tokens::Text::Muted);
-	for (int i = 0; i < TestLineCount; i++) {
-		testLines[i] = AddFormRow(testerForm, TestLineLabels[i], &testLabels[i]);
-		testValues[i] = label(testLines[i], "", Tokens::Text::Body);
-	}
-	testGoRow = AddFormRow(testerForm, "");
-	testGoAction = link(testGoRow, "Go to the rule", [this]() { wantGoToRule = true; });
-
 	// What edits the one picked. Its name and whether it is used stay where
 	// they are, over the page, which scrolls in the room the column has left.
 	editForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column), Rule::Grow());
-	Flexhook* head = AddFormRow(editForm, "Name");
-	nameBox = box(head, "");
+	nameRow = AddFormRow(editForm, "Name");
+	nameBox = box(nameRow, "");
 	nameBox->SetSelectOnFocus(true);
 	// The switch and the gap before it are one child, so a page without the
 	// switch has its name box end where its rows do.
-	enabledSlot = head->Add(new Flexhook(head->GetContent(), Flexhook::Row),
+	enabledSlot = nameRow->Add(new Flexhook(nameRow->GetContent(), Flexhook::Row),
 		Rule().Aligned(Flex::AlignStretch));
 	enabledSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
 	enabledSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
@@ -373,7 +396,7 @@ void ItemPanel::BuildControls() {
 	// What is over and under the page ends where the page's rows do, short of
 	// its scrollbar.
 	editPage = new FormPage(tab);
-	head->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	nameRow->SetPadding(0, 0, (int)editPage->Gutter(), 0);
 	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
@@ -397,14 +420,9 @@ void ItemPanel::BuildControls() {
 		fields.Add(pair, made);
 		return made;
 	};
-	auto section = [&](const char* text, Fold* fold) {
-		Flexhook* row = editPage->MakeRow();
-		row->Add(new Sectionhook(row->GetContent(), text, fold), Rule::Grow());
-		return row;
-	};
-	lookSection = section("Look", &lookFold);
-	nameSection = section("Name", &nameFold);
-	matchSection = section("Matches", &matchFold);
+	lookSection = editPage->MakeHeading("Look", &lookFold);
+	nameSection = editPage->MakeHeading("Name", &nameFold);
+	matchSection = editPage->MakeHeading("Matches", &matchFold);
 
 	// Whether a rule shows its item or hides it, and for one that shows it the
 	// tier its look starts from.
@@ -564,8 +582,35 @@ void ItemPanel::BuildControls() {
 	markerPreview = markerColumn->Add(
 		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
 
+	// The tester's page. Of many items it is a board of them, under the levels
+	// they are shown at; of one it is what the item is, then what was decided
+	// about it, a line for each thing there is to say.
 	testPage = new FormPage(tab);
+	testBoard = new TestBoard(testPage, [this](int id) { wantTest = id; });
 	testForm = new ConditionForm(tab, testPage, ConditionForm::Describes);
+	auto testRow = [&](const char* text, Texthook** name) {
+		Flexhook* row = testPage->MakeRow();
+		*name = label(row, text, Tokens::Text::Label);
+		testPageLabels.push_back({ row, *name });
+		return row;
+	};
+	testLevelsRow = testPage->MakeRow();
+	testLevels = label(testLevelsRow, "", Tokens::Text::Muted);
+	testItemSection = testPage->MakeHeading("Item", &testItemFold);
+	testVerdictSection = testPage->MakeHeading("What the filter does", &testVerdictFold);
+	testHintRow = testPage->MakeRow();
+	testHint = label(testHintRow, "", Tokens::Text::Muted);
+	for (int i = 0; i < TestLineCount; i++) {
+		testLines[i] = testRow(TestLineLabels[i], &testLabels[i]);
+		testLines[i]->SetPadding(0, 0, 0, MAP_ICON_ROW_TEXT_TOP);
+		testValues[i] = testLines[i]->Add(new Paragraphhook(testLines[i]->GetContent(), 0, 0, ""),
+			Rule::Grow());
+	}
+	Texthook* unnamed;
+	testGoRow = testRow("", &unnamed);
+	link(testGoRow, "Go to the rule", [this]() { wantGoToRule = true; });
+	testCopyRow = testRow("", &unnamed);
+	link(testCopyRow, "Copy to your items", [this]() { wantCopyTest = true; });
 
 	// Last, so their lists are drawn over everything else in the tab.
 	form->BuildPicker();
@@ -680,6 +725,7 @@ void ItemPanel::TakeModel() {
 	case TierKind: there = editingIndex < (int)model.tiers.size(); break;
 	case PartKind: there = editingIndex < (int)model.nameParts.size(); break;
 	case GroupKind: there = editingIndex < (int)model.groups.size(); break;
+	case TestKind: there = editingIndex < (int)model.testItems.size(); break;
 	case RuleKind:
 		there = editingGroup < (int)model.groups.size() &&
 			editingIndex < (int)model.groups[editingGroup].rules.size();
@@ -695,6 +741,8 @@ void ItemPanel::TakeModel() {
 		LoadPart(editingIndex);
 	} else if (editingKind == GroupKind) {
 		LoadGroup(editingIndex);
+	} else if (editingKind == TestKind) {
+		LoadTest(editingIndex);
 	} else {
 		LoadRule(editingGroup, editingIndex);
 	}
@@ -925,6 +973,19 @@ void ItemPanel::LoadPart(int index) {
 	LoadCondition(part.condition);
 }
 
+// One that names no item yet is given the row to name one on.
+void ItemPanel::LoadTest(int index) {
+	LoadNothing();
+	editingKind = TestKind;
+	editingIndex = index;
+
+	const TestItem& test = model.testItems[index];
+	FillBox(nameBox, test.name);
+	testForm->Load(test.item);
+	if (!Judged(test.item).judged && ConditionRows::Read(test.item).items.empty())
+		testForm->AddRow(ConditionBuilder::Items);
+}
+
 void ItemPanel::LoadRule(int inGroup, int index) {
 	LoadNothing();
 	editingKind = RuleKind;
@@ -1037,6 +1098,20 @@ void ItemPanel::CollectPart() {
 	part = model.nameParts[editingIndex];
 	if (asked)
 		CheckCondition(part.condition);
+}
+
+void ItemPanel::CollectTest() {
+	TestItem kept = model.testItems[editingIndex];
+	kept.name = Trim(nameBox->GetText());
+	testForm->Collect(kept.item);
+
+	Filter candidate = model;
+	candidate.testItems[editingIndex] = kept;
+	Normalize(candidate);
+	if (candidate != model) {
+		model = candidate;
+		Commit();
+	}
 }
 
 void ItemPanel::CollectRule() {
@@ -1194,6 +1269,8 @@ ItemPanel::Held ItemPanel::Find(int id) const {
 		return { TierKind, -1, place };
 	if (view == NamesView && place < (int)model.nameParts.size())
 		return { PartKind, -1, place };
+	if (view == TesterView && place < (int)model.testItems.size())
+		return { TestKind, -1, place };
 	if (view == RulesView && flat >= 0 && flat < (int)ruleAt.size())
 		return { RuleKind, (int)ruleAt[flat].first, (int)ruleAt[flat].second };
 	if (view == RulesView && place < (int)model.groups.size())
@@ -1227,6 +1304,10 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 			(std::max)(index, at) < (int)model.nameParts.size()) {
 		kind = PartKind;
 		ListDrag::Move(model.nameParts, (unsigned int)index, move.at);
+	} else if (view == TesterView && index >= 0 &&
+			(std::max)(index, at) < (int)model.testItems.size()) {
+		kind = TestKind;
+		ListDrag::Move(model.testItems, (unsigned int)index, move.at);
 	} else if (view == RulesView && move.parent < 0 && index >= 0 &&
 			(std::max)(index, at) < (int)model.groups.size()) {
 		kind = GroupKind;
@@ -1284,8 +1365,8 @@ void ItemPanel::DoRequests() {
 
 	if (wantGoToRule) {
 		wantGoToRule = false;
-		int flat = FlatIndex((int)testGroup, (int)testRule);
-		if (testForge && flat >= 0) {
+		int flat = FlatIndex((int)testTrace.group, (int)testTrace.rule);
+		if (testTrace.judged && testTrace.forge && flat >= 0) {
 			ShowView(RulesView);
 			ClearSearch();
 			Pick(RuleId(flat));
@@ -1301,6 +1382,20 @@ void ItemPanel::DoRequests() {
 	}
 	if (importing)
 		DoImport();
+
+	if (wantTest >= 0 && view == TesterView)
+		Pick(wantTest);
+	wantTest = -1;
+
+	if (wantAddTest) {
+		wantAddTest = false;
+		AddTest(TestItem());
+	}
+	if (wantCopyTest) {
+		wantCopyTest = false;
+		if (testPick.of == TestPick::Preset)
+			AddTest(TestItems::Presets()[testPick.group].items[testPick.index]);
+	}
 
 	if (wantAddTier) {
 		wantAddTier = false;
@@ -1373,6 +1468,12 @@ void ItemPanel::DoRequests() {
 			int next = (std::min)(editingIndex, (int)model.nameParts.size() - 1);
 			LoadNothing();
 			Pick(next >= 0 ? PlaceId(next) : -1);
+		} else if (editingKind == TestKind) {
+			model.testItems.erase(model.testItems.begin() + editingIndex);
+			Commit();
+			int next = (std::min)(editingIndex, (int)model.testItems.size() - 1);
+			LoadNothing();
+			Pick(next >= 0 ? PlaceId(next) : TestId(IP_TEST_ALL));
 		} else if (editingKind == GroupKind) {
 			model.groups.erase(model.groups.begin() + editingIndex);
 			Commit();
@@ -1412,6 +1513,10 @@ void ItemPanel::AskToRemoveEditing() {
 	case PartKind:
 		title = "Remove name part";
 		question = "Remove " + PartLabel(model.nameParts[editingIndex]) + "?";
+		break;
+	case TestKind:
+		title = "Remove item";
+		question = "Remove " + TestLabel(model.testItems[editingIndex], itemEntries) + "?";
 		break;
 	case GroupKind: {
 		const ItemForge::Group& group = model.groups[editingIndex];
@@ -1476,6 +1581,8 @@ void ItemPanel::UpdateActions() {
 			SaidItems, ConditionForm::SkillName);
 	else if (editingKind == PartKind && part.name.empty())
 		said = PartLabel(part);
+	else if (editingKind == TestKind && model.testItems[editingIndex].name.empty())
+		said = TestLabel(model.testItems[editingIndex], itemEntries);
 	if (nameBox->GetPlaceholder() != said)
 		nameBox->SetPlaceholder(said);
 }
@@ -1483,7 +1590,8 @@ void ItemPanel::UpdateActions() {
 // The item as the game would name it, on an item made up from what the one in
 // hand asks for. Worked out again only when the filter has changed.
 void ItemPanel::UpdatePreview() {
-	if (editingKind == NoKind || editingKind == GroupKind || previewStamp == modelStamp)
+	if (editingKind == NoKind || editingKind == GroupKind || editingKind == TestKind ||
+			previewStamp == modelStamp)
 		return;
 	previewStamp = modelStamp;
 
@@ -1521,67 +1629,166 @@ void ItemPanel::UpdatePreview() {
 		namePreview->SetLines(OneLine(shown.label), OneLine(shown.description));
 }
 
-// What the tester says of the item its list has picked: the one last pointed
-// at, or one made up from the rows. Worked out again only when the rows, the
-// filter or what the game last judged by have changed.
-void ItemPanel::UpdateTester() {
-	int source = list->GetSelected() - PlaceId(0);
-	if (source < 0 || source >= TestSourceCount)
-		source = PointedAt;
-
-	ItemTrace trace;
-	if (source == MadeUp) {
-		ConditionRows::Rows asked = testForm->Rows();
-		unsigned int generation = ItemVerdictsGeneration();
-		if (testSource == MadeUp && asked == testRows && testStamp == modelStamp &&
-				testGeneration == generation)
-			return;
-		testRows = asked;
-		testStamp = modelStamp;
-		testGeneration = generation;
-		ItemSample::Sample sample(asked, LookUpItem);
-		trace = TraceSample(sample.Facts(), sample.Context(), sample.Values());
-	} else {
-		trace = LastItemPointedAt();
+// What a row of the tester's list is of.
+ItemPanel::TestPick ItemPanel::PickedTest(int id) const {
+	const int place = id - PlaceId(0), row = id - TestId(0);
+	if (place >= 0 && place < (int)model.testItems.size())
+		return TestPick(TestPick::Own, 0, (unsigned int)place);
+	if (row == IP_TEST_ALL)
+		return TestPick(TestPick::All);
+	if (row == IP_TEST_POINTED)
+		return TestPick(TestPick::PointedAt);
+	const std::vector<TestItems::Group>& groups = TestItems::Presets();
+	if (row >= IP_TEST_GROUPS && row < IP_TEST_GROUPS + (int)groups.size())
+		return TestPick(TestPick::Group, (unsigned int)(row - IP_TEST_GROUPS));
+	int index = row - IP_TEST_PRESETS;
+	for (unsigned int g = 0; g < groups.size() && index >= 0; g++) {
+		if (index < (int)groups[g].items.size())
+			return TestPick(TestPick::Preset, g, (unsigned int)index);
+		index -= (int)groups[g].items.size();
 	}
-	testSource = source;
+	return TestPick();
+}
 
-	for (std::string& said : testSaid)
-		said.clear();
-	testForge = trace.judged && trace.forge;
-	testGroup = trace.group;
-	testRule = trace.rule;
-	if (trace.judged) {
-		testSaid[TestItem] = trace.item;
-		testSaid[TestLabel] = trace.hidden ? std::string("\377c5Hidden") : OneLine(trace.label);
-		testSaid[TestDescription] = OneLine(trace.description);
-		const ItemForge::Rule* by = NULL;
-		if (trace.forge && trace.group < model.groups.size() &&
-				trace.rule < model.groups[trace.group].rules.size())
-			by = &model.groups[trace.group].rules[trace.rule];
-		if (by) {
-			testSaid[TestOwner] = Fitted("Rule: " + RuleLabel(*by, itemEntries), IP_TEST_CHARS);
-			testSaid[TestTier] = by->hide ? std::string() : by->tier.empty() ? "None" : by->tier;
-			std::string parts;
-			for (unsigned int index : trace.nameParts)
-				if (index < model.nameParts.size())
-					parts += (parts.empty() ? "" : ", ") + PartLabel(model.nameParts[index]);
-			testSaid[TestParts] = Fitted(parts, IP_TEST_CHARS);
-		} else if (trace.forge) {
-			testSaid[TestOwner] = "A Forge rule";
-		} else {
-			testSaid[TestOwner] = "The filter source";
-			testSaid[TestTier] = Fitted(trace.line.empty() ? "No line names it" : trace.line,
-				IP_TEST_CHARS);
+// Works out what is made of every item, again only where the game has come to
+// judge by something else, or for the player's where one is now another item.
+void ItemPanel::JudgeTests() {
+	const unsigned int generation = ItemVerdictsGeneration();
+	std::vector<std::string> own;
+	for (const TestItem& test : model.testItems)
+		own.push_back(test.item);
+	const bool afresh = presetTraces.empty() || testGeneration != generation ||
+		testsFrom != ItemAttributeMap.size();
+	if (!afresh && own == ownTested)
+		return;
+
+	if (afresh) {
+		presetTraces.clear();
+		for (const TestItems::Group& group : TestItems::Presets()) {
+			presetTraces.push_back(std::vector<ItemTrace>());
+			for (const TestItem& test : group.items)
+				presetTraces.back().push_back(Judged(test.item));
 		}
 	}
+	ownTraces.clear();
+	for (const std::string& item : own)
+		ownTraces.push_back(Judged(item));
+
+	testGeneration = generation;
+	testsFrom = ItemAttributeMap.size();
+	ownTested = own;
+	testsRevision++;
+}
+
+// Adds an item to the player's, and takes it up with what it is open to change.
+void ItemPanel::AddTest(const TestItem& added) {
+	testItemFold.SetFolded(false);
+	model.testItems.push_back(added);
+	Commit();
+	int index = (int)model.testItems.size() - 1;
+	Pick(PlaceId(index));
+	LoadTest(index);
+}
+
+// The items picked together, the player's first.
+void ItemPanel::ShowBoard() {
+	std::vector<TestSection> sections;
+	if (testPick.of == TestPick::All && !model.testItems.empty()) {
+		TestSection own;
+		own.title = IP_TEST_OWN;
+		for (unsigned int i = 0; i < model.testItems.size(); i++)
+			own.cards.push_back(CardOf(PlaceId((int)i), TestLabel(model.testItems[i], itemEntries),
+				ownTraces[i]));
+		sections.push_back(own);
+	}
+	const std::vector<TestItems::Group>& groups = TestItems::Presets();
+	for (unsigned int g = 0; g < groups.size(); g++) {
+		if (testPick.of == TestPick::Group && testPick.group != g)
+			continue;
+		TestSection section;
+		section.title = groups[g].name;
+		for (unsigned int i = 0; i < groups[g].items.size(); i++)
+			section.cards.push_back(CardOf(PresetId(g, i), groups[g].items[i].name,
+				presetTraces[g][i]));
+		sections.push_back(section);
+	}
+	testBoard->Show(sections);
+
+	std::string levels = "As they drop, at filter level " + std::to_string(Item::GetFilterLevel()) +
+		" and ping level " + std::to_string(Item::GetPingLevel());
+	testLevels->SetText("%s", levels.c_str());
+}
+
+// What is said of the item picked, or of the items. Worked out again only when
+// another row is picked, or the filter or what the game judges by has changed.
+void ItemPanel::UpdateTester() {
+	JudgeTests();
+	const int selected = list->GetSelected();
+	testPick = PickedTest(selected);
+	if (selected == testShown && testPick.of != TestPick::PointedAt &&
+			testShownStamp == modelStamp && testShownRevision == testsRevision)
+		return;
+	if (selected != testShown)
+		testPage->ToTop();
+	testShown = selected;
+	testShownStamp = modelStamp;
+	testShownRevision = testsRevision;
+
+	testTrace = ItemTrace();
+	for (std::string& said : testSaid)
+		said.clear();
+	if (testPick.IsMany()) {
+		ShowBoard();
+		return;
+	}
+
+	if (testPick.of == TestPick::Own) {
+		testTrace = ownTraces[testPick.index];
+	} else if (testPick.of == TestPick::Preset) {
+		const TestItem& test = TestItems::Presets()[testPick.group].items[testPick.index];
+		testTrace = presetTraces[testPick.group][testPick.index];
+		const std::string said = TestSaid(test, itemEntries);
+		testSaid[TestWhat] = said == test.name ? said : test.name + " - " + said;
+	} else if (testPick.of == TestPick::PointedAt) {
+		testTrace = LastItemPointedAt();
+		testSaid[TestWhat] = testTrace.item;
+	}
+	testHint->SetText("%s", testPick.of == TestPick::Own ? IP_TEST_NO_ITEM : IP_TEST_HINT);
+
+	if (testTrace.judged) {
+		const ItemForge::Rule* by = NULL;
+		if (testTrace.forge && testTrace.group < model.groups.size() &&
+				testTrace.rule < model.groups[testTrace.group].rules.size())
+			by = &model.groups[testTrace.group].rules[testTrace.rule];
+		if (by) {
+			testSaid[TestOwner] = "Rule: " + RuleLabel(*by, itemEntries);
+			testSaid[TestTier] = by->hide ? std::string() : by->tier.empty() ? "None" : by->tier;
+			for (unsigned int index : testTrace.nameParts)
+				if (index < model.nameParts.size())
+					testSaid[TestParts] += (testSaid[TestParts].empty() ? "" : ", ") +
+						PartLabel(model.nameParts[index]);
+		} else if (testTrace.forge) {
+			testSaid[TestOwner] = "A Forge rule";
+		} else {
+			testSaid[TestOwner] = testTrace.file + (testTrace.lineNumber > 0 ?
+				", line " + std::to_string(testTrace.lineNumber) : std::string());
+			testSaid[TestTier] = testTrace.line.empty() ? "No line names it" : testTrace.line;
+		}
+		if (testTrace.markedFrom > 0 && !testTrace.marker.Draws())
+			testSaid[TestMap] = "From ping level " + std::to_string(testTrace.markedFrom) +
+				". Yours is " + std::to_string(Item::GetPingLevel()) + ".";
+		if (testTrace.hidden)
+			namePreview->SetLines(IP_HIDDEN_TEXT, "");
+		else
+			namePreview->SetLines(OneLine(testTrace.label), OneLine(testTrace.description),
+				testTrace.color);
+		previewLabel->SetText("%s", "In game");
+	}
 	// For an item of the filter source the third line is the line that decided.
-	const char* third = trace.judged && !trace.forge ? "Line" : TestLineLabels[TestTier];
-	if (testLabels[TestTier]->GetText().compare(third) != 0)
-		testLabels[TestTier]->SetText("%s", third);
+	testLabels[TestTier]->SetText("%s",
+		testTrace.judged && !testTrace.forge ? "Line" : TestLineLabels[TestTier]);
 	for (int i = 0; i < TestLineCount; i++)
-		if (testValues[i]->GetText() != testSaid[i])
-			testValues[i]->SetText("%s", testSaid[i].c_str());
+		testValues[i]->SetText(testSaid[i]);
 }
 
 void ItemPanel::Sync() {
@@ -1600,8 +1807,7 @@ void ItemPanel::Sync() {
 	const Held held = Find(selected);
 	// A pick that is of nothing is put on the first row, but not in the frame
 	// the list is still showing the part of the filter that was just left.
-	bool testing = view == TesterView && selected >= PlaceId(0) &&
-		selected < PlaceId(TestSourceCount);
+	bool testing = view == TesterView && PickedTest(selected).of != TestPick::Nothing;
 	if (held.kind == NoKind && selected >= 0 && !switched && !testing)
 		list->SelectFirst();
 	// Picking a row is a way out of pasting a line in.
@@ -1612,6 +1818,7 @@ void ItemPanel::Sync() {
 		switch (held.kind) {
 		case TierKind: LoadTier(held.index); break;
 		case PartKind: LoadPart(held.index); break;
+		case TestKind: LoadTest(held.index); break;
 		case GroupKind: LoadGroup(held.index); break;
 		case RuleKind: LoadRule(held.group, held.index); break;
 		default: LoadNothing(); break;
@@ -1622,6 +1829,7 @@ void ItemPanel::Sync() {
 		switch (editingKind) {
 		case TierKind: CollectTier(); break;
 		case PartKind: CollectPart(); break;
+		case TestKind: CollectTest(); break;
 		case GroupKind: CollectGroup(); break;
 		case RuleKind: CollectRule(); break;
 		default: break;
@@ -1646,8 +1854,26 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		return;
 	}
 	if (view == TesterView) {
-		for (int i = 0; i < TestSourceCount; i++)
-			listed.push_back(MarkerListRow::Plain(PlaceId(i), TestSourceLabels[i]));
+		// Judged here as well as where the items are shown, since the list is
+		// given its rows whatever is in hand.
+		JudgeTests();
+		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_ALL), "All items"));
+		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_POINTED), "Item last pointed at"));
+		if (!model.testItems.empty())
+			listed.push_back(MarkerListRow::Caption(IP_TEST_OWN));
+		for (unsigned int i = 0; i < model.testItems.size(); i++)
+			listed.push_back(MarkerListRow::Marker(PlaceId((int)i),
+				TestLabel(model.testItems[i], itemEntries), ownTraces[i].marker,
+				TestSaid(model.testItems[i], itemEntries)).Movable().Removable());
+		if (!model.testItems.empty())
+			listed.push_back(MarkerListRow::Caption(IP_TEST_OTHERS));
+		const std::vector<TestItems::Group>& groups = TestItems::Presets();
+		for (unsigned int g = 0; g < groups.size(); g++) {
+			listed.push_back(MarkerListRow::Group(TestId(IP_TEST_GROUPS + (int)g), groups[g].name));
+			for (unsigned int i = 0; i < groups[g].items.size(); i++)
+				listed.push_back(MarkerListRow::Marker(PresetId(g, i), groups[g].items[i].name,
+					presetTraces[g][i].marker, TestSaid(groups[g].items[i], itemEntries)).Under(1));
+		}
 		return;
 	}
 	if (view == NamesView) {
@@ -1680,6 +1906,8 @@ void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWi
 
 	labelWidth = (std::max)(labelWidth,
 		(std::max)(form->NaturalLabelWidth(), testForm->NaturalLabelWidth()));
+	for (const std::pair<Flexhook*, Texthook*>& each : testPageLabels)
+		labelWidth = (std::max)(labelWidth, each.second->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
 		labelWidth = (std::max)(labelWidth, each.second->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 
@@ -1710,18 +1938,19 @@ void ItemPanel::ShowExtra(int selectedId) {
 		return;
 
 	Texthook* adders[] = { addRuleAction, addGroupAction, importAction, addTierAction,
-		addPartAction };
-	const unsigned int adderView[] = { RulesView, RulesView, RulesView, TiersView, NamesView };
-	for (int i = 0; i < 5; i++)
+		addPartAction, addTestAction };
+	const unsigned int adderView[] = { RulesView, RulesView, RulesView, TiersView, NamesView,
+		TesterView };
+	for (int i = 0; i < 6; i++)
 		adders[i]->SetActive(adderView[i] == view);
 	searchRow->SetActive(view == RulesView && !model.groups.empty());
 
 	bool testing = view == TesterView && !importing;
+	bool onTest = testing && editingKind == TestKind;
 	bool editing = editingKind != NoKind && !importing && !testing;
 	bool onTier = editing && editingKind == TierKind;
 	bool onRule = editing && editingKind == RuleKind;
 	bool onPart = editing && editingKind == PartKind;
-	bool madeUp = testing && testSource == MadeUp;
 
 	// Only where the list has nothing in it to pick.
 	bool empty = view == TiersView ? model.tiers.empty() :
@@ -1730,32 +1959,86 @@ void ItemPanel::ShowExtra(int selectedId) {
 	emptyHint->SetActive(empty && !importing);
 	importForm->SetActive(importing);
 
-	testerForm->SetActive(testing);
-	testMade->SetActive(madeUp);
-	testHintRow->SetActive(testing && testSource == PointedAt && testSaid[TestItem].empty());
-	bool tested = testing && !testSaid[TestItem].empty();
-	for (int i = 0; i < TestLineCount; i++)
-		testLines[i]->SetActive(tested && !testSaid[i].empty());
-	testGoRow->SetActive(tested && testForge);
-
-	// A tier is always in use, so only its name is over its page.
-	editForm->SetActive(editing);
+	// A tier is always in use, so only its name is over its page. So is the name
+	// of an item of the player's, and nothing is over the rest of the tester.
+	editForm->SetActive(editing || testing);
+	nameRow->SetActive(editing || onTest);
 	enabledSlot->SetActive(editing && !onTier);
 	groupOffRow->SetActive(onRule && enabled && !model.groups[editingGroup].enabled);
-	previewForm->SetActive(onTier || onRule || onPart);
+	previewForm->SetActive(onTier || onRule || onPart ||
+		(testing && testPick.IsOne() && testTrace.judged));
 
-	if (editing || madeUp)
+	if (editing || testing)
 		LayOutNow();
 	ShowPage(editing);
+	ShowTestPage(testing);
+	SharePreview(testing ? 0 : pageNameWidth);
+}
 
-	bool described = testPage->Place(madeUp, testRegion->GetX() - tab->GetX(),
-		testRegion->GetY() - tab->GetY(), testRegion->GetXSize(), testRegion->GetYSize(),
-		std::to_string(LabelWidth()) + "/" + testForm->LayoutKey());
-	if (described) {
-		testForm->AddRows(LabelWidth());
-		testPage->End();
+// Gives the item's preview a width and the marker's the rest, or each a half.
+void ItemPanel::SharePreview(int width) {
+	if (width == nameWidth)
+		return;
+	nameWidth = width;
+	previewForm->SetRule(namePreviewColumn,
+		width > 0 ? Flexhook::Rule::Fixed(width) : Flexhook::Rule::Grow());
+}
+
+// Gives the tester's page the board, or the rows of the one item picked.
+void ItemPanel::ShowTestPage(bool testing) {
+	const bool many = testPick.IsMany(), own = testPick.of == TestPick::Own;
+	const bool goes = testTrace.judged && testTrace.forge;
+	std::string key = std::to_string(testShown) + "/" + std::to_string(LabelWidth()) + "/";
+	if (many) {
+		key += testBoard->LayoutKey();
+	} else {
+		key += (testTrace.judged ? "j" : "-") + std::string(goes ? "g" : "-");
+		// The words too, since how many lines they take is how tall a row is.
+		for (const std::string& said : testSaid)
+			key += "/" + said;
+		if (own)
+			key += testForm->LayoutKey();
 	}
-	testForm->PlaceOverlays(madeUp);
+
+	bool given = testPage->Place(testing, pageRegion->GetX() - tab->GetX(),
+		pageRegion->GetY() - tab->GetY(), pageRegion->GetXSize(), pageRegion->GetYSize(), key);
+	testForm->PlaceOverlays(testing && own);
+	if (testing)
+		markerShown = testTrace.marker;
+	if (testing)
+		markerColumn->SetActive(true);
+	if (!given)
+		return;
+
+	for (const std::pair<Flexhook*, Texthook*>& each : testPageLabels)
+		each.first->SetRule(each.second, Flexhook::Rule::Fixed((int)LabelWidth()));
+	if (many) {
+		testPage->Add(testLevelsRow);
+		testBoard->AddRows();
+		testPage->End();
+		return;
+	}
+
+	if (own) {
+		testPage->BeginPart(testItemSection, &testItemFold);
+		testForm->AddRows(LabelWidth());
+		testPage->EndPart();
+		testPage->AddGap(IP_SECTION_GAP);
+	}
+	if (!testTrace.judged) {
+		testPage->Add(testHintRow);
+	} else {
+		testPage->BeginPart(testVerdictSection, &testVerdictFold);
+		for (int i = 0; i < TestLineCount; i++)
+			if (!testSaid[i].empty())
+				testPage->Add(testLines[i]);
+		if (goes)
+			testPage->Add(testGoRow);
+		if (testPick.of == TestPick::Preset)
+			testPage->Add(testCopyRow);
+		testPage->EndPart();
+	}
+	testPage->End();
 }
 
 // Gives the page the rows what is in hand has a use for, in the room the column
@@ -1824,8 +2107,7 @@ void ItemPanel::ShowPage(bool editing) {
 	Columns::Pair columns = fields.Share(editPage->Width(), editor ? editor->GetColumnWidth() : 0);
 	if (editor)
 		editor->SetSecondColumn((unsigned int)columns.second);
-	previewForm->SetRule(namePreviewColumn, columns.second > 0 && (onTier || onRule) ?
-		Rule::Fixed(columns.first) : Rule::Grow());
+	pageNameWidth = columns.second > 0 && (onTier || onRule) ? columns.first : 0;
 
 	auto look = [&]() {
 		editPage->Add(labelRow);

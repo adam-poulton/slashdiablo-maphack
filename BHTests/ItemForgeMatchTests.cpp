@@ -179,6 +179,49 @@ TEST_CASE("A filter judges an item into a match, or leaves it alone") {
 	CHECK(match.color == 3);
 }
 
+TEST_CASE("What the older filter stacks on the map is one marker") {
+	Action action;
+	CHECK_FALSE(MarkerFor({ &action }, 0).Draws());
+
+	action.borderColor = action.colorOnMap = 0x60;
+	action.pingLevel = 3;
+	MapIconStyle marker = MarkerFor({ &action }, 3);
+	CHECK(marker.icon == MapIcon::Square);
+	CHECK(marker.size == 4);
+	CHECK(marker.fillColor == 0x60);
+	CHECK(marker.borderColor == MapIcon::NoColor);
+	CHECK_FALSE(MarkerFor({ &action }, 2).Draws());
+
+	// A dot covers the middle of the box, and leaves what is round it.
+	Action dot;
+	dot.dotColor = 0x00;
+	dot.lineColor = 0x68;
+	marker = MarkerFor({ &action, &dot }, 3);
+	CHECK(marker.size == 4);
+	CHECK(marker.fillColor == 0x00);
+	CHECK(marker.borderColor == 0x60);
+	CHECK(marker.borderWidth == 2);
+	CHECK(marker.line);
+	CHECK(marker.lineColor == 0x68);
+
+	// A larger box drawn after a smaller one covers it.
+	marker = MarkerFor({ &dot, &action }, 3);
+	CHECK(marker.fillColor == 0x60);
+	CHECK(marker.borderColor == MapIcon::NoColor);
+
+	marker = MarkerFor({ &dot }, 3);
+	CHECK(marker.size == 2);
+	CHECK(marker.fillColor == 0x00);
+}
+
+TEST_CASE("A rule's marker is what is drawn for it") {
+	Look look = Marked(0x60, 3);
+	look.marker.size = 6;
+	Action action = ActionFor(look);
+	CHECK(MarkerFor({ &action }, 3) == look.marker);
+	CHECK_FALSE(MarkerFor({ &action }, 2).Draws());
+}
+
 TEST_CASE("The filter starts as a new install has it and moves on when it changes") {
 	Shared shared;
 	CHECK(shared.Get() == Defaults());
@@ -212,6 +255,7 @@ TEST_CASE("The whole filter is one piece of text that reads back as it was") {
 	group.rules.push_back(rule);
 	edited.groups.push_back(group);
 	edited.nameParts.erase(edited.nameParts.begin());
+	edited.testItems.push_back({ "My rune", "r30" });
 	shared.Set(edited);
 
 	Shared other;

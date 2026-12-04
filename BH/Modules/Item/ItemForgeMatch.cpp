@@ -1,10 +1,20 @@
 #include "ItemForgeMatch.h"
+#include <algorithm>
 
 namespace ItemForge {
 	namespace {
 		int MapColor(unsigned int color) {
 			return color < MapIcon::PaletteSize ? (int)color : UNDEFINED_COLOR;
 		}
+
+		bool IsColor(int color) {
+			return color >= 0 && color < (int)MapIcon::PaletteSize;
+		}
+
+		// How far the older filter's largest box reaches from its middle: the
+		// border's is 8 pixels across, the map colour's 6, the dot's 4 and the
+		// pixel's 2.
+		const unsigned int Reach = 4;
 	}
 
 	bool Pings(const Look& look) {
@@ -28,6 +38,46 @@ namespace ItemForge {
 		action.sound = look.sound;
 		action.stopProcessing = true;
 		return action;
+	}
+
+	MapIconStyle MarkerFor(const std::vector<const Action*>& actions, unsigned int pingLevel) {
+		MapIconStyle marker = Look().marker;
+		int rings[Reach];		// the colour of each ring, from the middle out
+		std::fill(rings, rings + Reach, (int)UNDEFINED_COLOR);
+
+		for (const Action* action : actions) {
+			if (action->pingLevel > pingLevel)
+				continue;
+			if (action->marker) {
+				marker = *action->marker;
+				continue;
+			}
+			const int boxes[Reach] = { action->pxColor, action->dotColor,
+				action->colorOnMap, action->borderColor };
+			for (int box = Reach - 1; box >= 0; box--)
+				if (IsColor(boxes[box]))
+					std::fill(rings, rings + box + 1, boxes[box]);
+			if (IsColor(action->lineColor)) {
+				marker.line = true;
+				marker.lineColor = action->lineColor;
+			}
+		}
+
+		unsigned int outer = Reach;
+		while (outer > 0 && !IsColor(rings[outer - 1]))
+			outer--;
+		if (outer == 0)
+			return marker;
+		unsigned int inner = outer;
+		while (inner > 0 && rings[inner - 1] == rings[outer - 1])
+			inner--;
+
+		marker.icon = MapIcon::Square;
+		marker.size = outer;
+		marker.fillColor = rings[inner ? inner - 1 : 0];
+		marker.borderColor = inner ? rings[outer - 1] : MapIcon::NoColor;
+		marker.borderWidth = inner ? outer - inner : MapIcon::MinBorder;
+		return marker;
 	}
 
 	RuleMatch MatchFor(const Verdict& verdict, const Action* action, unsigned int pingLevel) {

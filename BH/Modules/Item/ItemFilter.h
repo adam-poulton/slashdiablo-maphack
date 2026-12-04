@@ -591,6 +591,12 @@ class ItemStatCondition : public Condition
 public:
 	ItemStatCondition(unsigned int stat, unsigned int stat2, BYTE op, unsigned int target)
 		: itemStat(stat), itemStat2(stat2), operation(op), targetStat(target) { conditionType = CT_Operand; };
+
+	// The stat asked about and the number it is compared with, both as the game
+	// stores them.
+	unsigned int Stat() const { return itemStat; }
+	unsigned int Sub() const { return itemStat2; }
+	unsigned int Target() const { return targetStat; }
 private:
 	unsigned int itemStat;
 	unsigned int itemStat2;

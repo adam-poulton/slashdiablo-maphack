@@ -28,6 +28,7 @@
 #include "Drawing\Molecules\Choicehook.h"
 #include "Drawing\Molecules\Fieldhook.h"
 #include "Drawing\Molecules\Noticehook.h"
+#include "Drawing\Molecules\Paragraphhook.h"
 #include "Drawing\Organisms\Popups.h"
 
 #include "Drawing\Overlay.h"

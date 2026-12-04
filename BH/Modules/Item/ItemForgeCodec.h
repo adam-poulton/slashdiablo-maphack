@@ -5,7 +5,7 @@
 
 // The item filter the Forge edits, as the text of the file it is kept in.
 //
-// The three lists are kept apart, each as a JSON array, since each is a value
+// The four lists are kept apart, each as a JSON array, since each is a value
 // the file holds under a name of its own:
 //
 //   "tiers": [ { "name": "T1", "label": "%ORANGE%T1 %NAME%", "icon": "square",
@@ -20,6 +20,8 @@
 //       { "condition": "RUNE>28", "tier": "T1", "pingLevel": 2,
 //         "description": "%WHITE%Keep" },
 //       { "condition": "RUNE<10", "hide": true } ] } ]
+//
+//   "testItems": [ { "name": "My amulet", "item": "amu UNI !ID ILVL=60" } ]
 //
 // A tier is written with every part of its look. A rule is written with the
 // parts it sets itself, and a part that is not there is taken from its tier, so
@@ -42,4 +44,7 @@ namespace ItemForge {
 
 	std::string GroupsToJson(const std::vector<Group>& groups);
 	bool GroupsFromJson(const std::string& text, std::vector<Group>& groups);
+
+	std::string TestItemsToJson(const std::vector<TestItem>& items);
+	bool TestItemsFromJson(const std::string& text, std::vector<TestItem>& items);
 }

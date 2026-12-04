@@ -24,6 +24,13 @@ namespace ItemForge {
 	// has to outlive it.
 	Action ActionFor(const Look& look);
 
+	// What the actions that apply to an item draw on the map for it at a ping
+	// level, as one marker, and a marker that draws nothing where they draw
+	// nothing. The older filter stacks boxes, each covering the middle of those
+	// before it: the outermost colour is the marker's border and the next one in
+	// is its fill.
+	MapIconStyle MarkerFor(const std::vector<const Action*>& actions, unsigned int pingLevel);
+
 	// A verdict as a match. action is the claiming rule's, and is in the match
 	// only where the rule's look pings.
 	RuleMatch MatchFor(const Verdict& verdict, const Action* action, unsigned int pingLevel);

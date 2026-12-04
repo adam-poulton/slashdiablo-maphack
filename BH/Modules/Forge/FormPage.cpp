@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../../Drawing/Layout/Flexhook.h"
 #include "../../Drawing/Layout/WholeRows.h"
+#include "../../Drawing/Molecules/Sectionhook.h"
 #include "../../Drawing/Motion/Fold.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Organisms/Scrollhook/Scrollhook.h"
@@ -22,6 +23,12 @@ Flexhook* FormPage::MakeRow() {
 	row->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 	row->SetActive(false);
 	made.push_back(row);
+	return row;
+}
+
+Flexhook* FormPage::MakeHeading(const std::string& text, Fold* fold) {
+	Flexhook* row = MakeRow();
+	row->Add(new Sectionhook(row->GetContent(), text, fold), Flexhook::Rule::Grow());
 	return row;
 }
 

@@ -137,14 +137,25 @@ namespace ItemForge {
 		}
 	};
 
+	// An item the filter is tried on. It decides nothing.
+	struct TestItem {
+		std::string name;		// empty for one called by what it is
+		std::string item;		// what it is, in a condition's grammar
+
+		bool operator==(const TestItem& other) const {
+			return name == other.name && item == other.item;
+		}
+	};
+
 	struct Filter {
 		std::vector<Tier> tiers;
 		std::vector<NamePart> nameParts;
 		std::vector<Group> groups;
+		std::vector<TestItem> testItems;
 
 		bool operator==(const Filter& other) const {
 			return tiers == other.tiers && nameParts == other.nameParts &&
-				groups == other.groups;
+				groups == other.groups && testItems == other.testItems;
 		}
 		bool operator!=(const Filter& other) const { return !(*this == other); }
 	};
@@ -156,7 +167,7 @@ namespace ItemForge {
 	void Normalize(Filter& filter);
 
 	// What a new install starts with: the tiers and the name parts that give an
-	// item the look the filter BH ships with gives it, and no rules.
+	// item the look the filter BH ships with gives it, and no rules or test items.
 	Filter Defaults();
 
 	const Tier* FindTier(const Filter& filter, const std::string& name);

@@ -7,6 +7,26 @@ namespace ItemSample {
 	namespace {
 		const char* const UnknownName = "Item";
 
+		const unsigned int DefaultCharLevel = 90;
+
+		// The codes of each type of gem as GEMTYPE numbers them from 1, a letter
+		// of each code for each grade from chipped to perfect.
+		struct GemCodes {
+			const char* first;
+			const char* second;
+			const char* third;
+		};
+
+		const GemCodes Gems[ConditionRows::GemTypes] = {
+			{ "ggggg", "cfszp", "vvvvv" },
+			{ "ggggg", "cfslp", "wwwww" },
+			{ "ggggg", "cfslp", "ggggg" },
+			{ "ggggg", "cfslp", "rrrrr" },
+			{ "ggggg", "cfslp", "bbbbb" },
+			{ "ggggg", "cfslp", "yyyyy" },
+			{ "sssss", "kkkkk", "cfulz" },
+		};
+
 		// The quality the item is, for each the rows can ask for.
 		const unsigned int Qualities[ConditionRows::QualityCount] = {
 			ITEM_QUALITY_NORMAL,	// any
@@ -27,6 +47,52 @@ namespace ItemSample {
 			return otherwise;
 		}
 
+		// The code of the rune or the gem the rows ask for by its number, or
+		// nothing where they ask for neither.
+		std::string NumberedCode(const ConditionRows::Rows& rows) {
+			using ConditionRows::NoBound;
+			if (rows.minRune != NoBound || rows.maxRune != NoBound) {
+				unsigned int rune = Within(rows.minRune, rows.maxRune, ConditionRows::Runes);
+				if (rune < 1 || rune > ConditionRows::Runes)
+					return std::string();
+				return (rune < 10 ? "r0" : "r") + std::to_string(rune);
+			}
+			if (rows.minGem == NoBound && rows.maxGem == NoBound && rows.gemType == 0)
+				return std::string();
+			unsigned int grade = Within(rows.minGem, rows.maxGem, ConditionRows::GemGrades);
+			unsigned int type = rows.gemType ? rows.gemType : 1;
+			if (grade < 1 || grade > ConditionRows::GemGrades || type > ConditionRows::GemTypes)
+				return std::string();
+			const GemCodes& codes = Gems[type - 1];
+			return { codes.first[grade - 1], codes.second[grade - 1], codes.third[grade - 1] };
+		}
+
+		// The stats the rows ask for, as the filter reads them, each as large as
+		// it has to be. What is asked of something that is not one stat, such as a
+		// price or a sum, is left out, as is all but the first of several
+		// alternatives.
+		void AddStats(const std::vector<ConditionRows::StatRow>& asked,
+				std::vector<StatEntry>& entries) {
+			ItemFilterSettings settings;
+			settings.statMax = settings.skillMax = 0xFFFF;
+			for (const ConditionRows::StatRow& row : asked) {
+				if (row.orPrevious || row.op == '<')
+					continue;
+				std::vector<Condition*> read;
+				LastConditionType = CT_None;
+				std::string text = row.what + row.op + std::to_string(row.value);
+				Condition::BuildConditions(read, text, settings);
+				for (Condition* condition : read) {
+					const ItemStatCondition* stat = dynamic_cast<ItemStatCondition*>(condition);
+					if (stat)
+						entries.push_back({ (unsigned short)stat->Stat(),
+							(unsigned short)stat->Sub(),
+							(int)stat->Target() + (row.op == '>' ? 1 : 0) });
+					delete condition;
+				}
+			}
+		}
+
 		void ReplaceAll(std::string& text, const std::string& from, const std::string& to) {
 			size_t at = 0;
 			while ((at = text.find(from, at)) != std::string::npos) {
@@ -44,32 +110,32 @@ namespace ItemSample {
 	}
 
 	Sample::Sample(const ConditionRows::Rows& rows, const Lookup& lookup) :
-			attrs(), facts(), name(UnknownName), known(false) {
+			attrs(), facts(), world(), name(UnknownName), known(false) {
 		// The first word that is a code the tables hold. A word for a kind of
 		// item names no one item to show.
 		std::stringstream words(rows.items);
 		std::string word;
-		while (!known && words >> word) {
-			if (word.length() != 3)
-				continue;
-			ItemAttributes* found = lookup ? lookup(word) : NULL;
-			if (!found)
-				continue;
-			attrs = *found;
-			name = attrs.name;
-			facts.code[0] = word[0];
-			facts.code[1] = word[1];
-			facts.code[2] = word[2];
-			known = true;
-		}
+		while (!known && words >> word)
+			Become(word, lookup);
+		if (!known)
+			Become(NumberedCode(rows), lookup);
 
 		facts.attrs = &attrs;
 		facts.stats = &stats;
 		facts.name = name;
-		facts.identified = true;
 		facts.ground = true;
 		facts.quality = Qualities[rows.quality < ConditionRows::QualityCount ?
 			rows.quality : ConditionRows::AnyQuality];
+		const bool plain = facts.quality == ITEM_QUALITY_NORMAL;
+		if (plain && rows.make == ConditionRows::Superior)
+			facts.quality = ITEM_QUALITY_SUPERIOR;
+		else if (plain && rows.make == ConditionRows::Inferior)
+			facts.quality = ITEM_QUALITY_INFERIOR;
+		// A plain item has nothing to identify, and the game has it identified as
+		// it drops.
+		facts.identified = rows.identified == ConditionRows::Yes ||
+			(rows.identified != ConditionRows::No && plain);
+		facts.runeword = rows.runeword == ConditionRows::Yes;
 		facts.ethereal = rows.ethereal == ConditionRows::IsEthereal;
 		facts.level = (unsigned char)(std::min)(Within(rows.minLevel, rows.maxLevel,
 			DefaultLevel), 99u);
@@ -79,12 +145,30 @@ namespace ItemSample {
 		facts.hasSockets = facts.sockets > 0;
 		if (facts.sockets > 0)
 			stats.entries.push_back({ STAT_SOCKETS, 0, facts.sockets });
+		AddStats(rows.stats, stats.entries);
+
+		world.charFlags = rows.gameType == ConditionRows::Classic ? 0 : PLAYER_TYPE_EXPANSION;
+		world.difficulty = (rows.difficulty ? rows.difficulty : ConditionRows::Difficulties) - 1;
+		world.charLevel = Within(rows.minChar, rows.maxChar, DefaultCharLevel);
+		if (rows.charClass >= 1 && rows.charClass <= ConditionRows::CharClasses)
+			world.charClass = rows.charClass - 1;
+		characterStats.entries.push_back({ STAT_LEVEL, 0, (int)world.charLevel });
 	}
 
+	void Sample::Become(const std::string& code, const Lookup& lookup) {
+		ItemAttributes* found = lookup && code.length() == 3 ? lookup(code) : NULL;
+		if (!found)
+			return;
+		attrs = *found;
+		name = attrs.name;
+		std::copy(code.begin(), code.end(), facts.code);
+		known = true;
+	}
+
+	// The character's stats are pointed at here, since they are this sample's
+	// own.
 	FilterContext Sample::Context() const {
-		FilterContext context = {};
-		context.charLevel = 90;
-		context.difficulty = 2;
+		FilterContext context = world;
 		context.charStats = &characterStats;
 		return context;
 	}

@@ -311,6 +311,21 @@ namespace ItemForge {
 			return group;
 		}
 
+		Json Encode(const TestItem& test) {
+			Json entry = Json::object();
+			if (!test.name.empty())
+				entry["name"] = test.name;
+			entry["item"] = test.item;
+			return entry;
+		}
+
+		TestItem DecodeTestItem(const Json& entry) {
+			TestItem test;
+			ReadText(entry, "name", test.name);
+			ReadText(entry, "item", test.item);
+			return test;
+		}
+
 		template <typename T>
 		std::string ListToJson(const std::vector<T>& list) {
 			Json array = Json::array();
@@ -355,5 +370,13 @@ namespace ItemForge {
 
 	bool GroupsFromJson(const std::string& text, std::vector<Group>& groups) {
 		return ListFromJson(text, groups, DecodeGroup);
+	}
+
+	std::string TestItemsToJson(const std::vector<TestItem>& items) {
+		return ListToJson(items);
+	}
+
+	bool TestItemsFromJson(const std::string& text, std::vector<TestItem>& items) {
+		return ListFromJson(text, items, DecodeTestItem);
 	}
 }

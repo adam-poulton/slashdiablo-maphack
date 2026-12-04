@@ -193,6 +193,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\Molecules\Choicehook.cpp" />
     <ClCompile Include="Drawing\Molecules\Fieldhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Noticehook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Paragraphhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Sectionhook.cpp" />
     <ClCompile Include="Drawing\Organisms\Popups.cpp" />
     <ClCompile Include="Drawing\Motion\Motion.cpp" />
@@ -235,6 +236,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="Modules\Item\ConditionRows.cpp" />
     <ClCompile Include="Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="Modules\Item\TestItems.cpp" />
     <ClCompile Include="Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="Modules\Item\StatHelp.cpp" />
     <ClCompile Include="Modules\Item\DropSounds.cpp" />
@@ -243,6 +245,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ItemNames.cpp" />
     <ClCompile Include="Modules\Item\ConditionStats.cpp" />
     <ClCompile Include="Modules\Forge\ItemPanel.cpp" />
+    <ClCompile Include="Modules\Forge\TestBoard.cpp" />
     <ClCompile Include="Modules\Forge\TokenCompletions.cpp" />
     <ClCompile Include="Modules\Forge\ConditionForm.cpp" />
     <ClCompile Include="Modules\Forge\FormPage.cpp" />
@@ -421,6 +424,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Molecules\Choicehook.h" />
     <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
     <ClInclude Include="Drawing\Molecules\Noticehook.h" />
+    <ClInclude Include="Drawing\Molecules\Paragraphhook.h" />
     <ClInclude Include="Drawing\Molecules\Sectionhook.h" />
     <ClInclude Include="Drawing\Organisms\MenuPlace.h" />
     <ClInclude Include="Drawing\Organisms\Popups.h" />
@@ -480,6 +484,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ItemForgeImport.h" />
     <ClInclude Include="Modules\Item\ConditionRows.h" />
     <ClInclude Include="Modules\Item\ItemSample.h" />
+    <ClInclude Include="Modules\Item\TestItems.h" />
     <ClInclude Include="Modules\Item\LabelTokens.h" />
     <ClInclude Include="Modules\Item\StatHelp.h" />
     <ClInclude Include="Modules\Item\DropSounds.h" />
@@ -488,6 +493,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ItemNames.h" />
     <ClInclude Include="Modules\Item\ConditionStats.h" />
     <ClInclude Include="Modules\Forge\ItemPanel.h" />
+    <ClInclude Include="Modules\Forge\TestBoard.h" />
     <ClInclude Include="Modules\Forge\TokenCompletions.h" />
     <ClInclude Include="Modules\Forge\ConditionForm.h" />
     <ClInclude Include="Modules\Forge\FieldPairs.h" />

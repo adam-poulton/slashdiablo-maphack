@@ -102,6 +102,7 @@ namespace {
 		ConditionBuilder::Ethereal, ConditionBuilder::Sockets, ConditionBuilder::Identified,
 		ConditionBuilder::ItemLevel, ConditionBuilder::Runeword, ConditionBuilder::Make,
 		ConditionBuilder::Rune, ConditionBuilder::GemGrade, ConditionBuilder::GemType,
+		ConditionBuilder::Stat,
 	};
 
 	const char* const EmptyText[] = {
@@ -776,6 +777,13 @@ void ConditionForm::Load(const std::string& condition) {
 	generation++;
 }
 
+void ConditionForm::AddRow(Kind kind) {
+	ConditionBuilder::Add(tree, Path(), ConditionBuilder::NewTerm(kind));
+	DropRows();
+	GiveRows(tree);
+	generation++;
+}
+
 bool ConditionForm::Collect(std::string& condition) {
 	Node now = ReadAll();
 	if (now == loaded)
@@ -1092,7 +1100,7 @@ void ConditionForm::PlaceOverlays(bool shown) {
 
 // The kinds there are to add, by what opens the menu: the link at the foot of a
 // list, or the one at the end of a term's row. An item is described by one thing
-// of a kind, so a kind it already has is not offered again.
+// of a kind, so a kind it already has is not offered again, bar a stat.
 void ConditionForm::OpenMenu(Line& line, bool split) {
 	Path at;
 	if (!ConditionBuilder::Find(tree, line.tag, at))
@@ -1105,7 +1113,7 @@ void ConditionForm::OpenMenu(Line& line, bool split) {
 		sizeof(AskKinds) / sizeof(AskKinds[0]);
 	for (size_t i = 0; i < count; i++) {
 		bool held = false;
-		if (use == Describes)
+		if (use == Describes && offered[i] != ConditionBuilder::Stat)
 			for (const Node& child : node.children)
 				held = held || child.kind == offered[i];
 		choices.push_back(MenuItem(ConditionBuilder::KindLabel(offered[i]), !held));

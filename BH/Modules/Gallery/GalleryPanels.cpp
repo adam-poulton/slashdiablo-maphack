@@ -753,6 +753,10 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	levelBox->SetCompact(true);
 	level->SetError("A level is from 1 to 99.");
 
+	root->Add(new Paragraphhook(in, 0, 0, "ItemDisplay[!CLASSIC UNI ci3]: %ORANGE%T1%MAP%%LINE-68% %NAME% "
+		"is shown whole, however many lines that takes in the width it is given, and the row it is on "
+		"is as tall as they come to."));
+
 	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in forge-markers.json."));
 	root->Add(new Bannerhook(in, 0, 0,
 		"This rule is not used while its group is off.", Bannerhook::Warning));
