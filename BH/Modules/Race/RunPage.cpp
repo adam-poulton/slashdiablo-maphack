@@ -12,13 +12,13 @@ namespace {
 	// clock showing seconds.
 	const unsigned long long kRefreshEveryMs = 250;
 
-	// Each part's top line is as tall as the buttons, and its list starts
-	// level under it.
+	// Each part's top and bottom lines are as tall as the buttons, so that the
+	// two lists are level.
 	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
-	const unsigned int kButtonGap = Tokens::Space::S;	// the route's name to a button, and one button to the next
+	const unsigned int kButtonGap = Tokens::Space::S;	// one button to the next, and the least from the box to them
 	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list, and the list to what is under it
 	const unsigned int kTopPad = Tokens::Space::M;		// the title bar to each part's top line
-	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
+	const unsigned int kBottomPad = Tokens::Space::S;	// the last line to the foot of the window
 	const unsigned int kActionGap = Tokens::Space::M;	// between two actions on a line
 	const unsigned int kNoteGap = 6;		// a route's name to what is said after it
 	const unsigned int kRowPad = 6;			// what is said after a name to the band's end
@@ -33,8 +33,8 @@ namespace {
 	// The routes are as wide as their names, and the route picked has the rest.
 	const unsigned int kRoutesMin = 130;
 	const unsigned int kRoutesMax = 200;
-	const unsigned int kDetailMin = 425;
-	const unsigned int kMinHeight = 228;
+	const unsigned int kDetailMin = 432;
+	const unsigned int kMinHeight = 230;
 
 	unsigned int Within(unsigned int value, unsigned int least, unsigned int most) {
 		return (std::max)(least, (std::min)(value, most));
@@ -50,7 +50,8 @@ namespace {
 		std::vector<ListColumn> columns(RaceRows::RouteColumns);
 		columns[RaceRows::RouteName] = ListColumn("", 0, 1, 0, Tokens::Text::Action,
 			Tokens::Text::Selected);
-		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Tokens::Text::Muted, Disabled, true);
+		columns[RaceRows::RouteNote] = ListColumn("", 0, 0, kNoteGap, Tokens::Text::Muted,
+			Tokens::Text::Label, true);
 		return columns;
 	}
 
@@ -70,7 +71,7 @@ namespace {
 
 RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(false),
 		editable(false), routeCount(0), presetsMissing(false), pickedRow(-1), autoTicked(false),
-		autoClicked(false), asked(ActNone), refreshedAt(0), wantsEdit(false), wantsRename(false),
+		autoClicked(false), asked(ActNone), refreshedAt(0), wantsEdit(false), wantsMade(false),
 		columnsGiven(false), routesWidth(kRoutesMin) {
 	for (int action = 0; action < ActCount; action++)
 		actions[action] = NULL;
@@ -110,36 +111,36 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	root->AddDivider();
 	root->AddSpace(kRuleGapAfter);
 
-	// The route picked: its name, cut to what the buttons at the far edge leave
-	// it, over its splits. Under them, the box that starts a run by itself and
-	// where the HUD goes.
+	// The route picked: its name over its splits. Under them, the box that
+	// starts a run by itself, and the buttons against the far edge.
 	Flexhook* detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column),
 		Rule::Grow(1, kDetailMin));
 	detail->SetGap(kPartGap);
 	Flexhook* head = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Row),
 		Rule::Fixed(kButtonHeight));
 	head->SetAlign(Flex::AlignCenter);
-	head->SetGap(kButtonGap);
 	routeName = head->Add(AddText(head->GetContent(), Tokens::Text::Body, ""), Rule::Grow());
 	routeName->SetFitted(true);
-	stop = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Stop"));
-	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
-	// Starting a run is what the page is for.
-	start = head->Add(new Buttonhook(head->GetContent(), 0, 0, kButtonHeight, "Start"));
-	start->SetVariant(Buttonhook::Primary);
-	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
 	table = detail->Add(new Listhook(detail->GetContent(), 0, 0, 0, 0), Rule::Grow());
 	Flexhook* foot = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Row),
 		Rule::Fixed(kButtonHeight));
 	foot->SetTextLine(TextInset(Tokens::Type::Body, kButtonHeight));
 	autoBox = foot->Add(new Checkhook(foot->GetContent(), 0, 0, &autoTicked,
-		"Start a run on a new character's first game"));
+		"Start a run with a new character"));
 	// The box has already turned itself over by the time it says it was clicked.
 	autoBox->SetOnClick([this]() { autoClicked = true; });
 	foot->AddSpace(kButtonGap, 1);
 	position = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight,
 		std::string("Position HUD")));
 	position->SetOnClick([]() { Race::RequestHudPlacing(true); });
+	foot->AddSpace(kButtonGap);
+	stop = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Stop"));
+	stop->SetOnClick([this]() { Race::RequestRun(Race::RunStop); Changed(); });
+	foot->AddSpace(kButtonGap);
+	// Starting a run is what the page is for.
+	start = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Start"));
+	start->SetVariant(Buttonhook::Primary);
+	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
 }
 
 RunPage::~RunPage() {
@@ -176,13 +177,20 @@ void RunPage::SetShown(bool show) {
 	refreshedAt = 0;
 }
 
-bool RunPage::TakeEdit(std::string& id, bool& rename) {
+bool RunPage::TakeEdit(std::string& id, bool& made) {
 	if (!wantsEdit)
 		return false;
 	wantsEdit = false;
 	id = route.id;
-	rename = wantsRename;
+	made = wantsMade;
 	return hasRoute;
+}
+
+void RunPage::CancelMade() {
+	const std::string id = madeId;
+	if (Race::EditRoutes([&](std::vector<Splits::Route>& routes) { RouteEdit::Remove(routes, id); }))
+		Race::PickRoute(pickedBefore);
+	Changed();
 }
 
 void RunPage::Changed() {
@@ -233,7 +241,7 @@ void RunPage::TakeAction() {
 	}
 	if (action == ActEdit) {
 		wantsEdit = hasRoute;
-		wantsRename = false;
+		wantsMade = false;
 		return;
 	}
 
@@ -262,9 +270,11 @@ void RunPage::TakeAction() {
 
 	// A route just made is picked, and goes straight to having its name typed.
 	if (!made.empty() && Race::PickRoute(made)) {
+		madeId = made;
+		pickedBefore = id;
 		Refresh();
 		wantsEdit = hasRoute;
-		wantsRename = true;
+		wantsMade = true;
 	}
 }
 
@@ -355,7 +365,7 @@ void RunPage::MeasureRoutes() {
 	unsigned int widest = 0;
 	for (const RaceRows::Row& row : routeRows)
 		widest = (std::max)(widest, WidthOf(row.cells[RaceRows::RouteName]) + note);
-	const unsigned int wanted = Within(widest + kRowPad + routeList->GetGutterWidth(),
+	const unsigned int wanted = Within(routeList->GetWidthFor(widest + kRowPad),
 		kRoutesMin, kRoutesMax);
 	if (wanted != routesWidth) {
 		routesWidth = wanted;

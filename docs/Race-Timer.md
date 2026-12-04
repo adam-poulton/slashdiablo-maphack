@@ -10,15 +10,15 @@ off.
 ## Timing a run
 
 Type `.race`, or press the `Race window` hotkey. The window is one screen: the
-routes on the left, and the one you click on the right with `Start` and `Stop`
-over its splits. Click a route and press `Start`. `Stop` gives the run up.
+routes on the left, and the one you click on the right, its splits over `Stop`
+and `Start`. Click a route and press `Start`. `Stop` gives the run up.
 
 The route you click is the route runs are timed on, for the hotkeys and the
 chat commands as well as the buttons, and it is remembered.
 
-Tick `Start a run on a new character's first game`, under the splits, and a new
-character (level 1, no experience) starts a run on that route
-by itself, which is where the speedrun leaderboards start their timer. It is
+Tick `Start a run with a new character`, under the splits, and a new character
+(level 1, no experience) starts a run on that route by itself in its first game,
+which is where the speedrun leaderboards start their timer. It is
 off to begin with, so nothing is timed that you did not start.
 
 A run carries on from game to game until its last split is reached or you stop
@@ -80,8 +80,8 @@ the route picked, `Edit` changes the route picked, and `Delete` asks before
 it deletes the route picked. Once one of the routes BH comes with is gone, `Restore presets`
 returns the missing ones and leaves the rest alone.
 
-**The route picked**, on the right. Its name, with `Stop` and `Start` against
-the far edge, over its splits:
+**The route picked**, on the right. Its name over its splits, and `Stop` and
+`Start` at the foot:
 
 * While a run is going on it, the run: when each split was reached, how far
   ahead or behind your best run, the time to beat, the best that stretch has
@@ -100,7 +100,9 @@ and the right side shows that route; the footer says where the run is, and
 
 ### Changing a route
 
-`Edit`, `New` and `Copy` swap the screen for the route's own, until `Done`:
+`Edit`, `New` and `Copy` swap the screen for the route's own, until `Done`. A
+route made with `New` or `Copy` has a `Cancel` beside it, which takes the route
+out again and goes back to the one that was picked:
 
 * **The route**, on the left. Its name is in the box at the top: click in it
   and type to rename the route. Enter, or a click anywhere else, keeps the
