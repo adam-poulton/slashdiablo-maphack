@@ -3,9 +3,7 @@
 
 static const char* const kLockTag = "forge";
 
-ForgeFile::ForgeFile(const std::string& path) : path(path) {
-	size_t slash = path.find_last_of("\\/");
-	name = slash == std::string::npos ? path : path.substr(slash + 1);
+ForgeFile::ForgeFile(const std::string& path) : path(path), name(WholeFile::NameOf(path)) {
 }
 
 bool ForgeFile::Load() {

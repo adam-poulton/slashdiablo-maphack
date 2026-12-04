@@ -5,6 +5,7 @@
 #include "../Module.h"
 #include "../../Config.h"
 #include "../../Drawing.h"
+#include "../Settings/SettingsRegistry.h"
 #include "UIPanel.h"
 
 // A module that owns one window: its hotkey, its panels, the chrome they share,
@@ -37,6 +38,9 @@ class WindowModule : public Module {
 		// release then leaves the window open after.
 		bool escapeWasBoxes = false;
 
+		bool editsSettings = false;	// whether the window changes settings
+		Settings::Scope edits;		// and which
+
 		void CyclePanel(int delta);
 
 		// Brings the search box and the footer up to date, and hands the panels
@@ -65,12 +69,30 @@ class WindowModule : public Module {
 		// shares between its panels belongs here with it.
 		virtual void OnOpenStateChanged(bool open) {};
 
+		// Says which settings the window changes. Its footer then says when any of
+		// them has been, and offers them back as they were when the window opened.
+		// They are written to their files as the window closes.
+		void SetEdits(Settings::Scope scope);
+
+		// What the footer says has been changed since the window opened, or "" for
+		// nothing, and putting it back. For a window that changes something other
+		// than settings, or only on some of its panels.
+		virtual std::string GetUpdated();
+		virtual void RevertUpdates();
+
+		// Whether the window is away only for a moment, to come back as it was.
+		virtual bool IsAside() const { return false; };
+
 		// Builds the window. Called from the subclass's OnLoad before any panel
-		// is added, since a panel measures itself against the window. A window
-		// that is away until asked for is made unstacked, which keeps its
-		// collapsed bar out of the stack of the others.
+		// is added, since a panel measures itself against the window. Made
+		// without a bar, the window is drawn only while it is open.
 		void CreateUI(std::string title, std::string configKey,
-			unsigned int xSize, unsigned int ySize, bool stacked = true);
+			unsigned int xSize, unsigned int ySize, bool hasBar = true);
+
+		// Builds the window as one of the tools: it has no bar of its own, and is
+		// opened from the Tools menu, which lists it by its title.
+		void CreateTool(std::string title, std::string configKey,
+			unsigned int xSize, unsigned int ySize);
 		void AddPanel(UIPanel* panel);
 
 		Drawing::UI* GetUI() { return ui; };
@@ -122,7 +144,18 @@ class WindowModule : public Module {
 
 		bool IsOpen();
 
-		// Collapses to the title bar rather than hiding.
+		// Every window made as a tool, in the order of their titles.
+		static const std::vector<WindowModule*>& GetTools();
+
+		std::string GetTitle() { return ui ? ui->GetName() : std::string(); };
+
+		// Whether the window is switched on, which its line in the config says.
+		bool IsOffered() { return Toggles[toggleName].state; };
+
+		// The key that summons the window, 0 where there is none.
+		unsigned int GetToggleKey() { return Toggles[toggleName].toggle; };
+
+		// Collapses to the title bar, or to nothing for a window without one.
 		void ShowWindow(bool show);
 		void ShowPanel(UIPanel* panel);
 

@@ -52,7 +52,7 @@ class Session : public Module {
 		// The sessions there are logs of.
 		struct HistoryView {
 			const std::vector<SessionIndex::Entry>& entries;	// newest first
-			bool hasCurrent;							// a session is being played
+			const PlayEvents::Started* current;			// the session being played, or NULL
 			std::string viewing;						// the log being looked through, or ""
 			unsigned int pending;						// logs still to be read
 		};
@@ -79,7 +79,8 @@ class Session : public Module {
 		static unsigned int sessionsKept;		// logs kept, or 0 for all of them
 		static bool hudOn;
 		static unsigned int hudView;
-		static unsigned int hudBackground;
+		static std::string hudFigures[HudLayout::ViewCount];	// as HudLayout writes a choice
+		static HudStyle::Style hudStyle;
 		static unsigned int cycleViewKey;
 		static unsigned int placeHudKey;
 		static unsigned int newSessionKey;
@@ -91,6 +92,7 @@ class Session : public Module {
 		std::map<std::string, std::unique_ptr<Live>> sessions;	// by whose they are
 		std::unique_ptr<Live> shown;
 		Live* current;
+		HudLayout::Scene scene;			// as it was at the last turn of the game loop
 
 		PlacedHud hud;
 
@@ -143,6 +145,8 @@ class Session : public Module {
 		void StartNew();
 
 		void ActOnRequests(unsigned long long tick);
+		void ReadScene();
+		HudLayout::Figures FiguresOf(const Live& session, unsigned long long now) const;
 		void PublishTokens(unsigned long long tick);
 		void ClearTokens();
 
@@ -159,6 +163,12 @@ class Session : public Module {
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 
 		static bool IsEnabled() { return enabled; }
+
+		// The experience the level a session has reached starts at and ends at.
+		static SessionRows::Level LevelOf(const SessionModel& model);
+
+		// What the HUD is drawn in, for a window that shows or changes it.
+		static HudStyle::Style& HudStyleInUse() { return hudStyle; }
 
 		// Hands the session to show to whoever wants to read it: the one being
 		// looked through where there is one, and otherwise the one being played.
@@ -182,6 +192,18 @@ class Session : public Module {
 		static void RequestNew();
 		static void RequestHudView(HudLayout::View view);
 		static void RequestHudPlacing(bool placing);
+		static bool IsHudBeingPlaced();
+
+		// The HUD's settings, for the window to change as the settings window does.
+		static bool* HudSwitch() { return &hudOn; }
+		static unsigned int* HudViewInUse() { return &hudView; }
+
+		// The figures a view shows. On the game's thread.
+		static HudLayout::Choice HudChoice(HudLayout::View view);
+		static void SetHudChoice(HudLayout::View view, const HudLayout::Choice& choice);
+
+		// What the HUD has to say now, or a sample where no session is being played.
+		static HudLayout::Figures HudFigures();
 
 #ifdef BH_AGENT
 		// Puts a log up in place of the session in hand, until the next game is

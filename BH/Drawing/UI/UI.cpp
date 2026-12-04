@@ -6,6 +6,8 @@
 #include "../Atoms/Texthook/Texthook.h"
 #include "../Atoms/Framehook/Framehook.h"
 #include "../Atoms/Icons/Icons.h"
+#include "../Atoms/Iconhook.h"
+#include "../Layout/Flexhook.h"
 #include "../Molecules/Tooltiphook/Tooltiphook.h"
 #include "../Atoms/Boxhook/Boxhook.h"
 #include "../Molecules/Inputhook/Inputhook.h"
@@ -65,7 +67,7 @@ UI::UI(std::string name, unsigned int xSize, unsigned int ySize) :
 }
 
 UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int ySize,
-		bool stacked) : stacked(stacked) {
+		bool hasBar) : hasBar(hasBar) {
 	InitializeCriticalSection(&crit);
 	// Start from a known state; the setters below read these back and windows
 	// are constructed before the game has told us the screen size.
@@ -86,7 +88,8 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	searchButton = NULL;
 	searchExtraHeight = 0;
 	currentTab = markedTab = NULL;
-	footerLeft = footerRight = footerAction = NULL;
+	footer = footerUpdated = NULL;
+	footerNote = footerStatus = footerUpdatedText = NULL;
 	chromeWidth = chromeHeight = 0;
 	chrome = new UIChrome(this);
 	SetName(name);
@@ -106,15 +109,14 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	int y = GetPrivateProfileInt(configKey.c_str(), "Y", 0, path.c_str());
 	SetY(y);
 	int minX = GetPrivateProfileInt(configKey.c_str(), "minimizedX",
-		MINIMIZED_X_POS + (stacked ? 0 : MINIMIZED_ASIDE), path.c_str());
+		MINIMIZED_X_POS, path.c_str());
 	SetMinimizedX(minX);
-	// Stack the default positions by creation order so windows that have never
-	// been moved don't sit on top of each other: the stack in one column, and
-	// the windows that are not part of it in another. Once saved to UI.ini the
-	// position is used as-is, so a collapsed window never moves on its own.
+	// Stack the default positions by creation order so bars that have never been
+	// moved don't sit on top of each other. Once saved to UI.ini the position is
+	// used as-is, so a bar never moves on its own.
 	int above = 0;
 	for (UI* each : UIs) {
-		if (each->stacked == stacked)
+		if (each->hasBar)
 			above++;
 	}
 	int minY = GetPrivateProfileInt(configKey.c_str(), "minimizedY",
@@ -137,8 +139,10 @@ UI::~UI() {
 	WritePrivateProfileString(configKey.c_str(), "XSize", to_string<unsigned int>(GetXSize()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "YSize", to_string<unsigned int>(GetYSize()).c_str(), string(BH::path + "UI.ini").c_str());
 	WritePrivateProfileString(configKey.c_str(), "Minimized", to_string<bool>(IsMinimized()).c_str(), string(BH::path + "UI.ini").c_str());
-	WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
-	WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+	if (hasBar) {
+		WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
+		WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+	}
 
 	while(Tabs.size() > 0) {
 		delete (*Tabs.begin());
@@ -151,7 +155,8 @@ UI::~UI() {
 		delete (*chrome->Hooks.begin());
 	searchBox = NULL;
 	searchButton = NULL;
-	footerLeft = footerRight = footerAction = NULL;
+	footer = footerUpdated = NULL;
+	footerNote = footerStatus = footerUpdatedText = NULL;
 	delete chrome;
 	chrome = NULL;
 		
@@ -308,9 +313,9 @@ void UI::SetSearchExtraHeight(unsigned int height) {
 }
 
 unsigned int UI::GetFooterBandHeight() {
-	if (!footerLeft)
+	if (!footer)
 		return 0;
-	return FOOTER_BAND_GAP + FOOTER_BAND_HEIGHT + UI_CONTENT_MARGIN;
+	return 1 + FOOTER_PADDING + FOOTER_ROW_HEIGHT + FOOTER_PADDING;
 }
 
 void UI::EnableSearch(std::string placeholder) {
@@ -367,75 +372,75 @@ void UI::InvokeSearchButton() {
 		onSearchButton();
 }
 
-void UI::EnableFooter() {
-	Lock();
-	if (!footerLeft) {
-		footerLeft = new Texthook(chrome, 0, 0, "");
-		footerLeft->SetColor(Tokens::Text::Muted);
-		footerRight = new Texthook(chrome, 0, 0, "");
-		footerRight->SetColor(Tokens::Text::Muted);
-		// Laid out from the far end of the content box, which the corrected
-		// grouped Right alignment puts on the margin rather than on the frame.
-		footerRight->SetAlignment(Right);
-		// Held clear of the corner, where the resize grip is drawn over anything
-		// that reaches it.
-		footerRight->SetBaseX(RESIZE_GRIP_SIZE);
-		chromeWidth = 0;
-	}
-	Unlock();
-}
-
-void UI::SetFooterAction(std::string text, std::function<void()> onClick) {
-	// Nothing to put it in until there is a footer band.
-	if (!footerLeft)
+void UI::EnableFooter(std::function<void()> onRevert) {
+	if (footer)
 		return;
-
 	Lock();
-	onFooterAction = onClick;
-	if (!footerAction) {
-		footerAction = new Texthook(chrome, 0, 0, "");
-		footerAction->SetColor(Tokens::Text::Action);
-		footerAction->SetHoverColor(Tokens::Text::ActionHover);
-		footerAction->SetOnClick([this]() { InvokeFooterAction(); });
-		chromeWidth = 0;	// so the next draw places it
-	}
+	footer = new Flexhook(chrome, Flexhook::Row);
+	footer->SetGap(FOOTER_GAP);
+	footer->SetAlign(Flex::AlignCenter);
 
-	if (text.length() > 0) {
-		footerAction->SetText("%s", text.c_str());
-		footerAction->SetActive(true);
-	} else {
-		// Switched off rather than merely emptied, so it stops taking clicks too.
-		footerAction->SetText("");
-		footerAction->SetActive(false);
-	}
+	// Both are cut short before what is at the far end is.
+	footerNote = new Texthook(footer->GetContent(), 0, 0, "");
+	footerNote->SetColor(Tokens::Text::Muted);
+	footerNote->SetFitted(true);
+	footerNote->SetActive(false);
+	Flexhook::Rule note;
+	note.shrink = 1;
+	note.least = 0;
+	footer->Add(footerNote, note);
+	footerStatus = footer->Add(new Texthook(footer->GetContent(), 0, 0, ""), Flexhook::Rule::Grow());
+	footerStatus->SetColor(Tokens::Text::Muted);
+	footerStatus->SetFitted(true);
+
+	footerUpdated = footer->Add(new Flexhook(footer->GetContent(), Flexhook::Row));
+	footerUpdated->SetAlign(Flex::AlignCenter);
+	footerUpdated->SetActive(false);
+	HookGroup* updated = footerUpdated->GetContent();
+	footerUpdated->Add(new Iconhook(updated, Icons::Check, FOOTER_TICK_SIZE, Tokens::Fill::Success));
+	footerUpdated->AddSpace(Tokens::Space::S);
+	footerUpdatedText = footerUpdated->Add(new Texthook(updated, 0, 0, ""));
+	footerUpdatedText->SetColor(Tokens::Text::Body);
+	footerUpdated->AddSpace(FOOTER_GAP);
+	footerUpdated->Add(new Buttonhook(updated, 0, 0, FOOTER_ROW_HEIGHT,
+		std::string("Revert changes")))->SetOnClick(onRevert);
+
+	chromeWidth = 0;	// so the next draw places it
 	Unlock();
-}
-
-void UI::InvokeFooterAction() {
-	if (onFooterAction)
-		onFooterAction();
 }
 
 // The text is passed as an argument rather than as the format string: a footer
 // carries whatever a panel has to say, which may well contain a percent sign.
-void UI::SetFooterLeft(std::string text) {
-	if (!footerLeft || footerLeft->GetText() == text)
+void UI::SetFooterNote(std::string text) {
+	if (!footer)
 		return;
-	Lock();
-	footerLeft->SetText("%s", text.c_str());
-	chromeWidth = 0;	// so the action after it is placed again
-	Unlock();
+	footerNote->SetText("%s", text.c_str());
+	footerNote->SetActive(!text.empty());
 }
 
-void UI::SetFooterRight(std::string text) {
-	if (footerRight)
-		footerRight->SetText("%s", text.c_str());
+void UI::SetFooterStatus(std::string text) {
+	if (footer)
+		footerStatus->SetText("%s", text.c_str());
+}
+
+void UI::SetFooterUpdated(std::string text) {
+	if (!footer)
+		return;
+	footerUpdatedText->SetText("%s", text.c_str());
+	footerUpdated->SetActive(!text.empty());
 }
 
 // Only when the window has changed size, since placing the bands measures text.
 void UI::LayoutChrome() {
 	if (!chrome)
 		return;
+	// Under the tab row, which a window with one panel does not have.
+	if (searchBox) {
+		const unsigned int searchY = TITLE_BAR_HEIGHT + GetTabBandHeight() + SEARCH_BAND_TOP;
+		searchBox->SetBaseY(searchY);
+		if (searchButton)
+			searchButton->SetBaseY(searchY);
+	}
 	if (chromeWidth == GetXSize() && chromeHeight == GetYSize())
 		return;
 	chromeWidth = GetXSize();
@@ -453,21 +458,13 @@ void UI::LayoutChrome() {
 		searchBox->SetXSize(searchWidth);
 	}
 
-	if (footerLeft) {
-		unsigned int footerY = (chromeHeight > FOOTER_BAND_HEIGHT + UI_CONTENT_MARGIN) ?
-			(chromeHeight - FOOTER_BAND_HEIGHT - UI_CONTENT_MARGIN) : 0;
-		footerLeft->SetBaseY(footerY);
-		footerRight->SetBaseY(footerY);
-		// Held clear of the corner only where there is a grip drawn over it. A
-		// fixed window has none, and the inset would read as a ragged right edge.
-		footerRight->SetBaseX(IsResizable() ? RESIZE_GRIP_SIZE : 0);
-		if (footerAction) {
-			// After what the window says about itself, or on the margin where it
-			// says nothing.
-			footerAction->SetBaseX(footerLeft->GetText().empty() ? 0 :
-				footerLeft->GetXSize() + FOOTER_ACTION_GAP);
-			footerAction->SetBaseY(footerY);
-		}
+	if (footer) {
+		const unsigned int under = FOOTER_ROW_HEIGHT + FOOTER_PADDING;
+		footer->SetBaseY(chromeHeight > under ? chromeHeight - under : 0);
+		// Held clear of the corner where there is a grip drawn in it. A fixed
+		// window has none, and the inset would read as a ragged right edge.
+		footer->SetPadding(0, 0, IsResizable() ? RESIZE_GRIP_SIZE : 0, 0);
+		footer->Resize(chrome->GetXSize(), FOOTER_ROW_HEIGHT);
 	}
 }
 
@@ -484,7 +481,7 @@ void UI::DrawChrome() {
 // A line between the panel and the footer, so that what the window says about
 // itself does not read as one more row of whatever the panel is listing.
 void UI::DrawFooterRule() {
-	if (!footerLeft)
+	if (!footer)
 		return;
 	unsigned int ruleY = GetY() + GetYSize() - GetFooterBandHeight();
 	Boxhook::Draw(chrome->GetX(), ruleY, chrome->GetXSize(), 1, Tokens::Fill::Rule, BTNormal);
@@ -604,13 +601,13 @@ void UI::DrawTitleText(unsigned int x, unsigned int y, bool hovered) {
 }
 
 void UI::OnDraw() {
-	if (!IsVisible()) {
+	if (!IsVisible() || (IsMinimized() && !hasBar)) {
 		ShowChipTip(false, 0, 0, 0);
 		return;
 	}
 	EnsureInBounds();
 	if (IsMinimized()) {
-		int xSize = TitleTextWidth() + 8;
+		int xSize = GetBarWidth();
 
 		if (IsDragged()) {
 			int newX = Hook::GetMouseX() - dragX;
@@ -630,7 +627,8 @@ void UI::OnDraw() {
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
 		Framehook::Draw(GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT, Tokens::Fill::Base, BTOneHalf);
 		DrawTitleText(GetMinimizedX() + 4, yPos + 3, inPos != 0);
-		ShowChipTip(inPos != 0 && !IsDragged(), GetMinimizedX(), (unsigned int)yPos, (unsigned int)xSize);
+		// Not while a menu is up, which would be over the bar where the tip goes.
+		ShowChipTip(inPos != 0 && !IsDragged() && !Overlays::AnyTransient(), GetMinimizedX(), (unsigned int)yPos, (unsigned int)xSize);
 	} else {
 		ShowChipTip(false, 0, 0, 0);
 		if (IsDragged()) {
@@ -708,8 +706,7 @@ void UI::EnsureInBounds() {
 		// A collapsed window is only as wide as its title bar, so clamping it
 		// against the full window width would drag wide windows back off their
 		// saved position every frame.
-		unsigned int titleWidth = TitleTextWidth() + 8;
-		SetMinimizedX(WithinScreen((int)GetMinimizedX(), (int)titleWidth, (int)screenWidth));
+		SetMinimizedX(WithinScreen((int)GetMinimizedX(), (int)GetBarWidth(), (int)screenWidth));
 		SetMinimizedY(WithinScreen((int)GetMinimizedY(), TITLE_BAR_HEIGHT, (int)screenHeight));
 	}
 	else {
@@ -740,8 +737,10 @@ void UI::SetDragged(bool state, bool write_file) {
 	if (!state && write_file) {
 		WritePrivateProfileString(configKey.c_str(), "X", to_string<unsigned int>(GetX()).c_str(), string(BH::path + "UI.ini").c_str());
 		WritePrivateProfileString(configKey.c_str(), "Y", to_string<unsigned int>(GetY()).c_str(), string(BH::path + "UI.ini").c_str());
-		WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
-		WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+		if (hasBar) {
+			WritePrivateProfileString(configKey.c_str(), "minimizedX", to_string<unsigned int>(GetMinimizedX()).c_str(), string(BH::path + "UI.ini").c_str());
+			WritePrivateProfileString(configKey.c_str(), "minimizedY", to_string<unsigned int>(GetMinimizedY()).c_str(), string(BH::path + "UI.ini").c_str());
+		}
 	}
 	Unlock(); 
 }
@@ -758,11 +757,6 @@ void UI::SetMinimized(bool newState) {
 	if (newState == minimized)
 		return;
 	Lock();
-	// Whatever the owner wants done at this point, which for the window that owns
-	// the settings is writing them back out. A drawing class has no business
-	// knowing that.
-	if (newState && onMinimized)
-		onMinimized();
 	minimized = newState;
 	WritePrivateProfileString(configKey.c_str(), "Minimized", to_string<bool>(newState).c_str(), string(BH::path + "UI.ini").c_str());
 	Unlock(); 
@@ -779,15 +773,17 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		SetResizing(false, true);
 		return true;
 	}
-	if (IsMinimized()) {
+	if (IsMinimized() && hasBar) {
 		int yPos = GetMinimizedY();
-		int xSize = TitleTextWidth() + 8;
+		int xSize = GetBarWidth();
 		int inPos = InPos(Hook::GetMouseX(), Hook::GetMouseY(), GetMinimizedX(), yPos, xSize, TITLE_BAR_HEIGHT);
 		if (inPos /*&& GetAsyncKeyState(VK_CONTROL)*/) 
 		{
 			if(GetAsyncKeyState(VK_CONTROL))
 			{
-				if (up) {
+				if (up && onBarOpened) {
+					onBarOpened();
+				} else if (up) {
 					SetMinimized(false);
 					SetActive(true);
 					Sort(this);

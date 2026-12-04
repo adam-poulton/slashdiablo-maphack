@@ -63,6 +63,8 @@ Major features include:
   * Record each run's length, XP gained, kill counts and drops to a file in
     your Diablo `data` directory (off by default)
 * Kill counters and kill rates (unique/champion/total) on the automap
+* A `Tools` button in game: ctrl-click it for a menu of BH's tools (Codex, Forge,
+  Race and Session), or shift-drag it to move it
 * Tabbed in-game codex (default hotkey: numpad 9): runeword, unique item, set
   item, Horadric Cube recipe and item base lookups, each searchable and each with
   its own chat command (`.rw`, `.uni`, `.set`, `.cube` and `.base`) - see

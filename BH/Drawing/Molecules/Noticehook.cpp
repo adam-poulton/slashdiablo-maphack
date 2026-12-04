@@ -1,5 +1,6 @@
 #include "Noticehook.h"
 #include "../Atoms/Boxhook/Boxhook.h"
+#include "../Atoms/Icons/Icons.h"
 #include "../Atoms/Texthook/Texthook.h"
 
 using namespace Drawing;
@@ -31,8 +32,12 @@ void Progresshook::OnDraw() {
 Bannerhook::Bannerhook(HookGroup* group, unsigned int x, unsigned int y, std::string text,
 		Tone tone) : Hook(group, x, y), text(text), tone(tone), width(0) {}
 
+unsigned int Bannerhook::TextInset() {
+	return BANNER_MARK + BANNER_PADDING + (tone == Warning ? BANNER_ICON + BANNER_PADDING : 0);
+}
+
 std::vector<std::string> Bannerhook::Lines() {
-	const unsigned int taken = BANNER_MARK + 2 * BANNER_PADDING;
+	const unsigned int taken = TextInset() + BANNER_PADDING;
 	if (text.empty() || width <= taken)
 		return std::vector<std::string>();
 	return Texthook::Wrap(text, width - taken, NOTICE_FONT);
@@ -51,12 +56,15 @@ void Bannerhook::OnDraw() {
 	if (!lines.empty()) {
 		const unsigned int height = (unsigned int)lines.size() * BANNER_LINE_HEIGHT + 2 * BANNER_PADDING;
 		Boxhook::Draw(GetX(), GetY(), width, height, Tokens::Fill::Raised, BTNormal);
-		Boxhook::Draw(GetX(), GetY(), BANNER_MARK, height,
-			tone == Danger ? Tokens::Fill::Danger :
-			(tone == Success ? Tokens::Fill::Success : Tokens::Fill::Accent), BTNormal);
+		const int mark = tone == Danger ? Tokens::Fill::Danger :
+			tone == Warning ? Tokens::Fill::Warning :
+			tone == Success ? Tokens::Fill::Success : Tokens::Fill::Accent;
+		Boxhook::Draw(GetX(), GetY(), BANNER_MARK, height, mark, BTNormal);
 		unsigned int y = GetY() + BANNER_PADDING;
+		if (tone == Warning)
+			Icons::Draw(Icons::Warning, GetX() + BANNER_MARK + BANNER_PADDING, y, BANNER_ICON, mark);
 		for (const std::string& line : lines) {
-			Texthook::Draw(GetX() + BANNER_MARK + BANNER_PADDING, y, None, NOTICE_FONT,
+			Texthook::Draw(GetX() + TextInset(), y + BANNER_TEXT_DROP, None, NOTICE_FONT,
 				Tokens::Text::Body, "%s", line.c_str());
 			y += BANNER_LINE_HEIGHT;
 		}

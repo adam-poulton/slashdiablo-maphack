@@ -2,9 +2,11 @@
 #include "../../BH.h"
 #include "../../Common.h"
 #include "../../Constants.h"
+#include "../../DataFiles.h"
 #include "../../WholeFile.h"
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
 
 using namespace PlayEvents;
@@ -18,10 +20,8 @@ namespace {
 	// columns.
 	const char* const kTokens[] = { "RUNTIME", "RUNSPLIT" };
 
-	// The routes there are to run, and the best each has been run, beside the
-	// settings. Every client of an install shares them.
-	const char* const kRoutesFile = "BH_routes.json";
-	const char* const kBestsFile = "BH_runs.json";
+	// The best each route has been run is one file, shared by every client of an
+	// install.
 	const char* const kBestsLock = "runs";
 
 	// What a new character is: the level and experience the game starts one at.
@@ -33,6 +33,8 @@ namespace {
 	// right of the screen, half way down.
 	const char* const kHudSection = "RaceHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideFar, HudBlock::SideMiddle, 3, 0 };
+	const HudStyle::Options kHudStyle = { "Race HUD", HudStyle::NamesAndFigures,
+		HudStyle::Standard };
 
 	const RunModel kNoRuns;
 
@@ -52,7 +54,7 @@ Race* Race::instance = NULL;
 bool Race::enabled = true;
 bool Race::hudOn = true;
 unsigned int Race::hudView = RaceHudLayout::ViewSplits;
-unsigned int Race::hudBackground = PlacedHud::BackgroundTranslucent;
+HudStyle::Style Race::hudStyle = kHudStyle.defaults;
 bool Race::autoStart = false;
 unsigned int Race::compareClock = RunStore::GameTime;
 std::string Race::routeId;
@@ -65,7 +67,7 @@ unsigned int Race::cycleViewKey = 0;
 unsigned int Race::placeHudKey = 0;
 
 Race::Race() : Module("Race Timer"), current(NULL), hud(kHudSection, kHudPlace),
-		routesEditable(true), wantsPlacing(false), wantsViewStep(0), wantsView(-1),
+		routeFile(BH::path + DataFiles::RaceRoutes), wantsPlacing(false), wantsViewStep(0), wantsView(-1),
 		wantsRun(RunNothing), screenInfo(NULL), publishedAt(0) {
 	instance = this;
 }
@@ -75,9 +77,10 @@ void Race::OnLoad() {
 	screenInfo = (ScreenInfo*)BH::moduleManager->Get("Screen Info");
 	ClearTokens();
 	hud.Load();
-	LoadRoutes();
+	routeFile.Load(routes);
+	probe.Watch(Splits::ItemCodes(routes));
 	std::string kept;
-	if (WholeFile::Read(BH::path + kBestsFile, kept))
+	if (WholeFile::Read(BH::path + DataFiles::RaceBests, kept))
 		bests.Read(kept);
 
 	Settings::AddHeading(GetName(), Settings::Category::Display, kHeading);
@@ -96,16 +99,14 @@ void Race::OnLoad() {
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Race HUD View",
 		"HUD view", &hudView, views,
 		"How much the HUD shows: the split the run is on, or every split.", "Race HUD");
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Race HUD Background",
-		"HUD background", &hudBackground, { "None", "Translucent", "Solid" },
-		"What the HUD's text is drawn on.", "Race HUD");
+	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Race HUD", hudStyle);
 	Settings::AddBool(GetName(), Settings::Category::Display, "Race Auto Start",
 		"Start a run with a new character", &autoStart,
 		"Times a run on the route picked from the moment a new character joins "
 		"its first game.", "Race Timer");
 	Settings::AddText(GetName(), Settings::Category::Display, "Race Route",
 		"Route", &routeId, 0,
-		"The route runs are timed on, by its id in BH_routes.json: the one picked "
+		"The route runs are timed on, by its id in race-routes.json: the one picked "
 		"in the race window.", "Race Timer");
 	Settings::AddEnum(GetName(), Settings::Category::Display, "Race Compare Clock",
 		"Compare runs on", &compareClock, { "Real time", "Time in game" },
@@ -137,9 +138,7 @@ void Race::LoadConfig() {
 	BH::config->ReadInt("Race HUD View", hudView, RaceHudLayout::ViewSplits);
 	if (hudView >= RaceHudLayout::ViewCount)
 		hudView = RaceHudLayout::ViewSplits;
-	BH::config->ReadInt("Race HUD Background", hudBackground, PlacedHud::BackgroundTranslucent);
-	if (hudBackground > PlacedHud::BackgroundSolid)
-		hudBackground = PlacedHud::BackgroundTranslucent;
+	HudStyle::Read(kHudStyle, hudStyle);
 	BH::config->ReadBoolean("Race Auto Start", autoStart);
 	BH::config->ReadString("Race Route", routeId);
 	BH::config->ReadInt("Race Compare Clock", compareClock, RunStore::GameTime);
@@ -191,7 +190,7 @@ void Race::OnDraw() {
 	// A HUD being placed has to be there to be taken hold of.
 	if (!figures.inRun && hud.IsBeingPlaced())
 		figures = Sample();
-	hud.Draw(RaceHudLayout::Sections((RaceHudLayout::View)hudView, figures), hudBackground);
+	hud.Draw(RaceHudLayout::Sections((RaceHudLayout::View)hudView, figures), hudStyle);
 }
 
 void Race::OnGameExit() {
@@ -310,25 +309,6 @@ void Race::TakeFact(Timing& timing, unsigned long long at, const Fact& fact) {
 	}
 }
 
-// Read from their file, which is written with the routes BH comes with where
-// there is none. A file that cannot be read is left as it is for its owner to
-// mend, and the routes BH comes with stand in for it.
-void Race::LoadRoutes() {
-	const std::string path = BH::path + kRoutesFile;
-	std::string text;
-	routesEditable = true;
-	if (!WholeFile::Read(path, text) || WholeFile::IsBlank(text)) {
-		routes = Splits::Presets();
-		WholeFile::Write(path, Splits::Write(routes));
-	} else if (!Splits::Read(text, routes, NULL)) {
-		routes = Splits::Presets();
-		routesEditable = false;
-	} else if (routes.empty()) {
-		routes = Splits::Presets();
-	}
-	probe.Watch(Splits::ItemCodes(routes));
-}
-
 const Splits::Route* Race::PickedRoute() const {
 	for (const Splits::Route& route : routes) {
 		if (route.id == routeId)
@@ -384,7 +364,7 @@ void Race::EndRun(Timing& timing, unsigned long long at, bool finished) {
 
 	const RunModel::Run& run = timing.model.Runs().back();
 	const std::string key = RunStore::KeyFor(run.route, timing.classId, timing.hardcore);
-	const std::string path = BH::path + kBestsFile;
+	const std::string path = BH::path + DataFiles::RaceBests;
 
 	WholeFile::Lock held(kBestsLock, path);
 	std::string kept;
@@ -521,7 +501,8 @@ bool Race::Read(const std::function<void(const View&)>& reader) {
 		timing ? self->BestsFor(*timing) : self->bests,
 		self->routes,
 		picked ? picked->id : std::string(),
-		self->routesEditable,
+		self->routeFile.IsReadable(),
+		self->routeFile.GetProblem(),
 		(RunStore::Clock)compareClock,
 		timing ? timing->classId : 0,
 		timing ? timing->hardcore : false,
@@ -538,14 +519,8 @@ bool Race::EditRoutes(const std::function<void(std::vector<Splits::Route>&)>& ed
 	if (!self)
 		return false;
 	std::lock_guard<std::mutex> held(self->lock);
-	if (!self->routesEditable)
+	if (!self->routeFile.Edit(edit, self->routes))
 		return false;
-
-	edit(self->routes);
-	// There is always a route to pick.
-	if (self->routes.empty())
-		self->routes = Splits::Presets();
-	WholeFile::Write(BH::path + kRoutesFile, Splits::Write(self->routes));
 	self->probe.Watch(Splits::ItemCodes(self->routes));
 	return true;
 }
@@ -583,6 +558,10 @@ void Race::RequestRoute(const std::string& idOrName) {
 void Race::RequestHudView(RaceHudLayout::View view) {
 	if (instance)
 		instance->wantsView = (int)view;
+}
+
+bool Race::IsHudBeingPlaced() {
+	return instance && instance->hud.IsBeingPlaced();
 }
 
 void Race::RequestHudPlacing(bool placing) {

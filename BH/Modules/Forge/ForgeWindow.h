@@ -16,15 +16,14 @@ class ForgeWindow : public WindowModule {
 		MarkerPanel* clickables;
 		MonsterPanel* monsters;
 		ItemPanel* items;
-		bool showedDirty;		// what the footer last said about unsaved work
 
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
+		void OnOpenStateChanged(bool open);
 
 	public:
 		ForgeWindow() : WindowModule("Forge", "Show Forge", "None"),
-			clickables(NULL), monsters(NULL), items(NULL), showedDirty(false) {};
+			clickables(NULL), monsters(NULL), items(NULL) {};
 
 		void OnLoad();
-		void OnDraw();
 };

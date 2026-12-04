@@ -107,6 +107,7 @@ void SessionModel::On(const Players& fact, unsigned long long at) {
 		return;
 	Game& game = games.back();
 	game.players = std::max(game.players, fact.count);
+	game.playersNow = fact.count;
 }
 
 void SessionModel::On(const PlayEvents::Killed& fact, unsigned long long at) {
@@ -139,7 +140,7 @@ void SessionModel::On(const Dropped& fact, unsigned long long at) {
 void SessionModel::CountKills(unsigned int where, unsigned int classId,
 		const std::string& name, Tier tier, unsigned int count) {
 	kills.byTier[tier] += count;
-	games.back().kills += count;
+	games.back().kills.byTier[tier] += count;
 	areas[where].kills.byTier[tier] += count;
 
 	Monster& monster = monsters[classId];
@@ -153,6 +154,10 @@ unsigned int SessionModel::KillCounts::Total() const {
 	for (unsigned int count : byTier)
 		total += count;
 	return total;
+}
+
+unsigned int SessionModel::KillCounts::Champions() const {
+	return byTier[TierChampion];
 }
 
 unsigned int SessionModel::KillCounts::Uniques() const {
@@ -227,6 +232,10 @@ double SessionModel::RecentRate(unsigned long long now,
 			change != recent.rend() && change->at >= from; ++change)
 		amount += change->amount;
 	return PerSecond(amount, PlayedBetween(from, now));
+}
+
+const SessionModel::Area* SessionModel::CurrentArea() const {
+	return inArea ? &areas.at(area) : NULL;
 }
 
 unsigned long long SessionModel::AreaMs(unsigned int which,

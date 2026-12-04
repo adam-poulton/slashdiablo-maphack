@@ -135,7 +135,7 @@ which is the name the item filter gave it (ADR 0014).
 
 `session` puts a session log up in place of the session being played, for the
 session HUD and window to show: a log as BH's session tracker writes them to
-`BH_sessions`, such as `BHTests\fixtures\session-baal-runs.jsonl`, eight games
+`BH\sessions`, such as `BHTests\fixtures\session-baal-runs.jsonl`, eight games
 with a death and a level gained. A run only ever stands in the Rogue Encampment,
 so this is how a session with a history is looked at. The log's clock stands at
 its last event, so what is drawn does not change from one frame to the next,
@@ -230,6 +230,10 @@ Whatever the outcome, its screenshot goes in the report.
   `baseline`, one of them. A baseline is of what the GDI renderer draws.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names in its screenshot.
+- `"during": [ACTION, ...]` sends input first, as a `do` does, and what it leaves
+  held, the mouse button included, stays held while the check runs:
+  `[{"press": SELECTOR}, {"move": SELECTOR}]` looks at something being dragged.
+  It is let go of where the mouse is once the check is done.
 - `"renderer": "gdi"` or `"d2gl"` is for what BH draws one way under one
   renderer and another way under the other, such as a see-through colour,
   which only D2GL draws as a blended line. A run drawn by the other renderer
@@ -271,7 +275,7 @@ out of that log. Its fields say what the item is:
   quarters opaque, 5 the usual opaque one).
 - `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
   `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
-  `search` or `grip`. Its rectangle is the square it was drawn in.
+  `search`, `grip`, `handle` or `warning`. Its rectangle is the square it was drawn in.
 - `window`: an open window, by its title. Its rectangle is the whole window,
   frame and all.
 - `rect` (exactly `[x, y, w, h]`; a line's is the box around it) and `inside`
@@ -349,7 +353,9 @@ for BH loading and its settings, `item-drops.json` and
 character and for Daicos in Hell, `session.json` for the session HUD and
 window on a recorded session, `session-history.json` for a past session
 looked through, `race.json` for the race HUD and window on a timed run against
-its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`, and
+its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`,
+`hud-style.json` for the text size, colors and background of each HUD,
+`session-hud.json` for choosing what the session HUD shows, and
 `race-routes.json` for a route picked, a run started and stopped with the
 buttons, and a route made and changed on the edit page, and `race-games.json` for a
 new character's run starting by itself, carrying on into the next game and
@@ -362,7 +368,8 @@ and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
 game's own boxes, `settings.json` for the Settings window's rows, sections
 and search, and `codex.json` for the Codex's list, its description docked and
 floating, and its conditions, `forge-items.json` for an item rule made, its
-items picked and a `BH.cfg` line taken. One written to check a single change can stay
+items picked and a `BH.cfg` line taken, and `tools.json` for the `Tools` button,
+its menu and the tools opened from it. One written to check a single change can stay
 in a scratch folder.
 
 ## Tests

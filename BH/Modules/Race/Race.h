@@ -10,6 +10,7 @@
 #include "../Tracking/GameProbe.h"
 #include "../Tracking/PlacedHud.h"
 #include "RaceHudLayout.h"
+#include "RouteFile.h"
 #include "RunEvaluator.h"
 #include "RunModel.h"
 #include "RunStore.h"
@@ -35,6 +36,7 @@ class Race : public Module {
 			const std::vector<Splits::Route>& routes;
 			std::string route;							// the id of the route picked, which a run would start on
 			bool editable;								// false where the routes' file is one BH could not read
+			const std::string& routesProblem;			// why, or why the last change to them was not made
 			RunStore::Clock clock;
 			unsigned int classId;
 			bool hardcore;
@@ -81,7 +83,7 @@ class Race : public Module {
 		static bool enabled;
 		static bool hudOn;
 		static unsigned int hudView;
-		static unsigned int hudBackground;
+		static HudStyle::Style hudStyle;
 		static bool autoStart;
 		static unsigned int compareClock;
 		static std::string routeId;				// the route picked: the one runs are timed on
@@ -105,7 +107,7 @@ class Race : public Module {
 
 		// The routes there are to run and the best each has been run.
 		std::vector<Splits::Route> routes;
-		bool routesEditable;
+		RouteFile routeFile;
 		RunStore bests;
 
 		// What a key or a command asked for, done on the game loop.
@@ -128,8 +130,6 @@ class Race : public Module {
 		void TakeFact(Timing& timing, unsigned long long at, const PlayEvents::Fact& fact);
 
 		static std::unique_ptr<Timing> Replayed(const std::vector<PlayEvents::Event>& events);
-
-		void LoadRoutes();
 
 		// The route picked, or the first there is where none has been or the
 		// one that was has gone: there is always a route to time a run on.
@@ -168,9 +168,9 @@ class Race : public Module {
 		// Hands the runs and the routes to whoever wants to read them.
 		static bool Read(const std::function<void(const View&)>& reader);
 
-		// Changes the routes and writes them to their file. False, having
-		// changed nothing, where the file is one BH could not read: it is its
-		// owner's to mend, and is not written over.
+		// Changes the routes their file holds at that moment, which another
+		// client may have changed since they were last read. False, having
+		// changed nothing, where the file could not be read or written.
 		static bool EditRoutes(const std::function<void(std::vector<Splits::Route>&)>& edit);
 
 		// Picks the route runs are timed on, by its id. False where there is no
@@ -186,6 +186,7 @@ class Race : public Module {
 		static void RequestRoute(const std::string& idOrName);
 		static void RequestHudView(RaceHudLayout::View view);
 		static void RequestHudPlacing(bool placing);
+		static bool IsHudBeingPlaced();
 
 		// What each route is called, for saying what there is to choose from.
 		static std::vector<std::string> RouteNames();

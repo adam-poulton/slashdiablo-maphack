@@ -91,7 +91,9 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	routesHead->SetAlign(Flex::AlignCenter);
 	routesTitle = routesHead->Add(AddText(routesHead->GetContent(), Tokens::Text::Label, "Routes"));
 	routeList = routes->Add(new Listhook(routes->GetContent(), 0, 0, 0, 0), Rule::Grow());
-	Flexhook* routeActions = routes->Add(new Flexhook(routes->GetContent(), Flexhook::Row));
+	Flexhook* routeActions = routes->Add(new Flexhook(routes->GetContent(), Flexhook::Row),
+		Rule::Fixed(kButtonHeight));
+	routeActions->SetTextLine(TextInset(Tokens::Type::Body, kButtonHeight));
 	routeActions->SetGap(kActionGap);
 	AddAction(routeActions, ActNew, "New");
 	AddAction(routeActions, ActCopy, "Copy");
@@ -106,7 +108,8 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	root->AddSpace(kRuleGapAfter);
 
 	// The route picked: its name, cut to what the buttons at the far edge leave
-	// it, over its splits and the box that starts a run by itself.
+	// it, over its splits. Under them, the box that starts a run by itself and
+	// where the HUD goes.
 	Flexhook* detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column),
 		Rule::Grow(1, kDetailMin));
 	detail->SetGap(kPartGap);
@@ -123,10 +126,17 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	start->SetVariant(Buttonhook::Primary);
 	start->SetOnClick([this]() { Race::RequestRun(Race::RunStart); Changed(); });
 	table = detail->Add(new Listhook(detail->GetContent(), 0, 0, 0, 0), Rule::Grow());
-	autoBox = detail->Add(new Checkhook(detail->GetContent(), 0, 0, &autoTicked,
-		"Start a run when a new character joins its first game"));
+	Flexhook* foot = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Row),
+		Rule::Fixed(kButtonHeight));
+	foot->SetTextLine(TextInset(Tokens::Type::Body, kButtonHeight));
+	autoBox = foot->Add(new Checkhook(foot->GetContent(), 0, 0, &autoTicked,
+		"Start a run on a new character's first game"));
 	// The box has already turned itself over by the time it says it was clicked.
 	autoBox->SetOnClick([this]() { autoClicked = true; });
+	foot->AddSpace(kButtonGap, 1);
+	position = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight,
+		std::string("Position HUD")));
+	position->SetOnClick([]() { Race::RequestHudPlacing(true); });
 }
 
 RunPage::~RunPage() {
@@ -258,7 +268,7 @@ void RunPage::TakeAction() {
 void RunPage::Refresh() {
 	std::vector<RaceRows::Row> routesNow, tableNow;
 	bool found = false, enabled = false, canStart = false, canStop = false, here = false;
-	std::string elsewhere;
+	std::string elsewhere, problem;
 	RunStore::Clock clock = RunStore::RealTime;
 
 	Race::Read([&](const Race::View& view) {
@@ -279,6 +289,7 @@ void RunPage::Refresh() {
 
 		enabled = view.enabled;
 		editable = view.editable;
+		problem = view.routesProblem;
 		routeCount = view.routes.size();
 		autoTicked = view.autoStart;
 		clock = view.clock;
@@ -314,11 +325,14 @@ void RunPage::Refresh() {
 
 	start->SetEnabled(canStart);
 	stop->SetEnabled(canStop);
+	position->SetEnabled(enabled);
 
 	if (!enabled)
 		status = "The race timer is off. It is turned on under Race in the settings";
 	else if (!notice.empty())
 		status = notice;
+	else if (!problem.empty())
+		status = problem;
 	else if (!hasRoute)
 		status = "No routes";
 	else if (here)
@@ -326,9 +340,7 @@ void RunPage::Refresh() {
 	else if (!elsewhere.empty())
 		status = "A run on " + elsewhere + " is being timed";
 	else if (route.splits.empty())
-		status = "This route has no splits yet. Edit adds them";
-	else if (!editable)
-		status = "BH_routes.json could not be read, so routes cannot be changed here";
+		status = "This route has no splits yet";
 	else
 		status.clear();
 }

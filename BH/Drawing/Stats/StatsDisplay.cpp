@@ -5,6 +5,8 @@
 #include "../../D2Ptrs.h"
 #include "../../BH.h"
 #include "../../Modules/Settings/SettingsRegistry.h"
+#include "../../Modules/Tracking/HudStyle.h"
+#include "../Opacity/Opacity.h"
 
 using namespace Drawing;
 
@@ -136,26 +138,36 @@ StatsDisplay::StatsDisplay(std::string name) {
 	SetXSize(width);
 
 	LoadConfig();
+	LoadSettings();
 
 	SetName(name);
 	SetActive(true);
 	SetMinimized(true);
 
-	// Not in LoadConfig, which runs again every time the panel is opened: a key
-	// bound in the settings window and not yet saved would be put back to what
-	// the file says by the very press that used it.
-	BH::config->ReadKey("Character Stats", "VK_8", statsKey);
-
-	// Owned by the display and not by a module, so no module is told when the
-	// key changes. Nothing has to be: it is read out of the variable as it is
-	// pressed.
+	// Owned by the display and not by a module, so no module is told when one of
+	// them changes. Nothing has to be: each is read out of its variable as it is
+	// used.
 	Settings::AddHeading(GetName(), Settings::Category::Input,
 		Settings::Heading::PanelHotkeys);
 	Settings::AddKey(GetName(), Settings::Category::Input, "Character Stats",
 		"Character stats", &statsKey,
 		"Opens the panel of breakpoints, resistances and damage for your character.");
+	Settings::AddSlider(GetName(), Settings::Category::Display, "Character Stats Background Opacity",
+		"Character stats opacity", &background, 0, HudStyle::BackgroundMax,
+		HudStyle::BackgroundStep, "%",
+		"How solid the panel behind your character's stats is. At 0% there is none.");
 
 	display = this;
+}
+
+// What the settings window changes, read once and again on a reload. Apart from
+// LoadConfig, which runs every time the panel is opened: a key bound in the
+// window and not yet saved would be put back to what the file says by the very
+// press that used it.
+void StatsDisplay::LoadSettings() {
+	BH::config->ReadKey("Character Stats", "VK_8", statsKey);
+	BH::config->ReadInt("Character Stats Background Opacity", background, Opacity::Full);
+	background = HudStyle::SnapBackground(background);
 }
 
 StatsDisplay::~StatsDisplay() {
@@ -272,8 +284,11 @@ void StatsDisplay::OnDraw() {
 		pRect.right = x + GetXSize();
 		pRect.bottom = y + GetYSize();
 
-		Drawing::Boxhook::Draw(GetX(),GetY(), GetXSize(), GetYSize(), White, Drawing::BTBlack);
-		Drawing::Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize());
+		if (background > 0) {
+			Drawing::Boxhook::Draw(GetX(),GetY(), GetXSize(), GetYSize(), Tokens::Fill::Base,
+				(BoxTrans)Opacity::BoxMode(background, BTBlack));
+			Drawing::Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize());
+		}
 
 		Texthook::Draw(column1, (y += 8), None, 6, Gold,
 				"Name:\377c0 %s",

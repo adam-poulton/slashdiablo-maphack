@@ -1,9 +1,10 @@
 #ifdef BH_AGENT
 
 #include "GalleryPanels.h"
+#include <algorithm>
 #include <vector>
 #include "../Forge/TokenCompletions.h"
-#include "../Forge/MarkerList.h"
+#include "../Tracking/HudStyle.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
@@ -24,7 +25,7 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 14;
+	const unsigned int kRowCount = 15;
 
 	// The last row carries an icon, and is as much taller than the rest as a
 	// box carrying one is, with a pixel clear above and below it.
@@ -41,6 +42,8 @@ namespace {
 	const unsigned int kGroupedShare = 60;	// percent of the tab's width
 	const unsigned int kGroupedRows = 9;	// fewer than it holds, so it scrolls
 	const unsigned int kTickedPadding = Tokens::Space::S;
+	const unsigned int kCarriedPadding = Tokens::Space::XS;
+	const unsigned int kCarriedRows = 6;	// as many as there are between the two
 	const int kSelectedRow = 8;
 	const int kFoldedHeading = 0;
 	const int kFoldedGroup = 4;
@@ -209,6 +212,19 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	narrow->SetArrow(false);
 	Put(narrow, kOnX2, row);
 
+	// Options that are colours, each in its own. Black, which could not be read,
+	// is in the usual one.
+	Caption(++row, "Color dropdown");
+	for (bool enabled : { true, false }) {
+		Combohook* combo = new Combohook(tab, 0, 0, kBoxWidth, Number(Gold), HudStyle::ColorNames());
+		combo->SetOptionColors(HudStyle::OptionColors());
+		combo->SetEnabled(enabled);
+		Put(combo, enabled ? kOnX : kOffX, row);
+	}
+	Combohook* dark = new Combohook(tab, 0, 0, kBoxWidth, Number(Black), HudStyle::ColorNames());
+	dark->SetOptionColors(HudStyle::OptionColors());
+	Put(dark, kOnX2, row);
+
 	Caption(++row, "Key binding");
 	for (bool enabled : { true, false }) {
 		Keyhook* bound = new Keyhook(tab, 0, 0, Number('K'), "");
@@ -286,13 +302,41 @@ unsigned int GalleryControlsPanel::GetMinHeight() {
 	return kFirstRowY + kRowCount * kRowHeight + kIconRowExtra + Tokens::Space::S;
 }
 
-GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui), filled(false),
+GalleryListsPanel::GalleryListsPanel(UI* ui) : UIPanel("Lists", ui),
+		orderedNames({ "Andariel", "Duriel", "Mephisto", "Diablo" }),
+		looseNames({ "Baal", "Nihlathak" }), namesChanged(true), filled(false),
 		laidOutWidth(0), laidOutHeight(0) {
 	// Nothing is measured here: the columns and the rows wait for the first
 	// draw, which is on the thread allowed to ask the game how wide text is.
 	grouped = new Listhook(tab, 0, 0, 0, 0);
 	ticked = new Listhook(tab, 0, 0, 0, 0);
 	nested = new MarkerListhook(tab, 0, 0);
+
+	ordered = new Listhook(tab, 0, 0, 0, 0);
+	loose = new Listhook(tab, 0, 0, 0, 0);
+	for (Listhook* list : { ordered, loose }) {
+		const bool from = list == ordered;
+		list->SetRowPadding(kCarriedPadding);
+		list->SetDrops(from ? Listhook::DropsInOrder : Listhook::DropsAnywhere);
+		list->SetDropsTo({ from ? loose : ordered });
+		list->SetOnRowDropped([this, from](const ListDrop& drop) {
+			Carry(from, drop.row, drop.to == ordered, drop.at);
+		});
+		list->SetRowAction(from ? Icons::Close : Icons::Plus, [this, from](int row) {
+			Carry(from, row, !from, (unsigned int)orderedNames.size());
+		});
+	}
+}
+
+void GalleryListsPanel::Carry(bool fromOrdered, int row, bool toOrdered, unsigned int at) {
+	std::vector<std::string>& from = fromOrdered ? orderedNames : looseNames;
+	std::vector<std::string>& to = toOrdered ? orderedNames : looseNames;
+	if (row < 0 || (size_t)row >= from.size())
+		return;
+	const std::string name = from[row];
+	from.erase(from.begin() + row);
+	to.insert(toOrdered && at < to.size() ? to.begin() + at : to.end(), name);
+	namesChanged = true;
 }
 
 void GalleryListsPanel::Fill() {
@@ -300,6 +344,9 @@ void GalleryListsPanel::Fill() {
 	columns.push_back(ListColumn("Name", 0, 3, 0, Tokens::Text::Action, Tokens::Text::Selected));
 	columns.push_back(ListColumn("Area", 0, 2, Tokens::Space::M, Tokens::Text::Muted));
 	grouped->SetColumns(columns);
+	const ListColumn name("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected);
+	ordered->SetColumns({ name });
+	loose->SetColumns({ name });
 
 	std::vector<ListRow> rows;
 	rows.push_back(ListRow({ "Act 1" }, true));
@@ -339,16 +386,15 @@ void GalleryListsPanel::Fill() {
 	}
 	ticked->SetRows(ticks);
 
-	std::vector<MarkerListRow> tree;
-	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true));
-	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1));
-	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2));
-	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1));
-	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2));
-	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false));
-	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1));
+	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1).Movable().Removable());
 	nested->SetRows(tree);
 	nested->SetFolded(kFoldedGroup, true);
 	nested->SetSelected(kPickedRule);
@@ -360,6 +406,52 @@ void GalleryListsPanel::OnDraw() {
 	if (!filled) {
 		Fill();
 		filled = true;
+	}
+	MarkerListMove move;
+	if (nested->TakeMove(move)) {
+		const auto row = tree.begin() + move.row, before = tree.begin() + move.before;
+		auto end = row + 1;
+		while (row->group && end != tree.end() && end->depth > row->depth)
+			++end;
+		if (before > row)
+			std::rotate(row, end, before);
+		else
+			std::rotate(before, row, end);
+		nested->SetRows(tree);
+		nested->SetSelected(move.id);
+	}
+	int id;
+	if (nested->TakeSwitch(id)) {
+		for (MarkerListRow& row : tree)
+			if (row.id == id)
+				row.state = row.state == MarkerListRow::On ? MarkerListRow::Off : MarkerListRow::On;
+		const MarkerListRow* off = NULL;	// the group that is off the rows now come under
+		for (MarkerListRow& row : tree) {
+			if (off && row.depth <= off->depth)
+				off = NULL;
+			row.muted = off != NULL;
+			if (!off && row.group && row.state == MarkerListRow::Off)
+				off = &row;
+		}
+		nested->SetRows(tree);
+	}
+	if (nested->TakeRemove(id)) {
+		const auto row = std::find_if(tree.begin(), tree.end(),
+			[id](const MarkerListRow& each) { return each.id == id; });
+		auto end = row;
+		while (end != tree.end() && (end == row || end->depth > row->depth))
+			++end;
+		tree.erase(row, end);
+		nested->SetRows(tree);
+	}
+	if (namesChanged) {
+		namesChanged = false;
+		for (Listhook* list : { ordered, loose }) {
+			std::vector<std::vector<std::string>> rows;
+			for (const std::string& name : list == ordered ? orderedNames : looseNames)
+				rows.push_back({ name });
+			list->SetRows(rows);
+		}
 	}
 
 	const unsigned int width = tab->GetXSize(), height = tab->GetYSize();
@@ -376,6 +468,15 @@ void GalleryListsPanel::OnDraw() {
 	grouped->SetBaseY(kListTop);
 	grouped->SetSize(groupedWidth,
 		grouped->GetHeaderHeight() + kGroupedRows * grouped->GetRowHeight());
+
+	const unsigned int carriedY = kListTop + grouped->GetYSize() + kListGap;
+	const unsigned int carriedWidth = (groupedWidth - kListGap) / 2;
+	ordered->SetBaseX(UI_CONTENT_MARGIN);
+	loose->SetBaseX(UI_CONTENT_MARGIN + carriedWidth + kListGap);
+	for (Listhook* list : { ordered, loose }) {
+		list->SetBaseY(carriedY);
+		list->SetSize(carriedWidth, kCarriedRows * list->GetRowHeight());
+	}
 
 	ticked->SetBaseX(UI_CONTENT_MARGIN + groupedWidth + kListGap);
 	ticked->SetBaseY(kListTop);
@@ -431,7 +532,8 @@ GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
 		{ "Accent", Tokens::Fill::Accent }, { "AccentLit", Tokens::Fill::AccentLit },
 		{ "AccentDim", Tokens::Fill::AccentDim }, { "AccentDimLit", Tokens::Fill::AccentDimLit },
 		{ "AccentDeep", Tokens::Fill::AccentDeep },
-		{ "Danger", Tokens::Fill::Danger }, { "Success", Tokens::Fill::Success },
+		{ "Danger", Tokens::Fill::Danger }, { "Warning", Tokens::Fill::Warning },
+		{ "Success", Tokens::Fill::Success },
 		{ "Inactive", Tokens::Fill::Inactive }, { "OnSuccess", Tokens::Fill::OnSuccess },
 		{ "Selection", Tokens::Fill::Selection },
 	};
@@ -646,9 +748,11 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	levelBox->SetCompact(true);
 	level->SetError("A level is from 1 to 99.");
 
-	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in BH_forge.json."));
+	root->Add(new Bannerhook(in, 0, 0, "Your changes are kept as you make them, in forge-markers.json."));
 	root->Add(new Bannerhook(in, 0, 0,
-		"BH_forge.json could not be written, so your changes are not saved.", Bannerhook::Danger));
+		"This rule is not used while its group is off.", Bannerhook::Warning));
+	root->Add(new Bannerhook(in, 0, 0,
+		"forge-markers.json could not be written, so your changes are not saved.", Bannerhook::Danger));
 
 	Flexhook* card = root->Add(new Flexhook(in, Flexhook::Stack), Rule::Fixed(kMoreEmptyHeight));
 	card->SetSurface(Tokens::Fill::Raised, Tokens::Fill::Edge);
@@ -695,6 +799,7 @@ void GalleryMorePanel::OnDraw() {
 		std::vector<MenuItem> items;
 		items.push_back(MenuItem("Favourite"));
 		items.push_back(MenuItem("Label"));
+		items.back().hotkey = "F2";
 		items.push_back(MenuItem("Sign in", false));
 		items.push_back(MenuItem("Forget", true, true));
 		menu->OpenBy(menuButton, 0, items,

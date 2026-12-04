@@ -1,16 +1,26 @@
 #pragma once
-#include "../Window/WindowModule.h"
+#include "../Tracking/HudWindow.h"
+#include "Session.h"
 
-// The session window: the session in hand, a tab to each way of looking at it.
-// It owns the window, its hotkey and the chat commands. What a session is and
-// what it has come to belong to the Session module, which the tabs read.
-class SessionWindow : public WindowModule {
+class HudPanel;
+
+// The session window: the session being played and those before it, and the one
+// picked looked through. It owns the window, its hotkey and the chat commands.
+// What a session is and what it has come to belong to the Session module, which
+// the window reads.
+class SessionWindow : public HudWindow {
+	private:
+		HudPanel* hud = NULL;
+
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
 		void OnOpenStateChanged(bool open);
+		std::string GetUpdated();
+		bool IsHudBeingPlaced() { return Session::IsHudBeingPlaced(); }
+		void RequestHudPlacing(bool placing) { Session::RequestHudPlacing(placing); }
 
 	public:
-		SessionWindow() : WindowModule("Session", "Show Session", "None") {};
+		SessionWindow() : HudWindow("Session", "Show Session", "None") {};
 
 		void OnLoad();
 		void OnUserInput(const wchar_t* msg, bool fromGame, bool* block);

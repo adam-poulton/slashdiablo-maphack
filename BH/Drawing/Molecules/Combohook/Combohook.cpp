@@ -203,6 +203,10 @@ bool Combohook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
 	return true;
 }
 
+TextColor Combohook::OptionColor(unsigned int index, TextColor state) {
+	return index < optionColors.size() ? optionColors[index] : state;
+}
+
 void Combohook::DrawOption(unsigned int index, unsigned int x, unsigned int y,
 		unsigned int width, unsigned int room, TextColor color) {
 	Texthook::Draw(ValueX(x, width), y + GetTextInset(), ValueAlignment(), GetFont(),
@@ -224,11 +228,12 @@ void Combohook::OnDraw() {
 	Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize(),
 		!enabled ? Tokens::Fill::Rule : (IsFocusMarked() ? Tokens::Fill::Accent :
 		(lit ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
+	const unsigned int selected = GetSelectedIndex();
 	// Cut to the room ahead of the arrow, in a box narrower than its options.
 	const int room = (int)GetXSize() -
 		(arrow ? 2 * COMBO_PADDING_X + COMBO_ARROW_SIZE + Tokens::Space::XXS : 0);
-	DrawOption(GetSelectedIndex(), GetX(), GetY(), GetXSize(), (unsigned int)(std::max)(room, 0),
-		enabled ? Tokens::Text::Value : Tokens::Text::Disabled);
+	DrawOption(selected, GetX(), GetY(), GetXSize(), (unsigned int)(std::max)(room, 0),
+		enabled ? OptionColor(selected, Tokens::Text::Value) : Tokens::Text::Disabled);
 	if (arrow) {
 		// As far in from the right of the edge as the value is from the left,
 		// and in the middle of the box's height.
@@ -272,7 +277,7 @@ void Combohook::DrawOpenList() {
 		}
 		TextColor color = chosen ? Tokens::Text::Selected :
 			(hovered == (int)n ? Tokens::Text::Body : Tokens::Text::Value);
-		DrawOption(n, left, GetOptionY(n), width, width, color);
+		DrawOption(n, left, GetOptionY(n), width, width, OptionColor(n, color));
 	}
 	if (Scrolls()) {
 		bool lit = dragging || InBar(mouseX, mouseY);

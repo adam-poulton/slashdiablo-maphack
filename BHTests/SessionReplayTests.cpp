@@ -119,7 +119,7 @@ TEST_CASE("a recorded session's kills are counted by tier, area and kind") {
 	for (const auto& monster : model.Monsters())
 		byKind += monster.second.kills.Total();
 	for (const SessionModel::Game& game : model.Games())
-		byGame += game.kills;
+		byGame += game.kills.Total();
 	CHECK(byArea == kills.Total());
 	CHECK(byKind == kills.Total());
 	CHECK(byGame == kills.Total());

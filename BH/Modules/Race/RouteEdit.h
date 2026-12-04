@@ -38,13 +38,12 @@ bool Rename(std::vector<Splits::Route>& routes, const std::string& id, const std
 void Restore(std::vector<Splits::Route>& routes);
 bool PresetsMissing(const std::vector<Splits::Route>& routes);
 
-// Adds a split after the one at `after`, or at the end where that is no split
-// of the route. Answers where it went.
-unsigned int AddSplit(Splits::Route& route, const Splits::Split& split, int after);
+// Adds a split as the one at `at`, or at the end where the route is shorter.
+// Answers where it went.
+unsigned int AddSplit(Splits::Route& route, const Splits::Split& split, unsigned int at);
 void RemoveSplit(Splits::Route& route, unsigned int index);
 
-// Moves a split one place towards the start (-1) or the end (1). False where
-// there is nowhere for it to go.
-bool MoveSplit(Splits::Route& route, unsigned int index, int by);
+// Moves a split to be the one at `at`, counted with it already there.
+void MoveSplit(Splits::Route& route, unsigned int index, unsigned int at);
 
 }

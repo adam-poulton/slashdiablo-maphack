@@ -16,7 +16,7 @@ using namespace MonsterMarks;
 // The list is held at one width whatever the rules come to be called: a
 // name is typed a letter at a time, and a list that widened with it would move
 // the editor it is typed in. A longer name is cut short in its row.
-#define MP_LIST_WIDTH		170
+#define MP_LIST_WIDTH		193
 
 // The least the list is shown in: the ranks under their caption, the rules'
 // caption and two of them. With more it scrolls.
@@ -28,10 +28,8 @@ using namespace MonsterMarks;
 #define MP_FOOTER_FOOT		Tokens::Space::XXS
 #define MP_ADD_INSET		2
 
-// Between what a rule matches and how it is drawn, and between that and
-// what acts on the rule itself.
+// Between what a rule matches and how it is drawn.
 #define MP_SECTION_GAP		Tokens::Space::M
-#define MP_ACTION_GAP		Tokens::Space::L
 #define MP_CONDITION_ROWS	6
 
 // The least a box that names things is laid out at, and what sits between the
@@ -108,12 +106,10 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 		built(false), editingIndex(-1), modifierIndex(0), labelsStamp(0), labelsNames(0),
 		form(NULL), nameBox(NULL), monstersBox(NULL), modifierBox(NULL),
 		minBox(NULL), toLabel(NULL), maxBox(NULL), editor(NULL), addAction(NULL),
-		upAction(NULL), downAction(NULL), removeAction(NULL), picker(NULL),
-		pickerOpen(false), summaryHerd(false), summaryNames(0), summaryRoom(0), wantAdd(false),
-		wantRemove(false),
-		wantMove(0), removeConfirmed(-1), rankWidth(0), difficultyWidth(0),
-		modifierWidth(0), levelWidth(0),
-		conditionsWidth(0) {
+		picker(NULL), pickerOpen(false), summaryHerd(false),
+		summaryNames(0), summaryRoom(0), wantAdd(false),
+		removeConfirmed(-1), rankWidth(0), difficultyWidth(0), modifierWidth(0),
+		levelWidth(0), conditionsWidth(0) {
 	for (int i = 0; i < RankCount; i++) {
 		rank[i] = true;
 		rankChecks[i] = NULL;
@@ -206,16 +202,6 @@ void MonsterPanel::BuildControls() {
 	form->AddSpace(MP_SECTION_GAP);
 	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
 		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
-
-	// At the foot of the column, on the line of what adds a rule under the
-	// list, so what acts on the list reads as one row across the tab.
-	form->AddSpace(0, 1);
-	Flexhook* foot = form->Add(new Flexhook(form->GetContent(), Flexhook::Row));
-	foot->SetGap(MP_ACTION_GAP);
-	foot->SetPadding(0, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
-	upAction = foot->Add(Action(foot->GetContent(), "Move up", [this]() { wantMove = -1; }));
-	downAction = foot->Add(Action(foot->GetContent(), "Move down", [this]() { wantMove = 1; }));
-	removeAction = foot->Add(Action(foot->GetContent(), "Remove", [this]() { wantRemove = true; }));
 
 	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
@@ -333,6 +319,21 @@ void MonsterPanel::CollectEditing() {
 }
 
 void MonsterPanel::DoRequests() {
+	MarkerListMove move;
+	const int count = (int)model.size();
+	if (list->TakeMove(move) && move.id >= ExtraIdBase && move.id - ExtraIdBase < count &&
+			(int)move.at < count) {
+		const int from = move.id - ExtraIdBase;
+		ListDrag::Move(model, (unsigned int)from, move.at);
+		Commit();
+		list->SetSelected(ExtraIdBase + (int)move.at);
+		// The rule in hand keeps what its controls hold, at its new place.
+		if (from == editingIndex)
+			editingIndex = (int)move.at;
+		else
+			LoadEditing((int)move.at);
+	}
+
 	if (wantAdd) {
 		wantAdd = false;
 		model.push_back(Rule());
@@ -341,24 +342,12 @@ void MonsterPanel::DoRequests() {
 		LoadEditing((int)model.size() - 1);
 	}
 
-	int move = wantMove;
-	wantMove = 0;
-	int target = editingIndex + move;
-	if (move != 0 && editingIndex >= 0 && target >= 0 && target < (int)model.size()) {
-		std::swap(model[editingIndex], model[target]);
-		Commit();
-		// The rule in hand is the same one, at another place in the list.
-		editingIndex = target;
-		list->SetSelected(ExtraIdBase + target);
-	}
-
-	if (wantRemove) {
-		wantRemove = false;
-		if (editingIndex >= 0 && editingIndex < (int)rowLabels.size()) {
-			int asked = editingIndex;
-			AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
-				[this, asked]() { removeConfirmed = asked; });
-		}
+	int id;
+	if (list->TakeRemove(id) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
+			editingIndex < (int)rowLabels.size()) {
+		const int asked = editingIndex;
+		AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
+			[this, asked]() { removeConfirmed = asked; });
 	}
 
 	// Only while the rule asked about is still the one in hand, which a reload
@@ -406,12 +395,9 @@ void MonsterPanel::UpdateSummary(bool force) {
 	}
 }
 
-void MonsterPanel::UpdateActions() {
-	upAction->SetEnabled(editingIndex > 0);
-	downAction->SetEnabled(editingIndex >= 0 && editingIndex + 1 < (int)model.size());
-
-	// With no name of its own the rule goes by what it matches, which is
-	// what the box says in the place of one.
+// With no name of its own the rule goes by what it matches, which is what the box
+// says in the place of one.
+void MonsterPanel::UpdatePlaceholder() {
 	if (editingIndex >= 0 && editingIndex < (int)rowLabels.size() && editing.name.empty()) {
 		const std::string& said = rowLabels[editingIndex];
 		if (said != shownPlaceholder) {
@@ -582,7 +568,7 @@ void MonsterPanel::Sync() {
 		editingBase = base < MarkerCount() ? MarkerStyle(base) : MapIconStyle();
 	}
 	RefreshLabels();
-	UpdateActions();
+	UpdatePlaceholder();
 }
 
 std::string MonsterPanel::MarkersCaption() {
@@ -613,7 +599,7 @@ void MonsterPanel::AppendRows(std::vector<MarkerListRow>& rows) {
 	rows.push_back(MarkerListRow::Caption(MP_RULES_CAPTION, MP_RULES_HELP));
 	for (unsigned int i = 0; i < model.size(); i++)
 		rows.push_back(MarkerListRow::Marker(ExtraIdBase + (int)i, rowLabels[i],
-			ShownStyle(model[i]), rowHelps[i]));
+			ShownStyle(model[i]), rowHelps[i]).Movable().Removable());
 }
 
 void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
@@ -630,7 +616,7 @@ void MonsterPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidt
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)(editor->GetMinXSize(), labelWidth + conditionsWidth));
 	detailHeight = (std::max)(detailHeight, MP_CONDITION_ROWS * MAP_ICON_ROW_HEIGHT +
-		MP_SECTION_GAP + editor->GetYSize() + MP_SECTION_GAP + MM_TEXT_HEIGHT);
+		MP_SECTION_GAP + editor->GetYSize());
 }
 
 // The form lays itself out, so all that is left is to say whether it is there

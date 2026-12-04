@@ -13,6 +13,13 @@ namespace Drawing {
 	#define BANNER_MARK			2
 	#define BANNER_LINE_HEIGHT	12
 
+	// How far down its line a banner's text is drawn: the font's letters stand in the
+	// top of a line, and would sit above the middle of the band.
+	#define BANNER_TEXT_DROP	2
+
+	// The icon a warning starts with. Odd, so it has a middle column.
+	#define BANNER_ICON			11
+
 	// How far along something is: a groove filled in the accent for the part
 	// done, and in the colour of success once it is all done. As long as
 	// whatever lays it out makes it.
@@ -36,16 +43,20 @@ namespace Drawing {
 	// Something a panel has to say about itself, where the reader is already
 	// looking: that a file could not be saved, that a change is waiting. A band
 	// on the raised tone with a mark down its near edge in the colour of what
-	// kind of thing it says, and its text wrapped to the width it is given.
+	// kind of thing it says, and its text wrapped to the width it is given. A
+	// warning, for what is set but has no effect as things stand, starts with an
+	// icon.
 	class Bannerhook : public Hook {
 		public:
-			enum Tone { Info, Success, Danger };
+			enum Tone { Info, Success, Warning, Danger };
 
 		private:
 			std::string text;
 			Tone tone;
 			unsigned int width;
 
+			// How far in from the near edge the text starts.
+			unsigned int TextInset();
 			std::vector<std::string> Lines();
 
 		public:

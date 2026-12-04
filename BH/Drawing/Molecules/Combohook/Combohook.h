@@ -24,6 +24,7 @@ namespace Drawing {
 	class Combohook : public Hook, public Overlay {
 		private:
 			std::vector<std::string> options;
+			std::vector<TextColor> optionColors;
 			unsigned int xSize;
 			unsigned int font;
 			unsigned int* currentIndex;
@@ -49,6 +50,11 @@ namespace Drawing {
 			void SetOpen(bool open);
 
 			unsigned int WidestOption();
+
+			// What an option's text is drawn in: its own colour where it has one,
+			// and otherwise the one its state is drawn in.
+			TextColor OptionColor(unsigned int index, TextColor state);
+
 			unsigned int MaxScroll();
 			void ScrollTo(int first);
 
@@ -121,6 +127,19 @@ namespace Drawing {
 				scroll = 0;
 				Unlock();
 			};
+
+			// Draws each option's text in a colour of its own, for options that are
+			// colours. The band behind it is then all that says which is chosen and
+			// which is under the mouse, and a box that is switched off is grey as any
+			// other is. Both the box and its list are dark, so a colour too dark to
+			// read on them is the caller's to give as another. An option past the end
+			// of the list has no colour of its own, and an empty list takes them away.
+			void SetOptionColors(const std::vector<TextColor>& colors) {
+				Lock();
+				optionColors = colors;
+				Unlock();
+			};
+
 			unsigned int NewOption(std::string opt) { Lock(); options.push_back(opt); Unlock(); return options.size() - 1; };
 			//Clamped to the options there actually are. The value behind the box is
 			//read from the config, so it can name an option that does not exist -

@@ -5,6 +5,7 @@
 #include "../Overlay.h"
 #include "../Molecules/Buttonhook/Buttonhook.h"
 #include "../Motion/Motion.h"
+#include "MenuPlace.h"
 
 namespace Drawing {
 	// A menu's rows, the space round them, and the least a menu is wide.
@@ -24,12 +25,16 @@ namespace Drawing {
 	#define TOAST_FROM_FOOT		130
 	#define TOAST_PADDING		::Drawing::Tokens::Space::M
 
+	// The least clear space between a row's label and its hotkey.
+	#define MENU_HOTKEY_GAP		::Drawing::Tokens::Space::XL
+
 	// One thing a menu offers. One that destroys something is written in red.
 	struct MenuItem {
 		std::string label;
 		bool enabled;
 		bool danger;
-		bool divided;	// a line over it, between it and another sort of thing to do
+		bool divided;			// a line over it, between it and another sort of thing to do
+		std::string hotkey;		// what else does it, against the far edge
 
 		MenuItem(std::string label, bool enabled = true, bool danger = false) :
 			label(label), enabled(enabled), danger(danger), divided(false) {};
@@ -39,8 +44,10 @@ namespace Drawing {
 
 	// A short list of things to do, opened at a point: where the mouse was
 	// right clicked, or under a button. Up only until one is picked, and sent
-	// away by a press anywhere else or by Escape. The arrows move down and up
-	// its rows, and Enter or Space picks the one they are on.
+	// away by a press anywhere else or by Escape. A press on what it was opened
+	// by sends it away and does nothing else, so that what opens it shuts it.
+	// The arrows move down and up its rows, and Enter or Space picks the one
+	// they are on.
 	//
 	// It belongs to a screen rather than to a window, since it opens wherever
 	// it is asked to and may hang past its window's edge. Whoever opens it says
@@ -52,6 +59,7 @@ namespace Drawing {
 			bool open;
 			int pressed;	// the row the mouse went down on, or -1
 			int keyed;		// the row the arrows are on, or -1
+			MenuPlace::Rect anchor;	// what it was opened by, empty at a point
 
 			int RowAt(unsigned int x, unsigned int y);
 			void Pick(int row);
@@ -64,12 +72,12 @@ namespace Drawing {
 			void Open(unsigned int x, unsigned int y, const std::vector<MenuItem>& choices,
 				std::function<void(unsigned int)> picked);
 
-			// Opens by whatever it was asked for from, without covering it: under
-			// it, a gap clear, with their left edges in line; over it where the
-			// screen has no room under; and beside it where there is room for
-			// neither. From the draw thread, as Open() is.
+			// Opens by whatever it was asked for from, without covering it, where
+			// MenuPlace::By() says. From the draw thread, as Open() is.
 			void OpenBy(Hook* anchor, unsigned int gap, const std::vector<MenuItem>& choices,
 				std::function<void(unsigned int)> picked);
+			void OpenBy(const MenuPlace::Rect& anchor, unsigned int gap, MenuPlace::Side side,
+				const std::vector<MenuItem>& choices, std::function<void(unsigned int)> picked);
 			void Close();
 			bool IsOpen() { return open; };
 

@@ -1,5 +1,6 @@
 #define _DEFINE_PTRS
 #include "BH.h"
+#include "DataFiles.h"
 #include <Shlwapi.h>
 #include <psapi.h>
 #include "D2Ptrs.h"
@@ -79,13 +80,13 @@ bool BH::Startup(HINSTANCE instance, VOID* reserved) {
 void BH::Initialize()
 {
 	moduleManager = new ModuleManager();
-	config = new Config("BH_settings.cfg");
+	config = new Config(DataFiles::Settings);
 	if(!config->Parse()) {
-		config->SetConfigName("BH_Default.cfg");
+		config->SetConfigName(DataFiles::DefaultSettings);
 		if(!config->Parse()) {
 			string msg = "Could not find BH settings.\nAttempted to load " +
-				path + "BH_settings.cfg (failed).\nAttempted to load "+
-				path + "BH_Default.cfg (failed).\n\nDefaults loaded.";
+				path + DataFiles::Settings + " (failed).\nAttempted to load "+
+				path + DataFiles::DefaultSettings + " (failed).\n\nDefaults loaded.";
 			MessageBox(NULL, msg.c_str(), "Failed to load BH config", MB_OK);
 		}
 	}
@@ -94,9 +95,9 @@ void BH::Initialize()
 
 	// Read before any module loads: the modules bind what the Forge styles to it
 	// as they read their config.
-	forge = new ForgeFile(path + "BH_forge.json");
+	forge = new ForgeFile(path + DataFiles::ForgeMarkers);
 	forge->Load();
-	itemForge = new ForgeFile(path + "BH_items.json");
+	itemForge = new ForgeFile(path + DataFiles::ForgeItems);
 	itemForge->Load();
 
 	// Do this asynchronously because D2GFX_GetHwnd() will be null if
@@ -148,6 +149,7 @@ void BH::Initialize()
 	new CodexWindow();
 	new ForgeWindow();
 	new SettingsWindow();
+	new ToolsMenu();
 #ifdef BH_AGENT
 	new AgentDriver();
 	new GalleryWindow();
@@ -228,10 +230,11 @@ bool BH::ReloadConfig() {
 		}
 		moduleManager->ReloadConfig();
 		statsDisplay->LoadConfig();
-		// The file is what was just read, so nothing is unsaved; but every module
-		// has to be told, since a reload changes values under them exactly as the
+		statsDisplay->LoadSettings();
+		// What was just read is what there is to go back to; but every module has
+		// to be told, since a reload changes values under them exactly as the
 		// settings window does, and the window has to redraw what it shows.
-		Settings::Rebaseline();
+		Settings::Remember();
 		Settings::MarkAllChanged();
 	}
 	return true;

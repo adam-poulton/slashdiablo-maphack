@@ -110,9 +110,11 @@ same.
 - **Settings** are BH's shipped defaults (`Packaging/BH_settings.cfg`, which
   also lists the hotkeys), the game's defaults and D2GL's, not the user's, and
   the item filter is the shipped `Packaging/BH.cfg`.
-- **BH's windows** start collapsed into bars at the bottom left. Ctrl+click a
-  bar to open its window (`down:ctrl`, `click:`, `up:ctrl`); numpad 8 also opens
-  Settings.
+- **BH's windows** start closed. Two bars are at the bottom left: ctrl+click
+  `Settings` to open the settings, or `Tools` for a menu of the Codex, the Forge,
+  Race and Session (`{"do": ["down:ctrl", {"click": {"text": "Tools"}}, "up:ctrl"]}`,
+  then a plain click on the row). Numpad 8 also opens Settings, numpad 9 the
+  Codex, and typing `.forge`, `.race` or `.session` in chat the others.
 - **The world** is the Rogue Encampment, with nothing on the ground until a
   drop lands there. A dropped item exists only for the client: clicking it
   does nothing, and the filter's own rules decide whether it shows, by the

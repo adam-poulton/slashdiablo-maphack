@@ -39,7 +39,7 @@ palette index or a number of pixels of its own.
 - `Tokens::Fill`: what a box or a line is drawn in. `Base` is a window's
   panel, `Raised` what stands over it, `Hover` and `Band` what is under the
   mouse and what is chosen, `Rule` and `Edge` the lines, `Accent` the one
-  accent, `Danger` and `Success` what they say.
+  accent, `Danger`, `Warning` and `Success` what they say.
 - `Tokens::Text`: what text is drawn in. `Body`, `Muted`, `Label` and `Value`
   are read. `Action` is clicked, and is the only gold text there is.
 - `Tokens::Type`: `Body` and `Caption`, two of the game's fonts.
@@ -174,7 +174,7 @@ edge. The way forward is last:
 view follows them. The Gallery's `More` tab lays the four variants side by side
 to show them, and is not a row of actions.
 
-A run of small actions on one line (`Move up`, `Move down`, `Remove`) is
+A run of small actions on one line (`New`, `Copy`, `Edit`, `Delete`) is
 `Texthook`s in `Tokens::Text::Action` with `SetOnClick`. Anything that cannot
 be undone asks first, in a `Dialoghook`.
 
@@ -210,6 +210,50 @@ or from a search: a search keeps the rows that hold it, the groups they are
 in, and everything under a group that holds it, and holds every group open
 until it is cleared. It is pure, and tested.
 
+## Lists whose rows are carried
+
+`Listhook::SetDrops` lets a list's rows be held and dragged, and draws a handle
+ahead of each to say so. `DropsInOrder` is for a list whose order is the
+user's: a slot opens where the row would land, and Ctrl with the up and down
+arrows moves the selected row. `DropsAnywhere` is for one that only holds what
+is not in the other: it is edged in the accent as a whole. `SetDropsTo` names
+the other lists a row can be let go of over.
+
+- The list moves nothing itself. It tells `SetOnRowDropped` which row it was,
+  the list it was let go of over and its place there, counted as it is once the
+  row has landed; whoever owns the rows moves it and gives the lists their rows.
+- `SetRowAction` puts one icon at the end of the selected row for what dragging
+  it away would do, such as a cross to take it out or a plus to add it. Switch it
+  off with `SetRowActionOffered` while it cannot be done.
+- What can be dragged is not explained in words, and has no `Move up` and
+  `Move down` beside it.
+
+- A list with headings can be `DropsAnywhere`, as the Race window's is of the
+  splits there are to add. Its headings are not carried.
+
+The Forge's list, whose groups nest, carries the rows given as `Movable()`. It
+opens no slot, which would make whole groups jump: it draws a line where the row
+would land, stepped in as the row would be, or edges a folded group the row would
+go into. A row goes to any group as deep as its own, and a group takes what is
+under it along. The panel asks `TakeMove` as it draws, and moves what it was told.
+
+- A row given as `Removable()` has the same cross while it is the one picked, and
+  `Delete` does what the cross does. The panel asks `TakeRemove`, and where what
+  goes with it cannot be had back it asks in a dialog first.
+- A row given as `Switched()` has a tick box ahead of it, which a click or the
+  space bar turns without opening the row. The boxes stand in one column however
+  deep the rows are. The name of a row that is off is dimmed, and one whose group
+  is off is dimmed with its box and keeps what it is set to. The panel asks
+  `TakeSwitch`.
+- The end of a row is for what acts on it, so how a row is set is never said there.
+
+`ListDrag.h` works out where a row would land in either kind of list. It is pure,
+and tested. `RowCarry.h` has what they share: the handle, the row in the mouse's
+hand, and how far the mouse moves before a press is a drag. `RowAction.h` has the
+icon at the end of the selected row. Copy the HUD tab of
+the Session window (`HudPanel`) for two lists, and the Forge's `MonsterPanel` for
+the one that nests. The Gallery's `Lists` tab shows both.
+
 ## Clicks and other events
 
 - `SetOnClick(std::function<void()>)` on any hook. It runs once for each click,
@@ -237,7 +281,8 @@ every click and key while it is up.
 
 - `Menuhook`: a short list of things to do. `Open` puts it at a point, for a
   right click; `OpenBy` puts it under the button or link it was asked for
-  from, or over it where the screen has no room under. An item that is
+  from, or over it where the screen has no room under. A row can name
+  the hotkey that does the same thing (`MenuItem::hotkey`). One that is
   `Divided()` has a line over it, for one of another sort from those ahead.
 - `Dialoghook`: a question that has to be answered, in the middle of the
   screen with everything behind it dimmed.
@@ -279,10 +324,43 @@ jumps.
 ## Windows and panels
 
 A window is a `WindowModule` (`BH/Modules/Window/`): it makes its `UI` with
-`CreateUI` and adds a `UIPanel` for each tab. A panel builds its tree into its
-`tab`, resizes the root in `OnDraw`, and answers `GetStatus()` for the footer
-and `Search()` for the window's search box. `GetMinWidth()` and
-`GetMinHeight()` say the least the window can be dragged to.
+`CreateTool` and adds a `UIPanel` for each tab. A window made with `CreateTool`
+is listed in the menu of the `Tools` button by its title and draws nothing
+while it is closed, so a new tool takes up no more of the screen. `CreateUI` is
+for a window that is not one of the tools: it has a bar of its own while it is
+closed, as `Settings` does, or neither a bar nor a row in the menu. A panel
+builds its tree into its `tab`, resizes the root in `OnDraw`, and answers
+`GetStatus()` for the footer and `Search()` for the window's search box.
+`GetMinWidth()` and `GetMinHeight()` say the least the window can be dragged
+to.
+
+### The footer
+
+The window draws it, the same in every window, and it is one height whatever is
+in it, so nothing moves as things come and go.
+
+- On the left is what the window says of itself, as the settings window does its
+  version, and then the panel's `GetStatus()`, cut short where it does not fit.
+- At the far end, once something has been changed, is what was: a green tick,
+  `Settings updated` and a `Revert changes` button, which puts it back as it was
+  when the window opened.
+- A window that changes settings says which with `SetEdits`. The rest is done for
+  it: they are remembered as it opens, compared while it is open and written to
+  their files as it closes. A change is in force as soon as it is made, so nothing
+  is written while the window is open.
+- A window that changes something else answers `GetUpdated()` and
+  `RevertUpdates()`, as the Race window does for the route being edited.
+
+### Saying that something is wrong
+
+- What is true of a whole tab, such as a setting that keeps all of it from being
+  used, is said in the footer. The footer does not explain the controls or
+  describe what is picked.
+- What keeps the one in hand from having any effect is said beside it, in a
+  `Bannerhook` in its `Warning` tone under its name. Put it under the control that
+  brings it, so the control stays under the mouse, as the Forge does for a rule
+  that is on in a group that is off.
+- What is wrong with one field is said on the line under that field.
 
 ## Seeing your work
 

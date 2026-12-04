@@ -20,6 +20,10 @@ std::string Rate(double perSecond);
 std::string ShortClock(unsigned long long ms);
 std::string ShortRate(double perSecond);
 
+// How many times something happens in a stretch of time, to about three figures:
+// "0.48", "29.4", "1,250".
+std::string Often(double times);
+
 // A whole number with its thousands marked, "12,345,678".
 std::string Count(long long number);
 
