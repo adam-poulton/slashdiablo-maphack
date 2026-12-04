@@ -369,17 +369,15 @@ The agent build (`/p:BHAgent=true`) has two windows no player sees:
 - `.gallery` opens every control in every state, the tokens and the
   containers, on one window.
 - `.accountspreview` opens the accounts panel, which is otherwise only on the
-  login screen, over made up accounts.
+  login screen, over made up accounts. `.accountspreview NAME PASSWORD` stands in
+  for what would be typed into the game's own boxes.
 
-`AgentHarness/scenarios/` has a scenario for each window. Run the ones your
-change touches, and add a check for what you changed. A scenario finds a
-control by its text, or by its icon's name, and says where things are against
-their labels and neighbours, so a change to padding or a window's size needs no
-change to it; a check that fails after such a change is worth reading as a
-layout that broke. For a change that is
-meant to leave what a window draws alone, a scenario can record a baseline of
-everything drawn in it before the change and compare after: the harness's
-README says how.
+To drive a window and look at it, write a scenario in a scratch folder that opens
+it and takes a `shot` of each state you changed, as the `run-game` skill says. It
+is not kept: `AgentHarness/scenarios/` is not for how a window looks (ADR 0021).
+For a change that is meant to leave what a window draws alone, a scenario can
+record a baseline of everything drawn in it before the change and compare after:
+the harness's README says how.
 
 ## Not on containers yet
 

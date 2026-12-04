@@ -7,6 +7,7 @@ checks, marking evidence, writing reports and overriding settings.
 import copy
 import shutil
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -147,7 +148,7 @@ class ReadingScenarios(unittest.TestCase):
             {"check": "the game is up", "state": {"screen": "game"}},
             {"check": "two buttons", "drawn": {"kind": "box", "inside": [0, 500, 400, 200]}, "count": 2,
              "hold": ["alt"], "timeout": 2},
-            {"shot": "after", "crop": [0, 0, 100, 100]},
+            {"shot": "after", "crop": [0, 0, 100, 100], "hold": ["alt"], "during": ["move:10,10"]},
             {"drawlog": "frame"},
             {"leave": True},
             {"enter": True},
@@ -185,6 +186,7 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"check": "x", "drawn": {"text": "a"}, "hold": ["hyper"]}),
                            "unknown key")
         self.assertRefused(scenario_with({"shot": "../x"}), "a name of letters")
+        self.assertRefused(scenario_with({"shot": "x", "hold": ["hyper"]}), "unknown key")
         self.assertRefused(scenario_with({"leave": "yes"}), '"leave" is true')
 
     def test_a_baseline_has_a_file_of_its_own_and_is_of_what_gdi_draws(self):
@@ -662,6 +664,23 @@ class RunningAimedActions(unittest.TestCase):
         self.assertEqual(game.sent[2:], ["move:10,10"])
         self.assertEqual((record["outcome"], len(record["aimed"])), ("passed", 1))
 
+    def test_only_a_check_that_fails_is_pictured(self):
+        FakeGame(self, FORM)
+        runner = self.runner()
+        pictured = []
+        runner.evidence_shot = lambda index, *args, **kwargs: pictured.append(index) or ["x.png"]
+        held = runner.step(1, {"check": "a label", "drawn": {"text": "Size"}})
+        self.assertEqual((held["outcome"], "evidence" in held, pictured), ("passed", False, []))
+        failed = runner.step(2, {"check": "a label", "drawn": {"text": "Sise"}, "timeout": 0.01})
+        self.assertEqual((failed["outcome"], failed["evidence"], pictured), ("failed", ["x.png"], [2]))
+
+    def test_a_shot_is_taken_once_its_keys_are_held_and_its_input_is_sent(self):
+        game = FakeGame(self, FORM)
+        runner = self.runner()
+        runner.evidence_shot = lambda *args, **kwargs: list(game.sent)
+        record = runner.step(1, {"shot": "dragging", "hold": ["alt"], "during": ["move:10,10"]})
+        self.assertEqual(record["evidence"], ["down:alt", "move:10,10"])
+
     def test_an_action_that_finds_two_things_stops_the_run_and_names_them(self):
         FakeGame(self, FORM)
         with self.assertRaisesRegex(HarnessError, r'click \(text "None"\) matched 2 items, where it needs one'
@@ -691,6 +710,37 @@ class RunningAimedActions(unittest.TestCase):
         self.assertEqual(record["outcome"], "failed")
         self.assertEqual(record["looked_for"], 'exactly 1 item with text "None"')
         self.assertNotIn("value", runner.kept)
+
+
+class RunningSeveral(unittest.TestCase):
+    def test_a_folder_is_every_scenario_in_it(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        with self.assertRaisesRegex(HarnessError, "no scenarios in"):
+            scenario.scenario_files([folder])
+        for name in ("b.json", "a.json", "notes.md"):
+            (folder / name).write_text("{}")
+        self.assertEqual([path.name for path in scenario.scenario_files([folder, Path("c.json")])],
+                         ["a.json", "b.json", "c.json"])
+
+    def test_the_worst_result_is_the_result_and_each_is_told_of(self):
+        ends = {"held": (0, "{}"), "failed": (1, "{}"), "crashed": (1, "")}
+
+        def run(command, **kwargs):
+            code, said = ends[command[3]]
+            return types.SimpleNamespace(returncode=code, stdout=said, stderr="")
+
+        self.addCleanup(setattr, scenario, "subprocess", scenario.subprocess)
+        scenario.subprocess = types.SimpleNamespace(run=run)
+        told = []
+
+        def several(*files):
+            return scenario.run_several(files, 2, [], lambda path, said: told.append(path))
+
+        self.assertEqual(several("held"), 0)
+        self.assertEqual(several("held", "failed"), 1)
+        self.assertEqual(several("crashed", "failed"), 2)
+        self.assertEqual(sorted(told), ["crashed", "failed", "failed", "held", "held"])
 
 
 class Baselines(unittest.TestCase):
@@ -814,18 +864,18 @@ class Reports(unittest.TestCase):
     PASSED = [{"index": 1, "outcome": "done"},
               {"index": 2, "outcome": "passed", "check": "the settings window opens",
                "looked_for": 'at least one drawn with text "Settings", font 0', "found": [SETTINGS_TEXT],
-               "drawn_items": 5, "drawlog": "02-x.drawlog.json", "evidence": ["02-x.png", "02-x.marked.png"]},
+               "drawn_items": 5, "drawlog": "02-x.drawlog.json"},
               {"index": 3, "outcome": "passed", "check": "no panel is open", "expected": {"game.panels": []},
-               "seen": {"game.panels": []}, "evidence": ["03-y.png"]},
+               "seen": {"game.panels": []}},
               {"index": 4, "outcome": "done", "evidence": ["04-after.png"]}]
 
-    def test_a_passing_report_says_so_and_shows_its_evidence(self):
+    def test_a_passing_report_says_so_and_what_each_check_found(self):
         text = scenario.render_markdown(self.report(self.PASSED))
         self.assertIn("**Passed:** all 2 checks hold.", text)
         self.assertIn("| 2 | the settings window opens | passed |", text)
         self.assertIn('- text "Settings" at 238,550 52x10, font 0, colour 0', text)
-        self.assertIn("![02-x.marked.png](02-x.marked.png)\n\nUnmarked: [02-x.png](02-x.png)", text)
-        self.assertNotIn("![02-x.png]", text)
+        self.assertNotIn("outlined", text)
+        self.assertIn("![04-after.png](04-after.png)", text)
         self.assertIn("- `game.panels` is `[]`, as expected", text)
         self.assertIn("| Checkout | `061d2131`, with uncommitted changes |", text)
 
@@ -879,8 +929,11 @@ class Reports(unittest.TestCase):
 
     def test_a_near_miss_is_listed_under_its_colour(self):
         records = copy.deepcopy(self.PASSED)
-        records[1].update(outcome="failed", found=[], near_misses=[SETTINGS_TEXT])
+        records[1].update(outcome="failed", found=[], near_misses=[SETTINGS_TEXT],
+                          evidence=["02-x.png", "02-x.marked.png"])
         text = scenario.render_markdown(self.report(records))
+        self.assertIn("![02-x.marked.png](02-x.marked.png)\n\nUnmarked: [02-x.png](02-x.png)", text)
+        self.assertNotIn("![02-x.png]", text)
         self.assertIn("Found 0.\n\nWhat read most like it, outlined in yellow:\n- text \"Settings\"", text)
 
     def test_an_aimed_action_says_what_it_found_and_where_it_went(self):
@@ -894,7 +947,7 @@ class Reports(unittest.TestCase):
 
     def test_what_a_check_measured_against_and_kept_is_listed(self):
         records = copy.deepcopy(self.PASSED)
-        records[1].update(related=[CODEX_TEXT], kept_as="title")
+        records[1].update(related=[CODEX_TEXT], kept_as="title", evidence=["02-x.png"])
         text = scenario.render_markdown(self.report(records))
         self.assertIn("Measured against, outlined in cyan:\n- " + scenario.describe_item(CODEX_TEXT), text)
         self.assertIn("Kept as `title` for the checks after it.", text)

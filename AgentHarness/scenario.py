@@ -1,6 +1,7 @@
 """Runs a scenario: a sandboxed game driven through a list of steps, with
-checks on what it shows, written up as a report that carries the evidence for
-every check. The format is in README.md, under Scenarios.
+checks on what it shows, written up as a report that says what every check
+found and pictures the ones that fail. The format is in README.md, under
+Scenarios.
 
     python AgentHarness/bhctl.py scenario FILE.json [--out DIR] [--keep]
 """
@@ -9,7 +10,9 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import bhctl
@@ -40,7 +43,7 @@ STEP_KINDS = {
               "renderer", "as"},
     "drop": {"drop", "offset"},
     "session": {"session"},
-    "shot": {"shot", "crop"},
+    "shot": {"shot", "crop", "hold", "during"},
     "drawlog": {"drawlog"},
     "leave": {"leave"},
     "enter": {"enter"},
@@ -273,16 +276,6 @@ def validate_step(index, step):
                 fail(where, '"count" counts what "drawn" or "item" matches')
             if not is_count(step["count"]):
                 fail(where, '"count" is a whole number')
-        if "hold" in step:
-            if not isinstance(step["hold"], list) or not all(isinstance(k, str) for k in step["hold"]):
-                fail(where, '"hold" is a list of keys')
-            for key in step["hold"]:
-                try:
-                    bhctl.virtual_key(key)
-                except HarnessError as error:
-                    fail(where, str(error))
-        if "during" in step:
-            validate_actions(where, "during", step["during"])
     elif kind == "drop":
         validate_drop(where, step)
     elif kind == "session":
@@ -295,6 +288,17 @@ def validate_step(index, step):
             fail(where, '"crop" is [x, y, width, height]')
     elif step[kind] is not True:
         fail(where, f'"{kind}" is true')
+
+    if "hold" in step:
+        if not isinstance(step["hold"], list) or not all(isinstance(k, str) for k in step["hold"]):
+            fail(where, '"hold" is a list of keys')
+        for key in step["hold"]:
+            try:
+                bhctl.virtual_key(key)
+            except HarnessError as error:
+                fail(where, str(error))
+    if "during" in step:
+        validate_actions(where, "during", step["during"])
 
 
 def step_selectors(step):
@@ -879,18 +883,23 @@ class Runner:
                     record["kept_as"] = step["as"]
             if "drawn" in step or "baseline" in step:
                 record["drawlog"] = self.save_json(self.file(index, name, ".drawlog.json"), frame)
-            judged = record.get("baseline", {})
-            marks = ([(bounds(item), RELATED_BGRA) for item in record.get("related", [])]
-                     + [(bounds(item), MATCH_BGRA) for item in record.get("found", []) + judged.get("new", [])]
-                     + [(bounds(item), NEAR_BGRA)
-                        for item in record.get("near_misses", []) + judged.get("gone", [])])
-            record["evidence"] = self.evidence_shot(index, name, marks)
+            if not ok:
+                judged = record.get("baseline", {})
+                marks = ([(bounds(item), RELATED_BGRA) for item in record.get("related", [])]
+                         + [(bounds(item), MATCH_BGRA) for item in record.get("found", []) + judged.get("new", [])]
+                         + [(bounds(item), NEAR_BGRA)
+                            for item in record.get("near_misses", []) + judged.get("gone", [])])
+                record["evidence"] = self.evidence_shot(index, name, marks)
             return ok
 
-        held = [f"down:{key}" for key in step.get("hold", [])]
-        ok = bhctl.send_input(self.run_id, held + self.actions(index, step.get("during", []), record), then=attempt)
-        record["outcome"] = "passed" if ok else "failed"
+        record["outcome"] = "passed" if self.while_held(index, step, record, attempt) else "failed"
         return record
+
+    def while_held(self, index, step, record, then):
+        """What then() returns, called with the step's "hold" keys down and its
+        "during" input sent, both let go of after."""
+        held = [f"down:{key}" for key in step.get("hold", [])]
+        return bhctl.send_input(self.run_id, held + self.actions(index, step.get("during", []), record), then=then)
 
     def step(self, index, step):
         kind = next(kind for kind in STEP_KINDS if kind in step)
@@ -903,7 +912,8 @@ class Runner:
             screens = step["wait"] if isinstance(step["wait"], list) else [step["wait"]]
             record["screen"] = bhctl.wait_screen(self.run_id, screens, step.get("timeout", 60))["screen"]
         elif kind == "shot":
-            record["evidence"] = self.evidence_shot(index, step["shot"], crop=step.get("crop"))
+            record["evidence"] = self.while_held(
+                index, step, record, lambda: self.evidence_shot(index, step["shot"], crop=step.get("crop")))
         elif kind == "drawlog":
             record["evidence"] = [self.save_json(self.file(index, step["drawlog"], ".json"),
                                                  bhctl.drawlog(self.run_id))]
@@ -1103,6 +1113,8 @@ def md_drop(record):
 
 
 def md_check(record):
+    # Only a check that failed has a picture for the outlines to be on.
+    pictured = bool(record.get("evidence"))
     lines = []
     if "found_items" in record:
         found = len(record["found_items"])
@@ -1123,10 +1135,10 @@ def md_check(record):
         found = len(record["found"])
         lines += ["", f"Looked for {md_text(record['looked_for'])}, among the {record['drawn_items']} items"
                   f" BH drew ([draw log]({record['drawlog']})). Found {found}"
-                  + (", outlined in magenta:" if found else ".")]
+                  + ((", outlined in magenta:" if pictured else ":") if found else ".")]
         lines += [f"- {md_text(describe_item(item))}" for item in record["found"]]
         if record.get("related"):
-            lines += ["", "Measured against, outlined in cyan:"]
+            lines += ["", "Measured against" + (", outlined in cyan:" if pictured else ":")]
             lines += [f"- {md_text(describe_item(item))}" for item in record["related"]]
         if record.get("near_misses"):
             lines += ["", "What read most like it, outlined in yellow:"]
@@ -1296,3 +1308,32 @@ def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
     (out / "report.md").write_text(render_markdown(report), encoding="utf-8")
     report["out"] = str(out.resolve())
     return report
+
+
+# --- several at once ----------------------------------------------------------
+
+def scenario_files(paths):
+    """The scenarios named: each file, and every one in each folder."""
+    files = []
+    for path in map(Path, paths):
+        found = sorted(path.glob("*.json")) if path.is_dir() else [path]
+        if not found:
+            raise HarnessError(f"no scenarios in {path}")
+        files += found
+    return files
+
+
+def run_several(files, jobs, options, done):
+    """Runs the scenarios, up to jobs of them at a time, each in a bhctl of its
+    own with the options given. Calls done with each one's file and what it
+    printed as it ends. Returns the worst exit code: 2 for one that could not
+    finish, 1 for one with a check that does not hold, 0 when all hold."""
+    def run(path):
+        ended = subprocess.run([sys.executable, str(Path(bhctl.__file__).resolve()), "scenario", str(path), *options],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+        done(path, (ended.stdout + ended.stderr).strip())
+        # Python exits with 1 when it crashes, and prints no result.
+        return 2 if ended.returncode and not ended.stdout.strip() else ended.returncode
+
+    with ThreadPoolExecutor(jobs) as pool:
+        return max(pool.map(run, files))

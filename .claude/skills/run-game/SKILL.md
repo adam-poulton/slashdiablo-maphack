@@ -1,6 +1,6 @@
 ---
 name: run-game
-description: Run Diablo II with a BH build yourself, hidden and sandboxed, to check a change in game, see or measure how BH's windows and overlays are drawn, under the game's own renderer or under D2GL as players see it, or reproduce something that only happens in a running game. Writes a report with screenshots as evidence. For putting a build in front of the user to test, use deploy-dev-bh instead.
+description: Run Diablo II with a BH build yourself, hidden and sandboxed, to check a change in game, see or measure how BH's windows and overlays are drawn, under the game's own renderer or under D2GL as players see it, or reproduce something that only happens in a running game. Writes a report, with screenshots of what you ask to see. For putting a build in front of the user to test, use deploy-dev-bh instead.
 ---
 
 # Run the game
@@ -42,22 +42,31 @@ reference for every command and the scenario format.
    A `drop` step lands an item the item capture recorded
    (`BHTests\fixtures\filter-cases.txt` has 1351). A change that needs a
    particular character plays a `character` save from `AgentHarness\fixtures\`;
-   when none there fits, ask the user for one rather than making do. Put the
-   scenario in your scratchpad, or in `AgentHarness\scenarios\` if it is worth
-   running again: `forge-items.json` there is the worked example of a window
-   driven and checked this way, and `item-drops.json` of drops.
+   when none there fits, ask the user for one rather than making do. Add a
+   `shot` of everything the user would want to look at: a check that holds takes
+   no picture. Put the scenario in your scratchpad. `AgentHarness\scenarios\`
+   is only for behaviour a player would lose without noticing and no unit test
+   can reach (ADR 0021), never for how a window is laid out, worded or coloured.
+   `forge-items.json` there is the worked example of a window driven this way,
+   and `item-drops.json` of drops.
    When you do not yet know what to check, look first (below).
 4. **Run it**: `python AgentHarness\bhctl.py scenario FILE.json`. It tears its
    run down whatever happens and prints where the report is. When the change
    is one a player would see, run it again with `--renderer d2gl` (below).
-5. **Read the report**: `report.md`, then the marked screenshots of each check
-   with the Read tool. A failed check lists what BH drew instead, outlined in
-   yellow, and what it measured against in cyan. An aimed action that found
-   nothing, or more than one thing, stops the run and keeps that frame's draw
-   log as `NN-aim.drawlog.json`. Fix the code or the scenario, rebuild, and
+5. **Read the report**: `report.md`, then its screenshots with the Read tool:
+   one for each `shot`, and a marked one for each check that failed. A failed
+   check lists what BH drew instead, outlined in yellow, and what it measured
+   against in cyan. An aimed action that found nothing, or more than one thing,
+   stops the run and keeps that frame's draw log as `NN-aim.drawlog.json`. Fix the code or the scenario, rebuild, and
    run again until every check holds and the screenshots look right, which no
    check settles alone: alignment, clipping, overlap and colour are judged by eye.
-6. **Report**: send `report.md` and the screenshots that show the result with
+6. **Show the user as you go**: while a feature is taking shape, send the
+   `shot` pictures of each version worth a look with SendUserFile, so they can
+   steer it early, not only once it is finished.
+7. **Run the kept scenarios** before a change to BH is finished:
+   `python AgentHarness\bhctl.py scenario AgentHarness\scenarios`, under a
+   minute for all of them. One that fails is a regression until shown otherwise.
+8. **Report**: send `report.md` and the screenshots that show the result with
    SendUserFile. An in-game check the report settles is reported as checked by
    you, with its evidence and the renderer it ran under. Anything it cannot
    settle, such as timing, feel or a realm game, stays on the user's list as

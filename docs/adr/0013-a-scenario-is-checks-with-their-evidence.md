@@ -4,8 +4,8 @@ An agent checking a change in a sandboxed game (ADRs 0011 and 0012) drives it a
 command at a time, looks at what comes back, and says what it saw. Nothing of
 that can be run again, and what reaches the user is a claim. A scenario writes
 the claims down as checks, and running it produces a report that puts the
-evidence for each check beside it: what was asked, what the game and BH showed,
-and a screenshot.
+evidence for each check beside it: what was asked, and what the game and BH
+showed.
 
 ## A scenario is data
 
@@ -31,11 +31,15 @@ step that removes it to have had its effect first.
 
 ## Every check carries its evidence
 
-Every check saves a screenshot, whatever its outcome, and a draw log check saves
-the frame it judged. What it matched is outlined one pixel outside the item's
-rectangle, so the outline covers none of it. A text check that matched nothing
-lists the texts that read most like it and outlines them in another colour,
-because the usual failure is the right text a pixel or a colour away.
+Every check records what it found, and a draw log check saves the frame it
+judged. A check that fails saves a screenshot as well. One that holds does not:
+its picture takes 0.4 seconds, ten times what the check itself does, and nobody
+opens it. What is worth looking at has a `shot` step that says so.
+
+On a failed check's screenshot what it matched is outlined one pixel outside the
+item's rectangle, so the outline covers none of it. A text check that matched
+nothing lists the texts that read most like it and outlines them in another
+colour, because the usual failure is the right text a pixel or a colour away.
 
 The report names the BH.dll it ran by its hash and the checkout it ran from,
 says which of BH's settings the scenario changed, and leaves a step that never
@@ -61,6 +65,5 @@ against, which a game that rains and lights torches does not give.
 ## Consequences
 
 The draw log records frames, the border art the game draws around a rectangle
-BH gives it, so a check can find a framed window by its frame. Scenarios worth
-running again live in `AgentHarness/scenarios/`; `smoke.json` checks that BH
-loads, draws its overlays and opens its settings.
+BH gives it, so a check can find a framed window by its frame. Which scenarios
+are kept in `AgentHarness/scenarios/` is ADR 0021.

@@ -1710,8 +1710,11 @@ def main():
     close_cmd.add_argument("id")
     close_cmd.add_argument("--timeout", type=float, default=30)
     scenario_cmd = commands.add_parser("scenario")
-    scenario_cmd.add_argument("file", type=Path)
-    scenario_cmd.add_argument("--out", type=Path, help="the report's folder (default AgentHarness\\reports\\<time>-<name>)")
+    scenario_cmd.add_argument("files", nargs="+", type=Path, metavar="file",
+                              help="a scenario, or a folder for every scenario in it")
+    scenario_cmd.add_argument("-j", "--jobs", type=int, default=3, help="how many run at a time (default 3)")
+    scenario_cmd.add_argument("--out", type=Path, help="for one scenario, the report's folder "
+                                                       "(default AgentHarness\\reports\\<time>-<name>)")
     scenario_cmd.add_argument("--bh", type=Path, default=AGENT_BH)
     scenario_cmd.add_argument("--renderer", choices=RENDERERS,
                               help="draw the game with this, whatever the scenario says")
@@ -1772,7 +1775,20 @@ def main():
             emit(f"{args.id} exited")
         elif args.command == "scenario":
             import scenario
-            report = scenario.run_scenario(args.file, args.out, args.bh, args.keep, args.renderer,
+            files = scenario.scenario_files(args.files)
+            if len(files) > 1:
+                if args.jobs < 1:
+                    raise HarnessError("--jobs is at least 1")
+                if args.out or args.keep:
+                    raise HarnessError("--out and --keep are for one scenario")
+                # Here, so the runs do not each copy the same files at once.
+                refresh_base(sys.stderr)
+                options = ["--bh", str(args.bh)]
+                options += ["--renderer", args.renderer] if args.renderer else []
+                options += ["--rebaseline"] if args.rebaseline else []
+                sys.exit(scenario.run_several(files, args.jobs, options,
+                                              lambda path, said: print(f"{path.stem}\n{said}", flush=True)))
+            report = scenario.run_scenario(files[0], args.out, args.bh, args.keep, args.renderer,
                                            args.rebaseline)
             emit({"result": report["result"], "report": str(Path(report["out"]) / "report.md"),
                   **({"error": report["error"]} if "error" in report else {}),
