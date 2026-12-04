@@ -40,6 +40,10 @@ class Runs(unittest.TestCase):
         self.addCleanup(process.kill)
         return process
 
+    def launched(self, process):
+        """What a run records of its launcher."""
+        return {"launcher": process.pid, "started": bhctl.process_started(int(process._handle))}
+
     def sandbox(self, run_id, worktree=bhctl.REPO, launcher=None, started=None, age=0):
         path = self.runs / run_id
         (path / "Save").mkdir(parents=True)
@@ -49,7 +53,7 @@ class Runs(unittest.TestCase):
         (path / "Save" / "Agent.d2s").write_text("a save")
         if launcher:
             (path / bhctl.RUN_FILE).write_text(
-                json.dumps({"launcher": launcher, "game": 0, "started": started or time.time()}))
+                json.dumps({"game": 0, **self.launched(launcher), **({"started": started} if started else {})}))
         then = time.time() - age
         for entry in [*path.rglob("*"), path]:
             os.utime(entry, (then, then))
@@ -59,7 +63,7 @@ class Runs(unittest.TestCase):
         process = self.process()
         process.kill()
         process.wait()
-        return process.pid
+        return process
 
     def command(self, *argv):
         """What a command line exits with and says."""
@@ -76,7 +80,7 @@ class Runs(unittest.TestCase):
 class Ownership(Runs):
     def test_teardown_leaves_another_worktrees_run_running(self):
         process = self.process()
-        path = self.sandbox("theirs", OTHER, process.pid)
+        path = self.sandbox("theirs", OTHER, process)
         code, said = self.command("teardown", "theirs")
         self.assertEqual(code, 1)
         self.assertIn(str(OTHER), said)
@@ -85,14 +89,14 @@ class Ownership(Runs):
 
     def test_teardown_takes_another_worktrees_run_when_told_to(self):
         process = self.process()
-        path = self.sandbox("theirs", OTHER, process.pid)
+        path = self.sandbox("theirs", OTHER, process)
         self.assertEqual(self.command("teardown", "theirs", "--other-worktree")[0], 0)
         self.assertIsNotNone(process.wait(10))
         self.assertFalse(path.exists())
 
     def test_teardown_takes_this_worktrees_run(self):
         process = self.process()
-        path = self.sandbox("ours", launcher=process.pid)
+        path = self.sandbox("ours", launcher=process)
         self.assertEqual(self.command("teardown", "ours")[0], 0)
         self.assertIsNotNone(process.wait(10))
         self.assertFalse(path.exists())
@@ -119,7 +123,7 @@ class Ownership(Runs):
         self.assertTrue(path.exists())
 
     def test_runs_lists_this_worktrees_alone_unless_asked(self):
-        self.sandbox("1-ours", launcher=self.process().pid)
+        self.sandbox("1-ours", launcher=self.process())
         self.sandbox("2-theirs", OTHER)
         ours = json.loads(self.command("runs")[1])
         self.assertEqual([(run["id"], run["running"]) for run in ours], [("1-ours", True)])
@@ -130,12 +134,12 @@ class Ownership(Runs):
 
 class Launcher(Runs):
     def test_a_run_is_over_when_its_launcher_has_exited(self):
-        self.assertTrue(bhctl.running({"launcher": self.process().pid, "started": time.time()}))
-        self.assertFalse(bhctl.running({"launcher": self.ended(), "started": time.time()}))
+        self.assertTrue(bhctl.running(self.launched(self.process())))
+        self.assertFalse(bhctl.running(self.launched(self.ended())))
 
     def test_a_later_process_given_the_launchers_id_is_left_alone(self):
         process = self.process()
-        path = self.sandbox("ours", launcher=process.pid, started=time.time() - LONG_AGO)
+        path = self.sandbox("ours", launcher=process, started=time.time() - LONG_AGO)
         self.assertFalse(bhctl.running(bhctl.read_run(path)))
         bhctl.teardown("ours")
         self.assertIsNone(process.poll())
@@ -163,7 +167,7 @@ class Teardown(Runs):
 
     def test_a_folder_that_is_no_sandbox_has_nothing_stopped(self):
         process = self.process()
-        path = self.sandbox("broken", launcher=process.pid)
+        path = self.sandbox("broken", launcher=process)
         (path / bhctl.SANDBOX_MARKER).unlink()
         self.assertEqual(self.command("teardown", "broken")[0], 1)
         self.assertIsNone(process.poll())
@@ -181,8 +185,8 @@ class Sweep(Runs):
         self.assertEqual(bhctl.sweep(), (["ours"], {}))
 
     def test_leaves_a_running_game_however_old(self):
-        self.sandbox("ours", launcher=self.process().pid, age=LONG_AGO)
-        self.sandbox("theirs", OTHER, self.process().pid, age=LONG_AGO)
+        self.sandbox("ours", launcher=self.process(), age=LONG_AGO)
+        self.sandbox("theirs", OTHER, self.process(), age=LONG_AGO)
         self.assertEqual(bhctl.sweep(), ([], {}))
 
     def test_takes_another_worktrees_ended_run_only_once_it_is_old(self):

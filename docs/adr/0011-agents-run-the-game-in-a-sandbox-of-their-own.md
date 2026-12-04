@@ -109,7 +109,7 @@ it, down to `PROCESS_QUERY_LIMITED_INFORMATION`. The launcher holds the one
 handle that can, the one `CreateProcess` returned before the game locked itself
 away, and so the launcher stands for the game: it exits only once the game has,
 and a run is alive exactly while its launcher is. The launcher is known by its
-process id and by having started before the run was recorded, since Windows
+process id and by when it started, which the run records, since Windows
 gives the id of a process that has exited to a later one. The game runs in a job
 that ends it when the launcher ends, however that happens. Setting
 `Local\BHAgentStop-<launcher pid>` ends it on request, and a lifetime, an hour

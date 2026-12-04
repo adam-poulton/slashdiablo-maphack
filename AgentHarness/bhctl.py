@@ -743,7 +743,8 @@ def launch(run_id, game_args=None, lifetime=LIFETIME_SECONDS):
         process.wait()
         log.close()
         raise HarnessError(f"launch failed ({process.returncode}): {(path / 'launcher.log').read_text().strip()}")
-    run = {"launcher": process.pid, "game": int(line[4:]), "args": game_args, "started": time.time()}
+    run = {"launcher": process.pid, "game": int(line[4:]), "args": game_args,
+           "started": process_started(int(process._handle))}
     (path / RUN_FILE).write_text(json.dumps(run, indent=2))
     wait_screen(run_id, ["main_menu"], READY_TIMEOUT_SECONDS)
     return run
@@ -777,8 +778,12 @@ def process_started(handle):
 def open_launcher(run):
     """A handle to the run's launcher, or None when it has exited. Windows gives
     the id of a process that has exited to a later one, so a process that
-    started after the run was recorded is not its launcher, whatever its id.
-    While the handle is open the id stays the launcher's.
+    started after the run did is not its launcher, whatever its id. While the
+    handle is open the id stays the launcher's.
+
+    A run's start is the launcher's own, as Windows has it, and not time.time()
+    when it was recorded: that clock can be a tick, 16ms, behind the one
+    processes are stamped with, which would make a new launcher look too late.
 
     Never for Game.exe, which no other process may open, so this would always
     answer that it had exited."""
