@@ -127,6 +127,10 @@ namespace Drawing {
 				DropsAnywhere	// lands in the list, whose order is not the user's
 			};
 
+			// How far in a row starts, clear of the accent down the selected one,
+			// in a list with neither handles nor headings to set its rows in.
+			static const unsigned int RowInset = Tokens::Space::XS;
+
 		private:
 			// Where a column ended up once its share of the width was resolved.
 			// Parallel to columns.
@@ -222,8 +226,8 @@ namespace Drawing {
 			std::vector<int> DrawnOrder();
 			unsigned int DrawnRows();
 
-			// What the columns do not get of the list's width: the handles ahead of
-			// them and the row's action after them.
+			// What the columns do not get of the list's width: the handles or the
+			// inset ahead of them and the row's action after them.
 			unsigned int LeadingWidth();
 			unsigned int TrailingWidth();
 			unsigned int RowIndent();	// of a row in a list with headings

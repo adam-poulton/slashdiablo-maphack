@@ -489,7 +489,7 @@ void SessionPanel::InsetSessions() {
 	bool headed = false;
 	for (const Row& row : sideRows)
 		headed = headed || row.heading;
-	const unsigned int inset = headed ? 0 : GroupLabelOffset();
+	const unsigned int inset = headed ? 0 : GroupLabelOffset() - Listhook::RowInset;
 	if (inset == sideInset)
 		return;
 	sideInset = inset;
