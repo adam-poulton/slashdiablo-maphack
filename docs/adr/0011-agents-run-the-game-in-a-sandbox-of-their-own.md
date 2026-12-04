@@ -24,8 +24,7 @@ attribute first, which would unprotect the file for every other run.
 
 What the game writes is the sandbox's own: BH and its configs, the Save folder,
 SGD2FreeRes's config and the logs. Teardown deletes the folder and the
-sandbox's registry key together, and `sweep` tears down any run whose launcher
-has gone.
+sandbox's registry key together, and `sweep` tears down the runs nobody is using.
 
 The base comes from the install `BHAGENT_GAME_SOURCE` names, or else the one
 the game's registry key does, minus `SlashDiablo.dll`, the realm gateway, which
@@ -38,6 +37,28 @@ The root is `~\.bhagent`, deliberately outside AppData. The Claude desktop app
 is a packaged app, and Windows moves whatever it and its children write under
 AppData into the package's own folder, so a root there would be one folder from
 an agent and another from the player's shell.
+
+## A run belongs to the worktree that made it
+
+Agents in several worktrees run games at once, and their sandboxes are side by
+side under the one root, because they share the base. An agent that took the
+newest folder there for its own tore down another's game in the middle of a
+scenario. So a sandbox records the worktree that made it, a command that changes
+a run refuses another worktree's unless told otherwise, and `runs` answers which
+are this worktree's, so that nobody has a reason to look through the folder.
+
+The worktree is the owner rather than the agent because it is what the harness
+can tell without being told: each has a `bhctl.py` and a build of its own. Two
+agents in one worktree are not kept apart.
+
+A sandbox with no game running may still be in use, between two launches or
+while an agent reads what the game wrote. `sweep` takes this worktree's as soon
+as the game has ended, and anyone else's only when nothing in it has been written
+for an hour.
+
+A root for each worktree was rejected: each would need a base of its own, two
+gigabytes a worktree, and a worktree that was deleted would leave its runs where
+no `sweep` looks.
 
 ## The registry is redirected from the first instruction
 
@@ -87,8 +108,10 @@ through a thread that has first called `SetThreadDesktop`.
 it, down to `PROCESS_QUERY_LIMITED_INFORMATION`. The launcher holds the one
 handle that can, the one `CreateProcess` returned before the game locked itself
 away, and so the launcher stands for the game: it exits only once the game has,
-and a run is alive exactly while its launcher is. The game runs in a job that
-ends it when the launcher ends, however that happens. Setting
+and a run is alive exactly while its launcher is. The launcher is known by its
+process id and by having started before the run was recorded, since Windows
+gives the id of a process that has exited to a later one. The game runs in a job
+that ends it when the launcher ends, however that happens. Setting
 `Local\BHAgentStop-<launcher pid>` ends it on request, and a lifetime, an hour
 unless given, ends it regardless, so a run nobody tears down cannot outlive the
 afternoon.
