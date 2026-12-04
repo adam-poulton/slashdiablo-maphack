@@ -1,5 +1,6 @@
 #include "HudStyle.h"
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
+#include "../../Drawing/MapIcon/MapIcon.h"
 #include "../../Drawing/Molecules/Sliderhook/SliderRange.h"
 
 using namespace Drawing;
@@ -68,6 +69,10 @@ TextColor ColorOf(unsigned int color) {
 
 unsigned int SnapBackground(unsigned int percent) {
 	return SliderRange(0, BackgroundMax, BackgroundStep).Snap(percent);
+}
+
+unsigned int PaletteColor(unsigned int color, unsigned int otherwise) {
+	return color < MapIcon::PaletteSize ? color : otherwise;
 }
 
 HudBlock::Metrics MetricsOf(unsigned int textSize) {

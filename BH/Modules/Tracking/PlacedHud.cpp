@@ -135,8 +135,12 @@ void PlacedHud::DrawBlock(const Block& block, int x, int y, const HudStyle::Styl
 	if (block.cells.empty())
 		return;
 	if (style.background > 0) {
-		Framehook::Draw(x, y, block.size.width, block.size.height, Tokens::Fill::Base,
-			(BoxTrans)Opacity::BoxMode(style.background, BTNormal));
+		// The fill is inside the border and not under it, which would make a
+		// see-through border more solid than the fill.
+		const BoxTrans trans = (BoxTrans)Opacity::BoxMode(style.background, BTNormal);
+		Boxhook::Draw(x + 1, y + 1, block.size.width - 2, block.size.height - 2,
+			style.backgroundColor, trans);
+		Framehook::DrawEdge(x, y, block.size.width, block.size.height, style.borderColor, trans);
 	}
 	const unsigned int font = HudStyle::FontOf(style.textSize);
 	const int textTop = y + HudStyle::TextDropOf(style.textSize);

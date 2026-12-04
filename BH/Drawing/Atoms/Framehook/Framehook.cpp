@@ -5,13 +5,17 @@
 using namespace Drawing;
 
 void Framehook::DrawEdge(unsigned int x, unsigned int y, unsigned int xSize,
-		unsigned int ySize, int color) {
+		unsigned int ySize, int color, BoxTrans trans) {
 	if (xSize == 0 || ySize == 0)
 		return;
-	D2GFX_DrawRectangle(x, y, x + xSize, y + 1, color, BTNormal);
-	D2GFX_DrawRectangle(x, y + ySize - 1, x + xSize, y + ySize, color, BTNormal);
-	D2GFX_DrawRectangle(x, y, x + 1, y + ySize, color, BTNormal);
-	D2GFX_DrawRectangle(x + xSize - 1, y, x + xSize, y + ySize, color, BTNormal);
+	D2GFX_DrawRectangle(x, y, x + xSize, y + 1, color, trans);
+	if (ySize > 1)
+		D2GFX_DrawRectangle(x, y + ySize - 1, x + xSize, y + ySize, color, trans);
+	if (ySize <= 2)
+		return;
+	D2GFX_DrawRectangle(x, y + 1, x + 1, y + ySize - 1, color, trans);
+	if (xSize > 1)
+		D2GFX_DrawRectangle(x + xSize - 1, y + 1, x + xSize, y + ySize - 1, color, trans);
 }
 
 /* Basic Hook Initializer

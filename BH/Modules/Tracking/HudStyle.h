@@ -6,7 +6,7 @@
 #include "HudBlock.h"
 
 // What a HUD is drawn in: how large its text is, what colours it is written in,
-// and how much of what is behind it shows. Every HUD has a style of its own and
+// and what is behind it. Every HUD has a style of its own and
 // offers it as the same settings (see HudStyleSettings.h).
 namespace HudStyle {
 	// Each size is one of the game's own fonts, as the game has no other way to
@@ -18,12 +18,18 @@ namespace HudStyle {
 		unsigned int labelColor;	// a TextColor: what names a figure
 		unsigned int valueColor;	// a TextColor: the figure
 		unsigned int background;	// percent opaque, in quarters, 0 for none
+		unsigned int backgroundColor;	// an index into the palette
+		unsigned int borderColor;		// likewise: round the background, as opaque as it
 	};
+
+	// What a background and its border are drawn in until they are changed.
+	constexpr unsigned int StandardBackground = Drawing::Tokens::Fill::Base;
+	constexpr unsigned int StandardBorder = Drawing::Tokens::Fill::Edge;
 
 	// How a HUD of names and figures is drawn until it is changed: small, the
 	// figures standing out from their names, on a panel half see-through.
 	constexpr Style Standard = { SizeSmall, Drawing::Tokens::Text::Muted,
-		Drawing::Tokens::Text::Body, 50 };
+		Drawing::Tokens::Text::Body, 50, StandardBackground, StandardBorder };
 
 	const std::vector<std::string>& SizeNames();
 
@@ -57,6 +63,10 @@ namespace HudStyle {
 	// A background from a config file, which anybody can edit, put on the nearest
 	// one that can be drawn.
 	unsigned int SnapBackground(unsigned int percent);
+
+	// A colour of the palette from such a file: `otherwise` where the palette has
+	// no such colour.
+	unsigned int PaletteColor(unsigned int color, unsigned int otherwise);
 
 	// How text of a size is spaced, with everything but `width`, which only the
 	// game can say. The clear space grows with the text.

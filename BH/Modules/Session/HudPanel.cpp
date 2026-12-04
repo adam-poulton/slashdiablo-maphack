@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../../Common.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
+#include "../../Drawing/Organisms/Colorhook/Colorhook.h"
 #include "../Forge/ForgeControls.h"
 #include "../Tracking/HudStyle.h"
 #include "../Tracking/PlacedHud.h"
@@ -26,7 +27,7 @@ namespace {
 	const unsigned int kRuleGapAfter = Tokens::Space::M;
 
 	const unsigned int kLookRow = Tokens::Size::RowForm;
-	const unsigned int kLookRows = 4;
+	const unsigned int kLookRows = 6;
 	const unsigned int kLookGap = Tokens::Space::M;		// a name to its control
 	const unsigned int kPreviewGap = Tokens::Space::L;
 	const unsigned int kPreviewPad = Tokens::Space::M;
@@ -222,6 +223,13 @@ HudPanel::HudPanel(UI* ui) : UIPanel("HUD", ui), view(HudLayout::ViewCount),
 	Flexhook* line = AddLook("Background");
 	line->Add(new Sliderhook(line->GetContent(), 0, 0, kSeed, &style.background, 0, 100, 25, "%"),
 		Rule::Grow());
+	const auto swatch = [&](const char* text, unsigned int* color) {
+		Flexhook* row = look->Add(new Flexhook(look->GetContent(), Flexhook::Row),
+			Rule::Fixed(kLookRow));
+		row->Add(new Colorhook(row->GetContent(), 0, 0, color, "%s", text));
+	};
+	swatch("Background color", &style.backgroundColor);
+	swatch("Border color", &style.borderColor);
 	bottom->AddSpace(kPreviewGap);
 	preview = bottom->Add(new HudPreview(bottom->GetContent()), Rule::Grow());
 }

@@ -34,9 +34,11 @@ namespace {
 	// The experience meter and the automap's lines are text on the game with
 	// nothing behind it until that is asked for.
 	const HudStyle::Options kMeterStyle = { "Experience Meter", HudStyle::Lines,
-		{ HudStyle::SizeSmall, Tokens::Text::Body, Tokens::Text::Body, 0 } };
+		{ HudStyle::SizeSmall, Tokens::Text::Body, Tokens::Text::Body, 0,
+			HudStyle::StandardBackground, HudStyle::StandardBorder } };
 	const HudStyle::Options kAutomapStyle = { "Automap Info", HudStyle::Lines,
-		{ HudStyle::SizeMedium, Gold, Gold, 0 } };
+		{ HudStyle::SizeMedium, Gold, Gold, 0, HudStyle::StandardBackground,
+			HudStyle::StandardBorder } };
 
 	HudStyle::Style meterStyle = kMeterStyle.defaults;
 	HudStyle::Style automapStyle = kAutomapStyle.defaults;

@@ -12,8 +12,9 @@ namespace HudStyle {
 	// What one HUD's settings are.
 	struct Options {
 		// What the config keys begin with: "<prefix> Text Size", "<prefix>
-		// Background Opacity", and "<prefix> Name Color" and "<prefix> Figure
-		// Color", or "<prefix> Text Color" for a HUD of lines.
+		// Background Opacity", "<prefix> Background Color", "<prefix> Border
+		// Color", and "<prefix> Name Color" and "<prefix> Figure Color", or
+		// "<prefix> Text Color" for a HUD of lines.
 		const char* prefix;
 		Writing writing;
 		Style defaults;

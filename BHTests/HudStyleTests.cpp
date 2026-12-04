@@ -73,11 +73,20 @@ TEST_CASE("a background is none or a quarter, whatever the file says") {
 	CHECK(HudStyle::SnapBackground(5000) == 100);
 }
 
+TEST_CASE("a colour the palette does not have is the one there was") {
+	CHECK(HudStyle::PaletteColor(0, 7) == 0);
+	CHECK(HudStyle::PaletteColor(255, 7) == 255);
+	CHECK(HudStyle::PaletteColor(256, 7) == 7);
+	CHECK(HudStyle::PaletteColor(0xFFFFFFFF, 7) == 7);
+}
+
 TEST_CASE("a HUD nobody has changed is small, in grey and white, on half a background") {
 	CHECK(HudStyle::Standard.textSize == HudStyle::SizeSmall);
 	CHECK(HudStyle::Standard.labelColor == Grey);
 	CHECK(HudStyle::Standard.valueColor == White);
 	CHECK(HudStyle::Standard.background == 50);
+	CHECK(HudStyle::Standard.backgroundColor == (unsigned int)Tokens::Fill::Base);
+	CHECK(HudStyle::Standard.borderColor == (unsigned int)Tokens::Fill::Edge);
 
 	const HudBlock::Metrics metrics = HudStyle::MetricsOf(HudStyle::SizeSmall);
 	CHECK(metrics.textHeight == 7);
