@@ -26,6 +26,22 @@ TEST_CASE("a size there is none of is the small one") {
 	CHECK(HudStyle::TextDropOf(HudStyle::SizeCount) == HudStyle::TextDropOf(HudStyle::SizeSmall));
 }
 
+TEST_CASE("the minimap's font has every size too, none of them a font of the game's") {
+	std::set<unsigned int> fonts;
+	for (unsigned int size = 0; size < HudStyle::SizeCount; size++) {
+		fonts.insert(HudStyle::FontOf(size, true));
+		CHECK(HudStyle::FontOf(size, true) > 13);
+		// Its baseline is in the line the spacing leaves for the text.
+		CHECK(HudStyle::TextDropOf(size, true) > 0);
+		CHECK(HudStyle::TextDropOf(size, true) <= HudStyle::MetricsOf(size).textHeight);
+		// Text is drawn from its baseline less this, which has to be nothing for
+		// the drop to be all of the way down.
+		CHECK(BaselineOffset(HudStyle::FontOf(size, true)) == 0);
+	}
+	CHECK(fonts.size() == HudStyle::SizeCount);
+	CHECK(HudStyle::FontOf(HudStyle::SizeCount, true) == HudStyle::FontOf(HudStyle::SizeSmall, true));
+}
+
 TEST_CASE("a colour's place in the list is the colour") {
 	const std::vector<std::string>& names = HudStyle::ColorNames();
 	REQUIRE(names.size() == Purple + 1);
@@ -85,6 +101,7 @@ TEST_CASE("a HUD nobody has changed is small, in grey and white, on half a backg
 	CHECK(HudStyle::Standard.labelColor == Grey);
 	CHECK(HudStyle::Standard.valueColor == White);
 	CHECK(HudStyle::Standard.background == 50);
+	CHECK_FALSE(HudStyle::Standard.minimapFont);
 	CHECK(HudStyle::Standard.backgroundColor == (unsigned int)Tokens::Fill::Base);
 	CHECK(HudStyle::Standard.borderColor == (unsigned int)Tokens::Fill::Edge);
 

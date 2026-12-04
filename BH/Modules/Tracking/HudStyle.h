@@ -20,6 +20,7 @@ namespace HudStyle {
 		unsigned int background;	// percent opaque, in quarters, 0 for none
 		unsigned int backgroundColor;	// an index into the palette
 		unsigned int borderColor;		// likewise: round the background, as opaque as it
+		bool minimapFont;				// in the font of D2GL's minimap, which only its HD text has
 	};
 
 	// What a background and its border are drawn in until they are changed.
@@ -29,7 +30,7 @@ namespace HudStyle {
 	// How a HUD of names and figures is drawn until it is changed: small, the
 	// figures standing out from their names, on a panel half see-through.
 	constexpr Style Standard = { SizeSmall, Drawing::Tokens::Text::Muted,
-		Drawing::Tokens::Text::Body, 50, StandardBackground, StandardBorder };
+		Drawing::Tokens::Text::Body, 50, StandardBackground, StandardBorder, false };
 
 	const std::vector<std::string>& SizeNames();
 
@@ -47,13 +48,14 @@ namespace HudStyle {
 
 	// The font a size is drawn in, and the text colour a chosen colour is. A number
 	// outside the list is taken as the first in it.
-	unsigned int FontOf(unsigned int textSize);
+	unsigned int FontOf(unsigned int textSize, bool minimapFont = false);
 	TextColor ColorOf(unsigned int color);
 
 	// How far below the top of its line text of a size is drawn. The largest font
 	// stands high in its line, and would be nearer the top of a panel than the
-	// bottom.
-	int TextDropOf(unsigned int textSize);
+	// bottom. The minimap's font has no line of the game's to stand in, so this is
+	// all of the way down to its baseline.
+	int TextDropOf(unsigned int textSize, bool minimapFont = false);
 
 	// A background is none at all or a box in quarters, which is as finely as the
 	// game draws one see-through.
@@ -68,7 +70,7 @@ namespace HudStyle {
 	// no such colour.
 	unsigned int PaletteColor(unsigned int color, unsigned int otherwise);
 
-	// How text of a size is spaced, with everything but `width`, which only the
+	// How text of a size is spaced, whichever font it is in, with everything but `width`, which only the
 	// game can say. The clear space grows with the text.
 	HudBlock::Metrics MetricsOf(unsigned int textSize);
 }

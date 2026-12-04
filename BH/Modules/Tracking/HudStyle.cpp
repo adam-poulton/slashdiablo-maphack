@@ -6,8 +6,8 @@
 using namespace Drawing;
 
 namespace {
-	// The game's plain face in three of its sizes. The engraved face is not used
-	// for a HUD: it is drawn in the colours of its own art and has a cross for a
+	// The game's plain face in three of its sizes. The game's engraved
+	// face is not used for a HUD: it is drawn in the colours of its own art and has a cross for a
 	// plus sign.
 	struct Face {
 		unsigned int font;
@@ -17,8 +17,15 @@ namespace {
 	static_assert(sizeof(kFaces) / sizeof(kFaces[0]) == HudStyle::SizeCount,
 		"a font for every size");
 
-	const Face& FaceOf(unsigned int textSize) {
-		return kFaces[textSize < HudStyle::SizeCount ? textSize : HudStyle::SizeSmall];
+	// The small capitals D2GL writes its minimap's clock in, in three of D2GL's own
+	// font numbers, which come after the game's. The middle one is the clock's.
+	const Face kMinimapFaces[] = { { 20, 7 }, { 19, 8 }, { 14, 13 } };
+	static_assert(sizeof(kMinimapFaces) / sizeof(kMinimapFaces[0]) == HudStyle::SizeCount,
+		"a font for every size");
+
+	const Face& FaceOf(unsigned int textSize, bool minimapFont) {
+		const Face* const faces = minimapFont ? kMinimapFaces : kFaces;
+		return faces[textSize < HudStyle::SizeCount ? textSize : HudStyle::SizeSmall];
 	}
 
 	// The small size's spacing, which makes one line of it as tall as a collapsed
@@ -55,12 +62,12 @@ const std::vector<TextColor>& OptionColors() {
 	return colors;
 }
 
-unsigned int FontOf(unsigned int textSize) {
-	return FaceOf(textSize).font;
+unsigned int FontOf(unsigned int textSize, bool minimapFont) {
+	return FaceOf(textSize, minimapFont).font;
 }
 
-int TextDropOf(unsigned int textSize) {
-	return FaceOf(textSize).drop;
+int TextDropOf(unsigned int textSize, bool minimapFont) {
+	return FaceOf(textSize, minimapFont).drop;
 }
 
 TextColor ColorOf(unsigned int color) {

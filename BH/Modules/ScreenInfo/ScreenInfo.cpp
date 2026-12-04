@@ -6,6 +6,7 @@
 #include "../Item/ItemDisplay.h"
 #include "../../MPQReader.h"
 #include "../../D2Version.h"
+#include "../../D2gl.h"
 #include "../../D2Helpers.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
@@ -35,13 +36,21 @@ namespace {
 	// nothing behind it until that is asked for.
 	const HudStyle::Options kMeterStyle = { "Experience Meter", HudStyle::Lines,
 		{ HudStyle::SizeSmall, Tokens::Text::Body, Tokens::Text::Body, 0,
-			HudStyle::StandardBackground, HudStyle::StandardBorder } };
+			HudStyle::StandardBackground, HudStyle::StandardBorder, false } };
 	const HudStyle::Options kAutomapStyle = { "Automap Info", HudStyle::Lines,
 		{ HudStyle::SizeMedium, Gold, Gold, 0, HudStyle::StandardBackground,
-			HudStyle::StandardBorder } };
+			HudStyle::StandardBorder, false } };
 
 	HudStyle::Style meterStyle = kMeterStyle.defaults;
 	HudStyle::Style automapStyle = kAutomapStyle.defaults;
+	bool automapMinimapFont = true;
+	bool automapCustomized = false;
+
+	// Where the automap's lines are drawn while they are not customized: their right
+	// edge, in from the screen's, the top of the first, and from one to the next.
+	const int kPlainLinesRight = 10;
+	const int kPlainLinesTop = 6;
+	const int kPlainLineHeight = 16;
 
 	// Where the meter is drawn: its middle, from the middle of the screen, and the
 	// line its text stands on, up from the foot of it. Larger text grows upwards,
@@ -49,14 +58,8 @@ namespace {
 	const int kMeterLeftOfMiddle = 100;
 	const int kMeterBaseline = 53;
 
-	// Where the automap's lines are drawn: their right edge, in from the screen's,
-	// and the top of the first, which is further down under cGuard's own line.
-	const int kAutomapRight = 10;
-	const int kAutomapTop = 6;
-	const int kCGuardLine = 16;
-
-	// The least a background is drawn from the edge of the screen.
-	const int kBackgroundEdge = 3;
+	// The bit of D2CLIENT_PanelsOpen for a panel over the right half of the screen.
+	const DWORD kRightPanelOpen = 1;
 }
 
 // ExpByLevel is indexed by level - 1, so level 99 is the last level the table
@@ -116,7 +119,16 @@ void ScreenInfo::OnLoad() {
 		meterStyle);
 
 	Settings::AddHeading(GetName(), Settings::Category::Map, "Automap text");
-	HudStyle::Register(kAutomapStyle, GetName(), Settings::Category::Map, "", automapStyle);
+	Settings::AddBool(GetName(), Settings::Category::Map, "Automap Info Customize",
+		"Customize automap text", &automapCustomized,
+		"Draws the lines on the automap with the settings below. Off, they are plain "
+		"gold text, which D2GL's minimap draws in its own way.");
+	HudStyle::Register(kAutomapStyle, GetName(), Settings::Category::Map,
+		"Automap Info Customize", automapStyle);
+	Settings::AddBool(GetName(), Settings::Category::Map, "Automap Info Minimap Font",
+		"D2GL minimap font", &automapMinimapFont,
+		"With D2GL's minimap and HD text on, writes the lines in the small capitals "
+		"of the minimap's clock.", "Automap Info Customize");
 
 	bhText = new Texthook(OutOfGame, 795, 6, "%s", About::Lines()[0].c_str());
 	bhText->SetAlignment(Right);
@@ -175,7 +187,11 @@ void ScreenInfo::LoadConfig() {
 	HudStyle::Read(kMeterStyle, meterStyle);
 
 	BH::config->ReadArray("AutomapInfo", automapInfo);
+	automapCustomized = false;
+	BH::config->ReadBoolean("Automap Info Customize", automapCustomized);
 	HudStyle::Read(kAutomapStyle, automapStyle);
+	automapMinimapFont = true;
+	BH::config->ReadBoolean("Automap Info Minimap Font", automapMinimapFont);
 	
 	BH::config->ReadToggle("Run Details On Join", "None", false, Toggles["Run Details On Join"]);
 	BH::config->ReadToggle("Save Run Details", "None", false, Toggles["Save Run Details"]);
@@ -725,7 +741,11 @@ void ScreenInfo::OnDraw() {
 	automap["CHAMPKILLSPERMIN"] = killsPerMinBuffer;
 
 	delete [] level;	
-	
+
+	if (automapLinesDue) {
+		automapLinesDue = false;
+		DrawAutomapLinesLate();
+	}
 }
 
 void ScreenInfo::OnOOGDraw() {
@@ -779,25 +799,78 @@ std::string ScreenInfo::ReplaceAutomapTokens(std::string& v) {
 	return result;
 }
 
+// While D2GL has a minimap it draws text in the automap's pass in a font and a
+// place of its own, so customized lines are drawn after that pass is over.
 void ScreenInfo::OnAutomapDraw() {
-	// Figures in one column, which stand against its right edge. The game draws a
-	// line's own colour codes over the colour the line is given.
-	HudBlock::Section lines;
+	if (!automapCustomized) {
+		DrawPlainAutomapLines();
+		return;
+	}
+	if (D2gl::HasMinimap()) {
+		automapLinesDue = true;
+		return;
+	}
+	DrawAutomapLines(AutomapCorner::Neighbours(), automapStyle);
+}
+
+void ScreenInfo::DrawPlainAutomapLines() {
+	int y = kPlainLinesTop + (BH::cGuardLoaded ? kPlainLineHeight : 0);
+	for (const string& text : AutomapLines()) {
+		Texthook::Draw(*p_D2CLIENT_ScreenSizeX - kPlainLinesRight, y, Right, 0, Gold, "%s",
+			text.c_str());
+		y += kPlainLineHeight;
+	}
+}
+
+// The lines that have something to say, with their tokens filled in.
+vector<string> ScreenInfo::AutomapLines() {
+	vector<string> lines;
 	for (string& line : automapInfo) {
 		const string text = ReplaceAutomapTokens(line);
 		if (text.length() > 0)
-			lines.push_back({ HudBlock::Value(text) });
+			lines.push_back(text);
 	}
+	return lines;
+}
 
-	const HudBlock::Block block = PlacedHud::Arrange({ lines }, automapStyle);
-	const int padding = HudStyle::MetricsOf(automapStyle.textSize).padding;
-	int right = (int)*p_D2CLIENT_ScreenSizeX - kAutomapRight + padding;
-	int top = kAutomapTop + (BH::cGuardLoaded ? kCGuardLine : 0) - padding;
-	if (automapStyle.background > 0) {
-		right = (std::min)(right, (int)*p_D2CLIENT_ScreenSizeX - kBackgroundEdge);
-		top = (std::max)(top, kBackgroundEdge);
+// With the automap closed, D2GL has the automap's pass drawn for its minimap,
+// and shows the lines with it.
+void ScreenInfo::DrawAutomapLinesLate() {
+	const DWORD panels = *p_D2CLIENT_PanelsOpen;
+	const bool automapOpen = *p_D2CLIENT_AutomapOn != 0;
+	const bool hdText = D2gl::DrawsHdText();
+	if (automapOpen ? (panels & kRightPanelOpen) != 0 : panels != 0 || !hdText)
+		return;
+
+	AutomapCorner::Neighbours neighbours;
+	neighbours.clock = hdText;
+	neighbours.minimap = !automapOpen && !D2CLIENT_GetUIState(UI_ESCMENU_MAIN) &&
+		!D2CLIENT_GetUIState(UI_HOTKEY_CONFIG);
+	if (neighbours.minimap) {
+		const D2gl::Minimap setup = D2gl::MinimapSetup();
+		neighbours.overMinimap = setup.textOver;
+		neighbours.minimapHeight = setup.height;
 	}
-	PlacedHud::DrawBlock(block, right - block.size.width, top, automapStyle);
+	HudStyle::Style style = automapStyle;
+	style.minimapFont = automapMinimapFont && hdText;
+	DrawAutomapLines(neighbours, style);
+}
+
+void ScreenInfo::DrawAutomapLines(AutomapCorner::Neighbours neighbours,
+		const HudStyle::Style& style) {
+	neighbours.cGuard = BH::cGuardLoaded;
+
+	// Figures in one column, which stand against its right edge. The game draws a
+	// line's own colour codes over the colour the line is given.
+	HudBlock::Section lines;
+	for (const string& text : AutomapLines())
+		lines.push_back({ HudBlock::Value(text) });
+
+	const HudBlock::Block block = PlacedHud::Arrange({ lines }, style);
+	const int padding = HudStyle::MetricsOf(style.textSize).padding;
+	const HudBlock::Point at = AutomapCorner::PlaceOf(block.size, padding,
+		style.background > 0, (int)*p_D2CLIENT_ScreenSizeX, neighbours);
+	PlacedHud::DrawBlock(block, at.x, at.y, style);
 }
 
 void ScreenInfo::AddDrop(UnitAny* pItem) {

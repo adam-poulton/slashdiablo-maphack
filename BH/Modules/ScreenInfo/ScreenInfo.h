@@ -3,6 +3,8 @@
 #include "../Module.h"
 #include "../../Config.h"
 #include "../../Drawing.h"
+#include "../Tracking/HudStyle.h"
+#include "AutomapCorner.h"
 #include <deque>
 
 struct StateCode {
@@ -83,6 +85,14 @@ class ScreenInfo : public Module {
 		map<DWORD, int> UnitsDead;
 		vector<pair<string, string>> runDetailsColumns;
 		map<string, unsigned int> runs;
+
+		// The automap was drawn this frame, and its lines are still to be.
+		bool automapLinesDue = false;
+		vector<string> AutomapLines();
+		void DrawPlainAutomapLines();
+		void DrawAutomapLinesLate();
+		void DrawAutomapLines(AutomapCorner::Neighbours neighbours,
+			const HudStyle::Style& style);
 
 		string SimpleGameName(const string& gameName);
 		int	GetPlayerCount();
