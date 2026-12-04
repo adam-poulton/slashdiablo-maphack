@@ -152,6 +152,7 @@ class ItemPanel : public MarkerPanel {
 		// has a use for: what heads each part of it, a rule's look or a tier's,
 		// what a name part does, what a group holds, and the condition as it is
 		// written with what is wrong with it.
+		Drawing::Fold nameFold;
 		Drawing::Flexhook* lookSection;
 		Drawing::Flexhook* nameSection;
 		Drawing::Flexhook* matchSection;

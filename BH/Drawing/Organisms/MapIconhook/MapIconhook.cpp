@@ -11,6 +11,7 @@
 #include "../Colorhook/Colorhook.h"
 #include "../../Molecules/Sliderhook/Sliderhook.h"
 #include "../../Layout/Columns.h"
+#include "../../Layout/WholeRows.h"
 
 using namespace Drawing;
 
@@ -652,6 +653,19 @@ void MapIconhook::ShowBands(unsigned int first, unsigned int count) {
 		preview->SetActive(whole);
 	}
 }
+
+void MapIconhook::ShowTo(int height) {
+	const bool whole = (int)ySize <= height;
+	std::vector<unsigned int> heights;
+	for (const Band& band : bands)
+		heights.push_back(band.height);
+	unsigned int count = WholeRows(heights, height);
+	if (!whole && count > 0 && count == bands.size())
+		count--;
+	SetCut(!whole && count == 0);
+	ShowBands(0, whole ? ~0u : count);
+}
+
 void MapIconhook::SetCompact(bool leavesOut) {
 	if (leavesOut == compact)
 		return;

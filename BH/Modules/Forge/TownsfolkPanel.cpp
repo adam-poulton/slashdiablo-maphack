@@ -70,10 +70,10 @@ void TownsfolkPanel::BuildControls() {
 	form = DetailColumn()->Add(new Flexhook(DetailColumn()->GetContent(), Flexhook::Column),
 		Rule::Grow());
 	form->SetActive(false);
-	AddSection(form, "Look");
-	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
+	Flexhook* look = AddSection(form, "Look", &lookFold);
+	editor = look->Add(new MapIconhook(look->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
 		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
-	pair = AddPairRow(form);
+	pair = AddPairRow(look);
 	field = AddField(pair, "Name");
 	fields.Add(pair, field);
 	nameBox = field->Add(ForgeControls::Combo(field->GetContent(), nameWidth, &editing.name,
@@ -86,8 +86,7 @@ void TownsfolkPanel::BuildControls() {
 	colorBox->SetActive(true);
 
 	form->AddSpace(TP_SECTION_GAP);
-	AddSection(form, "Matches");
-	AddPassage(where, form);
+	AddPassage(where, AddSection(form, "Matches", &matchFold));
 
 	Measure();
 }

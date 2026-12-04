@@ -6,6 +6,7 @@
 
 namespace Drawing {
 	class Flexhook;
+	class Fold;
 	class MapIconhook;
 	class Scrollhook;
 }
@@ -21,7 +22,8 @@ namespace Drawing {
 // The rows are given again only when what there is to show has changed, which
 // the owner says with a key: the box switches what is in it on and off as it
 // scrolls, and a row laid out afresh every frame would be switched off under a
-// click.
+// click. A part of the page that is opening or shutting is the exception, and has
+// them given again each frame until it is there.
 class FormPage {
 	private:
 		Drawing::Scrollhook* box;
@@ -29,6 +31,30 @@ class FormPage {
 		std::vector<std::pair<Drawing::Hook*, unsigned int>> given;	// those shown, and the box's row each starts at
 		std::string laidOut;					// what the rows were last given for
 		std::vector<Drawing::Hook*> revealed;	// brought into view as the rows are next given
+
+		// A part of the page that folds, as it was last given.
+		struct Part {
+			Drawing::Fold* fold;
+			Drawing::Flexhook* heading;
+			unsigned int full;			// how tall it is open
+			unsigned int room;			// and how much of that it was given
+			bool given;					// among the rows the page shows now
+			bool opening;				// followed into view until it is open
+		};
+		std::vector<Part> parts;
+
+		// What is being added to a part, which is held until all of it has been
+		// and it is known how tall it is: a row, an editor, or a gap.
+		struct Held {
+			Drawing::Flexhook* row;
+			Drawing::MapIconhook* editor;
+			unsigned int height;
+		};
+		std::vector<Held> held;
+		int adding;						// the part, or -1 for none
+
+		void Give(Drawing::Flexhook* row, unsigned int height);
+		void Give(Drawing::MapIconhook* editor, unsigned int bands);
 
 		FormPage(const FormPage&);
 		FormPage& operator=(const FormPage&);
@@ -65,6 +91,12 @@ class FormPage {
 		void Add(Drawing::Flexhook* row, unsigned int clear = 0);
 		void Add(Drawing::MapIconhook* editor);
 		void AddGap(unsigned int height);
+
+		// Adds a part's heading. What is added from here to EndPart() is the part,
+		// and is shown as far as its fold has room for.
+		void BeginPart(Drawing::Flexhook* heading, Drawing::Fold* fold);
+		void EndPart();
+
 		void End();
 
 		// Scrolls a row into view, once the rows are next given. Of several, the

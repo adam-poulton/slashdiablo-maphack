@@ -2,17 +2,18 @@
 #include <algorithm>
 #include <set>
 #include "FieldPairs.h"
-#include "ForgeControls.h"
 #include "ForgeFile.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
 #include "../../D2Ptrs.h"
 #include "../../Drawing/Atoms/Boxhook/Boxhook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Layout/Foldhook.h"
 #include "../../Drawing/Organisms/Colorhook/Colorhook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
+#include "../../Drawing/Molecules/Sectionhook.h"
 #include "../../Drawing/Molecules/Tooltiphook/Tooltiphook.h"
 #include "../../Drawing/Organisms/Popups.h"
 
@@ -47,6 +48,9 @@ using namespace Drawing;
 
 #define MM_LABEL_COLOR		Tokens::Text::Label
 
+static_assert(SECTION_TEXT_TOP == MAP_ICON_ROW_TEXT_TOP,
+	"a heading's text is as far down its row as the rows' under it");
+
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
 		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
@@ -77,13 +81,13 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	detail = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
 
 	markerForm = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Column));
-	AddSection(markerForm, "Look");
-	looks = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
-	moreLooks = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	Flexhook* look = AddSection(markerForm, "Look", &lookFold);
+	looks = look->Add(new Flexhook(look->GetContent(), Flexhook::Column));
+	moreLooks = look->Add(new Flexhook(look->GetContent(), Flexhook::Column));
 	markerForm->AddSpace(MM_SECTION_GAP);
-	AddSection(markerForm, "Matches");
-	AddPassage(covers, markerForm);
-	attachedRows = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	Flexhook* matches = AddSection(markerForm, "Matches", &matchFold);
+	AddPassage(covers, matches);
+	attachedRows = matches->Add(new Flexhook(matches->GetContent(), Flexhook::Column));
 
 	// Placed and switched on by UpdateTip().
 	tip = new Tooltiphook(InGame, 0, 0);
@@ -146,10 +150,9 @@ Flexhook* MarkerPanel::AddField(Flexhook* pair, const char* label, Texthook** ma
 	return field;
 }
 
-Flexhook* MarkerPanel::AddSection(Flexhook* column, const char* text) {
-	Flexhook* row = AddPlainRow(column);
-	ForgeControls::HeadSection(row, text);
-	return row;
+Flexhook* MarkerPanel::AddSection(Flexhook* column, const char* text, Fold* fold) {
+	column->Add(new Sectionhook(column->GetContent(), text, fold));
+	return column->Add(new Foldhook(column->GetContent(), fold));
 }
 
 // Only a setting that can be off says anything about whether the marker is drawn.

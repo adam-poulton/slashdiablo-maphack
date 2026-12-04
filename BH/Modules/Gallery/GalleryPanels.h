@@ -5,6 +5,7 @@
 #include "../Forge/MarkerList.h"
 #include "../Window/UIPanel.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "../../Drawing/Motion/Fold.h"
 
 // One of each control down a grid: what it is called, then it switched on in
 // each way it can be set, then the same switched off. Everything is where a
@@ -88,7 +89,8 @@ class GalleryTokensPanel : public UIPanel {
 // Containers laying a panel out: rows in a column, each sharing its width
 // between a label, something that grows and something at the far end, so
 // that dragging the window's corner shows what follows the window and what
-// keeps its size, and which fields come to sit side by side.
+// keeps its size, and which fields come to sit side by side. The fields are in a
+// part that folds.
 class GalleryLayoutPanel : public UIPanel {
 	private:
 		Drawing::Flexhook* root;
@@ -96,6 +98,7 @@ class GalleryLayoutPanel : public UIPanel {
 		bool filled;
 		unsigned int difficulty;
 		bool hellOnly;
+		Drawing::Fold fieldsFold;
 
 	public:
 		GalleryLayoutPanel(Drawing::UI* ui);

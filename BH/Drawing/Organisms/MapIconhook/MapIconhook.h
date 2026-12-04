@@ -288,6 +288,10 @@ namespace Drawing {
 			unsigned int GetBandHeight(unsigned int band) { return band < bands.size() ? bands[band].height : 0; };
 			void ShowBands(unsigned int first, unsigned int count);
 
+			// The bands that are whole. A preview is drawn only with all of them,
+			// and the last band waits for one that reaches further down.
+			void ShowTo(int height);
+
 			void OnDraw();
 	};
 };

@@ -192,6 +192,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\Molecules\Choicehook.cpp" />
     <ClCompile Include="Drawing\Molecules\Fieldhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Noticehook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Sectionhook.cpp" />
     <ClCompile Include="Drawing\Organisms\Popups.cpp" />
     <ClCompile Include="Drawing\Motion\Motion.cpp" />
     <ClCompile Include="Drawing\Atoms\Icons\Icons.cpp" />
@@ -417,12 +418,16 @@ if defined D2Path (
     <ClInclude Include="Drawing\Molecules\Choicehook.h" />
     <ClInclude Include="Drawing\Molecules\Fieldhook.h" />
     <ClInclude Include="Drawing\Molecules\Noticehook.h" />
+    <ClInclude Include="Drawing\Molecules\Sectionhook.h" />
     <ClInclude Include="Drawing\Organisms\MenuPlace.h" />
     <ClInclude Include="Drawing\Organisms\Popups.h" />
+    <ClInclude Include="Drawing\Motion\Fold.h" />
     <ClInclude Include="Drawing\Motion\Motion.h" />
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />
     <ClInclude Include="Drawing\Atoms\Icons\Icons.h" />
     <ClInclude Include="Drawing\Layout\Flexhook.h" />
+    <ClInclude Include="Drawing\Layout\Foldhook.h" />
+    <ClInclude Include="Drawing\Layout\WholeRows.h" />
     <ClInclude Include="Drawing\Layout\Columns.h" />
     <ClInclude Include="Drawing\Layout\FlexSolver.h" />
     <ClInclude Include="Drawing\Stats\StatsDisplay.h" />

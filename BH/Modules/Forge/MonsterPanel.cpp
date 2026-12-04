@@ -136,18 +136,18 @@ void MonsterPanel::BuildControls() {
 	nameBox->SetSelectOnFocus(true);
 
 	form->AddSpace(MP_NAME_GAP);
-	AddSection(form, "Look");
-	editor = form->Add(new MapIconhook(form->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
+	Flexhook* look = AddSection(form, "Look", &lookFold);
+	editor = look->Add(new MapIconhook(look->GetContent(), 0, 0, &editing.style, MarkerOptions(0),
 		MapIconOverride(&editing.setsIcon, &editing.line, &editingBase)));
 	form->AddSpace(MP_SECTION_GAP);
-	AddSection(form, "Matches");
+	Flexhook* matches = AddSection(form, "Matches", &matchFold);
 
-	row = AddFormRow(form, "Monsters");
+	row = AddFormRow(matches, "Monsters");
 	monstersBox = row->Add(Box(row->GetContent(), MP_INPUT_MIN, "Any monster"), Rule::Grow());
 	// What it shows at rest is what was picked, not something to search for.
 	monstersBox->SetClearOnFocus(true);
 
-	Flexhook* pair = AddPairRow(form);
+	Flexhook* pair = AddPairRow(matches);
 	row = AddField(pair, "Rank");
 	fields.Add(pair, row);
 	rankWidth = 0;
@@ -174,7 +174,7 @@ void MonsterPanel::BuildControls() {
 		difficultyWidth += difficultyChecks[i]->GetXSize() + (i > 0 ? MP_RANK_GAP : 0);
 	}
 
-	pair = AddPairRow(form);
+	pair = AddPairRow(matches);
 	row = AddField(pair, "Modifier");
 	fields.Add(pair, row);
 	std::vector<std::string> modifiers;

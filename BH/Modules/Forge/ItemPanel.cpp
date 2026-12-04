@@ -19,6 +19,7 @@
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
+#include "../../Drawing/Molecules/Sectionhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
@@ -396,14 +397,14 @@ void ItemPanel::BuildControls() {
 		fields.Add(pair, made);
 		return made;
 	};
-	auto section = [&](const char* text) {
+	auto section = [&](const char* text, Fold* fold) {
 		Flexhook* row = editPage->MakeRow();
-		HeadSection(row, text);
+		row->Add(new Sectionhook(row->GetContent(), text, fold), Rule::Grow());
 		return row;
 	};
-	lookSection = section("Look");
-	nameSection = section("Name");
-	matchSection = section("Matches");
+	lookSection = section("Look", &lookFold);
+	nameSection = section("Name", &nameFold);
+	matchSection = section("Matches", &matchFold);
 
 	// Whether a rule shows its item or hides it, and for one that shows it the
 	// tier its look starts from.
@@ -1834,18 +1835,20 @@ void ItemPanel::ShowPage(bool editing) {
 	};
 	auto matches = [&]() {
 		editPage->AddGap(IP_SECTION_GAP);
-		editPage->Add(matchSection);
+		editPage->BeginPart(matchSection, &matchFold);
 		form->AddRows(LabelWidth());
 		editPage->Add(asTextRow);
 		if (!conditionProblem.empty())
 			editPage->Add(problemRow);
+		editPage->EndPart();
 	};
 
 	if (onTier) {
-		editPage->Add(lookSection);
+		editPage->BeginPart(lookSection, &lookFold);
 		look();
+		editPage->EndPart();
 	} else if (onRule) {
-		editPage->Add(lookSection);
+		editPage->BeginPart(lookSection, &lookFold);
 		editPage->Add(doesRow);
 		if (hides) {
 			editPage->Add(hiddenRow);
@@ -1853,12 +1856,14 @@ void ItemPanel::ShowPage(bool editing) {
 			look();
 			editPage->Add(descriptionRow);
 		}
+		editPage->EndPart();
 		matches();
 	} else if (onPart) {
-		editPage->Add(nameSection);
+		editPage->BeginPart(nameSection, &nameFold);
 		editPage->Add(partDoesRow);
 		editPage->Add(partWithRow);
 		editPage->Add(partDescriptionRow);
+		editPage->EndPart();
 		matches();
 	} else if (onGroup) {
 		editPage->Add(groupRows[0]);

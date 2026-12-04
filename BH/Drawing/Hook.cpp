@@ -32,7 +32,7 @@ int Hook::oogMouseY = 0;
  *		Used for just drawing basic things on screen.
  */
 Hook::Hook(HookVisibility visibility, unsigned int x, unsigned int y) : 
-visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(NULL) {
+visibility(visibility), x(x), y(y), z(1), active(true), cut(false), enabled(true), alignment(None), group(NULL) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 }
@@ -41,7 +41,7 @@ visibility(visibility), x(x), y(y), z(1), active(true), enabled(true), alignment
  *		Used in conjuction with other basic hooks to create an advanced hook.
  */
 Hook::Hook(HookGroup *group, unsigned int x, unsigned int y) :
-visibility(Group), x(x), y(y), z(1), active(true), enabled(true), alignment(None), group(group) {
+visibility(Group), x(x), y(y), z(1), active(true), cut(false), enabled(true), alignment(None), group(group) {
 	InitializeCriticalSection(&crit);
 	Hooks.push_back(this);
 	group->Hooks.push_back(this);
@@ -216,7 +216,7 @@ bool Hook::IsActive() {
 	// A grouped hook needs its group to be showing and to be shown itself, so
 	// that a group can hide individual hooks. Hooks start active, so groups that
 	// never touch this behave as they always have.
-	return (group ? (group->IsActive() && active) : active);
+	return active && !cut && (!group || group->IsActive());
 }
 
 /* SetActive(bool newActive)

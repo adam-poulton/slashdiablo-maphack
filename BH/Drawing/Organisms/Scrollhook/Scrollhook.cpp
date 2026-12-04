@@ -137,9 +137,9 @@ void Scrollhook::AddToRow(unsigned int row, Hook* hook) {
 	Unlock();
 }
 
-unsigned int Scrollhook::AddBanded(Hook* hook, Banded* bands) {
+unsigned int Scrollhook::AddBanded(Hook* hook, Banded* bands, unsigned int most) {
 	Lock();
-	Spanning added = { hook, bands, (unsigned int)rows.size(), bands->GetBandCount() };
+	Spanning added = { hook, bands, (unsigned int)rows.size(), (std::min)(bands->GetBandCount(), most) };
 	for (unsigned int band = 0; band < added.count; band++)
 		AddRow(bands->GetBandHeight(band));
 	spanning.push_back(added);

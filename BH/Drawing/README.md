@@ -19,10 +19,10 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 |---|---|
 | `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
 | `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `ItemImage`, `Dividerhook`, `Badgehook`, `Scrollbar` |
-| `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook` |
+| `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook`, `Sectionhook` |
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
-| `Layout/` | `Flexhook`, the container, the solver under it, and `Columns.h`, which cuts a width into columns |
-| `Motion/` | `Tween`, and the switch that turns motion off |
+| `Layout/` | `Flexhook`, the container, the solver under it, `Foldhook`, a column that folds away, and `Columns.h`, which cuts a width into columns |
+| `Motion/` | `Tween`, `Fold`, and the switch that turns motion off |
 | `Opacity/` | What an opacity is drawn as, for a line and for a box |
 | `UI/` | The window, its tabs and its chrome |
 
@@ -198,6 +198,14 @@ because it is drawn as `GroupStyle.h` says: an arrow in the marker colour, the
 label in `Tokens::Text::Heading`, and while it is folded how many rows it
 hides.
 
+A part of a form folds under a `Sectionhook`, the same heading with a line from it
+to the far edge and no count, since what it hides is controls. Its panel holds a
+`Fold`, gives it to the heading and to the `Foldhook` the part is laid in, and what
+is under the part slides as it opens and shuts. In a Forge page the rows go between
+`FormPage::BeginPart` and `EndPart` in place of a `Foldhook`. A part that is
+partly open shows the rows of it that are whole (`WholeRows.h`), as nothing can be
+clipped. `MarkerPanel::AddSection` is the worked example.
+
 A list whose groups nest, groups in groups, as the Forge's list does:
 
 - puts a group's arrow in the column its rows put their icon in, so a group's
@@ -326,7 +334,8 @@ cost a press until it is clicked into or typed in.
 ## Motion
 
 `Tween` moves a position or a size toward where it should be, in at most 120
-milliseconds: a switch's knob, the mark under a tab, a toast rising. Colour
+milliseconds: a switch's knob, the mark under a tab, a toast rising, a part of a
+form folding. Colour
 does not fade. Everything else answers on the frame the input arrives.
 `Toward` is for where it is sent, and `Follow` for where its place has moved
 to, as a tab's does while its window is resized, so a resize is never seen as
