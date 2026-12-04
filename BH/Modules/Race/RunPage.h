@@ -7,9 +7,9 @@
 
 // The race window as it opens, in two parts with a rule between them, as the
 // Forge is laid out. On the left the routes there are: the one clicked is the
-// one runs are timed on. On the right that route: Start and Stop over its
-// splits, which are the run's while one is going on it and its times to beat
-// while none is.
+// one runs are timed on. On the right that route: its splits, which are
+// the run's while one is going on it and its times to beat while none is, over
+// Stop and Start.
 //
 // What is done to the list of routes is written in gold under it. Changing a
 // route's splits is the edit page's, which this one asks for.
@@ -24,9 +24,12 @@ class RunPage {
 		void Draw(unsigned int width, unsigned int height);
 
 		// The route whose splits are to be changed, once that has been asked
-		// for: its id, and whether it is new and its name is to be typed. False
-		// where nothing has been asked.
-		bool TakeEdit(std::string& id, bool& rename);
+		// for: its id, and whether it has just been made. False where nothing has
+		// been asked.
+		bool TakeEdit(std::string& id, bool& made);
+
+		// Takes out the route last made, and picks the one picked before it.
+		void CancelMade();
 
 		std::string GetStatus() const { return status; }
 
@@ -60,11 +63,11 @@ class RunPage {
 
 		// The route picked.
 		Drawing::Texthook* routeName;
-		Drawing::Buttonhook* start;
-		Drawing::Buttonhook* stop;
 		Drawing::Listhook* table;
 		Drawing::Checkhook* autoBox;
 		Drawing::Buttonhook* position;
+		Drawing::Buttonhook* stop;
+		Drawing::Buttonhook* start;
 
 		bool shown;
 		bool deleting;			// deleting the route has been asked about and agreed to
@@ -92,7 +95,10 @@ class RunPage {
 		unsigned long long refreshedAt;
 
 		bool wantsEdit;
-		bool wantsRename;
+		bool wantsMade;			// and it is of a route just made
+
+		std::string madeId;			// the route last made
+		std::string pickedBefore;	// and the one picked until then
 
 		bool columnsGiven;		// the lists have their columns, which wait for the first draw
 		unsigned int routesWidth;

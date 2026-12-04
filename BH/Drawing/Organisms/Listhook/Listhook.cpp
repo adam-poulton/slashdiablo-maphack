@@ -865,7 +865,9 @@ void Listhook::SetRowAction(Icons::Kind icon, std::function<void(int)> handler) 
 }
 
 unsigned int Listhook::LeadingWidth() {
-	return drops != DropsNothing ? RowCarry::HandleInset + RowCarry::HandleSize + LIST_HANDLE_GAP : 0;
+	if (drops != DropsNothing)
+		return RowCarry::HandleInset + RowCarry::HandleSize + LIST_HANDLE_GAP;
+	return hasGroups ? 0 : RowInset;
 }
 
 unsigned int Listhook::RowIndent() {

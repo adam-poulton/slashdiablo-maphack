@@ -7,7 +7,7 @@
 #include "RacePanel.h"
 
 // What a window nobody has sized yet opens at.
-#define RACE_WINDOW_WIDTH	660
+#define RACE_WINDOW_WIDTH	668
 #define RACE_WINDOW_HEIGHT	400
 
 void RaceWindow::OnLoad() {

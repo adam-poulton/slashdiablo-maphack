@@ -12,16 +12,17 @@
 // under a box that narrows them and is where a level to add is typed. A split is
 // carried to its place from either, and carried out of the route to remove it.
 //
-// Every change is written as it is made. Done goes back to the run page.
+// Every change is written as it is made. Done goes back to the run page, and so
+// does Cancel, which is offered for a route just made and asks for it to go.
 class EditPage {
 	public:
 		explicit EditPage(Drawing::HookGroup* group);
 
 		void SetShown(bool show);
 
-		// Starts changing a route, by its id. `rename` puts the caret in its
-		// name with all of it selected, as for a route just made.
-		void Begin(const std::string& id, bool rename);
+		// Starts changing a route, by its id. One just made starts with the
+		// caret in its name and all of it selected, and can be cancelled.
+		void Begin(const std::string& id, bool made);
 
 		// Keeps what is being typed and lets go of the keyboard, as the page is
 		// left or the window goes.
@@ -31,9 +32,9 @@ class EditPage {
 		// is how wide the route's splits stand.
 		void Draw(unsigned int width, unsigned int height, unsigned int splitsWidth);
 
-		// True once, when the page is done with: Done was clicked, or the route
-		// is no longer there.
-		bool TakeDone();
+		// True once, when the page is done with: Done or Cancel was clicked, or
+		// the route is no longer there. `cancel` is whether it was Cancel.
+		bool TakeDone(bool& cancel);
 
 		bool OnKey(bool up, BYTE key);
 
@@ -55,10 +56,11 @@ class EditPage {
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
 
-		// The splits there are to add, and the way back.
-		Drawing::Buttonhook* doneButton;
+		// The splits there are to add, and the ways back.
 		Drawing::Inputhook* findBox;
 		Drawing::Listhook* choiceList;
+		Drawing::Buttonhook* cancelButton;
+		Drawing::Buttonhook* doneButton;
 
 		std::string editing;	// the id of the route
 		int split;				// the split of it picked, or -1
@@ -67,6 +69,8 @@ class EditPage {
 		std::string notice;		// why what was last asked for was not done
 		bool done;
 		bool doneClicked;
+		bool cancelled = false;
+		bool cancelClicked = false;
 
 		// The route as it was last read.
 		Splits::Route route;
@@ -104,7 +108,7 @@ class EditPage {
 		void DropName();
 		void TakeFind();
 		void TakePicks();
-		void TakeDoneClick();
+		void TakeButtons();
 
 		// Makes a change that says which split it is to by its place, so only to
 		// the route as it is shown. One changed elsewhere since is read again

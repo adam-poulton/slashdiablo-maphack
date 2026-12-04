@@ -14,13 +14,13 @@ namespace {
 	// its file is changed by another client, which need not show at once.
 	const unsigned long long kRefreshEveryMs = 250;
 
-	// Each part's top line is as tall as the button on it, and its list starts
-	// level under it, where the run page's lists start.
+	// Each part's top line is as tall as the run page's, so that the line under
+	// it does not move as the two pages change places.
 	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
 	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list
 	const unsigned int kTopPad = Tokens::Space::M;		// the title bar to each part's top line
-	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
-	const unsigned int kTitleDoneGap = Tokens::Space::M;
+	const unsigned int kBottomPad = Tokens::Space::S;	// the last line to the foot of the window
+	const unsigned int kButtonGap = Tokens::Space::S;
 	const unsigned int kMarkGap = Tokens::Space::M;		// a split to add, and what marks it
 
 	// Rows are taken hold of, so there is more of them than of rows only read.
@@ -91,19 +91,15 @@ EditPage::EditPage(HookGroup* group) : split(-1), choice(-1), splitPick(-1), cho
 	root->AddDivider();
 	root->AddSpace(kRuleGapAfter);
 
-	// The splits there are to add, under the box that narrows them, with the
-	// way back against the far edge, where the run page has its buttons.
+	// The splits there are to add, under the box that narrows them, over the ways
+	// back, which stand where the run page has its buttons.
 	Flexhook* add = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
 	add->SetGap(kPartGap);
 	Flexhook* addLine = add->Add(new Flexhook(add->GetContent(), Flexhook::Row), Rule::Fixed(kButtonHeight));
 	addLine->SetAlign(Flex::AlignCenter);
-	addLine->SetGap(kTitleDoneGap);
 	Texthook* title = addLine->Add(new Texthook(addLine->GetContent(), 0, 0, "Available"),
 		Rule::Grow());
 	title->SetColor(Tokens::Text::Label);
-	doneButton = addLine->Add(new Buttonhook(addLine->GetContent(), 0, 0, kButtonHeight, "Done"));
-	doneButton->SetVariant(Buttonhook::Primary);
-	doneButton->SetOnClick([this]() { doneClicked = true; });
 	findBox = add->Add(AddBox(add->GetContent(), "Find a split, or type level 24"));
 	choiceList = add->Add(new Listhook(add->GetContent(), 0, 0, 0, 0), Rule::Grow());
 	choiceList->SetRowPadding(kRowPadding);
@@ -111,6 +107,15 @@ EditPage::EditPage(HookGroup* group) : split(-1), choice(-1), splitPick(-1), cho
 	choiceList->SetRowAction(Icons::Plus, [this](int row) {
 		AddChoice(row, (unsigned int)route.splits.size());
 	});
+	Flexhook* foot = add->Add(new Flexhook(add->GetContent(), Flexhook::Row), Rule::Fixed(kButtonHeight));
+	foot->SetTextLine(TextInset(Tokens::Type::Body, kButtonHeight));
+	foot->SetGap(kButtonGap);
+	foot->AddSpace(0, 1);
+	cancelButton = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Cancel"));
+	cancelButton->SetOnClick([this]() { cancelClicked = true; });
+	doneButton = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Done"));
+	doneButton->SetVariant(Buttonhook::Primary);
+	doneButton->SetOnClick([this]() { doneClicked = true; });
 }
 
 void EditPage::SetShown(bool show) {
@@ -118,14 +123,16 @@ void EditPage::SetShown(bool show) {
 	refreshedAt = 0;
 }
 
-void EditPage::Begin(const std::string& id, bool rename) {
+void EditPage::Begin(const std::string& id, bool made) {
 	editing = id;
 	hasBegan = hasEdits = false;
 	split = choice = -1;
 	done = false;
 	doneClicked = false;
+	cancelled = cancelClicked = false;
+	cancelButton->SetActive(made);
 	notice.clear();
-	nameWanted = rename;
+	nameWanted = made;
 	nameWasFocused = false;
 	cancelName = false;
 	if (!find.empty()) {
@@ -142,9 +149,10 @@ void EditPage::Leave() {
 	findBox->SetFocused(false);
 }
 
-bool EditPage::TakeDone() {
+bool EditPage::TakeDone(bool& cancel) {
 	const bool was = done;
-	done = false;
+	cancel = cancelled;
+	done = cancelled = false;
 	return was;
 }
 
@@ -251,7 +259,14 @@ void EditPage::TakePicks() {
 	}
 }
 
-void EditPage::TakeDoneClick() {
+void EditPage::TakeButtons() {
+	if (cancelClicked) {
+		cancelClicked = false;
+		// The name being typed goes with the route.
+		DropName();
+		done = cancelled = true;
+		return;
+	}
 	if (!doneClicked)
 		return;
 	doneClicked = false;
@@ -369,6 +384,8 @@ void EditPage::Refresh() {
 	if (split >= (int)route.splits.size())
 		split = -1;
 
+	cancelButton->SetEnabled(editable);
+
 	const bool canCarry = hasRoute && editable;
 	if (canCarry != carries) {
 		carries = canCarry;
@@ -465,7 +482,7 @@ void EditPage::Draw(unsigned int width, unsigned int height, unsigned int splits
 	TakeName();
 	TakeFind();
 	TakePicks();
-	TakeDoneClick();
+	TakeButtons();
 
 	const unsigned long long tick = BHGetTickCount();
 	const bool due = refreshedAt == 0 || tick - refreshedAt >= kRefreshEveryMs;

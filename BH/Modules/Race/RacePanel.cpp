@@ -36,18 +36,21 @@ void RacePanel::OnDraw() {
 	const unsigned int height = tab->GetYSize();
 	if (editing) {
 		edit->Draw(width, height, run->GetRoutesWidth());
-		if (!edit->TakeDone())
+		bool cancel = false;
+		if (!edit->TakeDone(cancel))
 			return;
 		ShowRun();
+		if (cancel)
+			run->CancelMade();
 	}
 
 	run->Draw(width, height);
 	std::string id;
-	bool rename = false;
-	if (run->TakeEdit(id, rename)) {
+	bool made = false;
+	if (run->TakeEdit(id, made)) {
 		run->SetShown(false);
 		edit->SetShown(true);
-		edit->Begin(id, rename);
+		edit->Begin(id, made);
 		editing = true;
 		edit->Draw(width, height, run->GetRoutesWidth());
 	}
