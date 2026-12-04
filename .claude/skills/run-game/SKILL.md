@@ -108,7 +108,11 @@ python AgentHarness\bhctl.py enter $id        # into a game in Normal, or --diff
 then loop on `state`, `drawlog --out FILE`, `shot FILE.png`, `input` and `drop`, keeping
 the files in your scratchpad, and finish with `teardown $id`, every time,
 including after a failure. `scenario --keep` leaves a scenario's run up for the
-same.
+same, and prints its id as `run`.
+
+Other agents' games are up at the same time, in the same folder. Use the id you
+were given, never the newest folder in it. `runs` lists your worktree's runs and
+the folder of each, for an id you have lost or a file the game wrote.
 
 ## What a run is like
 
@@ -141,7 +145,9 @@ same.
   mark drawn in place of text (a close cross, a chevron, the resize grip) by its
   name, and a `window` is an open window by its title, over the whole of it.
 - **Stopping a game** is `teardown`, or the end of a scenario. The user's own
-  clients are `Game.exe` too, so a game is never ended by name. A run also ends
-  itself after an hour.
+  clients are `Game.exe` too, so a game is never ended by name. A run another
+  worktree made is refused: leave it alone, and pass `--other-worktree` only when
+  that run's own agent or the user has asked for it. A run also ends itself
+  after an hour.
 - **A command that stops at a dialog** prints the dialog's text and leaves the
   run up for `status` and `shot`; tear it down when done.

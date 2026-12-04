@@ -65,6 +65,15 @@ python AgentHarness\bhctl.py leave $id             # save and exit the game
 python AgentHarness\bhctl.py teardown $id          # always, when done
 ```
 
+The runs of every worktree on the machine are side by side in one folder, and
+other agents' games are usually among them. A run is known by the id `create`
+printed, or that `scenario --keep` printed as `run`, and never by being the
+newest folder. `runs` lists this worktree's, with each one's folder, for an id
+that was lost or a file the game wrote; `runs --all` lists everyone's. A command
+that changes a run (`launch`, `enter`, `drop`, `session`, `input`, `leave`,
+`close`, `teardown`) refuses one another worktree made unless it is given
+`--other-worktree`.
+
 `create --setting "KEY=VALUE"`, repeatable, writes a line of `BH_settings.cfg`
 in place of the shipped one. `input --help` and `drop --help` list what they
 take. The `run-game` skill is the walkthrough for agents, from building to
@@ -386,8 +395,10 @@ show a run changed none of them.
 
 ## Rules
 
-- A run is torn down when its work is done. `sweep` removes any whose launcher
-  has gone, and the launcher ends its game after an hour regardless.
+- A run is torn down when its work is done, by the worktree that made it. The
+  launcher ends its game after an hour regardless. `sweep` removes this
+  worktree's runs whose game has ended, and any other sandbox without a running
+  game that nothing has written to for an hour.
 - The harness reads the game source to build the base and never writes to any
   install. It never connects to a realm and holds no credentials.
 - Only `bhctl` and `AgentLaunch` stop a game. Never kill a `Game.exe` by name:

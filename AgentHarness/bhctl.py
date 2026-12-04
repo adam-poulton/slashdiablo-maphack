@@ -14,6 +14,7 @@
     python AgentHarness/bhctl.py drawlog ID           # what BH drew in a frame
     python AgentHarness/bhctl.py leave ID             # save and exit the game
     python AgentHarness/bhctl.py status ID            # running, and its windows
+    python AgentHarness/bhctl.py runs                 # this worktree's runs
     python AgentHarness/bhctl.py close ID             # quit the game as a player
     python AgentHarness/bhctl.py teardown ID          # kill, delete files and key
     python AgentHarness/bhctl.py scenario FILE.json   # all of it, with a report
@@ -46,12 +47,17 @@ HKEY_CURRENT_USER (see AgentShim.cpp), which teardown deletes with the files.
 
 A run is alive exactly while its AgentLaunch is: Game.exe denies every other
 process any access to itself, so the launcher is the only thing that can see it.
+
+The runs of every worktree on the machine are in the one folder, and each says
+which worktree made it. A command that changes a run refuses another worktree's
+unless given --other-worktree.
 """
 
 import argparse
 import ctypes
 import ctypes.wintypes as wt
 import json
+import msvcrt
 import os
 import secrets
 import shutil
@@ -79,9 +85,11 @@ SANDBOX_FILE = "sandbox.json"
 RUN_FILE = "run.json"
 LIFETIME_SECONDS = 3600
 READY_TIMEOUT_SECONDS = 60
-# A sandbox nobody has launched yet is left alone by sweep for this long, so
-# that one agent's sweep cannot take another's sandbox between create and launch.
-UNLAUNCHED_GRACE_SECONDS = 600
+# How long nothing must have been written in a sandbox before sweep takes it,
+# unless it is this worktree's and its game has ended. A sandbox without a game
+# can still be in use: between create and launch, between two launches, or while
+# an agent reads what the game left in it.
+SWEEP_GRACE_SECONDS = 3600
 
 GAME_SOURCE_VARIABLE = "BHAGENT_GAME_SOURCE"
 GAME_KEY = r"Software\Blizzard Entertainment\Diablo II"
@@ -354,6 +362,45 @@ def run_dir(run_id):
     return path
 
 
+def read_json(path):
+    """What a run's JSON file holds, or None when it is missing or half written."""
+    try:
+        return json.loads(path.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return None
+
+
+def owner_of(path):
+    """The worktree that made a sandbox, or None when it does not say."""
+    owner = (read_json(path / SANDBOX_FILE) or {}).get("worktree")
+    return owner and Path(owner)
+
+
+def require_own(run_id):
+    """Refuses a run that is another worktree's. One that is no sandbox at all
+    is left for the command itself to answer for."""
+    path = RUNS / run_id
+    if not (path / SANDBOX_MARKER).exists():
+        return
+    owner = owner_of(path)
+    if owner != REPO:
+        raise HarnessError(f"{run_id} is not this worktree's run: "
+                           f"it was made by {owner or 'a worktree it does not name'}. "
+                           "`bhctl.py runs` lists this worktree's. --other-worktree does it anyway, "
+                           "for when that run's own agent or the user has asked for it")
+
+
+def list_runs(everyones=False):
+    """This worktree's runs, or every worktree's, oldest first."""
+    found = []
+    for path in sorted(RUNS.iterdir()) if RUNS.exists() else []:
+        owner = owner_of(path)
+        if everyones or owner == REPO:
+            found.append({"id": path.name, "running": running(read_run(path)), "folder": str(path),
+                          "worktree": owner and str(owner)})
+    return found
+
+
 def run_key(run_id):
     return rf"{RUNS_KEY}\{run_id}\HKCU"
 
@@ -414,7 +461,12 @@ def create(bh_dll, settings=None, character=None, renderer=DEFAULT_RENDERER, win
 
     run_id = time.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(2)
     path = RUNS / run_id
-    (path / "Save").mkdir(parents=True)
+    path.mkdir(parents=True)
+    # Before anything else, so that a sandbox whose making stops halfway can
+    # still be torn down.
+    (path / SANDBOX_MARKER).write_text(run_id + "\n")
+    (path / SANDBOX_FILE).write_text(json.dumps({"renderer": renderer, "worktree": str(REPO)}) + "\n")
+    (path / "Save").mkdir()
     if character_file:
         shutil.copyfile(character, path / "Save" / character_file)
     for name in links:
@@ -429,8 +481,6 @@ def create(bh_dll, settings=None, character=None, renderer=DEFAULT_RENDERER, win
         (path / D2GL_CONFIG).write_text(d2gl_config)
     shutil.copyfile(bh_dll, path / "BH.dll")
     write_registry(run_id, path)
-    (path / SANDBOX_FILE).write_text(json.dumps({"renderer": renderer}) + "\n")
-    (path / SANDBOX_MARKER).write_text(run_id + "\n")
     return run_id
 
 
@@ -593,49 +643,71 @@ def delete_file(path):
 
 
 def delete_sandbox(path):
+    # What says the folder is a sandbox, and whose, goes last: a teardown that a
+    # file in use stops halfway can then be run again.
+    identity = [path / SANDBOX_FILE, path / SANDBOX_MARKER]
     for child in sorted(path.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         if child.is_dir():
             child.rmdir()
-        else:
+        elif child not in identity:
+            delete_file(child)
+    for child in identity:
+        if child.exists():
             delete_file(child)
     path.rmdir()
 
 
 def teardown(run_id):
+    """Ends a run and deletes all of it. Returns whether there was a sandbox to
+    delete: one that has gone already is no error."""
     path = RUNS / run_id
-    run = read_run(path)
-    if running(run):
-        stop(run["launcher"])
-    if path.exists():
+    found = path.exists()
+    if found:
         if not (path / SANDBOX_MARKER).exists():
             raise HarnessError(f"{path} is not a sandbox; not deleting it")
+        stop(read_run(path))
         delete_sandbox(path)
     delete_tree(winreg.HKEY_CURRENT_USER, rf"{RUNS_KEY}\{run_id}")
+    return found
+
+
+def last_written(path):
+    """When anything in a sandbox was last written. Its hardlinks keep the dates
+    of the game's own files, which are older than the sandbox."""
+    return max(entry.stat().st_mtime for entry in [path, *path.rglob("*")])
+
+
+def abandoned(path):
+    """Whether sweep may take a sandbox: see SWEEP_GRACE_SECONDS."""
+    run = read_run(path)
+    if running(run):
+        return False
+    if run and owner_of(path) == REPO:
+        return True
+    return time.time() - last_written(path) > SWEEP_GRACE_SECONDS
 
 
 def sweep():
-    """Tears down every run whose launcher has gone, and returns their ids."""
-    swept = []
-    if RUNS.exists():
-        for path in RUNS.iterdir():
-            run = read_run(path)
-            if run is None:
-                if time.time() - path.stat().st_ctime > UNLAUNCHED_GRACE_SECONDS:
-                    swept.append(path.name)
-            elif not process_alive(run["launcher"]):
+    """Tears down every abandoned run. Returns the ids of those it did, and why
+    it could not for those it failed at."""
+    swept, failed = [], {}
+    for path in sorted(RUNS.iterdir()) if RUNS.exists() else []:
+        # Each is looked at only when its turn comes: tearing one down takes
+        # long enough for another to be launched.
+        try:
+            if abandoned(path):
+                teardown(path.name)
                 swept.append(path.name)
-    for run_id in swept:
-        teardown(run_id)
-    return swept
+        except (HarnessError, OSError) as error:
+            if path.exists():  # else its own agent tore it down meanwhile
+                failed[path.name] = str(error)
+    return swept, failed
 
 
 # --- running ----------------------------------------------------------------
 
 def read_run(path):
-    try:
-        return json.loads((path / RUN_FILE).read_text())
-    except FileNotFoundError:
-        return None
+    return read_json(path / RUN_FILE)
 
 
 def desktop_name(run_id):
@@ -646,7 +718,7 @@ def launch(run_id, game_args=None, lifetime=LIFETIME_SECONDS):
     """Starts the run's game, with its renderer's arguments unless others are
     given, and returns once it is at the main menu."""
     path = run_dir(run_id)
-    if read_run(path) and process_alive(read_run(path)["launcher"]):
+    if running(read_run(path)):
         raise HarnessError(f"{run_id} is already running")
     renderer = renderer_of(run_id)
     game_args = game_args or LAUNCH_ARGS[renderer]
@@ -658,6 +730,8 @@ def launch(run_id, game_args=None, lifetime=LIFETIME_SECONDS):
     launcher = HARNESS_BIN / "AgentLaunch.exe"
     if not launcher.exists():
         raise HarnessError(f"no launcher at {launcher}: build it (msbuild /t:AgentLaunch /p:Configuration=Release)")
+    # The last launch's, which would say the run had ended until this one's is written.
+    (path / RUN_FILE).unlink(missing_ok=True)
     log = open(path / "launcher.log", "w")
     process = subprocess.Popen(
         [str(launcher), "--sandbox", str(path), "--registry", run_key(run_id),
@@ -669,59 +743,85 @@ def launch(run_id, game_args=None, lifetime=LIFETIME_SECONDS):
         process.wait()
         log.close()
         raise HarnessError(f"launch failed ({process.returncode}): {(path / 'launcher.log').read_text().strip()}")
-    run = {"launcher": process.pid, "game": int(line[4:]), "args": game_args, "started": time.time()}
+    run = {"launcher": process.pid, "game": int(line[4:]), "args": game_args,
+           "started": process_started(int(process._handle))}
     (path / RUN_FILE).write_text(json.dumps(run, indent=2))
     wait_screen(run_id, ["main_menu"], READY_TIMEOUT_SECONDS)
     return run
 
 
+PROCESS_TERMINATE = 0x0001
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-STILL_ACTIVE = 259
-kernel32.OpenProcess.restype = wt.HANDLE
-kernel32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
-
-
-def process_alive(pid):
-    """For AgentLaunch, which is ours to open. Never for Game.exe, which no
-    other process may open, so this would always answer that it had exited."""
-    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
-    if not handle:
-        return False
-    try:
-        code = wt.DWORD()
-        return bool(kernel32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == STILL_ACTIVE
-    finally:
-        kernel32.CloseHandle(handle)
-
-
-def running(run):
-    return run is not None and process_alive(run["launcher"])
-
-
 SYNCHRONIZE = 0x00100000
 EVENT_MODIFY_STATE = 0x0002
 WAIT_OBJECT_0 = 0
+WAIT_TIMEOUT = 258
+FILETIME_UNIX_EPOCH = 116444736000000000  # 1970 in 100ns ticks since 1601
+kernel32.OpenProcess.restype = wt.HANDLE
+kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+kernel32.GetProcessTimes.argtypes = [wt.HANDLE] + [ctypes.POINTER(wt.FILETIME)] * 4
+kernel32.TerminateProcess.argtypes = [wt.HANDLE, wt.UINT]
 kernel32.OpenEventW.restype = wt.HANDLE
 kernel32.OpenEventW.argtypes = [wt.DWORD, wt.BOOL, wt.LPCWSTR]
 kernel32.SetEvent.argtypes = [wt.HANDLE]
 kernel32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
 
 
-def stop(launcher, timeout_ms=30000):
-    """Ends a run's game and returns once it has gone, which is what frees the
-    sandbox's files: AgentLaunch only exits after the game has. A launcher that
-    does not answer is killed, which ends the game through its job."""
-    handle = kernel32.OpenProcess(SYNCHRONIZE, False, launcher)
+def process_started(handle):
+    """When a process started, on time.time()'s clock."""
+    created, exited, kernel, user = (wt.FILETIME() for _ in range(4))
+    if not kernel32.GetProcessTimes(handle, *(ctypes.byref(t) for t in (created, exited, kernel, user))):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return ((created.dwHighDateTime << 32 | created.dwLowDateTime) - FILETIME_UNIX_EPOCH) / 1e7
+
+
+def open_launcher(run):
+    """A handle to the run's launcher, or None when it has exited. Windows gives
+    the id of a process that has exited to a later one, so a process that
+    started after the run did is not its launcher, whatever its id. While the
+    handle is open the id stays the launcher's.
+
+    A run's start is the launcher's own, as Windows has it, and not time.time()
+    when it was recorded: that clock can be a tick, 16ms, behind the one
+    processes are stamped with, which would make a new launcher look too late.
+
+    Never for Game.exe, which no other process may open, so this would always
+    answer that it had exited."""
+    if run is None:
+        return None
+    handle = kernel32.OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE,
+                                  False, run["launcher"])
+    if not handle:
+        return None
+    if kernel32.WaitForSingleObject(handle, 0) == WAIT_TIMEOUT and process_started(handle) <= run["started"]:
+        return handle
+    kernel32.CloseHandle(handle)
+    return None
+
+
+def running(run):
+    handle = open_launcher(run)
+    if handle:
+        kernel32.CloseHandle(handle)
+    return handle is not None
+
+
+def stop(run, timeout_ms=30000):
+    """Ends a run's game, if it is running, and returns once it has gone, which
+    is what frees the sandbox's files: AgentLaunch only exits after the game
+    has. A launcher that does not answer is killed, which ends the game through
+    its job."""
+    handle = open_launcher(run)
     if not handle:
         return
     try:
-        event = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, f"Local\\BHAgentStop-{launcher}")
+        event = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, f"Local\\BHAgentStop-{run['launcher']}")
         if event:
             kernel32.SetEvent(event)
             kernel32.CloseHandle(event)
             if kernel32.WaitForSingleObject(handle, timeout_ms) == WAIT_OBJECT_0:
                 return
-        subprocess.run(["taskkill", "/PID", str(launcher), "/F"], capture_output=True)
+        kernel32.TerminateProcess(handle, 1)
         kernel32.WaitForSingleObject(handle, timeout_ms)
     finally:
         kernel32.CloseHandle(handle)
@@ -841,7 +941,7 @@ def list_windows(desktop, pid):
 
 def status(run_id):
     run = read_run(run_dir(run_id))
-    report = {"id": run_id, "running": running(run), **(run or {})}
+    report = {"id": run_id, "running": running(run), "folder": str(RUNS / run_id), **(run or {})}
     if report["running"]:
         windows = on_desktop(run_id, lambda desktop: list_windows(desktop, run["game"]))
         report["windows"] = [w for w in windows if w["visible"]]
@@ -853,34 +953,62 @@ def status(run_id):
 # BH's agent build answers on \\.\pipe\bhagent-<game pid>, one line of JSON in
 # and one out per connection (BH/Modules/AgentDriver/AgentDriver.h).
 
+GENERIC_READ_WRITE = 0xC0000000
 ERROR_PIPE_BUSY = 231
 PIPE_RETRY_SECONDS = 0.05
 
 
-def request(run, body, timeout=15):
-    """The driver's answer to one request, or None if its pipe never opened
-    within the timeout. A failure it reports is raised as RuntimeError."""
-    path = rf"\\.\pipe\bhagent-{run['game']}"
+def open_pipe(path):
+    """A pipe's client end, as a file. Not with open(), whose OSError for a busy
+    pipe is the C runtime's errno 22, the same as for an invalid argument: the
+    one raised here carries the Windows error."""
+    handle = kernel32.CreateFileW(path, GENERIC_READ_WRITE, 0, None, OPEN_EXISTING, 0, None)
+    if handle == INVALID_HANDLE:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDWR | os.O_BINARY), "r+b", buffering=0)
+
+
+def connect(path, timeout):
+    """The driver's pipe once it can be opened, or None if nothing served it
+    within the timeout. It takes one client at a time."""
     deadline = time.time() + timeout
     while True:
         try:
-            with open(path, "r+b", buffering=0) as pipe:
-                pipe.write((json.dumps(body) + "\n").encode())
-                data = b""
-                while not data.endswith(b"\n"):
-                    chunk = pipe.read(1 << 16)
-                    if not chunk:
-                        break
-                    data += chunk
-            break
+            return open_pipe(path)
         except FileNotFoundError:
-            pass  # not served yet, or between two connections
+            busy = False  # not served yet, or between two connections
         except OSError as error:
-            if getattr(error, "winerror", None) != ERROR_PIPE_BUSY:
+            if error.winerror != ERROR_PIPE_BUSY:
                 raise
+            busy = True
         if time.time() > deadline:
+            if busy:
+                raise RuntimeError(f"the driver was still busy with another request after {timeout}s")
             return None
         time.sleep(PIPE_RETRY_SECONDS)
+
+
+def request(run, body, timeout=15):
+    """The driver's answer to one request, or None if its pipe was not there
+    within the timeout. A failure it reports is raised as RuntimeError, and so
+    is a driver that is there and does not answer. Only connecting is tried
+    again: a request sent twice would repeat its input."""
+    pipe = connect(rf"\\.\pipe\bhagent-{run['game']}", timeout)
+    if pipe is None:
+        return None
+    data = b""
+    with pipe:
+        try:
+            pipe.write((json.dumps(body) + "\n").encode())
+            while not data.endswith(b"\n"):
+                chunk = pipe.read(1 << 16)
+                if not chunk:
+                    break
+                data += chunk
+        except OSError:
+            pass  # the driver's end has gone
+    if not data.endswith(b"\n"):
+        raise RuntimeError("the driver hung up without answering")
     answer = json.loads(data)
     if not answer.get("ok"):
         raise RuntimeError(answer.get("error", "the driver failed without saying why"))
@@ -1735,6 +1863,12 @@ def main():
     scenario_cmd.add_argument("--keep", action="store_true", help="leave the run up afterwards, for a closer look")
     scenario_cmd.add_argument("--rebaseline", action="store_true",
                               help="record what the scenario's baseline checks see, in place of comparing it")
+    # The commands that change a run. The rest only look at it.
+    for name in ("launch", "enter", "drop", "session", "input", "leave", "close", "teardown"):
+        commands.choices[name].add_argument("--other-worktree", action="store_true",
+                                            help="even though another worktree made the run")
+    runs_cmd = commands.add_parser("runs")
+    runs_cmd.add_argument("--all", action="store_true", help="every worktree's, not only this one's")
     commands.add_parser("sweep")
     commands.add_parser("snapshot").add_argument("file")
     compare_cmd = commands.add_parser("compare")
@@ -1747,6 +1881,8 @@ def main():
     args = parser.parse_args(argv[:argv.index("--")] if "--" in argv else argv)
 
     try:
+        if not getattr(args, "other_worktree", True):
+            require_own(args.id)
         if args.command == "doctor":
             sys.exit(0 if doctor() else 1)
         elif args.command == "base":
@@ -1810,11 +1946,16 @@ def main():
                   **({"run": report["run"]} if args.keep and "run" in report else {})})
             sys.exit({"passed": 0, "failed": 1}.get(report["result"], 2))
         elif args.command == "teardown":
-            teardown(args.id)
-            emit(f"torn down {args.id}")
+            emit(f"torn down {args.id}" if teardown(args.id) else f"no sandbox {args.id}: nothing to tear down")
         elif args.command == "sweep":
-            for run_id in sweep():
+            swept, failed = sweep()
+            for run_id in swept:
                 emit(f"torn down {run_id}")
+            for run_id, reason in failed.items():
+                print(f"could not tear down {run_id}: {reason}", file=sys.stderr)
+            sys.exit(1 if failed else 0)
+        elif args.command == "runs":
+            emit(list_runs(args.all))
         elif args.command == "snapshot":
             snapshot(args.file)
         elif args.command == "compare":
