@@ -10,10 +10,10 @@ keyboard. Why it is built this way is ADR 0011.
   later. The harness uses nothing outside Python's standard library.
 - A Diablo II 1.13c install with the Slash Diablo mods (D2Template and
   SGD2FreeRes), to copy the game's files from. It is read and never written.
-- For runs drawn by D2GL: D2GL in that install (`glide3x.dll` and `d2gl.mpq`),
-  and a GPU. A run draws with the D2GL installed there when it is created:
-  `create` copies into the base whatever the install has changed since, and a
-  report names the D2GL version its run drew with.
+- D2GL in that install (`glide3x.dll` and `d2gl.mpq`), and a GPU. Without them
+  every run needs `--renderer gdi`. A run draws with the D2GL installed there
+  when it is created: `create` copies into the base whatever the install has
+  changed since, and a report names the D2GL version its run drew with.
 
 What differs from one machine to the next is read from the environment, and
 nothing in the harness names a path of anyone's:
@@ -76,20 +76,26 @@ A run's game is drawn by one of two renderers, chosen when the sandbox is made:
 
 | `create --renderer` | Draws | For |
 |---|---|---|
-| `gdi`, the default | the game's own windowed renderer, the same on every machine | what BH draws and where: layout, text, colour |
-| `d2gl` | the game through D2GL, as Slash Diablo players see it (ADR 0015) | how it looks to a player: scaling, D2GL's HD text, cursor and map over BH's drawing |
+| `d2gl`, the default | the game through D2GL with HD text on, as most Slash Diablo players see it (ADR 0015) | how BH looks and behaves, and every picture shown to someone |
+| `gdi` | the game's own windowed renderer, the same on every machine | that BH is right without D2GL as well, and baselines |
+
+BH supports both renderers, and D2GL with its HD text on or off. D2GL with HD
+text comes first: it is what a change is designed and judged by, and the other
+two are checked after it.
 
 ```powershell
-$id = python AgentHarness\bhctl.py create --renderer d2gl --window 1612x840 --d2gl "Feature.hd_text=true"
+$id = python AgentHarness\bhctl.py create                                   # D2GL with HD text
+$id = python AgentHarness\bhctl.py create --d2gl "Feature.hd_text=false"    # D2GL with the game's own text
+$id = python AgentHarness\bhctl.py create --renderer gdi                    # no D2GL
 ```
 
 - `--window WIDTHxHEIGHT` is the window D2GL scales the game into, at least
   800x600. It defaults to the in-game resolution, 1344x700, where a pixel of a
   screenshot taken in a game is a pixel of the game.
 - `--d2gl "SECTION.KEY=VALUE"`, repeatable, writes a setting of `d2gl.ini`.
-  Everything else is D2GL's own default, not the player's: HD text, the HD
-  cursor and the minimap are all off until a run turns them on
-  (`Feature.hd_text=true`, `Feature.hd_cursor=true`, `Feature.mini_map=true`).
+  HD text is on unless a run sets `Feature.hd_text=false`. Everything else is
+  D2GL's own default, not the player's: the HD cursor and the minimap are off
+  until a run turns them on (`Feature.hd_cursor=true`, `Feature.mini_map=true`).
 - What a sandbox needs of D2GL is not a run's to set: the window's place and
   style, the unlocked cursor, vertical sync and the frame rate cap.
 
@@ -150,16 +156,20 @@ same way every time and reports what it found (ADR 0013):
 
 ```powershell
 python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json
-python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json --renderer d2gl
+python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json --renderer gdi
+python AgentHarness\bhctl.py scenario AgentHarness\scenarios    # all of them, three at a time
 ```
 
 It creates and launches a run, goes through the steps, tears the run down, and
 writes `report.md` and `report.json` to `AgentHarness\reports\<time>-<name>\`
-(or `--out DIR`), with a screenshot for every check. It exits 0 when every check
-holds, 1 when one does not, and 2 when the scenario could not finish. `--keep`
-leaves the run up afterwards and prints its id. `--renderer` draws the game
-with that renderer whatever the scenario says, which is how one scenario is run
-under both.
+(or `--out DIR`), with a screenshot for every `shot` step and every check that
+does not hold. It exits 0 when every check holds, 1 when one does not, and 2
+when the scenario could not finish. `--keep` leaves the run up afterwards and
+prints its id. `--renderer` and `--d2gl "SECTION.KEY=VALUE"` draw the game that
+way whatever the scenario says, which is how one scenario is run under GDI, or
+with `Feature.hd_text=false`, as well. Given several files, or a folder, it runs
+`--jobs` of them at a time (`-j`, default 3), each in a game of its own, and
+exits with the worst result.
 
 ```json
 {
@@ -185,10 +195,11 @@ under both.
   `Agent`, in Normal.
 - `settings` maps `BH_settings.cfg` keys to values, as `create --setting` does.
   A key the shipped file does not set is added, and the report notes it.
-- `renderer` is `gdi` (the default) or `d2gl`. With `d2gl`, `window` is
+- `renderer` is `d2gl` (the default) or `gdi`. With `d2gl`, `window` is
   `[width, height]` and `d2gl` maps `d2gl.ini` settings to values, as
   `create --window` and `--d2gl` take them:
-  `"d2gl": {"Feature.hd_text": "true"}`.
+  `"d2gl": {"Feature.hd_cursor": "true"}`. Leave `renderer` and HD text out of a
+  scenario that is not about them, so that it can be run every way.
 
 Paths in a scenario are from the repository's root unless absolute.
 
@@ -201,14 +212,15 @@ Each step names one kind:
 | `{"check": "what should be true", ...}` | a check, below |
 | `{"drop": {"capture": FILE, "code": CODE, "nth": N}, "offset": [dx, dy]}` | a recorded item lands, as `bhctl drop` lands it; `"name"` picks by name, and `{"packet": HEX}` gives the packet itself |
 | `{"session": FILE}` | a recorded session goes up, as `bhctl session` puts it |
-| `{"shot": NAME, "crop": [x, y, w, h]}` | a screenshot for the report |
+| `{"shot": NAME, "crop": [x, y, w, h]}` | a screenshot for the report; `hold` and `during`, as a check takes them, picture it with keys held or mid-drag |
 | `{"drawlog": NAME}` | a draw log for the report |
 | `{"leave": true}` | save and exit the game |
 | `{"enter": true}` | back into a game, with the run's character |
 
 A check holds when every part it has does, and is tried again until it does or
 its `timeout` (default 5 seconds) runs out, so it needs no `wait:` before it.
-Whatever the outcome, its screenshot goes in the report.
+The report says what it found, and pictures a check that does not hold. To see
+something that does, take a `shot` of it.
 
 - `"state": {PATH: VALUE, ...}`: each dotted path into `bhctl state`'s answer
   equals its value, as in `{"screen": "game", "game.panels": []}`. A list takes
@@ -227,9 +239,10 @@ Whatever the outcome, its screenshot goes in the report.
   `AgentHarness\baseline\<scenario>\NAME.json`, which is not committed, and
   `bhctl.py scenario FILE.json --rebaseline` records it in place of comparing,
   once two frames in a row are alike. A check has `drawn`, `item` or
-  `baseline`, one of them. A baseline is of what the GDI renderer draws.
+  `baseline`, one of them. A baseline is of what the GDI renderer draws, so
+  its scenario says `"renderer": "gdi"`.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
-  shows the items' names in its screenshot.
+  shows the items' names.
 - `"during": [ACTION, ...]` sends input first, as a `do` does, and what it leaves
   held, the mouse button included, stays held while the check runs:
   `[{"press": SELECTOR}, {"move": SELECTOR}]` looks at something being dragged.
@@ -239,12 +252,11 @@ Whatever the outcome, its screenshot goes in the report.
   which only D2GL draws as a blended line. A run drawn by the other renderer
   leaves the check out, and its report does not count it.
 
-What a check matched is outlined in magenta on its screenshot, and what it was
-measured against in cyan. A check that matched nothing lists what read most
-like it, outlined in yellow: for a check with relations, the items that have
-its own fields but stand wrong, and otherwise the right text a pixel or a
-colour away. A baseline that does not hold
-outlines what is drawn now and was not in magenta, and where what is gone was
+On the screenshot of a check that does not hold, what it matched is outlined in
+magenta, and what it was measured against in cyan. A check that matched nothing
+lists what read most like it, outlined in yellow: for a check with relations,
+the items that have its own fields but stand wrong, and otherwise the right text
+a pixel or a colour away. A baseline that does not hold outlines what is drawn now and was not in magenta, and where what is gone was
 in yellow.
 
 A baseline is what BH draws and not a picture of it, so the world behind a
@@ -347,30 +359,20 @@ instead, and leave the pixels to the window:
 - A crop is evidence for whoever reads the report, never a claim, so a fixed
   one is fine.
 
-`AgentHarness\scenarios\` holds scenarios worth running again: `smoke.json`
-for BH loading and its settings, `item-drops.json` and
-`item-drops-high-level.json` for the item filter on recorded drops, for a new
-character and for Daicos in Hell, `session.json` for the session HUD and
-window on a recorded session, `session-history.json` for a past session
-looked through, `race.json` for the race HUD and window on a timed run against
-its best, on the recorded race in `BHTests\fixtures\session-race.jsonl`,
-`hud-style.json` for the text size, colors and background of each HUD,
-`session-hud.json` for choosing what the session HUD shows, and
-`race-routes.json` for a route picked, a run started and stopped with the
-buttons, and a route made and changed on the edit page, and `race-games.json` for a
-new character's run starting by itself, carrying on into the next game and
-becoming the best to beat, and `gallery.json` for the gallery of BH's controls,
-which the agent build opens when `.gallery` is typed: every control switched on
-and off, the lists and the design tokens, on one window, and `accounts-panel.json`
-for the accounts panel, which is drawn on the login screen where no scenario
-can go: `.accountspreview` opens the same panel in a game over made up accounts,
-and `.accountspreview NAME PASSWORD` stands in for what would be typed into the
-game's own boxes, `settings.json` for the Settings window's rows, sections
-and search, and `codex.json` for the Codex's list, its description docked and
-floating, and its conditions, `forge-items.json` for an item rule made, its
-items picked and a `BH.cfg` line taken, and `tools.json` for the `Tools` button,
-its menu and the tools opened from it. One written to check a single change can stay
-in a scratch folder.
+`AgentHarness\scenarios\` holds what a player would lose without noticing and
+only a running game can show (ADR 0021):
+
+| Scenario | Shows |
+|---|---|
+| `smoke.json` | BH loads, opens each window, and is there again in the next game |
+| `item-drops.json`, `item-drops-high-level.json` | the item filter names and hides recorded drops, for a new character and for Daicos in Hell |
+| `forge-items.json` | a rule made in the Forge names the item it matches as it drops, in the next game too |
+| `session.json` | the session HUD moves only when asked, and keeps out of the game's way |
+| `race-games.json` | a run carries on into the next game and is finished there |
+
+A scenario written to check a change stays in a scratch folder. How a window is
+laid out, worded or coloured is not for a scenario here: it changes on purpose,
+and what it is made from is tested in `BHTests`.
 
 ## Tests
 

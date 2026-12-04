@@ -4,11 +4,14 @@ Slash Diablo players do not see the game its GDI renderer draws. They see it
 through D2GL: OpenGL, scaled to a window of their choosing, with D2GL's own
 text, cursor and map on top. ADR 0011 left that picture to the player, on two
 grounds: D2GL refuses `-w`, and OpenGL on a desktop nobody is looking at was
-not something to depend on. Both were tried, and neither holds. A run can now
-ask for D2GL as its renderer, and its screenshots are what D2GL presents.
+not something to depend on. Both were tried, and neither holds. A run can be
+drawn by D2GL, and its screenshots are what D2GL presents.
 
-GDI stays the default. It is the same on every machine, pixel for pixel, costs
-no GPU, and needs nothing but the game.
+D2GL with HD text is the default, because it is what most players look at. GDI
+was the default at first, for being the same on every machine, pixel for pixel,
+and needing no GPU. That made the picture a change was judged by, and shown to
+people, one few players see. BH supports GDI, and D2GL without HD text, as well,
+so a run can ask for either.
 
 ## D2GL runs on a desktop nobody is looking at
 
@@ -18,10 +21,11 @@ config names. It creates its OpenGL context on a hidden desktop as it does on
 the player's, and renders to it.
 
 Each run gets a `d2gl.ini` of its own, written by the harness: what a sandbox
-needs, the window's size, and whatever the run asks for. D2GL fills in the rest
-with its own defaults, so a run sees D2GL's defaults and not the player's, as
-it does the game's and BH's (ADR 0011). What a sandbox needs is not a run's to
-change:
+needs, the window's size, HD text on, and whatever the run asks for. D2GL fills
+in the rest with its own defaults, so a run sees those and not the player's, as
+it does the game's and BH's (ADR 0011). HD text is the one exception, since
+D2GL's default is not what most players have. What a sandbox needs is not a
+run's to change:
 
 - The window is borderless, at the top left of the desktop.
 - The cursor is unlocked. D2GL confines the cursor to its window with
@@ -108,14 +112,14 @@ not run the same anywhere else.
 ## Consequences
 
 A scenario can be run under either renderer, and the same one under both
-(`scenario --renderer d2gl`). What differs is real: with D2GL's HD text on, the
+(`scenario --renderer gdi`). What differs is real: with D2GL's HD text on, the
 game measures text in D2GL's fonts, so text BH draws is a pixel or two wider or
 narrower than under GDI, and a check of an exact `rect` holds under one and not
 the other.
 
 A run drawn by D2GL needs the agent build for its screenshots, where a GDI run
 needs it only for what it is asked. It also needs D2GL in the install the base
-is copied from, and a GPU.
+is copied from, and a GPU. A machine without them has to ask for GDI.
 
 The clipboard belongs to the window station, not the desktop, so D2GL's menu,
 like the game's own chat box, can read and write the player's. Nothing a run

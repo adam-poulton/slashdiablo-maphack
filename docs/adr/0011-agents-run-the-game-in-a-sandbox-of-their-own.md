@@ -30,7 +30,7 @@ has gone.
 The base comes from the install `BHAGENT_GAME_SOURCE` names, or else the one
 the game's registry key does, minus `SlashDiablo.dll`, the realm gateway, which
 D2Template skips when it is missing, and plus D2GL's `glide3x.dll`, which is
-the renderer only of a run that asks for it (ADR 0015). SGD2FreeRes loads it
+the renderer of a run that does not ask for GDI (ADR 0015). SGD2FreeRes loads it
 whatever the video mode, to ask which Glide wrapper it is, and stops the game
 with a dialog when it is absent.
 
@@ -106,8 +106,8 @@ the player's desktop, and it would need the game copied in for every run.
 
 Rendering with D2GL, as players do, was rejected for runs at first, on the
 grounds that D2GL refuses `-w` and that OpenGL on a desktop nobody is looking
-at is not something to depend on. Neither held when tried: ADR 0015 adds D2GL
-as a renderer a run can ask for. GDI remains the default.
+at is not something to depend on. Neither held when tried: ADR 0015 makes D2GL
+the default renderer, with GDI there for a run to ask for.
 
 Capturing frames from inside the game was not needed for GDI. It is how a run
 drawn by D2GL is photographed (ADR 0015), where `BitBlt` is not enough.

@@ -1,27 +1,33 @@
 {
-  "title": "BH loads in a game, draws its overlays and opens its settings",
+  "title": "BH loads in a game, opens each of its windows, and is there again in the next game",
   "start": "game",
   "steps": [
-    {"do": ["move:672,150"]},
     {"check": "the game is a new Sorceress in the Rogue Encampment, in Normal",
      "state": {"screen": "game", "game.class": "sorceress", "game.area": 1, "game.difficulty": 0}},
-    {"check": "the info panel names the area at the top right",
-     "drawn": {"text": "Rogue Encampment", "font": 0, "inside": [1000, 0, 344, 250]}},
-    {"check": "the Tools and Settings bars sit at the bottom left, one over the other",
-     "drawn": {"text": "Settings", "inside": [0, 350, 672, 350], "below": {"text": "Tools"},
-               "same_left": {"text": "Tools"}}},
+    {"check": "the info panel names the area", "drawn": {"text": "Rogue Encampment"}},
+    {"check": "the Tools button is on screen", "drawn": {"text": "Tools"}},
+
     {"do": ["key:numpad8"]},
-    {"check": "the settings hotkey opens the settings window at the top left",
-     "drawn": {"text": "Settings", "rect": [4, 3, 52, 10]}},
-    {"check": "the window is edged a pixel wide, all of it on screen",
-     "drawn": {"kind": "box", "color": 198, "rect": [0, 0, 460, 1]}},
-    {"check": "the window opens on the Map tab",
-     "drawn": {"text": "Draw paths", "within": {"window": "Settings"}}},
+    {"check": "the hotkey opens the settings", "drawn": {"window": "Settings"}},
     {"do": ["key:numpad8"]},
-    {"check": "the hotkey closes it again",
-     "drawn": {"window": "Settings"}, "count": 0},
+    {"check": "and shuts them", "drawn": {"window": "Settings"}, "count": 0},
+
+    {"do": ["key:enter", "wait:0.3", "text:.forge", "key:enter"]},
+    {"check": "the Forge opens", "drawn": {"window": "Forge"}},
+    {"do": ["key:enter", "wait:0.3", "text:.race", "key:enter"]},
+    {"check": "the Race window opens", "drawn": {"window": "Race"}},
+    {"do": ["key:enter", "wait:0.3", "text:.session", "key:enter"]},
+    {"check": "the Session window opens", "drawn": {"window": "Session"}},
+    {"do": ["key:numpad9"]},
+    {"check": "the Codex opens", "drawn": {"window": "Codex"}},
+    {"do": ["key:esc"]},
+    {"check": "and Escape shuts it", "drawn": {"window": "Codex"}, "count": 0},
+
     {"leave": true},
-    {"check": "leaving saves and returns to the main menu",
-     "state": {"screen": "main_menu"}}
+    {"check": "leaving with windows open returns to the main menu", "state": {"screen": "main_menu"}},
+    {"enter": true},
+    {"check": "in the next game the info panel is back", "drawn": {"text": "Rogue Encampment"}},
+    {"do": ["key:numpad8"]},
+    {"check": "and the settings open", "drawn": {"window": "Settings"}}
   ]
 }
