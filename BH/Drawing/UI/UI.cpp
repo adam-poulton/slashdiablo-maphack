@@ -900,6 +900,20 @@ bool UI::At(HookVisibility screen, unsigned int x, unsigned int y) {
 	return false;
 }
 
+bool UI::IsCoveredIn(unsigned int x, unsigned int y, unsigned int width, unsigned int height) {
+	for (UI* other : UIs) {
+		if (other == this || other->GetZOrder() >= GetZOrder())
+			continue;
+		if (!other->IsVisible() || other->IsMinimized() ||
+				other->GetVisibility() != GetVisibility())
+			continue;
+		if (x < other->GetX() + other->GetXSize() && other->GetX() < x + width &&
+				y < other->GetY() + other->GetYSize() && other->GetY() < y + height)
+			return true;
+	}
+	return false;
+}
+
 // Brings a window to the front. One window has focus at a time and it is the
 // one in front, so every other window gives focus up here: a click on one
 // window is never offered to the others, which would otherwise go on believing

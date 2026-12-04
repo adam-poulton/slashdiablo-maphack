@@ -31,6 +31,10 @@ BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 		Tokens::Text::Selected));
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)rowBases.size() ? rowBases[row] : NULL;
+	}, BaseItemCatalogue::Sources);
 }
 
 std::vector<ChatCommand> BaseTab::GetCommands() {
@@ -141,8 +145,9 @@ std::string BaseTab::GetStatus() {
 		return "No base items match \"" + search + "\"";
 
 	char line[64];
-	sprintf_s(line, sizeof(line), "%u base items in %u type%s",
-		(unsigned int)results.size(), shownTypes, (shownTypes == 1) ? "" : "s");
+	sprintf_s(line, sizeof(line), "%u base item%s in %u type%s",
+		(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+		shownTypes, (shownTypes == 1) ? "" : "s");
 	return line;
 }
 

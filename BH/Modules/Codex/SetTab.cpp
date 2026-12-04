@@ -34,6 +34,10 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, Tokens::Text::Selected));
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)rowPieces.size() ? rowPieces[row] : NULL;
+	}, SetCatalogue::Pieces);
 }
 
 std::vector<ChatCommand> SetTab::GetCommands() {
@@ -175,8 +179,9 @@ std::string SetTab::GetStatus() {
 	}
 
 	char line[64];
-	sprintf_s(line, sizeof(line), "%u set items in %u set%s",
-		(unsigned int)results.size(), shownSets, (shownSets == 1) ? "" : "s");
+	sprintf_s(line, sizeof(line), "%u set item%s in %u set%s",
+		(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+		shownSets, (shownSets == 1) ? "" : "s");
 
 	// What narrowed the list, after what it came to. A list short because a
 	// condition is applied looks the same as one short because there is little

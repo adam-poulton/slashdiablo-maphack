@@ -363,6 +363,11 @@ namespace Drawing {
 			// or not anything in it has a use for what the mouse did.
 			static bool At(HookVisibility screen, unsigned int x, unsigned int y);
 
+			// Whether one lies over any of the rectangle, which need not be inside
+			// this window: what it hangs outside itself can be over another.
+			bool IsCoveredIn(unsigned int x, unsigned int y, unsigned int width,
+				unsigned int height);
+
 			bool OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY);
 			static bool LeftClick(HookVisibility screen, bool up, unsigned int mouseX, unsigned int mouseY);
 

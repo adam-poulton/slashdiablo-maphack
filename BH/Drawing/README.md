@@ -250,6 +250,8 @@ names the other lists a row can be let go of over.
 - `SetRowAction` puts one icon at the end of the selected row for what dragging
   it away would do, such as a cross to take it out or a plus to add it. Switch it
   off with `SetRowActionOffered` while it cannot be done.
+- A list whose rows are only read can have one for the one thing there is to do
+  with a row, as the Codex's plus starts a Forge rule from it.
 - What can be dragged is not explained in words, and has no `Move up` and
   `Move down` beside it.
 

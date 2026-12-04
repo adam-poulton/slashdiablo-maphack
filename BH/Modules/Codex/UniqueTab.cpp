@@ -31,6 +31,10 @@ UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, Tokens::Text::Selected));
 	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, Tokens::Text::Selected));
 	list->SetColumns(columns);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)results.size() ? results[row].entry->source : NULL;
+	}, UniqueCatalogue::Sources);
 }
 
 std::vector<ChatCommand> UniqueTab::GetCommands() {
@@ -143,7 +147,8 @@ std::string UniqueTab::GetStatus() {
 			list->GetFirstVisibleRow() + 1, list->GetLastVisibleRow(),
 			(unsigned int)results.size());
 	} else {
-		sprintf_s(line, sizeof(line), "%u uniques", (unsigned int)results.size());
+		sprintf_s(line, sizeof(line), "%u unique%s", (unsigned int)results.size(),
+			(results.size() == 1) ? "" : "s");
 	}
 
 	// What narrowed the list, after what it came to. A list short because a

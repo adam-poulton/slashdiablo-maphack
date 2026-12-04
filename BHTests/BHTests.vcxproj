@@ -93,6 +93,7 @@
     <ClCompile Include="ConditionBuilderTests.cpp" />
     <ClCompile Include="ItemForgeTests.cpp" />
     <ClCompile Include="ItemForgeMatchTests.cpp" />
+    <ClCompile Include="ItemForgeSeedTests.cpp" />
     <ClCompile Include="ConditionRowsTests.cpp" />
     <ClCompile Include="DropSoundsTests.cpp" />
     <ClCompile Include="TabLayoutTests.cpp" />
@@ -246,6 +247,7 @@
     <ClCompile Include="..\BH\Modules\Item\ItemForge.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeMatch.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\ItemForgeSeed.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeShared.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ConditionRows.cpp" />

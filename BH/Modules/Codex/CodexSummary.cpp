@@ -1,5 +1,8 @@
 #include "CodexSummary.h"
 #include <algorithm>
+#include "../../BH.h"
+#include "../Forge/ForgeWindow.h"
+#include "../Item/ItemForgeSeed.h"
 
 using namespace Drawing;
 
@@ -29,6 +32,7 @@ using namespace Drawing;
 #define SUMMARY_IMAGE_BAND		14
 
 #define SUMMARY_HINT_TEXT		"Select an item to view"
+#define SUMMARY_RULE_TEXT		"+ Forge rule"
 
 namespace {
 
@@ -95,14 +99,45 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(fals
 	side->SetPadding(SUMMARY_GAP, 0, 0, FOOTER_RULE_CLEARANCE);
 	side->AddDivider();
 	side->AddSpace(SUMMARY_PAD);
-	Flexhook* text = side->Add(new Flexhook(side->GetContent(), Flexhook::Stack), Rule::Grow());
+	Flexhook* column = side->Add(new Flexhook(side->GetContent(), Flexhook::Column), Rule::Grow());
+	column->SetAlign(Flex::AlignStretch);
+	Flexhook* text = column->Add(new Flexhook(column->GetContent(), Flexhook::Stack), Rule::Grow());
 	text->SetPadding(0, SUMMARY_TOP, 0, 0);
 	hint = text->Add(new Emptyhook(text->GetContent(), 0, 0, SUMMARY_HINT_TEXT));
 	pane = text->Add(new Scrollhook(text->GetContent(), 0, 0, 0, 0));
+
+	foot = column->Add(new Flexhook(column->GetContent(), Flexhook::Row),
+		Rule::Fixed(Tokens::Space::XS + Tokens::Size::Control));
+	foot->SetPadding(0, Tokens::Space::XS, 0, 0);
+	foot->SetAlign(Flex::AlignCenter);
+	foot->AddSpace(0, 1);
+	Texthook* link = foot->Add(new Texthook(foot->GetContent(), 0, 0, SUMMARY_RULE_TEXT));
+	link->SetColor(Tokens::Text::Action);
+	link->SetHoverColor(Tokens::Text::ActionHover);
+	link->SetOnClick([this]() { MakeRule(list->GetSelectedRow()); });
+	foot->AddSpace(0, 1);
+	foot->SetActive(false);
+
 	side->SetActive(false);
 }
 
+void CodexSummary::OfferRules(std::function<const Catalogue::Source*(int)> sourceOfRow,
+		std::function<const std::vector<Catalogue::Source>&()> everyOne) {
+	sourceAt = sourceOfRow;
+	catalogue = everyOne;
+	list->SetRowAction(Icons::Plus, [this](int row) { MakeRule(row); });
+}
+
+void CodexSummary::MakeRule(int row) {
+	const Catalogue::Source* source = sourceAt(row);
+	ForgeWindow* forge = (ForgeWindow*)BH::moduleManager->Get("forge");
+	if (source && forge)
+		forge->AddItemRule(ItemForge::SeedRule(*source, catalogue()));
+}
+
 void CodexSummary::Fit() {
+	foot->SetActive(sourceAt && sourceAt(list->GetSelectedRow()));
+
 	const unsigned int width = tab->GetXSize();
 	root->Resize(width, tab->GetYSize());
 	const unsigned int content = width > 2 * UI_CONTENT_MARGIN ?
@@ -193,7 +228,10 @@ void CodexSummary::Show() {
 	}
 	// Where it fits depends on how big the lines made it.
 	floating->PlaceBeside(tab->GetX(), tab->GetY(), tab->GetXSize(), tab->GetYSize());
-	floating->SetActive(true);
+	// The row selected is described for as long as it is, which is not to be over a
+	// window since brought in front, as the Forge is to make a rule of the row.
+	floating->SetActive(list->GetHoveredRow() >= 0 || !tab->IsCoveredIn(floating->GetX(),
+		floating->GetY(), floating->GetXSize(), floating->GetYSize()));
 }
 
 // Anywhere past the list's right edge, the gap before the line included, so the

@@ -780,19 +780,29 @@ int ItemPanel::FlatIndex(int inGroup, int index) const {
 	return -1;
 }
 
-// The group a new rule goes into: the one in hand, or the one the rule in hand
+// The group a new rule goes into: the one picked, or the one the rule picked
 // is in, or the last, which is made where there is none.
 int ItemPanel::TargetGroup() {
-	if (editingKind == GroupKind)
-		return editingIndex;
-	if (editingKind == RuleKind)
-		return editingGroup;
+	const Held held = Find(list->GetSelected());
+	if (held.kind == GroupKind)
+		return held.index;
+	if (held.kind == RuleKind)
+		return held.group;
 	if (model.groups.empty()) {
 		ItemForge::Group made;
 		made.name = IP_RULES_GROUP;
 		model.groups.push_back(made);
 	}
 	return (int)model.groups.size() - 1;
+}
+
+void ItemPanel::InsertRule(const ItemForge::Rule& added, int group, int index) {
+	std::vector<ItemForge::Rule>& into = model.groups[group].rules;
+	into.insert(into.begin() + index, added);
+	Commit();
+	ClearSearch();
+	Pick(RuleId(FlatIndex(group, index)));
+	LoadRule(group, index);
 }
 
 // Brings another part of the filter into the list, with whatever was last
@@ -1251,12 +1261,7 @@ void ItemPanel::DoImport() {
 	}
 
 	int into = TargetGroup();
-	model.groups[into].rules.push_back(imported.rule);
-	Commit();
-	ClearSearch();
-	int index = (int)model.groups[into].rules.size() - 1;
-	Pick(RuleId(FlatIndex(into, index)));
-	LoadRule(into, index);
+	InsertRule(imported.rule, into, (int)model.groups[into].rules.size());
 }
 
 // A row of the list, as something of the model in the part of the filter the list
@@ -1442,12 +1447,15 @@ void ItemPanel::DoRequests() {
 		// item there is.
 		ItemForge::Rule added;
 		added.enabled = false;
-		model.groups[into].rules.push_back(added);
-		Commit();
-		ClearSearch();
-		int index = (int)model.groups[into].rules.size() - 1;
-		Pick(RuleId(FlatIndex(into, index)));
-		LoadRule(into, index);
+		InsertRule(added, into, (int)model.groups[into].rules.size());
+	}
+
+	if (!handedRules.empty()) {
+		importing = false;
+		ShowView(RulesView);
+		for (const ItemForge::Rule& handed : handedRules)
+			InsertRule(handed, TargetGroup(), 0);
+		handedRules.clear();
 	}
 
 	// Only while what was asked about is still the one in hand, which a reload

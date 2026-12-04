@@ -1,5 +1,7 @@
 #pragma once
+#include <functional>
 #include <vector>
+#include "../../Catalogue/Source.h"
 #include "../../Drawing.h"
 
 // The frame every panel of the codex is built in: its list, and what the row in
@@ -18,6 +20,10 @@
 // A panel fills the list, hands over the lines when the row changes and says
 // each frame whether there is a row to describe; where the list is put, and
 // which of the two ways the description is shown, are not the panel's business.
+//
+// A panel whose rows are items can offer the one selected as the start of a rule
+// in the Forge: by a plus at the end of its row, and by a link at the foot of
+// the pane where that is docked.
 class CodexSummary {
 	private:
 		Drawing::UITab* tab;
@@ -31,6 +37,12 @@ class CodexSummary {
 		Drawing::Flexhook* side;
 		Drawing::Scrollhook* pane;
 		Drawing::Emptyhook* hint;
+		Drawing::Flexhook* foot;		// holds the link, while there is a row to make a rule of
+
+		// What a row stands for, or NULL for a heading, and everything of its kind.
+		// Neither is set where the panel offers no rules.
+		std::function<const Catalogue::Source*(int)> sourceAt;
+		std::function<const std::vector<Catalogue::Source>&()> catalogue;
 
 		std::vector<Drawing::TooltipLine> lines;
 		Drawing::ItemPicture picture;
@@ -50,6 +62,8 @@ class CodexSummary {
 		// Fills the pane with the lines, wrapped to the width it has now.
 		void FillPane();
 
+		void MakeRule(int row);
+
 		// Whether the pointer is on the docked pane.
 		bool OverPane();
 
@@ -62,6 +76,11 @@ class CodexSummary {
 
 		// The panel's list, which is given whatever the pane leaves it.
 		Drawing::Listhook* GetList() { return list; };
+
+		// Offers the selected row as the start of a rule in the Forge. sourceAt is
+		// asked of any row number, -1 and ones past the last among them.
+		void OfferRules(std::function<const Catalogue::Source*(int)> sourceAt,
+			std::function<const std::vector<Catalogue::Source>&()> catalogue);
 
 		// Fits the list and the pane to the tab as it now is. Called every
 		// frame, ahead of anything that asks where either is.

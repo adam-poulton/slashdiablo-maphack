@@ -142,7 +142,8 @@ std::string RunewordTab::GetStatus() {
 			list->GetFirstVisibleRow() + 1, list->GetLastVisibleRow(),
 			(unsigned int)results.size());
 	} else {
-		sprintf_s(line, sizeof(line), "%u runewords", (unsigned int)results.size());
+		sprintf_s(line, sizeof(line), "%u runeword%s", (unsigned int)results.size(),
+			(results.size() == 1) ? "" : "s");
 	}
 
 	// What narrowed the list, after what it came to. A list short because a
