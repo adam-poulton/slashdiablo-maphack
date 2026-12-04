@@ -4,16 +4,25 @@
 
 std::map<std::string, MPQData*> MpqDataMap;
 
+// The tables end their lines in CRLF, and the last field is not to keep the CR.
+static bool ReadLine(std::stringstream& text, std::string& line) {
+	if (!std::getline(text, line))
+		return false;
+	if (!line.empty() && line.back() == '\r')
+		line.pop_back();
+	return true;
+}
+
 MPQData::MPQData(std::string buffer) {
 	std::stringstream ss(buffer);
 	std::string line;
 	std::string field;
-	if (std::getline(ss, line)) {  // read the header first
+	if (ReadLine(ss, line)) {  // read the header first
 		std::stringstream hss(line);
 		while (std::getline(hss, field, '\t')) {
 			fields.push_back(field);
 		}
-		while (std::getline(ss, line)) {
+		while (ReadLine(ss, line)) {
 			std::map<std::string, std::string> linedata;
 			std::stringstream fss(line);
 			for (std::vector<std::string>::iterator it = fields.begin(); it != fields.end(); it++) {
@@ -49,6 +58,7 @@ BufferData loadFile(const std::string& file_path)
 			return { return_size, cache };
 		}
 
+		FOG_mpqCloseFile(ref_file);
 		delete[] cache;
 		return { 0 };
 	}
@@ -76,7 +86,8 @@ bool ReadMPQFiles() {
 		"CharStats",
 		"Gems",
 		"SkillDesc",
-		"CubeMain"
+		"CubeMain",
+		"Colors"
 	};
 	const int NUM_MPQS = sizeof(mpqFiles) / sizeof(mpqFiles[0]);
 	for (int i = 0; i < NUM_MPQS; i++) {

@@ -4,14 +4,15 @@
 
 // The frame every panel of the codex is built in: its list, and what the row in
 // hand says about itself, which is the description the game would give the
-// item, as lines of text.
+// item, as lines of text, under a picture of it where it has one.
 //
 // Where the panel is wide enough the description is docked in a pane of its own
 // down the panel's right side, and the list gives up that much width to it. The
 // pane is always there, so nothing the description says ever covers the list it
-// was raised from, and one too long for the pane scrolls. In a narrower panel
-// there is no room to spare, and the description floats beside the window as a
-// tooltip instead.
+// was raised from, and one too long for the pane scrolls, its picture with it.
+// In a narrower panel there is no room to spare, and the description floats
+// beside the window as a tooltip instead, without its picture where the screen
+// is too short for both.
 //
 // A panel fills the list, hands over the lines when the row changes and says
 // each frame whether there is a row to describe; where the list is put, and
@@ -31,6 +32,7 @@ class CodexSummary {
 		Drawing::Emptyhook* hint;
 
 		std::vector<Drawing::TooltipLine> lines;
+		const Drawing::ItemImage* image;		// NULL for none
 		bool docked;
 		bool shown;
 
@@ -55,9 +57,11 @@ class CodexSummary {
 		// frame, ahead of anything that asks where either is.
 		void Fit();
 
-		// What to say about the row in hand. Measures text, so call it from the
-		// draw thread.
-		void SetLines(const std::vector<Drawing::TooltipLine>& newLines);
+		// What to say about the row in hand, and what to picture over it, if it
+		// has a picture. Measures text, and reads the picture the first time it is
+		// wanted, so call it from the draw thread.
+		void SetLines(const std::vector<Drawing::TooltipLine>& newLines,
+			const Drawing::ItemPicture& picture = Drawing::ItemPicture());
 
 		// Called every frame: Show() while there is a row to describe, after
 		// SetLines() where the row has changed, and Hide() while there is none.

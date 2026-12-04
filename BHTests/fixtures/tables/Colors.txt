@@ -1,0 +1,22 @@
+Transform Color	Code	*eol
+White	whit	0
+Light Grey	lgry	0
+Dark Grey	dgry	0
+Black	blac	0
+Light Blue	lblu	0
+Dark Blue	dblu	0
+Crystal Blue	cblu	0
+Light Red	lred	0
+Dark Red	dred	0
+Crystal Red	cred	0
+Light Green	lgrn	0
+Dark Green	dgrn	0
+Crystal Green	cgrn	0
+Light Yellow	lyel	0
+Dark Yellow	dyel	0
+Light Gold	lgld	0
+Dark Gold	dgld	0
+Light Purple	lpur	0
+Dark Purple	dpur	0
+Orange	oran	0
+Bright White	bwht	0

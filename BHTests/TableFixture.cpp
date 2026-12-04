@@ -41,6 +41,7 @@ void TableFixture::Load() {
 	LoadTable("Skills.txt", Tables::Skills);
 	LoadTable("SkillDesc.txt", Tables::SkillDesc);
 	LoadTable("ItemTypes.txt", Tables::ItemTypes);
+	LoadTable("Colors.txt", Tables::Colors);
 	LoadTable("UniqueItems.txt", Tables::UniqueItems);
 	LoadTable("Sets.txt", Tables::Sets);
 	LoadTable("SetItems.txt", Tables::SetItems);

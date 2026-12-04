@@ -277,3 +277,14 @@ TEST_CASE("a table a realm has modified is read the same way") {
 		CHECK(orphan.lines == std::vector<std::string>({ "+10 to Strength" }));
 	}
 }
+
+TEST_CASE("a piece is pictured as the inventory draws it") {
+	// A large shield has artwork for the pieces made on it, and an amulet none.
+	const Drawing::ItemPicture& ward = Piece("Civerb's Ward").picture;
+	CHECK(ward.file == "invlrgu");
+	CHECK(ward.table == 2);
+	CHECK(ward.color == 13);
+	CHECK(Piece("Civerb's Icon").picture.file == "invamu1");
+	// A set's own bonus is not an item.
+	CHECK(Bonus("Civerb's Vestments").picture.file.empty());
+}

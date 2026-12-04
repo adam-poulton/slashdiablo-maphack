@@ -78,6 +78,7 @@ public:
 	static Table Weapons;
 	static Table Armor;
 	static Table Misc;
+	static Table Colors;
 
 	static std::string getString(int index);
 

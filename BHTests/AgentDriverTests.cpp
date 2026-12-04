@@ -364,6 +364,16 @@ TEST_CASE("an icon is reported by its name and the square it was drawn in") {
 	CHECK(json["color"] == 208);
 }
 
+TEST_CASE("an item's picture is reported by its file over what is shown of it") {
+	Agent::DrawLog::Begin();
+	Agent::DrawLog::Image("invcap", 600, 100, 56, 42);
+	nlohmann::json json = Agent::ToJson(Agent::DrawLog::End()[0]);
+	CHECK(json["kind"] == "image");
+	CHECK(json["image"] == "invcap");
+	CHECK(json["rect"] == nlohmann::json({600, 100, 56, 42}));
+	CHECK_FALSE(json.contains("color"));
+}
+
 TEST_CASE("a window is reported by its title over the whole of it, with no colour") {
 	Agent::DrawLog::Begin();
 	Agent::DrawLog::Window(0, 0, 566, 589, "Forge");

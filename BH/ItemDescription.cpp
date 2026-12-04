@@ -160,6 +160,16 @@ static int MaxSockets(const JSONObject* row, const std::string& type) {
 	return (sockets < cap) ? sockets : cap;
 }
 
+// A ring, an amulet, a jewel or a charm is drawn as one of several pictures its
+// type names, picked as the item is made, and the first stands for them all. What
+// such a base names itself is no picture of it: a grand charm names a staff.
+static std::string Image(const JSONObject* row, const std::string& type) {
+	JSONObject* entry = Tables::ItemTypes.findEntry("Code", type);
+	if (entry && atoi(entry->getString("VarInvGfx").c_str()) > 0)
+		return Trim(entry->getString("InvGfx1"));
+	return Trim(row->getString("invfile"));
+}
+
 // Nothing is kept until every table a base is read out of has been read, so
 // that a base is never remembered half resolved. ItemTypes is one of them: a
 // base takes the name of its type and the cap on its sockets from there, and
@@ -193,6 +203,10 @@ static void LoadBases() {
 				base.name = row->getString("name");
 			base.type = row->getString("type");
 			base.typeName = TypeName(base.type);
+			base.image = Image(row, base.type);
+			base.uniqueImage = Trim(row->getString("uniqueinvfile"));
+			base.setImage = Trim(row->getString("setinvfile"));
+			base.colorTable = Column(row, "InvTrans");
 			base.weapon = weapon;
 			base.spawnable = (Column(row, "spawnable") == 1);
 			base.level = Column(row, "level");
@@ -246,6 +260,29 @@ const Base* FindBase(const std::string& code) {
 	LoadBases();
 	std::map<std::string, Base>::iterator found = bases.find(code);
 	return (found != bases.end()) ? &found->second : NULL;
+}
+
+// The game numbers a color by its row in the table.
+static int ColorNumber(const std::string& code) {
+	for (int i = 0; code.length() > 0 && i < Tables::Colors.size(); i++) {
+		if (Tables::Colors.entryAt(i)->getString("Code").compare(code) == 0)
+			return i;
+	}
+	return -1;
+}
+
+Drawing::ItemPicture PictureOf(const Base& base, ItemRarity rarity,
+		const std::string& image, const std::string& color) {
+	std::string file = image;
+	if (file.length() == 0 && rarity == RarityUnique)
+		file = base.uniqueImage;
+	if (file.length() == 0 && rarity == RaritySet)
+		file = base.setImage;
+	if (file.length() == 0)
+		file = base.image;
+	const int number = ColorNumber(color);
+	return (number < 0) ? Drawing::ItemPicture(file) :
+		Drawing::ItemPicture(file, base.colorTable, number);
 }
 
 const std::vector<const Base*>& AllBases() {

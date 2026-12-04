@@ -134,7 +134,7 @@ void SetTab::UpdateSummary() {
 	}
 
 	if (row != shownSummary) {
-		summary->SetLines(BuildSummaryLines(*rowPieces[row]));
+		summary->SetLines(BuildSummaryLines(*rowPieces[row]), rowPieces[row]->picture);
 		shownSummary = row;
 	}
 

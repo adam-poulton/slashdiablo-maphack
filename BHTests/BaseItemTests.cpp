@@ -53,6 +53,14 @@ void CheckPanel(const std::string& code,
 
 }  // namespace
 
+TEST_CASE("a base names the picture its inventory draws it as") {
+	CHECK(Resolve("cap").image == "invcap");
+	// The tiers of one base can share a picture.
+	CHECK(Resolve("uap").image == "invcap");
+	// A type with pictures of its own is drawn as the first of them.
+	CHECK(Resolve("amu").image == "invamu1");
+}
+
 TEST_CASE("the table an item type is looked up in is held whole") {
 	TableFixture::Load();
 	// Every row the game's own table has, since a type trimmed to the items

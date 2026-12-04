@@ -291,6 +291,7 @@ Table Tables::CubeMain;
 Table Tables::Weapons;
 Table Tables::Armor;
 Table Tables::Misc;
+Table Tables::Colors;
 
 Table Strings;
 Table Expansion;

@@ -280,7 +280,7 @@ alter how a window looks would only have to record it again.
 The agent build logs everything BH draws in a frame, and a selector picks items
 out of that log. Its fields say what the item is:
 
-- `kind`: `text`, `box`, `frame`, `line`, `icon` or `window`.
+- `kind`: `text`, `box`, `frame`, `line`, `icon`, `image` or `window`.
 - `text` (all of it, colour codes aside), `contains` (part of it), `font`,
   `color`, `alpha` (a line's, 255 for an opaque one) and `trans` (a box's mode
   as `D2GFX_DrawRectangle` takes it: 0, 1 and 2 a quarter, half and three
@@ -288,6 +288,8 @@ out of that log. Its fields say what the item is:
 - `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
   `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
   `search`, `grip`, `handle` or `warning`. Its rectangle is the square it was drawn in.
+- `image`: an item's picture, by the name of its file, such as `invcap`. Its
+  rectangle is what is shown of it.
 - `window`: an open window, by its title. Its rectangle is the whole window,
   frame and all.
 - `rect` (exactly `[x, y, w, h]`; a line's is the box around it) and `inside`

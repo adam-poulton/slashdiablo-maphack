@@ -41,6 +41,7 @@ bool Tables::initTables(){
 		success &= TableReader::loadMPQData("skills", Skills);
 		success &= TableReader::loadMPQData("MagicPrefix", MagicPrefix);
 		success &= TableReader::loadMPQData("MagicSuffix", MagicSuffix);
+		success &= TableReader::loadMPQData("Colors", Colors);
 		success &= TableReader::loadMPQData("UniqueItems", UniqueItems);
 		success &= TableReader::loadMPQData("SetItems", SetItems);
 		success &= TableReader::loadMPQData("Sets", Sets);

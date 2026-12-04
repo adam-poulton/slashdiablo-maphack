@@ -1,4 +1,5 @@
 #include "CodexSummary.h"
+#include <algorithm>
 
 using namespace Drawing;
 
@@ -21,9 +22,52 @@ using namespace Drawing;
 #define SUMMARY_LINE_HEIGHT		12
 #define SUMMARY_FONT			Tokens::Type::Body
 
+// Between the picture and the first line, and how much of the picture is
+// scrolled at a time, which is about a line and goes evenly into the squares of
+// the inventory every picture is drawn to.
+#define SUMMARY_IMAGE_GAP		Tokens::Space::S
+#define SUMMARY_IMAGE_BAND		14
+
 #define SUMMARY_HINT_TEXT		"Select an item to view"
 
-CodexSummary::CodexSummary(UITab* tab) : tab(tab), docked(false), shown(false),
+namespace {
+
+// The picture in the docked pane, shown a band at a time as the pane scrolls.
+class SummaryImage : public Hook, public Banded {
+	private:
+		const ItemImage* image;
+		unsigned int firstBand, bandCount;
+
+	public:
+		SummaryImage(HookGroup* group, unsigned int x, unsigned int y, const ItemImage* image) :
+			Hook(group, x, y), image(image), firstBand(0), bandCount(0) {};
+
+		unsigned int GetXSize() { return image->GetXSize(); };
+		unsigned int GetYSize() { return image->GetYSize(); };
+
+		unsigned int GetBandCount() {
+			return (image->GetYSize() + SUMMARY_IMAGE_BAND - 1) / SUMMARY_IMAGE_BAND;
+		};
+		unsigned int GetBandHeight(unsigned int band) {
+			unsigned int above = band * SUMMARY_IMAGE_BAND;
+			return above < image->GetYSize() ?
+				(std::min)((unsigned int)SUMMARY_IMAGE_BAND, image->GetYSize() - above) : 0;
+		};
+		void ShowBands(unsigned int first, unsigned int count) {
+			firstBand = first;
+			bandCount = count;
+		};
+
+		void OnDraw() {
+			if (IsActive())
+				image->Draw((int)GetX(), (int)GetY(), firstBand * SUMMARY_IMAGE_BAND,
+					bandCount * SUMMARY_IMAGE_BAND);
+		};
+};
+
+}	// namespace
+
+CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), docked(false), shown(false),
 		filledWidth(0) {
 	typedef Flexhook::Rule Rule;
 
@@ -64,7 +108,7 @@ void CodexSummary::Fit() {
 	if (!docked) {
 		floating->SetMaxWidth(content);
 		if (wasDocked && shown)
-			floating->SetLines(lines);
+			floating->SetLines(lines, image);
 		return;
 	}
 
@@ -81,14 +125,20 @@ void CodexSummary::Fit() {
 		FillPane();
 }
 
-// One row of the box to each line of text, and one hook to each line that says
-// anything, centred as the game centres an item's description.
+// The picture, then one row of the box to each line of text, and one hook to each
+// line that says anything, all centred as the game centres an item's description.
 void CodexSummary::FillPane() {
 	pane->ClearContents();
 	unsigned int width = pane->GetContentWidth();
 	filledWidth = width;
 	if (width == 0)
 		return;
+	if (image) {
+		SummaryImage* picture = new SummaryImage(pane->GetContent(),
+			width > image->GetXSize() ? (width - image->GetXSize()) / 2 : 0, 0, image);
+		pane->AddBanded(picture, picture);
+		pane->AddRow(SUMMARY_IMAGE_GAP);
+	}
 	for (const TooltipLine& line : lines) {
 		if (line.text.empty()) {
 			pane->AddRow(SUMMARY_LINE_HEIGHT);
@@ -108,12 +158,14 @@ void CodexSummary::FillPane() {
 	}
 }
 
-void CodexSummary::SetLines(const std::vector<TooltipLine>& newLines) {
+void CodexSummary::SetLines(const std::vector<TooltipLine>& newLines,
+		const ItemPicture& picture) {
 	lines = newLines;
+	image = ItemImage::Find(picture);
 	if (docked)
 		FillPane();
 	else
-		floating->SetLines(lines);
+		floating->SetLines(lines, image);
 }
 
 void CodexSummary::Show() {
