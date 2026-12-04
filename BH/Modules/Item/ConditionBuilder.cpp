@@ -161,6 +161,44 @@ namespace ConditionBuilder {
 			return TermOf(Written, written);
 		}
 
+		Node::Type Other(Node::Type type) {
+			return type == Node::All ? Node::Any : Node::All;
+		}
+
+		// Puts what a list holds where the list was.
+		void Spill(Node& parent, unsigned int step) {
+			std::vector<Node> held = parent.children[step].children;
+			parent.children.erase(parent.children.begin() + step);
+			parent.children.insert(parent.children.begin() + step, held.begin(), held.end());
+		}
+
+		// Lays what a list holds and then its foot. joined and joins are how its
+		// first row joins what is over the list, and opens how many boxes start
+		// with that row.
+		void LayList(const Node& list, const Path& at, unsigned int depth, unsigned int opens,
+				bool joined, const Path& joins, std::vector<Place>& places) {
+			Place place;
+			place.depth = depth;
+			for (unsigned int i = 0; i < list.children.size(); i++) {
+				const Node& child = list.children[i];
+				place.at = at;
+				place.at.push_back(i);
+				place.opens = i == 0 ? opens : 0;
+				place.joined = i == 0 ? joined : true;
+				place.joins = i == 0 ? joins : at;
+				if (child.type == Node::Term)
+					places.push_back(place);
+				else
+					LayList(child, place.at, depth + 1, place.opens + 1, place.joined, place.joins, places);
+			}
+			Place foot;
+			foot.at = at;
+			foot.foot = true;
+			foot.depth = depth;
+			foot.opens = list.children.empty() ? opens : 0;
+			places.push_back(foot);
+		}
+
 		// False for a node that asks nothing.
 		bool ToTree(const Node& node, ConditionTree::Node& tree) {
 			typedef ConditionTree::Node Tree;
@@ -307,7 +345,7 @@ namespace ConditionBuilder {
 			return top;
 
 		Node read = FromTree(tree);
-		if (read.type != Node::Term)
+		if (read.type == Node::All)
 			return read;
 		top.children.push_back(read);
 		return top;
@@ -328,6 +366,20 @@ namespace ConditionBuilder {
 		return node;
 	}
 
+	bool Find(const Node& root, unsigned int tag, Path& at) {
+		if (root.tag == tag) {
+			at.clear();
+			return true;
+		}
+		for (unsigned int i = 0; i < root.children.size(); i++) {
+			if (Find(root.children[i], tag, at)) {
+				at.insert(at.begin(), i);
+				return true;
+			}
+		}
+		return false;
+	}
+
 	Path Add(Node& root, const Path& list, const Node& added) {
 		Node* into = At(root, list);
 		if (!into || into->type == Node::Term)
@@ -338,10 +390,59 @@ namespace ConditionBuilder {
 		return path;
 	}
 
+	Path Split(Node& root, const Path& at, const Node& added) {
+		if (at.empty() || !At(root, at))
+			return at;
+		const Node* parent = At(root, Path(at.begin(), at.end() - 1));
+		Node list = NewList(Other(parent->type));
+		Node* node = At(root, at);
+		list.children.push_back(*node);
+		list.children.push_back(added);
+		*node = list;
+		Path path = at;
+		path.push_back(1);
+		return path;
+	}
+
 	void Remove(Node& root, const Path& at) {
 		if (at.empty() || !At(root, at))
 			return;
-		Node* parent = At(root, Path(at.begin(), at.end() - 1));
+		Path in(at.begin(), at.end() - 1);
+		Node* parent = At(root, in);
 		parent->children.erase(parent->children.begin() + at.back());
+		if (in.empty() || parent->children.size() > 1)
+			return;
+		if (parent->children.empty()) {
+			Remove(root, in);
+			return;
+		}
+
+		Node left = parent->children[0];
+		*parent = left;
+		// A list that comes up into one of its own type is more of the same.
+		Node* over = At(root, Path(in.begin(), in.end() - 1));
+		if (left.type == over->type)
+			Spill(*over, in.back());
+	}
+
+	void Flip(Node& root, const Path& list) {
+		Node* node = At(root, list);
+		if (!node || node->type == Node::Term)
+			return;
+		if (list.empty()) {
+			Node either = NewList(Other(root.type));
+			either.children.swap(root.children);
+			root.children.push_back(either);
+			return;
+		}
+		node->type = Other(node->type);
+		if (list.size() == 1 && root.children.size() == 1 && node->type == root.type)
+			Spill(root, 0);
+	}
+
+	std::vector<Place> Lay(const Node& root) {
+		std::vector<Place> places;
+		LayList(root, Path(), 0, 0, false, Path(), places);
+		return places;
 	}
 }

@@ -377,6 +377,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Organisms\MapIconhook\MapIconhook.h" />
     <ClInclude Include="Drawing\Molecules\Combohook\Combohook.h" />
     <ClInclude Include="Drawing\Molecules\Inputhook\CaretStops.h" />
+    <ClInclude Include="Drawing\Molecules\Inputhook\ShownRun.h" />
     <ClInclude Include="Drawing\Molecules\Inputhook\Inputhook.h" />
     <ClInclude Include="Drawing\Molecules\Keyhook\Keyhook.h" />
     <ClInclude Include="Drawing\Organisms\Listhook\Listhook.h" />

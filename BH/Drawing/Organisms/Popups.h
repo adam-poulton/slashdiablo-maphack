@@ -33,10 +33,13 @@ namespace Drawing {
 		std::string label;
 		bool enabled;
 		bool danger;
+		bool divided;			// a line over it, between it and another sort of thing to do
 		std::string hotkey;		// what else does it, against the far edge
 
 		MenuItem(std::string label, bool enabled = true, bool danger = false) :
-			label(label), enabled(enabled), danger(danger) {};
+			label(label), enabled(enabled), danger(danger), divided(false) {};
+
+		MenuItem Divided() const { MenuItem item = *this; item.divided = true; return item; };
 	};
 
 	// A short list of things to do, opened at a point: where the mouse was

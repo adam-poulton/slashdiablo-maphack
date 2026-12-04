@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -40,8 +41,8 @@ namespace ItemNames {
 	// What a row of items says while it is not being searched: their names, or
 	// as many of them as there is room for and a count of the rest, so a long
 	// row ends in a number and not part of a name.
-	std::string Summary(const std::vector<Entry>& entries,
-		const std::vector<std::string>& words, size_t most);
+	std::string Summary(const std::vector<Entry>& entries, const std::vector<std::string>& words,
+		const std::function<bool(const std::string&)>& fits);
 
 	// What a condition asks, in a few words, for something that has no name of
 	// its own to go by: "Unique Thresher, Ring, ethereal, 4 sockets". most is

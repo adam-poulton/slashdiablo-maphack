@@ -49,6 +49,8 @@ namespace Drawing {
 			// cannot get out of step with it.
 			void SetOpen(bool open);
 
+			unsigned int WidestOption();
+
 			// What an option's text is drawn in: its own colour where it has one,
 			// and otherwise the one its state is drawn in.
 			TextColor OptionColor(unsigned int index, TextColor state);
@@ -62,7 +64,9 @@ namespace Drawing {
 			unsigned int ThumbTop();
 			bool InBar(unsigned int x, unsigned int y);
 
-			// The option under a point in the open list, or -1 for none.
+			// Whether a point is where the list hangs, and the option under one, or
+			// -1 for none.
+			bool InList(unsigned int x, unsigned int y);
 			int OptionAt(unsigned int x, unsigned int y);
 
 		protected:
@@ -72,10 +76,11 @@ namespace Drawing {
 			int ValueAlignment();
 
 			// Draws one option, in the closed box or as a row of the open list, in
-			// a row whose top left is at x and y. The text is in the given colour,
-			// which says whether it is hovered or the box is switched off.
+			// a row whose top left is at x and y, with text no wider than room. The
+			// text is in the given colour, which says whether it is hovered or the
+			// box is switched off.
 			virtual void DrawOption(unsigned int index, unsigned int x, unsigned int y,
-				unsigned int width, TextColor color);
+				unsigned int width, unsigned int room, TextColor color);
 
 			// How tall a row of the open list is. The closed box's height, unless a
 			// box draws its options taller than its text.
@@ -190,6 +195,10 @@ namespace Drawing {
 			//Where the list hangs, and how far down it reaches. One place, so the
 			//drawing and the clicking cannot disagree about where an option is.
 			//Below the box, or above it where the screen has no room below.
+			//As wide as the box, or as its longest option where the box is narrower,
+			//and moved left where that would run off the screen.
+			unsigned int GetListWidth();
+			unsigned int GetListX();
 			unsigned int GetListHeight() { return VisibleRows() * GetRowHeight(); };
 			unsigned int GetListY();
 			unsigned int GetOptionY(unsigned int index) { return GetListY() + ((index - scroll) * GetRowHeight()); };

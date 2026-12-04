@@ -5,10 +5,9 @@
 #include "../Item/ConditionStats.h"
 #include "../../StatDescriptions.h"
 #include "../../StringUtil.h"
-#include "../../Drawing/Atoms/Dividerhook.h"
+#include "../../Drawing/Atoms/Boxhook/Boxhook.h"
 #include "../../Drawing/Layout/Flexhook.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
-#include "../../Drawing/Molecules/Choicehook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Organisms/Popups.h"
@@ -17,16 +16,21 @@ using namespace Drawing;
 using namespace ForgeControls;
 using ConditionBuilder::Kind;
 using ConditionBuilder::Node;
+using ConditionBuilder::Path;
+using ConditionBuilder::Place;
 
 #define CF_GAP				Tokens::Space::S
-#define CF_CHECK_GAP		Tokens::Space::M
-#define CF_LINK_GAP			Tokens::Space::L
+#define CF_CHECK_GAP		Tokens::Space::S
 #define CF_INPUT_MIN		130
 
-// How far the rows of a list are set in under its head, and where in that the
-// line down them is drawn.
-#define CF_INSET			Tokens::Space::L
-#define CF_GUIDE_AT			5
+// A box: clear space outside its edge, the edge, and as much again inside it.
+// The controls of a row keep clear of the side of the box they end at, and those
+// of a row in no box end in line with them. Each box in another is set in from it.
+#define CF_BOX_CLEAR		Tokens::Space::XXS
+#define CF_BOX_EDGE			1
+#define CF_BOX_ROOM			(2 * CF_BOX_CLEAR + CF_BOX_EDGE)
+#define CF_BOX_SIDE			Tokens::Space::XS
+#define CF_BOX_INSET		Tokens::Space::XS
 
 // How far under what opens it the menu of kinds hangs.
 #define CF_MENU_DROP		2
@@ -38,15 +42,33 @@ using ConditionBuilder::Node;
 #define CF_PICKER_DROP		5
 #define CF_PICKER_PADDING	6
 
-// The digits a stat's value and a stat's number can have, and the rows of
-// skills.txt looked through for skills that have a name.
+// The digits a stat's value can have and how many its box is wide enough for,
+// the digits a stat's number can have, and the rows of skills.txt looked through
+// for skills that have a name.
 #define CF_VALUE_DIGITS		6
+#define CF_VALUE_SHOWN		4
 #define CF_NUMBER_DIGITS	3
 #define CF_SKILL_ROWS		400
 
 namespace {
 	const char* const GradeLabels[3] = { "Normal", "Exceptional", "Elite" };
-	const char* const ListLabels[] = { "All", "Any" };
+
+	// What joins one row to the next, and what adds to a list joined so: to the
+	// list at its foot, and beside one row of it.
+	const char* Joint(bool all) { return all ? "and" : "or"; }
+	const char* AddLabel(bool all) { return all ? "+ and..." : "+ or..."; }
+	const char* SplitLabel(bool all) { return all ? "+ or" : "+ and"; }
+	const char* const FirstLabel = "+ Condition";
+
+	// What a list of two is called in the menu of what can be added to one.
+	const char* PairLabel(bool all) { return all ? "A choice of two" : "Two together"; }
+
+	// The widest common stat, which a dropdown of stats has room for.
+	const char* const StatMeasured = "Lightning resistance";
+
+	unsigned int TextWidth(const char* text) {
+		return (unsigned int)Texthook::GetTextSize(text, Tokens::Type::Body).x;
+	}
 
 	// How a stat's number is asked for. The filter has no "at least": it is
 	// written as more than one less.
@@ -88,19 +110,12 @@ namespace {
 	};
 
 	// The names of the stats a sum adds, with plus signs between them, or as
-	// many of them as there is room for and a count of the rest.
-	std::string SumSaid(const std::vector<std::string>& words, size_t most) {
-		std::string said;
-		for (size_t shown = words.size(); shown > 0; shown--) {
-			said.clear();
-			for (size_t i = 0; i < shown; i++)
-				said += (i > 0 ? " + " : "") + ConditionStats::Label(words[i], nullptr);
-			if (shown < words.size())
-				said += " +" + std::to_string(words.size() - shown);
-			if (said.size() <= most)
-				break;
-		}
-		return said;
+	// many of them as its box has room for and a count of the rest.
+	std::string SumSaid(const std::vector<std::string>& words, Inputhook* box) {
+		std::vector<std::string> names;
+		for (const std::string& word : words)
+			names.push_back(ConditionStats::Label(word, nullptr));
+		return JoinToFit(names, " + ", [box](const std::string& said) { return box->Fits(said); });
 	}
 
 	std::vector<std::string> Labels(const char* const* labels, unsigned int count) {
@@ -124,16 +139,103 @@ namespace {
 	}
 }
 
+// What is behind a row of each box it is in. A box is as many rows tall as it
+// holds, and the page shows only those there is room for, so each row draws its
+// own part: the sides, and the top or the foot where the box starts or ends with
+// it. A box in a box is on the other of two tones from it.
+class ConditionForm::Boxes : public Hook {
+	private:
+		Flexhook* row;
+		unsigned int depth, opens;
+		bool closes;
+
+	public:
+		Boxes(Flexhook* row) : Hook(row->GetContent(), 0, 0), row(row), depth(0), opens(0),
+			closes(false) {}
+
+		void Set(const Place& place) {
+			Lock();
+			depth = place.depth;
+			opens = place.opens;
+			closes = place.foot && place.depth > 0;
+			Unlock();
+		}
+
+		unsigned int GetXSize() { return row->GetXSize(); }
+		unsigned int GetYSize() { return row->GetYSize(); }
+
+		void OnDraw() {
+			if (!IsActive())
+				return;
+			Lock();
+			for (unsigned int box = 0; box < depth; box++) {
+				const unsigned int already = depth - opens;
+				const bool starts = box >= already, ends = closes && box + 1 == depth;
+				const unsigned int x = GetX() + box * CF_BOX_INSET;
+				const unsigned int width = GetXSize() - 2 * box * CF_BOX_INSET;
+				const unsigned int y = GetY() +
+					(starts ? (box - already) * CF_BOX_ROOM + CF_BOX_CLEAR : 0);
+				const unsigned int foot = GetY() + GetYSize() - (ends ? CF_BOX_CLEAR : 0);
+				Boxhook::Draw(x, y, width, foot - y,
+					box % 2 == 0 ? Tokens::Fill::Raised : Tokens::Fill::Base, BTNormal);
+				Boxhook::Draw(x, y, CF_BOX_EDGE, foot - y, Tokens::Fill::Edge, BTNormal);
+				Boxhook::Draw(x + width - CF_BOX_EDGE, y, CF_BOX_EDGE, foot - y, Tokens::Fill::Edge,
+					BTNormal);
+				if (starts)
+					Boxhook::Draw(x, y, width, CF_BOX_EDGE, Tokens::Fill::Edge, BTNormal);
+				if (ends)
+					Boxhook::Draw(x, foot - CF_BOX_EDGE, width, CF_BOX_EDGE, Tokens::Fill::Edge, BTNormal);
+			}
+			Unlock();
+		}
+};
+
+// A link of a row that is drawn while the row is the one in hand: under the
+// mouse, with the keyboard on the link, or with the link's menu open. It keeps
+// its room either way, so nothing moves as the mouse does.
+class ConditionForm::RowLink : public Texthook {
+	private:
+		Flexhook* row;
+		std::function<bool()> held;
+
+	public:
+		RowLink(Flexhook* row, const char* text, std::function<bool()> held) :
+				Texthook(row->GetContent(), 0, 0, text), row(row), held(held) {
+			SetColor(Tokens::Text::Action);
+			SetHoverColor(Tokens::Text::ActionHover);
+		}
+
+		void OnDraw() {
+			if (row->IsHovered() || IsPressed() || IsFocusMarked() || held())
+				Texthook::OnDraw();
+		}
+};
+
 ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use) : tab(tab), page(page),
-		use(use), top(NULL), emptyRow(NULL), generation(1), reveal(NULL), labelWidth(0),
-		choiceWidth(0), wantMenu(NULL), wantAddTo(NULL), wantAddKind(-1), wantAddList(NULL),
-		wantRemove(NULL), menu(NULL), entries(NULL), picker(NULL), pickerOpen(false),
-		pickClicked(-1), target(NoTarget), targetLine(NULL), targetBox(NULL) {
+		use(use), lastTag(0), emptyRow(NULL), generation(1), reveal(0), jointWidth(0),
+		labelWidth(0), choiceWidth(0), statWidth(0), minWidth(0), wanted(NoRequest), wantedOf(0),
+		wantedKind(ConditionBuilder::Written), menu(NULL), menuOf(0), entries(NULL), picker(NULL),
+		pickerOpen(false), pickClicked(-1), target(NoTarget), targetLine(NULL), targetBox(NULL) {
 	for (int kind = 0; kind < ConditionBuilder::KindCount; kind++) {
 		labelWidth = (std::max)(labelWidth, (unsigned int)Texthook::GetTextSize(
 			ConditionBuilder::KindLabel((Kind)kind), Tokens::Type::Body).x + MAP_ICON_LABEL_GAP);
 		if (ConditionBuilder::ShapeOf((Kind)kind) == ConditionBuilder::OneOf)
 			choiceWidth = (std::max)(choiceWidth, ComboWidth(ConditionBuilder::Options((Kind)kind)));
+	}
+	if (use == Asks) {
+		jointWidth = CF_BOX_SIDE + (std::max)(TextWidth(Joint(true)), TextWidth(Joint(false))) + CF_GAP;
+		statWidth = ComboWidth({ StatMeasured });
+		// Of the rows that give up none of their width, the widest are a stat's and
+		// the one with a tick box for each grade, whose controls stay in their
+		// column in a box in a box.
+		const unsigned int stat = statWidth + CF_GAP + ComboWidth(Labels(OpLabels, 3)) + CF_GAP +
+			NumberWidth(CF_VALUE_SHOWN, "Any");
+		unsigned int grades = labelWidth + 2 * CF_CHECK_GAP + CF_BOX_INSET;
+		for (const char* grade : GradeLabels)
+			grades += CHECK_BOX_SIZE + CHECK_LABEL_GAP + TextWidth(grade);
+		minWidth = jointWidth + (std::max)(stat, grades) + CF_GAP +
+			(std::max)(TextWidth(SplitLabel(true)), TextWidth(SplitLabel(false))) + CF_GAP +
+			Tokens::Size::Control + CF_BOX_SIDE;
 	}
 
 	emptyRow = page->MakeRow();
@@ -141,8 +243,9 @@ ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use) : tab(tab)
 	said->SetColor(Tokens::Text::Muted);
 
 	menu = new Menuhook(tab->GetVisibility());
-	top = MakeList(NULL, false);
-	loaded = ReadLine(*top);
+	tree = ConditionBuilder::NewList(Node::All);
+	GiveRows(tree);
+	loaded = ReadAll();
 }
 
 void ConditionForm::BuildPicker() {
@@ -170,22 +273,32 @@ std::string ConditionForm::SkillName(int skill) {
 // ---------------------------------------------------------------------------
 // Rows
 
-bool ConditionForm::Alive(const Line* line) const {
-	return line && std::find(lines.begin(), lines.end(), line) != lines.end();
+ConditionForm::Line* ConditionForm::LineOf(unsigned int tag) const {
+	for (Line* line : lines)
+		if (line->tag == tag)
+			return line;
+	return NULL;
 }
 
-ConditionForm::Line* ConditionForm::NewLine(Line* parent, bool list) {
+void ConditionForm::Ask(Request request, unsigned int tag) {
+	wanted = request;
+	wantedOf = tag;
+}
+
+ConditionForm::Line* ConditionForm::NewLine(bool list) {
 	Line* line = new Line();
-	line->form = this;
-	line->parent = parent;
+	line->tag = ++lastTag;
 	line->list = list;
-	// The rows of the list at the top start where its head does.
-	line->inset = !parent ? 0 : parent->inset + (parent->parent ? 1 : 0);
 	line->kind = ConditionBuilder::Written;
 	line->row = page->MakeRow();
+	// Built ahead of the row's controls, which are drawn over it.
+	line->boxed = new Boxes(line->row);
 	line->label = NULL;
-	line->anyIndex = 0;
-	line->addLink = NULL;
+	line->joint = NULL;
+	line->joins = 0;
+	line->joinsAll = true;
+	line->splitLink = NULL;
+	line->addLink = line->dropLink = NULL;
 	line->wordsBox = NULL;
 	line->wordsShown = "\n";
 	line->choiceIndex = 0;
@@ -202,61 +315,35 @@ ConditionForm::Line* ConditionForm::NewLine(Line* parent, bool list) {
 	line->paramShown = NoParamShown;
 	line->textBox = NULL;
 	lines.push_back(line);
-	AddGuides(*line);
 	return line;
 }
 
-// A line down the left of the row for each list it is set in under, which the
-// rows of one list carry on from one to the next.
-void ConditionForm::AddGuides(Line& line) {
-	for (unsigned int i = 0; i < line.inset; i++) {
-		line.row->AddSpace(CF_GUIDE_AT);
-		line.row->AddDivider();
-		line.row->AddSpace(CF_INSET - CF_GUIDE_AT - DIVIDER_WIDTH);
-	}
-}
-
-void ConditionForm::AddRemove(Line& line) {
-	Line* removed = &line;
-	Buttonhook* button = line.row->Add(new Buttonhook(line.row->GetContent(), 0, 0,
-		Tokens::Size::Control, Icons::Close));
-	button->SetVariant(Buttonhook::Tertiary);
-	button->SetOnClick([this, removed]() { wantRemove = removed; });
-}
-
-// The head of a list: whether all of it is asked or any of it, and what adds
-// to it. The list at the top cannot be taken out, and starts with what the rows
-// under it are of; one that describes an item is only ever all of what it says.
-ConditionForm::Line* ConditionForm::MakeList(Line* parent, bool any) {
-	Line* line = NewLine(parent, true);
-	line->anyIndex = any ? 1 : 0;
-	Flexhook* row = line->row;
-	HookGroup* on = row->GetContent();
-	if (!parent)
-		line->label = row->Add(Shown(FieldLabel(on, use == Describes ? "Item" : "Match")));
-	if (use == Asks) {
-		row->Add(new Segmentedhook(on, 0, 0, &line->anyIndex, Labels(ListLabels, 2)));
-		row->AddSpace(CF_LINK_GAP);
-	}
-	line->addLink = row->Add(Shown(Link(on, "+ Condition", [this, line]() { wantMenu = line; })));
-	if (use == Asks) {
-		row->AddSpace(CF_LINK_GAP);
-		row->Add(Shown(Link(on, "+ Group", [this, line]() { wantAddList = line; })));
-	}
-	if (parent) {
-		row->AddSpace(CF_GAP, 1);
-		AddRemove(*line);
-	}
+// The foot of a list, where what is added to it lands. The list at the top
+// cannot be taken out.
+ConditionForm::Line* ConditionForm::MakeFoot() {
+	Line* line = NewLine(true);
+	const unsigned int tag = line->tag;
+	HookGroup* on = line->row->GetContent();
+	line->addLink = line->row->Add(Shown(Link(on, FirstLabel, [this, tag]() { Ask(OpenAdd, tag); })));
+	line->row->AddSpace(CF_GAP, 1);
+	line->dropLink = line->row->Add(Link(on, "Remove group", [this, tag]() { Ask(Remove, tag); }));
 	return line;
 }
 
-ConditionForm::Line* ConditionForm::MakeTerm(Line* parent, Kind kind) {
+ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 	typedef Flexhook::Rule Rule;
-	Line* line = NewLine(parent, false);
+	Line* line = NewLine(false);
+	const unsigned int tag = line->tag;
 	line->kind = kind;
 	Flexhook* row = line->row;
 	HookGroup* on = row->GetContent();
-	line->label = row->Add(Shown(FieldLabel(on, ConditionBuilder::KindLabel(kind))));
+	if (use == Asks) {
+		line->joint = row->Add(Link(on, Joint(true), [this, tag]() { Ask(Flip, tag); }));
+		row->AddSpace(CF_GAP);
+	}
+	// A stat's name is what says what its row is of.
+	if (ConditionBuilder::ShapeOf(kind) != ConditionBuilder::Number)
+		line->label = row->Add(Shown(FieldLabel(on, ConditionBuilder::KindLabel(kind))));
 
 	auto box = [&](Flexhook* in, unsigned int width, const char* hint, Rule rule) {
 		Inputhook* made = in->Add(Shown(Box(in->GetContent(), width, hint)), rule);
@@ -320,17 +407,19 @@ ConditionForm::Line* ConditionForm::MakeTerm(Line* parent, Kind kind) {
 			classes.push_back(choice.label);
 
 		// The stat, which of them for a stat there are several of, and how much
-		// of it: side by side where the page is wide enough, and otherwise each
-		// under the last. Whichever of the middle ones the stat picked asks for
-		// is shown, the rest being put away.
+		// of it. A stat there is one of has room for all of it on one line, and
+		// the rest go on to another in a narrow page. Whichever of the middle
+		// ones the stat picked asks for is shown, the rest being put away.
 		Flexhook* stat = row->Add(new Flexhook(on, Flexhook::Row),
 			Rule::Grow().Aligned(Flex::AlignStart));
 		stat->SetWrap(true, MAP_ICON_ROW_HEIGHT);
 		stat->SetGap(CF_GAP);
 		stat->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 		HookGroup* in = stat->GetContent();
-		stat->Add(Shown(Combo(in, CF_INPUT_MIN, &line->kindIndex, kinds)),
-			Rule::Grow(1, CF_INPUT_MIN));
+		// It gives up what a box in a box takes, so the number stays on the line
+		// there too.
+		stat->Add(Shown(Combo(in, statWidth, &line->kindIndex, kinds)),
+			Rule::Grow(1, (int)statWidth - 2 * CF_BOX_INSET).AtMost((int)ComboWidth(kinds)));
 		line->tab = stat->Add(Combo(in, ComboWidth(tabs), &line->tabIndex, tabs), Rule::Kept());
 		line->classes = stat->Add(Combo(in, ComboWidth(classes), &line->classIndex, classes),
 			Rule::Kept());
@@ -343,7 +432,7 @@ ConditionForm::Line* ConditionForm::MakeTerm(Line* parent, Kind kind) {
 		line->rawBox = box(stat, CF_INPUT_MIN, "As BH.cfg names it", Rule::Grow(1, CF_INPUT_MIN));
 		stat->Add(Shown(Combo(in, ComboWidth(Labels(OpLabels, 3)), &line->opIndex,
 			Labels(OpLabels, 3))), Rule::Kept());
-		line->value = box(stat, NumberWidth(CF_VALUE_DIGITS, "How many"), "How many", Rule::Kept());
+		line->value = box(stat, NumberWidth(CF_VALUE_SHOWN, "Any"), "Any", Rule::Kept());
 		line->value->SetSelectOnFocus(true);
 		ShowParam(*line);
 		fills = true;
@@ -355,22 +444,49 @@ ConditionForm::Line* ConditionForm::MakeTerm(Line* parent, Kind kind) {
 		break;
 	}
 	row->AddSpace(CF_GAP, fills ? 0 : 1);
-	AddRemove(*line);
+	if (use == Asks) {
+		// As wide whichever it says, so what is ahead of it on one row is in line
+		// with what is on the next.
+		line->splitLink = row->Add(new RowLink(row, SplitLabel(true),
+			[this, tag]() { return menu->IsOpen() && menuOf == tag; }),
+			Rule::Fixed((int)(std::max)(TextWidth(SplitLabel(true)), TextWidth(SplitLabel(false)))));
+		line->splitLink->SetOnClick([this, tag]() { Ask(OpenSplit, tag); });
+		row->AddSpace(CF_GAP);
+	}
+	Buttonhook* remove = row->Add(new Buttonhook(on, 0, 0, Tokens::Size::Control, Icons::Close));
+	remove->SetVariant(Buttonhook::Tertiary);
+	remove->SetOnClick([this, tag]() { Ask(Remove, tag); });
 	return line;
 }
 
 void ConditionForm::Free(Line* line) {
 	if (targetLine == line)
 		ClosePicker();
-	while (!line->children.empty()) {
-		Free(line->children.back());
-		line->children.pop_back();
-	}
 	lines.erase(std::remove(lines.begin(), lines.end(), line), lines.end());
-	if (reveal == line)
-		reveal = NULL;
 	page->Destroy(line->row);
 	delete line;
+}
+
+// A row for each node that has none yet, filled from what the node asks.
+void ConditionForm::GiveRows(Node& node) {
+	if (node.tag == 0) {
+		Line* line = node.type == Node::Term ? MakeTerm(node.kind) : MakeFoot();
+		if (node.type == Node::Term)
+			LoadTerm(*line, node);
+		node.tag = line->tag;
+	}
+	for (Node& child : node.children)
+		GiveRows(child);
+}
+
+// The rows of nodes that have gone go too.
+void ConditionForm::DropRows() {
+	const std::vector<Line*> all = lines;
+	for (Line* line : all) {
+		Path at;
+		if (!ConditionBuilder::Find(tree, line->tag, at))
+			Free(line);
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -590,27 +706,9 @@ void ConditionForm::LoadTerm(Line& line, const Node& node) {
 	}
 }
 
-ConditionForm::Line* ConditionForm::Build(Line* parent, const Node& node) {
-	if (node.type == Node::Term) {
-		Line* term = MakeTerm(parent, node.kind);
-		LoadTerm(*term, node);
-		return term;
-	}
-	Line* list = MakeList(parent, node.type == Node::Any);
-	for (const Node& child : node.children)
-		list->children.push_back(Build(list, child));
-	return list;
-}
-
-Node ConditionForm::ReadLine(Line& line) {
-	if (line.list) {
-		Node list = ConditionBuilder::NewList(line.anyIndex == 1 ? Node::Any : Node::All);
-		for (Line* child : line.children)
-			list.children.push_back(ReadLine(*child));
-		return list;
-	}
-
+Node ConditionForm::ReadTerm(Line& line) {
 	Node term = ConditionBuilder::NewTerm(line.kind);
+	term.tag = line.tag;
 	int* min = NULL;
 	int* max = NULL;
 	switch (ConditionBuilder::ShapeOf(line.kind)) {
@@ -651,18 +749,35 @@ Node ConditionForm::ReadLine(Line& line) {
 	return term;
 }
 
+void ConditionForm::ReadTerms(Node& node) {
+	if (node.type == Node::Term) {
+		if (Line* line = LineOf(node.tag))
+			node = ReadTerm(*line);
+		return;
+	}
+	for (Node& child : node.children)
+		ReadTerms(child);
+}
+
+Node ConditionForm::ReadAll() {
+	Node now = tree;
+	ReadTerms(now);
+	return now;
+}
+
 void ConditionForm::Load(const std::string& condition) {
 	Close();
-	wantMenu = wantAddTo = wantAddList = wantRemove = NULL;
-	wantAddKind = -1;
-	Free(top);
-	top = Build(NULL, ConditionBuilder::Read(condition));
-	loaded = ReadLine(*top);
+	wanted = NoRequest;
+	reveal = 0;
+	tree = ConditionBuilder::Read(condition);
+	DropRows();
+	GiveRows(tree);
+	loaded = ReadAll();
 	generation++;
 }
 
 bool ConditionForm::Collect(std::string& condition) {
-	Node now = ReadLine(*top);
+	Node now = ReadAll();
 	if (now == loaded)
 		return false;
 	loaded = now;
@@ -671,7 +786,7 @@ bool ConditionForm::Collect(std::string& condition) {
 }
 
 ConditionRows::Rows ConditionForm::Rows() {
-	return ConditionRows::Read(ConditionBuilder::Write(ReadLine(*top)));
+	return ConditionRows::Read(ConditionBuilder::Write(ReadAll()));
 }
 
 void ConditionForm::Close() {
@@ -720,7 +835,7 @@ void ConditionForm::ShowSummaries() {
 		bool open = pickerOpen && targetLine == line;
 		if (line->wordsBox && !open) {
 			std::string said = ItemNames::Summary(entries ? *entries : none, line->words,
-				line->wordsBox->GetCharacterLimit());
+				[line](const std::string& names) { return line->wordsBox->Fits(names); });
 			if (said != line->wordsShown) {
 				line->wordsShown = said;
 				FillBox(line->wordsBox, said);
@@ -736,7 +851,7 @@ void ConditionForm::ShowSummaries() {
 		}
 		// And a sum's box the stats it adds.
 		if (!(open && target == SumTarget)) {
-			std::string sum = SumSaid(line->sumWords, line->sumBox->GetCharacterLimit());
+			std::string sum = SumSaid(line->sumWords, line->sumBox);
 			if (sum != line->sumShown) {
 				line->sumShown = sum;
 				FillBox(line->sumBox, sum);
@@ -975,9 +1090,14 @@ void ConditionForm::PlaceOverlays(bool shown) {
 // ---------------------------------------------------------------------------
 // Each frame
 
-// The kinds there are to add, by what opens the menu. An item is described
-// by one thing of a kind, so a kind it already has is not offered again.
-void ConditionForm::OpenMenu(Line& list) {
+// The kinds there are to add, by what opens the menu: the link at the foot of a
+// list, or the one at the end of a term's row. An item is described by one thing
+// of a kind, so a kind it already has is not offered again.
+void ConditionForm::OpenMenu(Line& line, bool split) {
+	Path at;
+	if (!ConditionBuilder::Find(tree, line.tag, at))
+		return;
+	const Node& node = *ConditionBuilder::At(tree, at);
 	std::vector<MenuItem> choices;
 	menuKinds.clear();
 	const Kind* offered = use == Describes ? DescribeKinds : AskKinds;
@@ -986,61 +1106,101 @@ void ConditionForm::OpenMenu(Line& list) {
 	for (size_t i = 0; i < count; i++) {
 		bool held = false;
 		if (use == Describes)
-			for (Line* child : list.children)
-				held = held || child->kind == offered[i];
+			for (const Node& child : node.children)
+				held = held || child.kind == offered[i];
 		choices.push_back(MenuItem(ConditionBuilder::KindLabel(offered[i]), !held));
 		menuKinds.push_back(offered[i]);
 	}
-	Line* into = &list;
-	menu->OpenBy(list.addLink, CF_MENU_DROP, choices, [this, into](unsigned int choice) {
-		if (choice < menuKinds.size()) {
-			wantAddTo = into;
-			wantAddKind = (int)menuKinds[choice];
+	if (use == Asks && !split)
+		choices.push_back(MenuItem(PairLabel(node.type == Node::All)).Divided());
+
+	const unsigned int tag = line.tag;
+	menuOf = tag;
+	Hook* opener = split ? (Hook*)line.splitLink : line.addLink;
+	menu->OpenBy(opener, CF_MENU_DROP, choices, [this, tag, split](unsigned int choice) {
+		if (choice >= menuKinds.size()) {
+			Ask(AddPair, tag);
+			return;
 		}
+		wantedKind = menuKinds[choice];
+		Ask(split ? SplitKind : AddKind, tag);
 	});
 }
 
 // A row asked about may have gone since: the condition is loaded again whenever
 // something else changes it.
-void ConditionForm::DoRequests() {
-	Line* opened = wantMenu;
-	Line* into = wantAddTo;
-	Line* listIn = wantAddList;
-	Line* removed = wantRemove;
-	int kind = wantAddKind;
-	wantMenu = wantAddTo = wantAddList = wantRemove = NULL;
-	wantAddKind = -1;
+void ConditionForm::DoRequest() {
+	const Request request = wanted;
+	wanted = NoRequest;
+	Line* line = LineOf(wantedOf);
+	Path at;
+	if (request == NoRequest || !line || !ConditionBuilder::Find(tree, line->tag, at))
+		return;
 
-	if (Alive(opened) && opened->list)
-		OpenMenu(*opened);
+	// The list something was added to.
+	Path into = at;
+	bool added = true;
+	switch (request) {
+	case OpenAdd:
+	case OpenSplit:
+		OpenMenu(*line, request == OpenSplit);
+		return;
+	case AddKind:
+		ConditionBuilder::Add(tree, at, ConditionBuilder::NewTerm(wantedKind));
+		break;
+	case SplitKind:
+		ConditionBuilder::Split(tree, at, ConditionBuilder::NewTerm(wantedKind));
+		break;
+	case AddPair: {
+		// What is asked two at a time is most often stats.
+		const bool all = ConditionBuilder::At(tree, at)->type == Node::All;
+		Node pair = ConditionBuilder::NewList(all ? Node::Any : Node::All);
+		pair.children.assign(2, ConditionBuilder::NewTerm(ConditionBuilder::Stat));
+		into = ConditionBuilder::Add(tree, at, pair);
+		break;
+	}
+	case Flip:
+		if (!ConditionBuilder::Find(tree, line->joins, at))
+			return;
+		ConditionBuilder::Flip(tree, at);
+		added = false;
+		break;
+	default:
+		ConditionBuilder::Remove(tree, at);
+		added = false;
+		break;
+	}
 
-	Line* added = NULL;
-	if (Alive(into) && into->list && kind >= 0 && kind < ConditionBuilder::KindCount) {
-		added = MakeTerm(into, (Kind)kind);
-		into->children.push_back(added);
-	}
-	// A list in a list of everything is most often the alternatives, and the
-	// other way about.
-	if (Alive(listIn) && listIn->list) {
-		added = MakeList(listIn, listIn->anyIndex == 0);
-		listIn->children.push_back(added);
-	}
-	if (added) {
-		reveal = added;
-		generation++;
-	}
+	DropRows();
+	GiveRows(tree);
+	// With the foot of the list in view, so is what was added over it.
+	if (added)
+		reveal = ConditionBuilder::At(tree, into)->tag;
+	generation++;
+}
 
-	if (Alive(removed) && removed->parent) {
-		std::vector<Line*>& among = removed->parent->children;
-		among.erase(std::remove(among.begin(), among.end(), removed), among.end());
-		Free(removed);
-		generation++;
+// Every word of a list is turned by a click on one, so all of them are lit while
+// the mouse is on it. What is asked along with the rest is the usual thing, and
+// said quietly; an alternative is not.
+void ConditionForm::ColorJoints() {
+	unsigned int lit = 0;
+	for (const Line* line : lines)
+		if (line->joint && line->joint->IsHovered())
+			lit = line->joins;
+	for (Line* line : lines) {
+		if (!line->joint)
+			continue;
+		TextColor wanted = lit != 0 && line->joins == lit ? Tokens::Text::ActionHover :
+			(line->joinsAll ? Tokens::Text::Muted : Tokens::Text::Action);
+		if (line->joint->GetColor() != wanted)
+			line->joint->SetColor(wanted);
 	}
 }
 
 void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 	entries = &offered;
-	DoRequests();
+	DoRequest();
+	ColorJoints();
 
 	for (Line* line : lines) {
 		if (line->list)
@@ -1049,7 +1209,7 @@ void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 		if (shape == ConditionBuilder::Steps)
 			KeepInOrder(*line);
 		if (shape == ConditionBuilder::Steps || shape == ConditionBuilder::Range) {
-			Node term = ReadLine(*line);
+			Node term = ReadTerm(*line);
 			int* min = NULL;
 			int* max = NULL;
 			if (ConditionBuilder::Ends(term, min, max))
@@ -1063,25 +1223,58 @@ void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 	ShowSummaries();
 }
 
-// A row set in under a list takes that much off its label's column, so that
-// what every row asks starts in the one column, for as long as the label fits.
-void ConditionForm::AddLine(Line& line, unsigned int width) {
-	if (line.label) {
-		unsigned int set = line.inset * CF_INSET;
-		unsigned int least = line.label->GetNaturalXSize() + CF_GAP;
-		line.row->SetRule(line.label, Flexhook::Rule::Fixed(
-			(int)(std::max)(width > set ? width - set : 0, least)));
+// Puts a row where its place in the condition has it: its word against its
+// label, whichever the word is, and its label's column ending where every other
+// row's does, however many boxes the row is in and for as long as the label fits.
+void ConditionForm::PlaceLine(Line& line, const Place& place, unsigned int width) {
+	const bool empty = tree.children.empty();
+	const unsigned int inset = place.depth > 1 ? (place.depth - 1) * CF_BOX_INSET : 0;
+	const unsigned int above = place.opens * CF_BOX_ROOM;
+	const unsigned int below = place.foot && place.depth > 0 ? CF_BOX_ROOM : 0;
+	const unsigned int start = inset + (empty ? 0 : jointWidth);
+	unsigned int left = start;
+
+	if (line.joint) {
+		line.joint->SetActive(place.joined);
+		left -= CF_GAP;
+		if (place.joined) {
+			const Node& joins = *ConditionBuilder::At(tree, place.joins);
+			line.joins = joins.tag;
+			line.joinsAll = joins.type == Node::All;
+			line.joint->SetText("%s", Joint(line.joinsAll));
+			left -= TextWidth(Joint(line.joinsAll));
+		}
+		const Node& in = *ConditionBuilder::At(tree, Path(place.at.begin(), place.at.end() - 1));
+		line.splitLink->SetText("%s", SplitLabel(in.type == Node::All));
 	}
-	page->Add(line.row);
-	for (Line* child : line.children)
-		AddLine(*child, width);
+	if (line.label) {
+		const unsigned int least = line.label->GetNaturalXSize() + CF_GAP;
+		line.row->SetRule(line.label, Flexhook::Rule::Fixed(
+			(int)(std::max)(width > start ? width - start : 0, least)));
+	}
+	if (line.list) {
+		const bool all = ConditionBuilder::At(tree, place.at)->type == Node::All;
+		line.addLink->SetText("%s", use == Describes || empty ? FirstLabel : AddLabel(all));
+		line.dropLink->SetActive(place.depth > 0);
+	}
+
+	line.boxed->Set(place);
+	line.row->SetPadding((int)left, (int)above, (int)(inset + (use == Asks ? CF_BOX_SIDE : 0)),
+		(int)below);
+	page->Add(line.row, above + below);
 }
 
 void ConditionForm::AddRows(unsigned int width) {
-	AddLine(*top, width);
-	if (top->children.empty())
+	if (tree.children.empty())
 		page->Add(emptyRow);
-	if (reveal)
-		page->Reveal(reveal->row);
-	reveal = NULL;
+	for (const Place& place : ConditionBuilder::Lay(tree))
+		if (Line* line = LineOf(ConditionBuilder::At(tree, place.at)->tag))
+			PlaceLine(*line, place, width);
+	// What adds to the rest of the condition is wanted next as often as what adds
+	// to the same list.
+	if (Line* line = LineOf(reveal)) {
+		page->Reveal(LineOf(tree.tag)->row);
+		page->Reveal(line->row);
+	}
+	reveal = 0;
 }

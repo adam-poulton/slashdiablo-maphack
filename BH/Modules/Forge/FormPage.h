@@ -28,7 +28,7 @@ class FormPage {
 		std::vector<Drawing::Hook*> made;		// every row and editor of the page
 		std::vector<std::pair<Drawing::Hook*, unsigned int>> given;	// those shown, and the box's row each starts at
 		std::string laidOut;					// what the rows were last given for
-		Drawing::Hook* revealed;				// brought into view as the rows are next given
+		std::vector<Drawing::Hook*> revealed;	// brought into view as the rows are next given
 
 		FormPage(const FormPage&);
 		FormPage& operator=(const FormPage&);
@@ -60,12 +60,16 @@ class FormPage {
 		unsigned int Width();
 		unsigned int Gutter();
 
-		void Add(Drawing::Flexhook* row);
+		// clear is what the row keeps over and under its line, as the first and
+		// the last row of a box do, on top of the height a row has.
+		void Add(Drawing::Flexhook* row, unsigned int clear = 0);
 		void Add(Drawing::MapIconhook* editor);
 		void AddGap(unsigned int height);
 		void End();
 
-		// Scrolls a row into view, once the rows are next given.
-		void Reveal(Drawing::Hook* row) { revealed = row; };
+		// Scrolls a row into view, once the rows are next given. Of several, the
+		// last asked for is in view whatever the page has room for, and the rest
+		// where they can be with it.
+		void Reveal(Drawing::Hook* row) { revealed.push_back(row); };
 		void ToTop();
 };

@@ -20,9 +20,12 @@ class FormPage;
 // things asked, each on a row of its own, to which another is added from a menu
 // of the kinds there are. Only what is asked is on the page.
 //
-// A list asks for all of what is in it or for any of it, which its head says and
-// changes, and can hold another list, set in under it. A piece of a condition
-// that no kind holds is a row of its own, kept as it is written.
+// Each row starts with the word that joins it to the one over it, and or or, so
+// the page reads down as a sentence. Things joined the other way from what is
+// round them are in a box. A click on a word turns every word of its list, a link
+// at the end of a row puts something beside that one row, in a box of their own,
+// and a link at the foot of a list adds to it. A piece of a condition that no
+// kind holds is a row of its own, kept as it is written.
 //
 // The rows are the form's own, made in a page it is given and handed to that
 // page among the owner's other rows. The form is filled from a condition and
@@ -60,8 +63,13 @@ class ConditionForm {
 		// every item and kind of item there is to pick.
 		void Sync(const std::vector<ItemNames::Entry>& entries);
 
-		// The column the rows' labels need, for sharing one with the owner's rows.
-		unsigned int NaturalLabelWidth() const { return labelWidth; };
+		// The column the rows' labels need, with the words that join them ahead of
+		// it, for sharing one with the owner's rows.
+		unsigned int NaturalLabelWidth() const { return jointWidth + labelWidth; };
+
+		// The least width a page can have and keep a stat and its number on one
+		// line.
+		unsigned int MinWidth() const { return minWidth; };
 
 		// Changes whenever the rows have to be given to the page again.
 		std::string LayoutKey() const { return std::to_string(generation); };
@@ -87,23 +95,32 @@ class ConditionForm {
 		ConditionForm(const ConditionForm&);
 		ConditionForm& operator=(const ConditionForm&);
 
-		// One row: the head of a list, or one thing asked, with the controls
-		// that say what and what they hold.
+		class Boxes;
+		class RowLink;
+
+		// One row: one thing asked, with the controls that say what and what they
+		// hold, or the foot of a list. It is the row of the node of the condition
+		// with its tag.
 		struct Line {
-			ConditionForm* form;
-			Line* parent;
-			std::vector<Line*> children;	// a list's
-			bool list;
-			unsigned int inset;				// how many lists its row is set in under
+			unsigned int tag;
+			bool list;						// the foot of one
 			ConditionBuilder::Kind kind;	// a term's
 
 			Drawing::Flexhook* row;
+			Boxes* boxed;					// the part of each box it is in that is behind it
 			Drawing::Texthook* label;
 			std::vector<Drawing::Inputhook*> boxes;
 
-			// A list's head: all of or any of, and what adds to it.
-			unsigned int anyIndex;
+			// A term's: the word that joins it to the row over it, and the tag of
+			// the list whose word that is; and what puts something beside it.
+			Drawing::Texthook* joint;
+			unsigned int joins;
+			bool joinsAll;
+			RowLink* splitLink;
+
+			// A foot's: what adds to the list, and what takes the list out.
 			Drawing::Texthook* addLink;
+			Drawing::Texthook* dropLink;
 
 			// Items picked by name.
 			Drawing::Inputhook* wordsBox;
@@ -153,24 +170,40 @@ class ConditionForm {
 		FormPage* page;
 		Use use;
 
-		Line* top;
+		// How the condition is put together, each node with the tag of its row.
+		// What a term asks is in its row's controls, and is read from them.
+		ConditionBuilder::Node tree;
 		std::vector<Line*> lines;			// every row there is
+		unsigned int lastTag;
 		Drawing::Flexhook* emptyRow;		// what the page says while nothing is asked
 		ConditionBuilder::Node loaded;		// what the rows asked when last loaded or collected
 		unsigned int generation;
-		Line* reveal;						// brought into view as the rows are next given
+		unsigned int reveal;				// the row brought into view as the rows are next given
 
+		unsigned int jointWidth;			// the column the words that join rows are in
 		unsigned int labelWidth;
 		unsigned int choiceWidth;			// the dropdowns of one choice share the widest
+		unsigned int statWidth;				// the least a dropdown of stats is
+		unsigned int minWidth;
 
-		// Asked for by a click, and done as the form is next brought into step.
-		Line* wantMenu;
-		Line* wantAddTo;
-		int wantAddKind;					// a ConditionBuilder::Kind, or -1
-		Line* wantAddList;
-		Line* wantRemove;
+		// What a click asks for, done as the form is next brought into step. Each
+		// is of the row with a tag, or of none.
+		enum Request {
+			NoRequest,
+			OpenAdd,		// the menu of what can be added to a list
+			OpenSplit,		// the menu of what can be put beside a term
+			AddKind,
+			SplitKind,
+			AddPair,		// a list of two to a list
+			Flip,
+			Remove
+		};
+		Request wanted;
+		unsigned int wantedOf;
+		ConditionBuilder::Kind wantedKind;
 
 		Drawing::Menuhook* menu;
+		unsigned int menuOf;							// the row it was opened from
 		std::vector<ConditionBuilder::Kind> menuKinds;	// what each of its rows adds
 
 		const std::vector<ItemNames::Entry>* entries;
@@ -186,19 +219,22 @@ class ConditionForm {
 		std::vector<std::string> pickerWords;		// the word each row stands for, empty for none
 		std::vector<int> pickerSkills;				// or the skill, -1 for none
 
-		bool Alive(const Line* line) const;
-		Line* NewLine(Line* parent, bool list);
-		Line* MakeList(Line* parent, bool any);
-		Line* MakeTerm(Line* parent, ConditionBuilder::Kind kind);
-		void AddGuides(Line& line);
-		void AddRemove(Line& line);
+		Line* LineOf(unsigned int tag) const;
+		void Ask(Request request, unsigned int tag);
+		Line* NewLine(bool list);
+		Line* MakeFoot();
+		Line* MakeTerm(ConditionBuilder::Kind kind);
 		void Free(Line* line);
-		Line* Build(Line* parent, const ConditionBuilder::Node& node);
+		void GiveRows(ConditionBuilder::Node& node);
+		void DropRows();
 		void LoadTerm(Line& line, const ConditionBuilder::Node& node);
-		ConditionBuilder::Node ReadLine(Line& line);
-		void AddLine(Line& line, unsigned int labelWidth);
-		void OpenMenu(Line& list);
-		void DoRequests();
+		ConditionBuilder::Node ReadTerm(Line& line);
+		void ReadTerms(ConditionBuilder::Node& node);
+		ConditionBuilder::Node ReadAll();
+		void PlaceLine(Line& line, const ConditionBuilder::Place& place, unsigned int labelWidth);
+		void OpenMenu(Line& line, bool split);
+		void DoRequest();
+		void ColorJoints();
 
 		void LoadStat(Line& line, const ConditionRows::StatRow& row);
 		bool ReadStat(Line& line, ConditionRows::StatRow& row);

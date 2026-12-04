@@ -77,7 +77,7 @@ class MonsterPanel : public MarkerPanel {
 		std::vector<unsigned int> summaryMonsters, summaryUniques;
 		bool summaryHerd;
 		size_t summaryNames;
-		unsigned int summaryLimit;			// the characters the box had room for
+		unsigned int summaryRoom;			// the pixels across the box had for it
 
 		// Asked for by a click, which is not on the thread the list is changed
 		// on, and done as the panel next draws.

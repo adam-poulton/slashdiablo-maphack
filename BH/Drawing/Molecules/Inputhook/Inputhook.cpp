@@ -1,5 +1,6 @@
 #include "Inputhook.h"
 #include "CaretStops.h"
+#include "ShownRun.h"
 #include "../../../D2Ptrs.h"
 #include "../../Atoms/Framehook/Framehook.h"
 #include "../../../Common.h"
@@ -162,31 +163,35 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 
 void Inputhook::IncreaseCursorPosition(unsigned int len) { 
 	Lock();
-	 SetCursorPosition(cursorPos + len); 
-	 if ((textPos + GetCharacterLimit()) < cursorPos)
-		 textPos = cursorPos - GetCharacterLimit();
-	 Unlock();
+	SetCursorPosition(cursorPos + len);
+	ShowCursorRun();
+	Unlock();
 };
 
 void Inputhook::DecreaseCursorPosition(unsigned int len) { 
 	Lock();
-	SetCursorPosition(cursorPos - len); 
-	 if ((cursorPos - textPos) == -1 && textPos > 0)
-		 textPos -= len;
+	SetCursorPosition(cursorPos - len);
+	ShowCursorRun();
 	Unlock();
 }; 
 
-unsigned int Inputhook::GetCharacterLimit() {
-	// The text sits inside the padding, so it has less room than the whole box.
-	unsigned int usable = GetXSize() - (2 * INPUT_PADDING_X);
-	return (usable / Texthook::GetTextSize("A", GetFont()).x);
+unsigned int Inputhook::GetTextRoom() {
+	return GetXSize() > 2 * INPUT_PADDING_X ? GetXSize() - 2 * INPUT_PADDING_X : 0;
+}
+
+bool Inputhook::Fits(const std::string& shown) {
+	return (unsigned int)Texthook::GetTextSize(shown, GetFont()).x <= GetTextRoom();
 }
 
 void Inputhook::GetShownRun(unsigned int& from, unsigned int& length) {
 	from = (textPos < text.length()) ? textPos : (unsigned int)text.length();
-	length = (unsigned int)text.length() - from;
-	if (length > GetCharacterLimit())
-		length = GetCharacterLimit();
+	length = ShownLength((unsigned int)text.length(), from, GetTextRoom(),
+		[this](unsigned int at, unsigned int count) { return ShownWidth(at, count); });
+}
+
+void Inputhook::ShowCursorRun() {
+	textPos = FirstShown((unsigned int)text.length(), textPos, cursorPos, GetTextRoom(),
+		[this](unsigned int at, unsigned int count) { return ShownWidth(at, count); });
 }
 
 unsigned int Inputhook::ShownWidth(unsigned int from, unsigned int length) {
@@ -221,11 +226,7 @@ void Inputhook::CollapseSelection(unsigned int stop) {
 	MoveCursorTo(stop);
 	//Either end of a selection can be out of sight, and the caret is not left
 	//there.
-	unsigned int limit = GetCharacterLimit();
-	if (cursorPos < textPos)
-		textPos = cursorPos;
-	else if (cursorPos > textPos + limit)
-		textPos = cursorPos - limit;
+	ShowCursorRun();
 	Unlock();
 }
 
@@ -646,16 +647,8 @@ void Inputhook::DragTo(int x) {
 		 text.replace(pos, len, str);
 		 engaged = true;
 		 CollapseSelection((std::min)(caret, (unsigned int)text.length()));
-		 FillShownRun();
 	 }
 	 Unlock();
- }
-
- void Inputhook::FillShownRun() {
-	 unsigned int limit = GetCharacterLimit();
-	 unsigned int length = (unsigned int)text.length();
-	 if (textPos + limit > length)
-		 textPos = length > limit ? length - limit : 0;
  }
 
  void Inputhook::InputText(string newText) {
@@ -670,7 +663,6 @@ void Inputhook::DragTo(int x) {
 		 text.insert(GetCursorPosition(), newText);
 		 IncreaseCursorPosition(newText.length());
 	 }
-	 FillShownRun();
 
 	 Unlock();
  }
@@ -686,9 +678,11 @@ void Inputhook::DragTo(int x) {
 			 return;
 		 }
 		 text.erase(GetCursorPosition() - 1, 1);
-		 DecreaseCursorPosition(1);
+		 //The text ahead of the caret closes up towards it, and the caret stays
+		 //where it is.
 		 if (textPos > 0)
 			textPos -= 1;
+		 DecreaseCursorPosition(1);
 	 }
 	 Unlock();
  }
@@ -699,6 +693,7 @@ void Inputhook::Replace(unsigned int pos, unsigned int len, std::string str) {
 	Lock();
 	text.replace(pos, len, str);
 	SetCursorPosition(pos + str.length());
+	ShowCursorRun();
 	Unlock();
 }
 
@@ -708,5 +703,6 @@ void Inputhook::Erase(unsigned int pos, unsigned int len) {
 	Lock();
 	text.erase(pos,len);
 	SetCursorPosition(pos);
+	ShowCursorRun();
 	Unlock();
 }

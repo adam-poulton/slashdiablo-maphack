@@ -282,7 +282,8 @@ every click and key while it is up.
 - `Menuhook`: a short list of things to do. `Open` puts it at a point, for a
   right click; `OpenBy` puts it under the button or link it was asked for
   from, or over it where the screen has no room under. A row can name
-  the hotkey that does the same thing (`MenuItem::hotkey`).
+  the hotkey that does the same thing (`MenuItem::hotkey`). One that is
+  `Divided()` has a line over it, for one of another sort from those ahead.
 - `Dialoghook`: a question that has to be answered, in the middle of the
   screen with everything behind it dimmed.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away

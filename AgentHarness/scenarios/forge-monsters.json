@@ -17,6 +17,8 @@
      "drawn": {"text": "+ Add rule", "below": {"text": "Convicted"}, "left_of": {"text": "Preview"}}},
     {"check": "a rank is edited as any marker is",
      "drawn": {"text": "Preview", "right_of": {"text": "Champion"}, "above": {"text": "Icon"}}},
+    {"check": "whose icon is drawn beside its name in the box it is picked from",
+     "drawn": {"kind": "box", "color": 91, "row_of": {"text": "Icon"}, "left_of": {"text": "Cross"}}},
     {"shot": "ranks"},
 
     {"do": [{"move": {"text": "Rules", "below": {"text": "By rank"}}}, "wait:1.0"]},
