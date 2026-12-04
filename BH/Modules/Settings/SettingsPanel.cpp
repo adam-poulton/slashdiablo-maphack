@@ -5,6 +5,7 @@
 #include "../../Common.h"
 #include "../../D2Ptrs.h"
 #include "../../Drawing/GroupStyle.h"
+#include "../../Drawing/Layout/Columns.h"
 
 using namespace Drawing;
 
@@ -70,6 +71,12 @@ using namespace Drawing;
 // label: a short rail is still a rail, while a label cut in half stops saying
 // which setting it belongs to.
 #define SETTINGS_SLIDER_MIN		60
+
+// The least a column of settings is laid out at once there are two of them, which
+// holds the longest name beside the widest control and its binding, and the gap
+// between the two.
+#define SETTINGS_COLUMN_LEAST	360
+#define SETTINGS_COLUMN_GAP		Tokens::Space::XL
 
 // The column bindings are drawn in, kept clear down the right edge of the panel.
 //
@@ -690,6 +697,8 @@ void SettingsPanel::Relayout() {
 
 	box->ClearRows();
 	unsigned int contentWidth = box->GetContentWidth();
+	bool two = contentWidth >= 2 * SETTINGS_COLUMN_LEAST + SETTINGS_COLUMN_GAP;
+	unsigned int columnWidth = two ? (contentWidth - SETTINGS_COLUMN_GAP) / 2 : contentWidth;
 
 	// The column bindings are drawn in, and how far in from the right edge
 	// everything else therefore sits. Nothing where no binding is on offer, so a
@@ -702,6 +711,45 @@ void SettingsPanel::Relayout() {
 	// under a list's heading do.
 	unsigned int under = GroupLabelOffset() + UI_GROUP_INDENT;
 	int openHeading = -1;	// the heading the rows now being laid out are under
+
+	// Puts a row on one of the box's, as tall as that is and in the column that
+	// starts at x.
+	auto place = [this](Row& row, unsigned int index, unsigned int x, unsigned int wide) {
+		row.boxRow = index;
+		row.line->SetBaseX(x);
+		row.line->SetBaseY(box->GetRowY(index));
+		row.line->Resize(wide, box->GetRowHeight(index));
+		box->AddToRow(index, row.line);
+	};
+
+	// The settings since the last heading or note, which go in two columns where
+	// there is the room. What a setting depends on can be under another heading,
+	// or not be among a search's results, so one is held to the column of the rows
+	// above it only where it is set in from one of them.
+	std::vector<unsigned int> run;
+	auto placeRun = [&]() {
+		std::vector<int> heights;
+		std::vector<bool> stands;
+		unsigned int least = run.empty() ? 0 : rows[run[0]].indent;
+		for (unsigned int at : run) {
+			least = (std::min)(least, rows[at].indent);
+			heights.push_back((int)rows[at].height);
+			stands.push_back(rows[at].indent == least);
+		}
+		size_t first = two ? (size_t)Columns::Break(heights, stands) : run.size();
+		size_t lines = (std::max)(first, run.size() - first);
+		for (size_t i = 0; i < lines; i++) {
+			Row* left = i < first ? &rows[run[i]] : NULL;
+			Row* right = first + i < run.size() ? &rows[run[first + i]] : NULL;
+			unsigned int index = box->AddRow((std::max)(left ? left->height : 0,
+				right ? right->height : 0));
+			if (left)
+				place(*left, index, 0, columnWidth);
+			if (right)
+				place(*right, index, columnWidth + SETTINGS_COLUMN_GAP, columnWidth);
+		}
+		run.clear();
+	};
 
 	for (unsigned int position = 0; position < shown.size(); position++) {
 		Row& row = rows[shown[position]];
@@ -774,14 +822,14 @@ void SettingsPanel::Relayout() {
 			unsigned int needed = row.line->GetNaturalYSize();
 			row.height = (needed > SETTINGS_ROW_HEIGHT) ? needed : SETTINGS_ROW_HEIGHT;
 			row.line->SetPadding(left, (row.height - needed) / 2, right, 0);
+			run.push_back(shown[position]);
+			continue;
 		}
 
-		unsigned int index = box->AddRow(row.height);
-		row.line->SetBaseX(0);
-		row.line->SetBaseY(box->GetRowY(index));
-		row.line->Resize(contentWidth, row.height);
-		box->AddToRow(index, row.line);
+		placeRun();
+		place(row, box->AddRow(row.height), 0, contentWidth);
 	}
+	placeRun();
 
 	// A heading that was just folded or unfolded holds its place, so the section
 	// opens beneath the bar rather than the panel moving out from under it.
@@ -798,7 +846,7 @@ void SettingsPanel::Relayout() {
 	if (position < 0)
 		position = FocusPosition();
 	if (position >= 0)
-		box->ScrollRowIntoView((unsigned int)position);
+		box->ScrollRowIntoView(rows[shown[position]].boxRow);
 }
 
 // Whether the setting a row stands for is switched on, for the benefit of the
@@ -950,16 +998,13 @@ void SettingsPanel::ApplyFocusColors() {
 // for many frames.
 void SettingsPanel::UpdateHelp() {
 	int over = -1;
-	unsigned int overPosition = 0;
 	if (IsActive()) {
 		for (unsigned int position = 0; position < shown.size() && over < 0; position++) {
 			Row& row = rows[shown[position]];
 			if (!row.setting || row.setting->help.empty())
 				continue;
-			if (Over(NamedHook(row))) {
+			if (Over(NamedHook(row)))
 				over = (int)shown[position];
-				overPosition = position;
-			}
 		}
 	}
 
@@ -979,16 +1024,11 @@ void SettingsPanel::UpdateHelp() {
 	}
 
 	// Over the whole row rather than the name the cursor happens to be on, so the
-	// tip lands in the same place whatever kind of row it describes. Rows go into
-	// the box in the order they are shown, so a row's position is also its row in
-	// the box. Must follow SetLines(): where it fits depends on how big it turned
-	// out.
-	HookGroup* content = box->GetContent();
-	unsigned int width = box->GetContentWidth();
-	helpTip->SetMaxWidth(width);
-	helpTip->PlaceAbove(content->GetX(),
-		content->GetY() + box->GetRowY(overPosition), width,
-		box->GetRowHeight(overPosition));
+	// tip lands in the same place whatever kind of row it describes. Must follow
+	// SetLines(): where it fits depends on how big it turned out.
+	Flexhook* line = rows[over].line;
+	helpTip->SetMaxWidth(line->GetXSize());
+	helpTip->PlaceAbove(line->GetX(), line->GetY(), line->GetXSize(), line->GetYSize());
 	helpTip->SetActive(true);
 }
 
@@ -1151,7 +1191,15 @@ void SettingsPanel::SetFocusPosition(int position) {
 		return;
 
 	focusRow = (int)shown[at];
-	box->ScrollRowIntoView((unsigned int)at);
+	box->ScrollRowIntoView(rows[focusRow].boxRow);
+}
+
+int SettingsPanel::FirstPositionInView() {
+	for (unsigned int i = 0; i < shown.size(); i++) {
+		if (rows[shown[i]].boxRow >= box->GetFirstVisibleRow())
+			return (int)i;
+	}
+	return 0;
 }
 
 void SettingsPanel::MoveFocus(int delta) {
@@ -1159,7 +1207,7 @@ void SettingsPanel::MoveFocus(int delta) {
 	// Nothing focused yet, so the first press lands on something the user can
 	// already see rather than back at the top of the panel.
 	if (position < 0) {
-		SetFocusPosition((int)box->GetFirstVisibleRow());
+		SetFocusPosition(FirstPositionInView());
 		return;
 	}
 

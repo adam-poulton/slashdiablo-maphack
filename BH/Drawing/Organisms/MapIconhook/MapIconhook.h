@@ -3,6 +3,7 @@
 #include "../../Hook.h"
 #include "../../Molecules/Combohook/Combohook.h"
 #include "../Scrollhook/Scrollhook.h"
+#include "../../Layout/Columns.h"
 #include "../../MapIcon/MapIconStyle.h"
 
 namespace Drawing {
@@ -20,8 +21,10 @@ namespace Drawing {
 	#define MAP_ICON_ROW_TEXT_TOP	6
 	#define MAP_ICON_LABEL_GAP		::Drawing::Tokens::Space::L
 
-	// How tall a style's preview is drawn, and the line its name is given over
-	// it. Public so that a preview shown apart from its editor is the same box.
+	// The name over a style's preview, the line it is given, and the least tall
+	// the preview is drawn. Public so that a preview shown apart from its editor
+	// is the same box.
+	#define MAP_ICON_PREVIEW_LABEL			"On the map"
 	#define MAP_ICON_PREVIEW_HEIGHT			56
 	#define MAP_ICON_PREVIEW_LABEL_HEIGHT	16
 
@@ -123,10 +126,12 @@ namespace Drawing {
 	// hook holding its controls, so it can be dropped into any panel, moved and put
 	// away as one, and is drawn by whatever draws the panel.
 	//
-	// The preview runs across the top, under its name, at whatever width the
-	// editor is given, and the controls are a form under it, with labels in a
-	// column of their own. Where the options leave the preview out, whoever
-	// shows the editor draws GetShown() in a MapIconPreviewhook of its own.
+	// The controls are a form, with labels in a column of their own, and the
+	// preview stands at their right, under its name. Where there is the room the
+	// form is in two columns: the size beside the icon, and what depends on a
+	// row beside that row in place of under it. Where the options leave the
+	// preview out, whoever shows the editor draws GetShown() in a
+	// MapIconPreviewhook of its own, and says where the second column starts.
 	//
 	// It shows only what the options offer, and greys out what the style in hand
 	// has no use for: an icon drawn in the game's own colours has no size or
@@ -137,8 +142,9 @@ namespace Drawing {
 	// as it is, the line is left, taken away or drawn, and the preview shows the
 	// two together.
 	//
-	// In a scrolling box it is taller than a row, so it shows itself in bands:
-	// the preview, then each row of the form.
+	// In a scrolling box it is taller than a row, so it shows itself in bands,
+	// each a row of the form. A preview spans them, and is drawn only while all
+	// of them are in view.
 	class MapIconhook : public Hook, public Banded {
 		private:
 			MapIconStyle* style;
@@ -167,21 +173,37 @@ namespace Drawing {
 			unsigned int labelWidth;
 
 			// The rows there can be, from the top down.
-			enum Row { PreviewRow, IconRow, SizeRow, FillRow, BorderRow, WidthRow, LineRow,
-				LineColorRow };
+			enum Row { IconRow, SizeRow, FillRow, BorderRow, WidthRow, LineRow, LineColorRow };
 
-			// The rows there are, as Layout() placed them, each a band.
+			// What is on each: a control, with a label ahead of it where the
+			// control does not name itself. One that follows goes beside the row
+			// before it where there is a second column; one that depends on the
+			// row before it is set in under it where there is not.
+			struct Part {
+				Row row;
+				Texthook* label;
+				Hook* control;
+				bool follows, depends;
+			};
+			std::vector<Part> parts;
+
+			// The bands there are, as Layout() placed them, each with a part in the
+			// first column and perhaps one in the second.
 			struct Band {
 				unsigned int height;
-				Hook* hooks[2];
+				const Part* first;
+				const Part* second;
 			};
 			std::vector<Band> bands;
+			unsigned int givenSecond = 0;
 			bool compact = false;
 			unsigned int laidFor = 0;		// the rows Layout() last placed, as bits of Row
 			unsigned int shownFirst = 0;	// the bands last asked to show
 			unsigned int shownCount = ~0u;
 			unsigned int Applicable();
-			bool AddBand(Row row, unsigned int height, Hook* first, Hook* second = NULL);
+			std::vector<Band> BandsFor(bool two, unsigned int rows);
+			unsigned int HeightOf(const std::vector<Band>& of);
+			Columns::Previewed ColumnsFor(unsigned int wide);
 
 			// The most the sliders' readouts take, so they can share one rail.
 			unsigned int ReadoutRoom();
@@ -199,15 +221,22 @@ namespace Drawing {
 				MapIconStyle* style, MapIconOptions options, MapIconOverride partial);
 			~MapIconhook();
 
-			// The width the editor is laid out to. The preview takes all of it;
-			// the controls take what they need of it.
+			// The width the editor is laid out to, and how tall it is at it.
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int width);
 			void Resize(unsigned int width, unsigned int height) { SetXSize(width); };
 			unsigned int GetYSize() { return ySize; };
+			unsigned int GetHeightFor(unsigned int wide);
 
-			// The narrowest the controls fit in, label column included.
+			// The narrowest one column of the controls fits in, its labels
+			// included, and the narrowest the editor does: that, and the preview
+			// where there is one.
+			unsigned int GetColumnWidth();
 			unsigned int GetMinXSize();
+
+			// Where an editor without a preview starts its second column, so that
+			// it lines up with the rows around it, or 0 for one column.
+			void SetSecondColumn(unsigned int x);
 
 			// The column the labels are written in, ahead of the controls they name.
 			// The editor measures what its own labels need; a panel with labelled
@@ -217,16 +246,11 @@ namespace Drawing {
 			unsigned int GetLabelWidth() { return labelWidth; };
 			void SetLabelWidth(unsigned int width);
 
-			// Where a hook goes in a row that starts at rowTop, so its text sits on
-			// the row's line whatever the hook draws around it.
-			static unsigned int RowY(unsigned int rowTop, Hook* hook);
-
 			// Leaves out the rows the style in hand has no use for: a shape's for
 			// an icon that is not one, the width of a border that has no colour,
 			// the colour of a line that is off. The editor is then as tall as
-			// what is left, and changes
-			// height only in Refresh(), which whoever lays it out calls before
-			// asking how tall it is.
+			// what is left, and changes height only in Refresh(), which whoever
+			// lays it out calls before asking how tall it is.
 			void SetCompact(bool leavesOut);
 
 			// Lays the editor out again if the style has come to have a use for

@@ -12,7 +12,6 @@
 #include "../../BH.h"
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
-#include "../../Drawing/Atoms/Dividerhook.h"
 #include "../../Drawing/Atoms/Framehook/Framehook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
@@ -28,11 +27,6 @@
 using namespace Drawing;
 using namespace ForgeControls;
 using namespace ItemForge;
-
-// The list is held at one width whatever its rows come to be called: a name is
-// typed a letter at a time, and a list that widened with it would move the
-// editor it is typed in. A longer name is cut short in its row.
-#define IP_LIST_WIDTH		220
 
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
@@ -57,13 +51,7 @@ using namespace ItemForge;
 #define IP_HIDDEN_TEXT		"\377c5Hidden"
 
 // The rows of its page an editor is least shown with, under its name.
-#define IP_PAGE_ROWS		18
-
-// The widest the editor's column is laid out: room for two fields of a look
-// side by side, a gap between them.
-#define IP_DETAIL_MAX		640
-#define IP_FIELD_GAP		Tokens::Space::XL
-
+#define IP_PAGE_ROWS		10
 
 // A rule's row is numbered clear of every group's.
 #define IP_RULE_ID_OFFSET	100000
@@ -395,8 +383,7 @@ void ItemPanel::BuildControls() {
 	};
 	auto pairRow = [&]() {
 		Flexhook* row = editPage->MakeRow();
-		row->SetWrap(true, MAP_ICON_ROW_HEIGHT);
-		row->SetGap(IP_FIELD_GAP);
+		FieldPairs::MakePair(row, MAP_ICON_ROW_HEIGHT);
 		return row;
 	};
 	auto field = [&](Flexhook* pair, const char* text) {
@@ -406,16 +393,12 @@ void ItemPanel::BuildControls() {
 		Texthook* name = made->Add(FieldLabel(made->GetContent(), text));
 		on(name);
 		pageLabels.push_back({ made, name });
-		fields.push_back({ pair, made });
+		fields.Add(pair, made);
 		return made;
 	};
-	// What a part of the page is of, with a line from it to the far edge.
 	auto section = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
-		label(row, text, Tokens::Text::Muted);
-		row->AddSpace(Tokens::Space::M);
-		row->Add(new Dividerhook(row->GetContent(), false),
-			Rule::Grow().Aligned(Flex::AlignCenter));
+		HeadSection(row, text);
 		return row;
 	};
 	lookSection = section("Look");
@@ -489,7 +472,7 @@ void ItemPanel::BuildControls() {
 		pageLabels.push_back({ made, name });
 		return made;
 	};
-	fields.push_back({ soundTrackerRow, soundField });
+	fields.Add(soundTrackerRow, soundField);
 	line = soundLine("Sound");
 	ownSoundCheck = own(line, &ownSound);
 	soundBox = combo(line, soundWidth, &soundIndex, sounds);
@@ -560,7 +543,7 @@ void ItemPanel::BuildControls() {
 	// two read as one row across the tab.
 	previewForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
 	previewForm->SetPadding(0, IP_SECTION_GAP, (int)editPage->Gutter(), 0);
-	previewForm->SetGap(IP_FIELD_GAP);
+	previewForm->SetGap(FieldPairs::Gap());
 	previewForm->SetAlign(Flex::AlignStart);
 	auto previewColumn = [&](const char* text, Texthook** caption) {
 		Flexhook* made = previewForm->Add(
@@ -576,7 +559,7 @@ void ItemPanel::BuildControls() {
 	namePreview = namePreviewColumn->Add(
 		new ItemNamePreview(namePreviewColumn->GetContent()), boxed);
 	Texthook* markerLabel;
-	markerColumn = previewColumn("On the map", &markerLabel);
+	markerColumn = previewColumn(MAP_ICON_PREVIEW_LABEL, &markerLabel);
 	markerPreview = markerColumn->Add(
 		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
 
@@ -1688,10 +1671,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	}
 }
 
-void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
-		unsigned int& detailMinWidth, unsigned int& detailHeight,
-		unsigned int& listMinHeight) {
-	listWidth = IP_LIST_WIDTH;
+void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
+		unsigned int& detailHeight, unsigned int& listMinHeight) {
 	listMinHeight = IP_LIST_MIN_HEIGHT;
 	if (!built)
 		return;
@@ -1719,10 +1700,6 @@ void ItemPanel::MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
 	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
 		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT));
-}
-
-unsigned int ItemPanel::DetailMaxWidth() {
-	return IP_DETAIL_MAX;
 }
 
 // Which of the tab's parts the row picked and the view have a use for.
@@ -1840,30 +1817,14 @@ void ItemPanel::ShowPage(bool editing) {
 	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
 		each.first->SetRule(each.second, Rule::Fixed((int)LabelWidth()));
 
-	// The pairs of fields share two columns, so the second field of every row
-	// starts under the one above it: half the page each where each column's
-	// widest field fits in a half, and the first column as wide as its widest
-	// where it does not. A page without the room for both columns lays every
-	// pair one field under the other, and none of them side by side.
-	unsigned int columns[2] = { 0, 0 };
-	for (size_t i = 0; i < fields.size(); i++)
-		columns[i % 2] = (std::max)(columns[i % 2], fields[i].second->GetNaturalXSize());
-	unsigned int width = editPage->Width();
-	bool beside = columns[0] + IP_FIELD_GAP + columns[1] <= width;
-	unsigned int first = width;
-	if (beside) {
-		unsigned int half = (width - IP_FIELD_GAP) / 2;
-		first = columns[1] <= half ? (std::max)(columns[0], half) : columns[0];
-	}
-	for (size_t i = 0; i < fields.size(); i++) {
-		Rule rule = !beside || i % 2 == 0 ? Rule::Fixed((int)first) : Rule::Grow(1, (int)columns[1]);
-		fields[i].first->SetRule(fields[i].second, rule.Aligned(Flex::AlignStart));
-	}
-	// The marker's preview starts where the second column does.
-	previewForm->SetRule(namePreviewColumn,
-		beside && (onTier || onRule) ? Rule::Fixed((int)first) : Rule::Grow());
+	// The marker's editor and its preview are laid to the columns the fields are.
 	if (editor)
 		editor->SetLabelWidth(LabelWidth());
+	Columns::Pair columns = fields.Share(editPage->Width(), editor ? editor->GetColumnWidth() : 0);
+	if (editor)
+		editor->SetSecondColumn((unsigned int)columns.second);
+	previewForm->SetRule(namePreviewColumn, columns.second > 0 && (onTier || onRule) ?
+		Rule::Fixed(columns.first) : Rule::Grow());
 
 	auto look = [&]() {
 		editPage->Add(labelRow);

@@ -3,6 +3,7 @@
 #include <utility>
 #include <vector>
 #include "ConditionForm.h"
+#include "FieldPairs.h"
 #include "FormPage.h"
 #include "MarkerPanel.h"
 #include "../Item/ConditionRows.h"
@@ -170,10 +171,9 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* problemRow;
 
 		// Each label of the page with the row it starts, which is given the
-		// column every label shares; and each field of a row that holds two
-		// side by side, with that row, a row's first field and then its second.
+		// column every label shares; and the fields of the rows that hold two.
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> pageLabels;
-		std::vector<std::pair<Drawing::Flexhook*, Drawing::Flexhook*>> fields;
+		FieldPairs fields;
 
 		Drawing::Texthook* problemText;
 		Drawing::Texthook* silentText;
@@ -326,10 +326,8 @@ class ItemPanel : public MarkerPanel {
 		void Sync();
 		bool ListsWithoutMarkers() { return true; };
 		void AppendRows(std::vector<MarkerListRow>& rows);
-		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
-			unsigned int& detailMinWidth, unsigned int& detailHeight,
-			unsigned int& listMinHeight);
-		unsigned int DetailMaxWidth();
+		void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
+			unsigned int& detailHeight, unsigned int& listMinHeight);
 		bool OverlayOpen() { return built && (form->OverlayOpen() || testForm->OverlayOpen()); };
 		void ShowExtra(int selectedId);
 

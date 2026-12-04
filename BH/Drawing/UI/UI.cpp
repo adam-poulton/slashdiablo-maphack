@@ -261,9 +261,9 @@ unsigned int UI::GetMinYSize() {
 }
 
 // A window UI.ini had no size for takes a share of the canvas, the first time
-// there is a canvas to take a share of. Only ever larger than the size it asked
-// for, and only for a window that can be resized at all: a fixed window is the
-// size its contents were laid out for.
+// there is a canvas to take a share of. Never smaller than the size it asked for
+// unless the canvas is, and only for a window that can be resized at all: a fixed
+// window is the size its contents were laid out for.
 void UI::ResolveDefaultSize() {
 	if (sizeResolved)
 		return;
@@ -282,8 +282,8 @@ void UI::ResolveDefaultSize() {
 		wide = askedXSize;
 	if (high < askedYSize)
 		high = askedYSize;
-	SetXSize(wide);
-	SetYSize(high);
+	SetXSize((std::min)(wide, screenWidth));
+	SetYSize((std::min)(high, screenHeight));
 }
 
 unsigned int UI::GetSearchBandHeight() {

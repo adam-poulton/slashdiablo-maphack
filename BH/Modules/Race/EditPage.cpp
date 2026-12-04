@@ -18,6 +18,7 @@ namespace {
 	// level under it, where the run page's lists start.
 	const unsigned int kButtonHeight = Tokens::Size::ControlTall;
 	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list
+	const unsigned int kTopPad = Tokens::Space::M;		// the title bar to each part's top line
 	const unsigned int kBottomPad = Tokens::Space::XS;	// the last line to the foot of the window
 	const unsigned int kTitleDoneGap = Tokens::Space::M;
 	const unsigned int kMarkGap = Tokens::Space::M;		// a split to add, and what marks it
@@ -42,9 +43,9 @@ namespace {
 
 	std::vector<ListColumn> ChoiceListColumns() {
 		std::vector<ListColumn> columns(RaceRows::ChoiceColumns);
-		columns[RaceRows::ChoiceName] = ListColumn("", 110, 3, 0, Tokens::Text::Action,
+		columns[RaceRows::ChoiceName] = ListColumn("", 150, 1, 0, Tokens::Text::Action,
 			Tokens::Text::Selected);
-		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 2, kMarkGap, Tokens::Text::Muted,
+		columns[RaceRows::ChoiceMarkedBy] = ListColumn("", 60, 3, kMarkGap, Tokens::Text::Muted,
 			Tokens::Text::Label);
 		return columns;
 	}
@@ -66,7 +67,7 @@ EditPage::EditPage(HookGroup* group) : split(-1), choice(-1), splitPick(-1), cho
 	// Nothing is measured here: the lists' columns wait for the first draw,
 	// which is on the thread allowed to ask the game how wide text is.
 	root = new Flexhook(group, Flexhook::Row);
-	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, kBottomPad);
+	root->SetPadding(UI_CONTENT_MARGIN, kTopPad, UI_CONTENT_MARGIN, kBottomPad);
 	root->SetAlign(Flex::AlignStretch);
 
 	// The route: its name in a box, over its splits.

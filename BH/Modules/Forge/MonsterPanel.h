@@ -2,6 +2,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "FieldPairs.h"
 #include "MarkerPanel.h"
 #include "../Maphack/MonsterMarks.h"
 
@@ -17,10 +18,10 @@ namespace Drawing {
 // are the registry's and are listed and edited as any tab's markers are, and
 // under them the rules, which this panel lists, adds, orders and edits.
 //
-// A rule is edited as what it matches, then what it changes: a name, the
-// monsters it is for, their rank, the difficulty, a modifier and a level, over
-// the same editor every marker has, here able to leave the icon or the line as
-// it finds it.
+// A rule is edited as an item's is: its name, then its look, then what it
+// matches. The look is the same editor every marker has, here able to leave the
+// icon or the line as it finds it. What it matches is the monsters it is for,
+// their rank, the difficulty, a modifier and a level.
 //
 // The controls edit a copy of the rule in hand, which is put back into the
 // list whenever it differs. Nothing holds a pointer into the list itself, so the
@@ -52,8 +53,8 @@ class MonsterPanel : public MarkerPanel {
 		size_t labelsNames;
 
 		// What edits a rule, laid down the editor's column and put away whole
-		// while a rank is picked: a row for each thing it matches, how it is
-		// drawn, and at the foot what acts on the rule itself.
+		// while a rank is picked: its name, how it is drawn, and a row for each
+		// thing it matches.
 		Drawing::Flexhook* form;
 		Drawing::Inputhook* nameBox;
 		std::string shownPlaceholder;
@@ -64,6 +65,7 @@ class MonsterPanel : public MarkerPanel {
 		Drawing::Inputhook* minBox;
 		Drawing::Texthook* toLabel;
 		Drawing::Inputhook* maxBox;
+		FieldPairs fields;
 		Drawing::MapIconhook* editor;
 		Drawing::Texthook* addAction;
 
@@ -111,9 +113,8 @@ class MonsterPanel : public MarkerPanel {
 		void Sync();
 		std::string MarkersCaption();
 		void AppendRows(std::vector<MarkerListRow>& rows);
-		void MeasureExtra(unsigned int& listWidth, unsigned int& labelWidth,
-			unsigned int& detailMinWidth, unsigned int& detailHeight,
-			unsigned int& listMinHeight);
+		void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
+			unsigned int& detailHeight, unsigned int& listMinHeight);
 		void ShowExtra(int selectedId);
 		bool OverlayOpen() { return pickerOpen; };
 
