@@ -227,6 +227,8 @@ Race HUD Text Size: Small
 Race HUD Name Color: Gray
 Race HUD Figure Color: White
 Race HUD Background Opacity: 50
+Race HUD Background Color: 0x00
+Race HUD Border Color: 0xC6
 Race Auto Start: False
 Race Route: bosses-normal
 Race Compare Clock: 1
@@ -242,8 +244,11 @@ Race Compare Clock: 1
   the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
   `Orange`, `Yellow`, `Dark green` or `Purple`. Being ahead, behind or at
   your fastest stays in green, red and gold.
-* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
-  or 100 percent, where 0 is no panel at all.
+* **Background opacity** - how solid the panel behind the text and its border
+  are: 0, 25, 50, 75 or 100 percent, where 0 is no panel at all.
+* **Background color** and **Border color** - the colors of the panel and of the
+  line round it, as numbers in the game's palette. Click one in the settings
+  window to pick it from all of them.
 * **Start a run with a new character** - times a run on the route picked from
   a new character's first game. It is the box under the splits in the race
   window.

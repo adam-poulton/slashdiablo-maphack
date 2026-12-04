@@ -148,6 +148,7 @@
     <ClCompile Include="RaceHudLayoutTests.cpp" />
     <ClCompile Include="HudBlockTests.cpp" />
     <ClCompile Include="HudStyleTests.cpp" />
+    <ClCompile Include="AutomapCornerTests.cpp" />
     <ClCompile Include="GambleRefreshTests.cpp" />
     <ClCompile Include="TalkMenuTests.cpp" />
     <ClCompile Include="ItemImageTests.cpp" />
@@ -206,6 +207,7 @@
     <ClCompile Include="..\BH\Modules\Session\SessionRows.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\HudBlock.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\HudStyle.cpp" />
+    <ClCompile Include="..\BH\Modules\ScreenInfo\AutomapCorner.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\KillKinds.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\ListRows.cpp" />
     <ClCompile Include="..\BH\Modules\Tracking\PlayEvents.cpp" />

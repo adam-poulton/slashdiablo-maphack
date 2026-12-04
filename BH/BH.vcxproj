@@ -166,6 +166,7 @@ if defined D2Path (
     <ClCompile Include="D2Helpers.cpp" />
     <ClCompile Include="D2Intercepts.cpp" />
     <ClCompile Include="D2Stubs.cpp" />
+    <ClCompile Include="D2gl.cpp" />
     <ClCompile Include="D2Version.cpp" />
     <ClCompile Include="DllMain.cpp" />
     <ClCompile Include="Drawing\Molecules\Buttonhook\Buttonhook.cpp" />
@@ -289,6 +290,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Codex\RunewordTab.cpp" />
     <ClCompile Include="Modules\Codex\SetTab.cpp" />
     <ClCompile Include="Modules\Codex\UniqueTab.cpp" />
+    <ClCompile Include="Modules\ScreenInfo\AutomapCorner.cpp" />
     <ClCompile Include="Modules\ScreenInfo\ScreenInfo.cpp" />
     <ClCompile Include="MPQInit.cpp" />
     <ClCompile Include="MPQReader.cpp" />
@@ -376,6 +378,7 @@ if defined D2Path (
     <ClInclude Include="D2Strings.h" />
     <ClInclude Include="D2Structs.h" />
     <ClInclude Include="D2Stubs.h" />
+    <ClInclude Include="D2gl.h" />
     <ClInclude Include="D2Version.h" />
     <ClInclude Include="Drawing.h" />
     <ClInclude Include="Drawing\Molecules\Checkhook\Checkhook.h" />
@@ -539,6 +542,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Codex\RunewordTab.h" />
     <ClInclude Include="Modules\Codex\SetTab.h" />
     <ClInclude Include="Modules\Codex\UniqueTab.h" />
+    <ClInclude Include="Modules\ScreenInfo\AutomapCorner.h" />
     <ClInclude Include="Modules\ScreenInfo\ScreenInfo.h" />
     <ClInclude Include="MPQInit.h" />
     <ClInclude Include="MPQReader.h" />

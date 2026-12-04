@@ -8,6 +8,8 @@ namespace {
 	const char* const kFigureColor = "Figure Color";
 	const char* const kTextColor = "Text Color";
 	const char* const kBackground = "Background Opacity";
+	const char* const kBackgroundColor = "Background Color";
+	const char* const kBorderColor = "Border Color";
 
 	std::string KeyOf(const HudStyle::Options& options, const char* what) {
 		return std::string(options.prefix) + " " + what;
@@ -33,6 +35,12 @@ void Read(const Options& options, Style& style) {
 	BH::config->ReadInt(KeyOf(options, kBackground), style.background,
 		options.defaults.background);
 	style.background = SnapBackground(style.background);
+	BH::config->ReadInt(KeyOf(options, kBackgroundColor), style.backgroundColor,
+		options.defaults.backgroundColor);
+	style.backgroundColor = PaletteColor(style.backgroundColor, options.defaults.backgroundColor);
+	BH::config->ReadInt(KeyOf(options, kBorderColor), style.borderColor,
+		options.defaults.borderColor);
+	style.borderColor = PaletteColor(style.borderColor, options.defaults.borderColor);
 }
 
 void Register(const Options& options, const std::string& owner, const std::string& category,
@@ -53,7 +61,11 @@ void Register(const Options& options, const std::string& owner, const std::strin
 	}
 	Settings::AddSlider(owner, category, KeyOf(options, kBackground), "Background opacity",
 		&style.background, 0, BackgroundMax, BackgroundStep, "%",
-		"How solid the panel behind the text is. At 0% there is none.", parent);
+		"How solid the panel behind the text and its border are. At 0% there is none.", parent);
+	Settings::AddColor(owner, category, KeyOf(options, kBackgroundColor), "Background color",
+		&style.backgroundColor, "The color of the panel behind the text.", parent);
+	Settings::AddColor(owner, category, KeyOf(options, kBorderColor), "Border color",
+		&style.borderColor, "The color of the line round the panel behind the text.", parent);
 }
 
 }

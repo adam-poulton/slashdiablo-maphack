@@ -88,16 +88,6 @@ static std::string OpacityReadout(unsigned int percent) {
 	return std::string(text);
 }
 
-// A one pixel rim around the given extent, inside it. The sides stop short of the
-// top and bottom rows, so a see-through rim is not drawn twice at its corners.
-static void DrawEdges(int x, int y, int width, int height, unsigned int color,
-		BoxTrans trans = BTNormal) {
-	D2GFX_DrawRectangle(x, y, x + width, y + 1, color, trans);
-	D2GFX_DrawRectangle(x, y + height - 1, x + width, y + height, color, trans);
-	D2GFX_DrawRectangle(x, y + 1, x + 1, y + height - 1, color, trans);
-	D2GFX_DrawRectangle(x + width - 1, y + 1, x + width, y + height - 1, color, trans);
-}
-
 // A pixel at a time, so a muted slash can be drawn see-through as the rim is.
 static void DrawSlash(int x, int y, int side, BoxTrans trans) {
 	for (int i = 0; i < side; i++)
@@ -124,7 +114,7 @@ static void FillAt(int x, int y, int width, int height, unsigned int color,
 static void DrawPreview(MapIcon::Icon swatch, int x, int y, int width, unsigned int color,
 		unsigned int opacity, Opacity::Steps steps) {
 	int height = PICKER_PREVIEW_HEIGHT;
-	DrawEdges(x, y, width, height, COLOR_SWATCH_EDGE);
+	Framehook::DrawEdge(x, y, width, height, COLOR_SWATCH_EDGE);
 	if (color == MapIcon::NoColor)
 		Texthook::Draw(x + width / 2, y + (height - BodyTextHeight) / 2, Center,
 			PICKER_FONT, Tokens::Text::Muted, PICKER_NONE_TEXT);
@@ -141,7 +131,7 @@ static void DrawChoiceEdge(unsigned int entry, unsigned int color, bool allowNon
 		int left, int top) {
 	if (entry == MapIcon::NoColor) {
 		if (allowNone)
-			DrawEdges(left + PICKER_INSET, top + PICKER_PREVIEW_TOP, PICKER_NONE_SIZE,
+			Framehook::DrawEdge(left + PICKER_INSET, top + PICKER_PREVIEW_TOP, PICKER_NONE_SIZE,
 				PICKER_NONE_SIZE, color);
 		return;
 	}
@@ -149,7 +139,7 @@ static void DrawChoiceEdge(unsigned int entry, unsigned int color, bool allowNon
 		return;
 	int x = left + PICKER_INSET + (int)(entry % PICKER_COLUMNS) * PICKER_CELL;
 	int y = top + PICKER_GRID_TOP + (int)(entry / PICKER_COLUMNS) * PICKER_CELL;
-	DrawEdges(x, y, PICKER_CELL, PICKER_CELL, color);
+	Framehook::DrawEdge(x, y, PICKER_CELL, PICKER_CELL, color);
 }
 
 void Colorhook::Init(unsigned int* color, const char* formatted) {
@@ -459,7 +449,7 @@ void Colorhook::DrawSwatch(MapIcon::Icon swatch, int x, int y, unsigned int colo
 	int half = COLOR_SWATCH_HALF_HEIGHT;
 	int side = 2 * half + 1;
 	BoxTrans trans = muted ? COLOR_SWATCH_MUTED : BTNormal;
-	DrawEdges(x - half, y - half, side, side, COLOR_SWATCH_EDGE, trans);
+	Framehook::DrawEdge(x - half, y - half, side, side, COLOR_SWATCH_EDGE, trans);
 	if (none)
 		DrawSlash(x - half + 1, y - half + 1, side - 2, trans);
 	else if (muted)

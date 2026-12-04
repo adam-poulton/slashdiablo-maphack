@@ -43,9 +43,10 @@ namespace Drawing {
 
 			// The edge of a rectangle: its outermost pixels, one pixel wide, in a
 			// colour of the palette. The same on every screen, and drawn from
-			// nothing the game has to have loaded.
+			// nothing the game has to have loaded. No pixel is drawn twice, so a
+			// see-through edge is as see-through at its corners.
 			static void DrawEdge(unsigned int x, unsigned int y, unsigned int xSize,
-				unsigned int ySize, int color = Tokens::Fill::Edge);
+				unsigned int ySize, int color = Tokens::Fill::Edge, BoxTrans trans = BTNormal);
 
 			//Draw the text.
 			void OnDraw();

@@ -237,6 +237,8 @@ Session HUD Text Size: Small
 Session HUD Name Color: Gray
 Session HUD Figure Color: White
 Session HUD Background Opacity: 50
+Session HUD Background Color: 0x00
+Session HUD Border Color: 0xC6
 ```
 
 * **Session tracker** - turns the tracker on. With it off nothing is tracked,
@@ -253,10 +255,13 @@ Session HUD Background Opacity: 50
 * **Name color** and **Figure color** - the colors of what names a figure and of
   the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
   `Orange`, `Yellow`, `Dark green` or `Purple`.
-* **Background opacity** - how solid the panel behind the text is: 0, 25, 50, 75
-  or 100 percent, where 0 is no panel at all.
+* **Background opacity** - how solid the panel behind the text and its border
+  are: 0, 25, 50, 75 or 100 percent, where 0 is no panel at all.
+* **Background color** and **Border color** - the colors of the panel and of the
+  line round it, as numbers in the game's palette. Click one in the settings
+  window to pick it from all of them.
 
-The last four are on the `HUD` tab of the session window too. What each view
+The last six are on the `HUD` tab of the session window too. What each view
 shows is set only there, and kept as the names in the table above, in order:
 
 ```

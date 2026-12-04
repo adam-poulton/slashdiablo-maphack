@@ -19,16 +19,33 @@ each frame.
 Under `Automap text` on the Map tab of the settings window:
 
 ```
+Automap Info Customize: False
 Automap Info Text Size: Medium
 Automap Info Text Color: Gold
 Automap Info Background Opacity: 0
+Automap Info Background Color: 0x00
+Automap Info Border Color: 0xC6
+Automap Info Minimap Font: True
 ```
 
+* **Customize automap text** - whether the settings below are used. Off, as it is to
+  start with, the lines are plain gold text, as they were in BH 1.10.1 and before,
+  and D2GL's minimap draws them in its own font, size and place, the first of them
+  beside its clock.
 * **Text size** - `Small`, `Medium` or `Large`. The lines are spaced to suit.
 * **Text color** - `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`,
   `Tan`, `Orange`, `Yellow`, `Dark green` or `Purple`.
-* **Background opacity** - how solid the panel behind the lines is: 0, 25, 50, 75
-  or 100 percent, where 0 is no panel at all.
+* **Background opacity** - how solid the panel behind the lines and its border
+  are: 0, 25, 50, 75 or 100 percent, where 0 is no panel at all.
+* **Background color** and **Border color** - the colors of the panel and of the
+  line round it, as numbers in the game's palette. Click one in the settings
+  window to pick it from all of them.
+* **D2GL minimap font** - with D2GL's minimap and HD text on, the lines are in the
+  small capitals of the minimap's clock. Off, they are in the game's own font, as
+  they always are without the minimap or HD text.
+
+With D2GL's minimap and HD text on, the lines are shown while the automap is closed
+too. Customized, they are under the minimap, or over it with D2GL's `Text over map`.
 
 The text color is what a line is drawn in until it says otherwise. The game's own
 color codes work in a line and win over it, as in
