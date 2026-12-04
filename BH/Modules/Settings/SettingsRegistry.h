@@ -88,6 +88,7 @@ namespace Settings {
 		std::string* textValue;				// KindText
 		std::vector<std::string> options;	// KindEnum
 		std::vector<TextColor> optionColors;	// KindEnum, what each is written in, empty for the usual
+		std::vector<unsigned int> optionValues;	// KindEnum, the value of each, empty for its place in the list
 		unsigned int numberMax;				// KindNumber/KindSlider ceiling, 0 for none
 		unsigned int numberMin;				// KindSlider floor
 		unsigned int numberStep;			// KindSlider, what one notch moves
@@ -143,6 +144,15 @@ namespace Settings {
 		std::string label, unsigned int* value, std::vector<std::string> options,
 		std::string help = "", std::string parent = "",
 		std::vector<TextColor> optionColors = std::vector<TextColor>());
+
+	// A number picked from a few, each with a name: one that is only ever worth
+	// setting to a round figure, or that has a value meaning something a number does
+	// not say, such as no limit. The value is the number, and so is what the config
+	// holds. The module makes sure it starts as one of them.
+	void AddChoice(std::string owner, std::string category, std::string key,
+		std::string label, unsigned int* value, std::vector<std::string> options,
+		std::vector<unsigned int> values, std::string help = "",
+		std::string parent = "");
 
 	// Replaces what a registered enum can be set to, for options that are not
 	// known until they are looked for - the files in a folder, say. The value is

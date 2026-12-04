@@ -55,6 +55,7 @@ class Session : public Module {
 			const PlayEvents::Started* current;			// the session being played, or NULL
 			std::string viewing;						// the log being looked through, or ""
 			unsigned int pending;						// logs still to be read
+			SessionRows::Saved saved;
 		};
 
 	private:
@@ -76,7 +77,7 @@ class Session : public Module {
 
 		static bool enabled;
 		static bool keepHistory;
-		static unsigned int sessionsKept;		// logs kept, or 0 for all of them
+		static unsigned int sessionsKept;		// one of SessionIndex::KeepChoices()
 		static bool hudOn;
 		static unsigned int hudView;
 		static std::string hudFigures[HudLayout::ViewCount];	// as HudLayout writes a choice
@@ -137,7 +138,8 @@ class Session : public Module {
 		std::set<std::string> OpenLogs() const;
 
 		// Deletes the oldest logs past the number kept, and none this client has
-		// open.
+		// open. Not as that number is changed, so that a limit picked by mistake
+		// can be put back before it costs anything.
 		void Prune();
 
 		// Ends the session in hand. The game being played, if there is one, is
@@ -163,6 +165,11 @@ class Session : public Module {
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 
 		static bool IsEnabled() { return enabled; }
+
+		// How many sessions are kept, for a window that changes it as the settings
+		// window does, and the setting it is.
+		static const char* const KeptKey;
+		static unsigned int* KeptInUse() { return &sessionsKept; }
 
 		// The experience the level a session has reached starts at and ends at.
 		static SessionRows::Level LevelOf(const SessionModel& model);

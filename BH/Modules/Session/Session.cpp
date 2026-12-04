@@ -50,10 +50,8 @@ namespace {
 	// stops at the last level there is.
 	const unsigned int kLastLevel = 99;
 
-	// How many logs are kept where nobody has said, and the most that can be
-	// asked for.
+	// How many logs are kept where nobody has said.
 	const unsigned int kDefaultKept = 200;
-	const unsigned int kMostKept = 9999;
 
 	// Logs not yet in the index are read a few at a time, each time the list of
 	// sessions is asked for, and the folder is looked over again this often
@@ -81,6 +79,7 @@ namespace {
 	}
 }
 
+const char* const Session::KeptKey = "Session History Kept";
 Session* Session::instance = NULL;
 bool Session::enabled = true;
 bool Session::keepHistory = true;
@@ -118,10 +117,10 @@ void Session::OnLoad() {
 		"Writes each session to a file of its own in BH\\sessions, beside the settings. "
 		"The session window lists them beside the one being played.",
 		"Session Tracker");
-	Settings::AddNumber(GetName(), Settings::Category::Display, "Session History Kept",
-		"Sessions kept", &sessionsKept, kMostKept,
-		"How many session files are kept. Past that the oldest are deleted. 0 keeps "
-		"them all.", "Keep Session History");
+	Settings::AddChoice(GetName(), Settings::Category::Display, KeptKey,
+		"Sessions kept", &sessionsKept, SessionRows::KeepNames(), SessionIndex::KeepChoices(),
+		"How many sessions are kept. Past that the oldest are deleted as a new one is "
+		"started. Unlimited keeps them all.", "Keep Session History");
 	Settings::AddBool(GetName(), Settings::Category::Display, "Session HUD",
 		"Session HUD", &hudOn,
 		"Shows the session's figures over the game. It takes no clicks: type "
@@ -158,9 +157,8 @@ void Session::OnLoad() {
 void Session::LoadConfig() {
 	BH::config->ReadBoolean("Session Tracker", enabled);
 	BH::config->ReadBoolean("Keep Session History", keepHistory);
-	BH::config->ReadInt("Session History Kept", sessionsKept, kDefaultKept);
-	if (sessionsKept > kMostKept)
-		sessionsKept = kMostKept;
+	BH::config->ReadInt(KeptKey, sessionsKept, kDefaultKept);
+	sessionsKept = SessionIndex::KeepChoiceFor(sessionsKept);
 	BH::config->ReadBoolean("Session HUD", hudOn);
 	BH::config->ReadInt("Session HUD View", hudView, HudLayout::ViewLine);
 	if (hudView >= HudLayout::ViewCount)
@@ -188,7 +186,6 @@ void Session::OnSettingsChanged(const vector<string>& keys) {
 	}
 	if (current)
 		Write(*current);
-	Prune();
 }
 
 void Session::OnLoop() {
@@ -500,21 +497,24 @@ bool Session::ReadHistory(const std::function<void(const HistoryView&)>& reader)
 		return false;
 	std::lock_guard<std::mutex> held(self->lock);
 
+	// The session being played is listed as itself, and not as one that is over.
+	std::set<std::string> playing;
+	if (self->current && self->current->file.IsOpen())
+		playing.insert(FileNameOf(self->current->file.GetPath()));
+
 	const unsigned long long tick = BHGetTickCount();
 	if (self->historyPending > 0 || self->historyCheckedAt == 0 ||
 			tick - self->historyCheckedAt >= kHistoryCheckEveryMs) {
-		// The session being played is listed as itself, and not as one that is
-		// over.
-		std::set<std::string> playing;
-		if (self->current && self->current->file.IsOpen())
-			playing.insert(FileNameOf(self->current->file.GetPath()));
 		self->historyPending = self->history->Reconcile(kLogsReadAtOnce, playing);
 		self->historyCheckedAt = tick;
 	}
 
+	// The log of the session being played counts towards those kept.
+	const SessionRows::Saved saved = { (unsigned int)(self->history->Entries().size() +
+		self->historyPending + playing.size()), keepHistory, sessionsKept };
 	const HistoryView view = { self->history->Entries(),
 		self->current ? &self->current->model.Header() : NULL,
-		self->viewed ? self->viewedFile : std::string(), self->historyPending };
+		self->viewed ? self->viewedFile : std::string(), self->historyPending, saved };
 	reader(view);
 	return true;
 }
@@ -560,8 +560,10 @@ std::set<std::string> Session::OpenLogs() const {
 }
 
 void Session::Prune() {
-	if (history && keepHistory && sessionsKept > 0)
-		history->Prune(sessionsKept, OpenLogs());
+	// The folder is looked over again at once where logs have gone from it.
+	if (history && keepHistory && sessionsKept > 0 &&
+			history->Prune(sessionsKept, OpenLogs()) > 0)
+		historyCheckedAt = 0;
 }
 
 void Session::NoteDrop(const DropNote& drop) {

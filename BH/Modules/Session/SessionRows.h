@@ -107,6 +107,24 @@ std::vector<Row> SessionsMatching(const std::vector<Row>& sessions, const std::s
 // Where a session's row is among those, by its log, or -1.
 int RowOfSession(const std::vector<Row>& sessions, const std::string& file);
 
+// The logs there are, and how many of them are kept before the oldest goes.
+struct Saved {
+	unsigned int count;			// that of the session being played among them
+	bool keeping;				// sessions are being written to logs
+	unsigned int limit;			// or 0, which is to keep them all
+};
+
+// Whether there are more than are kept, as after the limit is lowered. They are
+// there until the next session is started.
+bool OverLimit(const Saved& saved);
+
+// "38 saved", or how many the next session deletes where there are too many.
+std::string SavedText(const Saved& saved);
+
+// The limits to choose from, as SessionIndex::KeepChoices() has them: "Latest 200",
+// and "Unlimited".
+std::vector<std::string> KeepNames();
+
 // What kind of run a game is, by its name: the name without the number it ends
 // in or whatever sets that number off, so that "baal-12", "baal-13" and "baal7"
 // are all "baal". A name that is only a number is its own.

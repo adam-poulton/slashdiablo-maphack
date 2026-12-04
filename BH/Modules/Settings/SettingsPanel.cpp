@@ -462,6 +462,7 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 				row.control = new Combohook(on, 0, 0, SETTINGS_ENUM_WIDTH,
 					setting->intValue, setting->options);
 				((Combohook*)row.control)->SetOptionColors(setting->optionColors);
+				((Combohook*)row.control)->SetOptionValues(setting->optionValues);
 				controlRule = Rule::Fixed(SETTINGS_ENUM_WIDTH);
 				break;
 
@@ -1260,9 +1261,10 @@ void SettingsPanel::ActuateFocused() {
 				setting->toggleValue->state = !setting->toggleValue->state;
 			break;
 		case Settings::KindEnum:
-			if (setting->intValue && !setting->options.empty()) {
-				*setting->intValue =
-					(*setting->intValue + 1) % (unsigned int)setting->options.size();
+			if (setting->intValue && !setting->options.empty() && rows[focusRow].control) {
+				Combohook* combo = (Combohook*)rows[focusRow].control;
+				combo->SetSelectedIndex((combo->GetSelectedIndex() + 1) %
+					(unsigned int)setting->options.size());
 			}
 			break;
 		// The rail is stepped by the arrow keys, so what is left for space and

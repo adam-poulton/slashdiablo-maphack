@@ -37,7 +37,8 @@ namespace {
 	const int kRuleGapAfter = Tokens::Space::M;
 	const int kRuleSpan = kRuleGapBefore + 1 + kRuleGapAfter;
 
-	// The sessions are as wide as they ask, and the one picked has the rest.
+	// The sessions are as wide as they and what is under them ask, and the one
+	// picked has the rest.
 	const unsigned int kSideMin = 170;
 	const unsigned int kSideMax = 210;
 	const unsigned int kDetailMin = 440;
@@ -146,11 +147,16 @@ namespace {
 SessionPanel::SessionPanel(UI* ui) : UIPanel("Sessions", ui), window(ui), showing(TabOverview),
 		hasSession(false), pickedRow(-1), lit(-1), revealPick(false), overviewSplit(true),
 		wantsNew(false), columnsGiven(false), sideWidth(kSideMin), sideInset(0),
-		startedWidth(0), refreshedAt(0) {
+		startedWidth(0), sessionsWidth(0), refreshedAt(0) {
 	// On the screen rather than in the window, which it is drawn over.
 	confirm = new Dialoghook(ui->GetVisibility());
 
 	typedef Flexhook::Rule Rule;
+
+	// Text that gives way where its row runs short.
+	Rule cut;
+	cut.shrink = 1;
+	cut.least = 0;
 
 	// Nothing is measured here: the lists' columns wait for the first draw,
 	// which is on the thread allowed to ask the game how wide text is.
@@ -177,6 +183,20 @@ SessionPanel::SessionPanel(UI* ui) : UIPanel("Sessions", ui), window(ui), showin
 	sideHint = sideRoom->Add(new Emptyhook(sideRoom->GetContent(), 0, 0, "No past session matches"));
 	sideHint->SetActive(false);
 	filterRow->SetPadding(0, 0, (int)sideList->GetGutterWidth(), 0);
+	sidePane->AddSpace(kSideGap);
+	Flexhook* keptRow = sidePane->Add(new Flexhook(sidePane->GetContent(), Flexhook::Row));
+	keptRow->SetPadding(0, 0, (int)sideList->GetGutterWidth(), 0);
+	keptRow->SetGap(kSideColumnGap);
+	keptLabel = keptRow->Add(new Texthook(keptRow->GetContent(), 0, 0, "Sessions kept"));
+	keptLabel->SetColor(Tokens::Text::Label);
+	keptBox = keptRow->Add(new Combohook(keptRow->GetContent(), 0, 0, 0, Session::KeptInUse(),
+		SessionRows::KeepNames()), Rule::Grow());
+	keptBox->SetOptionValues(SessionIndex::KeepChoices());
+	sidePane->AddSpace(kSideGap);
+	Flexhook* savedRow = sidePane->Add(new Flexhook(sidePane->GetContent(), Flexhook::Row));
+	savedRow->SetPadding(0, 0, (int)sideList->GetGutterWidth(), 0);
+	saved = savedRow->Add(new Texthook(savedRow->GetContent(), 0, 0, ""), cut);
+	saved->SetFitted(true);
 
 	root->AddSpace(kRuleGapBefore);
 	root->AddDivider();
@@ -189,9 +209,6 @@ SessionPanel::SessionPanel(UI* ui) : UIPanel("Sessions", ui), window(ui), showin
 	detail->SetGap(kPartGap);
 	head = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Row), Rule::Fixed(kHeadHeight));
 	head->SetTextLine(kHeadText);
-	Rule cut;
-	cut.shrink = 1;
-	cut.least = 0;
 	who = head->Add(new Texthook(head->GetContent(), 0, 0, ""), cut);
 	who->SetColor(Tokens::Text::Body);
 	who->SetFitted(true);
@@ -375,6 +392,10 @@ void SessionPanel::Refresh() {
 		viewing = view.viewing;
 		playing = view.current != NULL;
 		pending = view.pending;
+		saved->SetText("%s", SessionRows::SavedText(view.saved).c_str());
+		saved->SetColor(SessionRows::OverLimit(view.saved) ? Tokens::Text::Danger : Tokens::Text::Muted);
+		keptLabel->SetEnabled(view.saved.keeping);
+		keptBox->SetEnabled(view.saved.keeping);
 	});
 	const bool anyPast = sessions.size() > (playing ? 1u : 0u);
 	const std::vector<Row> matching = SessionRows::SessionsMatching(sessions, filter);
@@ -386,6 +407,7 @@ void SessionPanel::Refresh() {
 			MeasureSessions();
 		InsetSessions();
 	}
+	FitSide();
 
 	SessionRows::OverviewRows overview;
 	std::vector<Row> rows;
@@ -474,9 +496,15 @@ void SessionPanel::MeasureSessions() {
 		startedWidth = started;
 		sideList->SetColumns(SideColumns(sideInset, startedWidth));
 	}
+	sessionsWidth = started + kSideColumnGap + character + kSideRowEnd;
+}
 
-	const unsigned int wanted = (std::max)(kSideMin, (std::min)(kSideMax, GroupLabelOffset() +
-		started + kSideColumnGap + character + kSideRowEnd + sideList->GetGutterWidth()));
+void SessionPanel::FitSide() {
+	const unsigned int widest = (std::max)((std::max)(GroupLabelOffset() + sessionsWidth,
+		WidthOf(saved->GetText())),
+		keptLabel->GetNaturalXSize() + kSideColumnGap + keptBox->GetNaturalXSize());
+	const unsigned int wanted = (std::max)(kSideMin, (std::min)(kSideMax,
+		widest + sideList->GetGutterWidth()));
 	if (wanted != sideWidth) {
 		sideWidth = wanted;
 		root->SetRule(sidePane, Flexhook::Rule::Fixed((int)sideWidth));

@@ -75,6 +75,16 @@ namespace Settings {
 		Add(descriptor);
 	}
 
+	void AddChoice(std::string owner, std::string category, std::string key,
+			std::string label, unsigned int* value, std::vector<std::string> options,
+			std::vector<unsigned int> values, std::string help, std::string parent) {
+		Descriptor descriptor = Common(KindEnum, owner, category, key, label, help, parent);
+		descriptor.intValue = value;
+		descriptor.options = options;
+		descriptor.optionValues = values;
+		Add(descriptor);
+	}
+
 	// The version is only bumped when the options actually differ, so a module
 	// that refreshes them on every config reload does not make the settings window
 	// rebuild itself for nothing.
