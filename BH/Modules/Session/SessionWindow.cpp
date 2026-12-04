@@ -28,22 +28,18 @@ void SessionWindow::OnLoad() {
 	SetSearchEveryPanel(false);
 
 	AddPanel(new SessionPanel(GetUI()));
-	hud = new HudPanel(GetUI());
-	AddPanel(hud);
+	AddPanel(new HudPanel(GetUI()));
 
-	// What the HUD tab changes: the figures of each view, and the HUD's own
-	// settings, which are in the settings window as well.
+	// What the window changes: how many sessions are kept, the figures of each view
+	// of the HUD, and the HUD's own settings. All but the figures are in the settings
+	// window as well.
 	SetEdits([](const Settings::Descriptor& setting) {
 		const std::string hudKeys = "Session HUD";
 		return setting.category == Settings::Category::Hud ||
 			(setting.category == Settings::Category::Display &&
-				setting.key.compare(0, hudKeys.size(), hudKeys) == 0);
+				(setting.key == Session::KeptKey ||
+					setting.key.compare(0, hudKeys.size(), hudKeys) == 0));
 	});
-}
-
-// The sessions are only looked through, so nothing is said beside them.
-std::string SessionWindow::GetUpdated() {
-	return GetFrontPanel() == hud ? HudWindow::GetUpdated() : "";
 }
 
 std::vector<ChatCommand> SessionWindow::GetOwnCommands() {

@@ -647,6 +647,33 @@ TEST_CASE("the session being played stays where no other matches, without the he
 	CHECK(Headings(left).empty());
 }
 
+TEST_CASE("how many sessions are saved is said, whatever the limit") {
+	CHECK(SavedText({ 38, true, 200 }) == "38 saved");
+	CHECK(SavedText({ 200, true, 200 }) == "200 saved");
+	CHECK(SavedText({ 1200, true, 0 }) == "1,200 saved");
+	CHECK_FALSE(OverLimit({ 200, true, 200 }));
+	CHECK_FALSE(OverLimit({ 1200, true, 0 }));
+}
+
+TEST_CASE("more sessions than are kept are said to go with the next, which is one more") {
+	CHECK(OverLimit({ 200, true, 50 }));
+	CHECK(SavedText({ 200, true, 50 }) == "Next session deletes 151");
+}
+
+TEST_CASE("with history off nothing is deleted, however many there are") {
+	CHECK_FALSE(OverLimit({ 200, false, 50 }));
+	CHECK(SavedText({ 200, false, 50 }) == "200 saved, history is off");
+}
+
+TEST_CASE("every limit has a name, and the last is none") {
+	const std::vector<std::string> names = KeepNames();
+	REQUIRE(names.size() == SessionIndex::KeepChoices().size());
+	CHECK(names.front() == "Latest 25");
+	CHECK(names[names.size() - 2] == "Latest 1,000");
+	CHECK(names.back() == "Unlimited");
+	CHECK(SessionIndex::KeepChoices().back() == 0);
+}
+
 TEST_CASE("a session's key is its log, and the session being played has none") {
 	std::string file = "x";
 	CHECK(SessionOf(SessionKey("a.jsonl"), file));

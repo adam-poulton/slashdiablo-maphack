@@ -25,6 +25,7 @@ namespace Drawing {
 		private:
 			std::vector<std::string> options;
 			std::vector<TextColor> optionColors;
+			std::vector<unsigned int> optionValues;
 			unsigned int xSize;
 			unsigned int font;
 			unsigned int* currentIndex;
@@ -140,6 +141,15 @@ namespace Drawing {
 				Unlock();
 			};
 
+			// What the value behind the box is for each option, where that is a
+			// number of its own and not the option's place in the list. Empty for
+			// a value that is the place.
+			void SetOptionValues(const std::vector<unsigned int>& values) {
+				Lock();
+				optionValues = values;
+				Unlock();
+			};
+
 			unsigned int NewOption(std::string opt) { Lock(); options.push_back(opt); Unlock(); return options.size() - 1; };
 			//Clamped to the options there actually are. The value behind the box is
 			//read from the config, so it can name an option that does not exist -
@@ -148,10 +158,22 @@ namespace Drawing {
 			unsigned int GetSelectedIndex() {
 				if (!currentIndex || options.empty())
 					return 0;
+				for (unsigned int i = 0; i < optionValues.size() && i < options.size(); i++) {
+					if (optionValues[i] == *currentIndex)
+						return i;
+				}
+				if (!optionValues.empty())
+					return (unsigned int)options.size() - 1;
 				return (*currentIndex < options.size()) ?
 					*currentIndex : (unsigned int)options.size() - 1;
 			};
-			void SetSelectedIndex(unsigned int index) { if (index >= options.size()) { return; } Lock(); *currentIndex = index; Unlock(); };
+			void SetSelectedIndex(unsigned int index) {
+				if (index >= options.size())
+					return;
+				Lock();
+				*currentIndex = index < optionValues.size() ? optionValues[index] : index;
+				Unlock();
+			};
 
 			unsigned int GetFont() { return font; };
 			void SetFont(unsigned int newFont) { Lock(); font = newFont; Unlock(); };

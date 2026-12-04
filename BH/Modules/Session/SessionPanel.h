@@ -59,6 +59,11 @@ class SessionPanel : public UIPanel {
 		Drawing::Listhook* sideList;
 		Drawing::Emptyhook* sideHint;
 
+		// Under the sessions: how many are kept, to choose, and how many there are.
+		Drawing::Texthook* keptLabel;
+		Drawing::Combohook* keptBox;
+		Drawing::Texthook* saved;
+
 		Drawing::Flexhook* head;
 		Drawing::Texthook* who;
 		Drawing::Texthook* began;
@@ -90,6 +95,7 @@ class SessionPanel : public UIPanel {
 		unsigned int sideWidth;
 		unsigned int sideInset;
 		unsigned int startedWidth;
+		unsigned int sessionsWidth;		// what the sessions' text asks
 		unsigned long long refreshedAt;
 
 		void ShowTab(unsigned int picked);
@@ -101,6 +107,7 @@ class SessionPanel : public UIPanel {
 
 		void Refresh();
 		void MeasureSessions();
+		void FitSide();
 		void InsetSessions();
 		void FitOverview(unsigned int width);
 		void ClearReading();

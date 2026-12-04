@@ -176,6 +176,12 @@ the heading folds them away. Click `This session`, or close the window, to go
 back to the one you are playing. The HUD and the automap variables stay on the
 session you are playing throughout.
 
+`Sessions kept`, under the list, is how many are kept: the latest 25, 50, 100, 200,
+500 or 1,000, or `Unlimited`. Once there are that many, the oldest is deleted as a
+new one is started. Under it is how many are saved, the one you are playing among
+them. Picking fewer than there are deletes nothing there and then: the line says
+how many the next session deletes, and until it starts you can pick more again.
+
 A session is listed once `Keep session history` has written it. The first time
 the window is opened on a folder of many sessions it reads them a few at a time,
 and the footer says how many are still to come.
@@ -245,9 +251,10 @@ Session HUD Border Color: 0xC6
   the HUD is not drawn and the variables above are empty.
 * **Keep session history** - writes each session to a file of its own, which is
   what the session window lists as a past session.
-* **Sessions kept** - how many of those files are kept. Past that the oldest
-  are deleted, when BH loads and whenever a new one is started. 0 keeps them
-  all.
+* **Sessions kept** - how many of those files are kept: `Latest 25`, `50`, `100`,
+  `200`, `500` or `1,000`, or `Unlimited`, which is `0` in the config. Past that the
+  oldest are deleted, when BH loads and whenever a new one is started. It is under
+  the list in the session window too.
 * **Session HUD** - shows the HUD.
 * **HUD view** - `Line` (0), `Compact` (1) or `Full` (2).
 * **Text size** - `Small`, `Medium` or `Large`. The space around the text grows

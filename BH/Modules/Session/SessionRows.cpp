@@ -390,4 +390,22 @@ int RowOfSession(const std::vector<Row>& sessions, const std::string& file) {
 	return -1;
 }
 
+bool OverLimit(const Saved& saved) {
+	return saved.keeping && saved.limit > 0 && saved.count > saved.limit;
+}
+
+std::string SavedText(const Saved& saved) {
+	// The next session's own log is one more.
+	if (OverLimit(saved))
+		return "Next session deletes " + Count(saved.count + 1 - saved.limit);
+	return Count(saved.count) + (saved.keeping ? " saved" : " saved, history is off");
+}
+
+std::vector<std::string> KeepNames() {
+	std::vector<std::string> names;
+	for (unsigned int choice : SessionIndex::KeepChoices())
+		names.push_back(choice > 0 ? "Latest " + Count(choice) : "Unlimited");
+	return names;
+}
+
 }

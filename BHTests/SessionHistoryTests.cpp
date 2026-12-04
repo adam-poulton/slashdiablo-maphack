@@ -318,3 +318,11 @@ TEST_CASE("pruning deletes the oldest logs and nothing that is spared") {
 	history.Reconcile(10, kNone);
 	CHECK(Files(history) == std::vector<std::string>{ "4.jsonl", "1.jsonl" });
 }
+
+TEST_CASE("a number of logs to keep that is not offered is the next that keeps as many") {
+	CHECK(SessionIndex::KeepChoiceFor(200) == 200);
+	CHECK(SessionIndex::KeepChoiceFor(1) == 25);
+	CHECK(SessionIndex::KeepChoiceFor(201) == 500);
+	CHECK(SessionIndex::KeepChoiceFor(1001) == 0);
+	CHECK(SessionIndex::KeepChoiceFor(0) == 0);
+}
