@@ -4,6 +4,7 @@
 class ItemPanel;
 class MarkerPanel;
 class MonsterPanel;
+class TownsfolkPanel;
 
 // The Forge: the window things on the map are styled in, a tab per kind of
 // thing, and with them the rules items are shown and hidden by. It owns the window and its hotkey; each tab is a MarkerPanel, built from
@@ -15,6 +16,7 @@ class ForgeWindow : public WindowModule {
 	private:
 		MarkerPanel* clickables;
 		MonsterPanel* monsters;
+		TownsfolkPanel* townsfolk;
 		ItemPanel* items;
 
 	protected:
@@ -23,7 +25,7 @@ class ForgeWindow : public WindowModule {
 
 	public:
 		ForgeWindow() : WindowModule("Forge", "Show Forge", "None"),
-			clickables(NULL), monsters(NULL), items(NULL) {};
+			clickables(NULL), monsters(NULL), townsfolk(NULL), items(NULL) {};
 
 		void OnLoad();
 };

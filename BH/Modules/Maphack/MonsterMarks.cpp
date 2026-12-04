@@ -31,11 +31,6 @@ namespace MonsterMarks {
 			{ "hell", "Hell" },
 		};
 
-		const char* const LineKeys[LineChangeCount] = { "", "none", "drawn" };
-
-		// The size the monster X has always been drawn at.
-		const unsigned int CrossSize = 4;
-
 		// What the Cow King's herd has always been marked in, which no setting held.
 		const unsigned int CowKingHerdColor = 0xE1;
 
@@ -57,11 +52,6 @@ namespace MonsterMarks {
 				if ((unsigned int)name.kind == kind && name.id == id)
 					return &name;
 			return NULL;
-		}
-
-		const Json* Member(const Json& object, const char* key) {
-			Json::const_iterator found = object.find(key);
-			return found == object.end() ? NULL : &*found;
 		}
 
 		Json EncodeModifier(unsigned int kind, unsigned int id) {
@@ -127,26 +117,7 @@ namespace MonsterMarks {
 				entry["minLevel"] = rule.minLevel;
 			if (rule.maxLevel > 0)
 				entry["maxLevel"] = rule.maxLevel;
-			// An opacity is written only where it is not full, so a rule that
-			// leaves them alone is written as it was before there were any.
-			if (rule.setsIcon) {
-				entry["icon"] = ForgeCodec::EncodeIcon(rule.style.icon);
-				entry["size"] = rule.style.size;
-				entry["fill"] = ForgeCodec::EncodeColor(rule.style.fillColor);
-				if (rule.style.fillOpacity != Drawing::Opacity::Full)
-					entry["fillOpacity"] = rule.style.fillOpacity;
-				entry["border"] = ForgeCodec::EncodeColor(rule.style.borderColor);
-				if (rule.style.borderOpacity != Drawing::Opacity::Full)
-					entry["borderOpacity"] = rule.style.borderOpacity;
-				entry["borderWidth"] = rule.style.borderWidth;
-			}
-			if (rule.line == LineOff || rule.line == LineOn)
-				entry["line"] = LineKeys[rule.line];
-			if (rule.line == LineOn) {
-				entry["lineColor"] = ForgeCodec::EncodeColor(rule.style.lineColor);
-				if (rule.style.lineOpacity != Drawing::Opacity::Full)
-					entry["lineOpacity"] = rule.style.lineOpacity;
-			}
+			rule.Change::Encode(entry);
 			return entry;
 		}
 
@@ -203,43 +174,7 @@ namespace MonsterMarks {
 				ForgeCodec::DecodeCount(*minLevel, 0, MaxLevel, rule.minLevel);
 			if (const Json* maxLevel = Member(entry, "maxLevel"))
 				ForgeCodec::DecodeCount(*maxLevel, 0, MaxLevel, rule.maxLevel);
-
-			// The icon is what says the rule has one. The rest of it is read where
-			// it is given and left at the X's where it is not.
-			const Json* icon = Member(entry, "icon");
-			if (icon && ForgeCodec::DecodeIcon(*icon, rule.style.icon)) {
-				rule.setsIcon = true;
-				if (const Json* size = Member(entry, "size"))
-					ForgeCodec::DecodeCount(*size, MapIcon::MinSize, MapIcon::MaxSize,
-						rule.style.size);
-				if (const Json* fill = Member(entry, "fill"))
-					ForgeCodec::DecodeColor(*fill, true, rule.style.fillColor);
-				if (const Json* opacity = Member(entry, "fillOpacity"))
-					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
-						rule.style.fillOpacity);
-				if (const Json* border = Member(entry, "border"))
-					ForgeCodec::DecodeColor(*border, true, rule.style.borderColor);
-				if (const Json* opacity = Member(entry, "borderOpacity"))
-					ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::IconOpacitySteps,
-						rule.style.borderOpacity);
-				if (const Json* width = Member(entry, "borderWidth"))
-					ForgeCodec::DecodeCount(*width, MapIcon::MinBorder, MapIcon::MaxBorder,
-						rule.style.borderWidth);
-			}
-			if (const Json* line = Member(entry, "line")) {
-				if (line->is_string()) {
-					std::string text = ForgeCodec::Lower(
-						ForgeCodec::Trimmed(line->get<std::string>()));
-					for (unsigned int change = LineOff; change < LineChangeCount; change++)
-						if (text.compare(LineKeys[change]) == 0)
-							rule.line = change;
-				}
-			}
-			if (const Json* lineColor = Member(entry, "lineColor"))
-				ForgeCodec::DecodeColor(*lineColor, false, rule.style.lineColor);
-			if (const Json* opacity = Member(entry, "lineOpacity"))
-				ForgeCodec::DecodeOpacity(*opacity, MapIconStyle::LineOpacitySteps,
-					rule.style.lineOpacity);
+			rule.Change::Decode(entry);
 			rule.Normalize();
 			return rule;
 		}
@@ -354,8 +289,7 @@ namespace MonsterMarks {
 
 	Rule::Rule() : cowKingHerd(false), ranks(AllRanks), difficulties(AllDifficulties),
 			modifierKind(AnyModifier), modifierId(0),
-			minLevel(0), maxLevel(0), setsIcon(false), line(LineUnchanged),
-			style(CrossStyle(0xFF)) {
+			minLevel(0), maxLevel(0) {
 	}
 
 	bool Rule::operator==(const Rule& other) const {
@@ -365,7 +299,7 @@ namespace MonsterMarks {
 			difficulties == other.difficulties &&
 			modifierKind == other.modifierKind && modifierId == other.modifierId &&
 			minLevel == other.minLevel && maxLevel == other.maxLevel &&
-			setsIcon == other.setsIcon && line == other.line && style == other.style;
+			Change::operator==(other);
 	}
 
 	void Rule::Normalize() {
@@ -377,27 +311,9 @@ namespace MonsterMarks {
 			modifierKind = AnyModifier;
 		if (modifierKind == AnyModifier)
 			modifierId = 0;
-		if (line >= LineChangeCount)
-			line = LineUnchanged;
 		minLevel = (std::min)(minLevel, MaxLevel);
 		maxLevel = (std::min)(maxLevel, MaxLevel);
-		// What the rule does not change says nothing, so it is held at what a new
-		// rule has: two rules that do the same thing are then the same rule.
-		const MapIconStyle fresh = Rule().style;
-		if (!setsIcon) {
-			style.icon = fresh.icon;
-			style.size = fresh.size;
-			style.fillColor = fresh.fillColor;
-			style.fillOpacity = fresh.fillOpacity;
-			style.borderColor = fresh.borderColor;
-			style.borderOpacity = fresh.borderOpacity;
-			style.borderWidth = fresh.borderWidth;
-		}
-		if (line != LineOn) {
-			style.lineColor = fresh.lineColor;
-			style.lineOpacity = fresh.lineOpacity;
-		}
-		style.line = false;
+		Change::Normalize();
 	}
 
 	bool Matches(const Rule& rule, const Facts& facts) {
@@ -429,31 +345,12 @@ namespace MonsterMarks {
 		return true;
 	}
 
-	void Apply(const Rule& rule, MapIconStyle& style) {
-		if (rule.setsIcon) {
-			style.icon = rule.style.icon;
-			style.size = rule.style.size;
-			style.fillColor = rule.style.fillColor;
-			style.fillOpacity = rule.style.fillOpacity;
-			style.borderColor = rule.style.borderColor;
-			style.borderOpacity = rule.style.borderOpacity;
-			style.borderWidth = rule.style.borderWidth;
-		}
-		if (rule.line == LineOff) {
-			style.line = false;
-		} else if (rule.line == LineOn) {
-			style.line = true;
-			style.lineColor = rule.style.lineColor;
-			style.lineOpacity = rule.style.lineOpacity;
-		}
-	}
-
 	MapIconStyle Resolve(const MapIconStyle& base, const std::vector<Rule>& rules,
 			const Facts& facts) {
 		MapIconStyle style = base;
 		for (const Rule& rule : rules)
 			if (Matches(rule, facts))
-				Apply(rule, style);
+				rule.Apply(style);
 		return style;
 	}
 
@@ -640,61 +537,5 @@ namespace MonsterMarks {
 		for (Rule& rule : rules)
 			rule.Normalize();
 		return rules;
-	}
-
-	RuleList::RuleList() : json("[]"), revision(0) {
-	}
-
-	std::vector<Rule> RuleList::Get() const {
-		std::lock_guard<std::mutex> lock(guard);
-		return rules;
-	}
-
-	void RuleList::Set(std::vector<Rule> newRules) {
-		for (Rule& rule : newRules)
-			rule.Normalize();
-		std::string text = ToJson(newRules);
-		std::lock_guard<std::mutex> lock(guard);
-		if (newRules == rules)
-			return;
-		rules.swap(newRules);
-		json.swap(text);
-		revision++;
-	}
-
-	std::string RuleList::Json() const {
-		std::lock_guard<std::mutex> lock(guard);
-		return json;
-	}
-
-	bool RuleList::SetJson(const std::string& text) {
-		std::vector<Rule> read;
-		if (!FromJson(text, read))
-			return false;
-		Set(read);
-		return true;
-	}
-
-	unsigned int RuleList::Revision() const {
-		std::lock_guard<std::mutex> lock(guard);
-		return revision;
-	}
-
-	MapIconStyle CrossStyle(unsigned int color) {
-		MapIconStyle style;
-		style.icon = MapIcon::Cross;
-		style.size = CrossSize;
-		style.fillColor = MapIcon::NoColor;
-		style.borderColor = color;
-		style.borderWidth = MapIcon::MinBorder;
-		style.line = false;
-		style.lineColor = color;
-		return style;
-	}
-
-	bool IsOutlineOnly(const MapIconStyle& style) {
-		return MapIcon::IsShape(style.Icon()) && style.Icon() != MapIcon::Circle &&
-			style.fillColor == MapIcon::NoColor && style.borderColor != MapIcon::NoColor &&
-			style.borderWidth == MapIcon::MinBorder;
 	}
 }

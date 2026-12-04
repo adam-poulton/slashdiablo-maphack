@@ -35,6 +35,7 @@ namespace Settings {
 		// the categories it shows rather than taking every one registered.
 		const char* const Clickables = "Clickables";
 		const char* const Monsters = "Monsters";
+		const char* const Townsfolk = "Townsfolk";
 		const char* const Items = "Items";
 
 		// What each view of a HUD shows, picked on the HUD's own page of its window

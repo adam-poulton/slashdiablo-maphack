@@ -52,6 +52,8 @@ static_assert(MIH_CELL >= MapIcon::ChestHeight + 4,
 // the left, and the two buttons that change that, at the right.
 #define MIH_PREVIEW_MAGNIFY_MOST	6
 #define MIH_PREVIEW_PAD				4
+// Kept clear over a name, whose capitals D2GL's HD text draws two rows higher.
+#define MIH_PREVIEW_NAME_PAD		(MIH_PREVIEW_PAD + 2)
 #define MIH_PREVIEW_CAPTION_INSET	4
 #define MIH_PREVIEW_CAPTION_COLOR	Tokens::Text::Muted
 #define MIH_PREVIEW_ZOOM_SIDE		Tokens::Size::Control
@@ -206,6 +208,12 @@ MapIconPreviewhook::~MapIconPreviewhook() {
 	delete zoomIn;
 }
 
+void MapIconPreviewhook::SetName(const MapIconName& shown) {
+	Lock();
+	name = shown;
+	Unlock();
+}
+
 void MapIconPreviewhook::SetSize(unsigned int width, unsigned int height) {
 	Lock();
 	xSize = width;
@@ -247,7 +255,7 @@ void MapIconPreviewhook::OnDraw() {
 	int left = (int)GetX();
 	int top = (int)GetY();
 	Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
-	if (!style->Draws()) {
+	if (!style->Draws() && name.text.empty()) {
 		Texthook::Draw(left + (int)xSize / 2, top + ((int)ySize - MIH_TEXT_HEIGHT) / 2,
 			Center, Tokens::Type::Body, MIH_PREVIEW_EMPTY_COLOR, MIH_PREVIEW_EMPTY_TEXT);
 		Unlock();
@@ -281,11 +289,16 @@ void MapIconPreviewhook::OnDraw() {
 }
 
 // The marker in the middle of a patch of the preview, each of its pixels drawn
-// scale pixels square, with its line running in from the bottom left.
+// scale pixels square, with its line running in from the bottom left. It stands
+// lower than the middle where its name needs the room.
 void MapIconPreviewhook::DrawPane(int left, int top, int width, int height,
 		unsigned int scale) {
 	int cx = left + width / 2;
 	int cy = top + height / 2;
+	const bool named = scale == 1 && !name.text.empty();
+	const int nameTop = name.rise + (int)BaselineOffset(name.font);
+	if (named)
+		cy = (std::max)(cy, top + MIH_PREVIEW_NAME_PAD + nameTop);
 	// Drawn first so the icon sits on top of it, as it does on the map.
 	if (style->line) {
 		int fromX = cx - MIH_PREVIEW_LINE_RUN * (int)scale;
@@ -307,6 +320,9 @@ void MapIconPreviewhook::DrawPane(int left, int top, int width, int height,
 		MapIcon::DrawMagnified(style->Icon(), style->size, scale, cx, cy, style->Look());
 	else
 		MapIcon::Draw(style->Icon(), style->size, cx, cy, style->Look());
+	if (named)
+		Texthook::Draw(cx, cy - nameTop, Center, name.font, name.color, "%s",
+			name.text.c_str());
 }
 
 /* MapIconContent
@@ -430,6 +446,11 @@ void MapIconhook::Build() {
 	labelWidth = GetNaturalLabelWidth();
 	xSize = GetMinXSize();
 	Layout();
+}
+
+void MapIconhook::SetName(const MapIconName& name) {
+	if (preview)
+		preview->SetName(name);
 }
 
 MapIconhook::~MapIconhook() {

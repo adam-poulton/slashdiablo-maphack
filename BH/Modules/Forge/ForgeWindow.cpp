@@ -3,6 +3,7 @@
 #include "ItemPanel.h"
 #include "MarkerPanel.h"
 #include "MonsterPanel.h"
+#include "TownsfolkPanel.h"
 #include "../Item/ItemDisplay.h"
 #include "../Maphack/Maphack.h"
 #include "../Settings/SettingsRegistry.h"
@@ -18,8 +19,8 @@ void ForgeWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Category::Input, "Forge window",
-		"Opens the Forge, where how chests, containers and monsters are marked on "
-		"the map is styled, and the rules items are shown by are made. Bound to "
+		"Opens the Forge, where how chests, containers, monsters and townsfolk are "
+		"marked on the map is styled, and the rules items are shown by are made. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
 
 	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
@@ -30,12 +31,16 @@ void ForgeWindow::OnLoad() {
 	clickables = new MarkerPanel(GetUI(), "Clickables", Settings::Category::Clickables);
 	AddPanel(clickables);
 
-	// The rules are Maphack's, which marks the monsters by them.
+	// The rules and the townsfolk are Maphack's, which marks the map by them.
 	Maphack* maphack = (Maphack*)BH::moduleManager->Get("maphack");
 	if (maphack) {
 		monsters = new MonsterPanel(GetUI(), "Monsters", Settings::Category::Monsters,
 			&maphack->MonsterRules());
 		AddPanel(monsters);
+
+		townsfolk = new TownsfolkPanel(GetUI(), "Townsfolk", Settings::Category::Townsfolk,
+			&maphack->GetTownsfolk());
+		AddPanel(townsfolk);
 	}
 
 	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
@@ -44,6 +49,7 @@ void ForgeWindow::OnLoad() {
 	SetEdits([](const Settings::Descriptor& setting) {
 		return setting.category == Settings::Category::Clickables ||
 			setting.category == Settings::Category::Monsters ||
+			setting.category == Settings::Category::Townsfolk ||
 			setting.category == Settings::Category::Items;
 	});
 }

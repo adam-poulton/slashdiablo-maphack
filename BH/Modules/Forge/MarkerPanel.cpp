@@ -50,8 +50,8 @@ using namespace Drawing;
 MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
 		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
-		markerForm(NULL), looks(NULL), covers(NULL), attachedRows(NULL), coversMarker(-1),
-		coversWidth(0), tip(NULL), shownTip(-1), confirm(NULL),
+		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
+		tip(NULL), shownTip(-1), confirm(NULL),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
@@ -79,9 +79,10 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	markerForm = detail->Add(new Flexhook(detail->GetContent(), Flexhook::Column));
 	AddSection(markerForm, "Look");
 	looks = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	moreLooks = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
 	markerForm->AddSpace(MM_SECTION_GAP);
 	AddSection(markerForm, "Matches");
-	covers = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
+	AddPassage(covers, markerForm);
 	attachedRows = markerForm->Add(new Flexhook(markerForm->GetContent(), Flexhook::Column));
 
 	// Placed and switched on by UpdateTip().
@@ -133,11 +134,15 @@ Flexhook* MarkerPanel::AddPairRow(Flexhook* column) {
 	return pair;
 }
 
-Flexhook* MarkerPanel::AddField(Flexhook* pair, const char* label) {
+Flexhook* MarkerPanel::AddField(Flexhook* pair, const char* label, Texthook** made) {
 	Flexhook* field = pair->Add(new Flexhook(pair->GetContent(), Flexhook::Row),
 		Flexhook::Rule::Grow().Aligned(Flex::AlignStart));
 	field->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
-	StartWithLabel(field, label);
+	if (!label)
+		return field;
+	Texthook* name = StartWithLabel(field, label);
+	if (made)
+		*made = name;
 	return field;
 }
 
@@ -262,7 +267,8 @@ void MarkerPanel::Measure() {
 			detailMinWidth = (std::max)(detailMinWidth,
 				labelWidth + attached.control->GetXSize());
 		detailHeight = (std::max)(detailHeight,
-			marker.editor->GetHeightFor(marker.editor->GetMinXSize()) + MM_SECTION_GAP +
+			marker.editor->GetHeightFor(marker.editor->GetMinXSize()) +
+			moreLooks->GetHeightFor(marker.editor->GetMinXSize()) + MM_SECTION_GAP +
 			(2 + MM_COVERS_LINES + (unsigned int)marker.attached.size()) * MAP_ICON_ROW_HEIGHT);
 	}
 
@@ -300,31 +306,32 @@ void MarkerPanel::Layout() {
 	frame->Resize(tab->GetXSize(), tab->GetYSize());
 	if (markerForm->IsShown()) {
 		LayOutNow();
-		FillCovers(selected);
+		FillPassage(covers, markers[selected].help);
 	}
 	if (HasRows())
 		ShowExtra(selected);
 }
 
-// What the marker in hand covers, a row to each line it is broken into at the
-// column's width.
-void MarkerPanel::FillCovers(int selected) {
-	const unsigned int width = covers->GetXSize();
-	if (selected == coversMarker && width == coversWidth)
+void MarkerPanel::AddPassage(Passage& passage, Flexhook* column) {
+	passage.column = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
+}
+
+void MarkerPanel::FillPassage(Passage& passage, const std::string& text) {
+	const unsigned int width = passage.column->GetXSize();
+	if (text == passage.text && width == passage.width)
 		return;
-	coversMarker = selected;
-	coversWidth = width;
-	const std::vector<std::string> lines =
-		Texthook::Wrap(markers[selected].help, width, Tokens::Type::Body);
-	while (coversLines.size() < lines.size()) {
-		Flexhook* row = AddPlainRow(covers);
-		coversLines.push_back(row->Add(new Texthook(row->GetContent(), 0, 0, "")));
-		coversLines.back()->SetColor(MM_LABEL_COLOR);
-		coversRows.push_back(row);
+	passage.text = text;
+	passage.width = width;
+	const std::vector<std::string> lines = Texthook::Wrap(text, width, Tokens::Type::Body);
+	while (passage.lines.size() < lines.size()) {
+		Flexhook* row = AddPlainRow(passage.column);
+		passage.lines.push_back(row->Add(new Texthook(row->GetContent(), 0, 0, "")));
+		passage.lines.back()->SetColor(MM_LABEL_COLOR);
+		passage.rows.push_back(row);
 	}
-	for (size_t i = 0; i < coversLines.size(); i++) {
-		coversRows[i]->SetActive(i < lines.size());
-		coversLines[i]->SetText("%s", i < lines.size() ? lines[i].c_str() : "");
+	for (size_t i = 0; i < passage.lines.size(); i++) {
+		passage.rows[i]->SetActive(i < lines.size());
+		passage.lines[i]->SetText("%s", i < lines.size() ? lines[i].c_str() : "");
 	}
 }
 

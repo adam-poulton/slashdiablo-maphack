@@ -44,6 +44,10 @@ namespace Drawing {
 			static bool Draw(unsigned int x, unsigned int y, unsigned int x2, unsigned int y2, unsigned int color,
 				unsigned int opacity = Opacity::Full);
 
+			// Whether the renderer draws a line at the opacity, and not opaque in
+			// its place.
+			static bool DrawsAt(unsigned int opacity);
+
 			// Fills width by height pixels from x and y at any opacity, the same
 			// pixels under every renderer: a line per row where only a line can
 			// be drawn at the opacity, and otherwise a box.

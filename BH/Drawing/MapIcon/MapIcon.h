@@ -50,6 +50,14 @@ namespace MapIcon {
 		}
 	};
 
+	// Relative to the marker's centre.
+	struct Line {
+		int x1, y1, x2, y2;
+		bool operator==(const Line& other) const {
+			return x1 == other.x1 && y1 == other.y1 && x2 == other.x2 && y2 == other.y2;
+		}
+	};
+
 	// The pixels a shape covers, as the rectangles they are drawn with: those
 	// within the border's width of the shape's edge, and the rest inside them.
 	// No pixel is in more than one rectangle.
@@ -62,6 +70,11 @@ namespace MapIcon {
 	// border of the given width. A width of 0 leaves it all fill. Empty for None,
 	// and for Chest, which is a sprite with a size of its own.
 	Raster Rasterize(Icon icon, unsigned int size, unsigned int borderWidth);
+
+	// The sides of the Cross, in the order the game draws those of its own X and
+	// each the same way along. A renderer picks a line's pixels by its own rules,
+	// so only the same lines come out as the game's X does under all of them.
+	std::vector<Line> CrossSides(unsigned int size);
 
 	// Whether size, fill and border mean anything for the icon. Chest is drawn in
 	// the sprite's own colours at the sprite's own size; None draws nothing.
@@ -112,7 +125,9 @@ namespace MapIcon {
 		bool Draws() const { return fill != NoColor || border != NoColor; };
 	};
 
-	// All defined in MapIconDraw.cpp.
+	// All defined in MapIconDraw.cpp. A Cross that is only a border a pixel wide is
+	// drawn as the game draws its X, from CrossSides(), except where the renderer
+	// cannot draw a line at its opacity. Everything else is drawn from its raster.
 	//
 	// Draws the icon centred on a point on screen, for showing what an icon looks
 	// like away from the automap. The game's sprite, ChestWidth by ChestHeight,

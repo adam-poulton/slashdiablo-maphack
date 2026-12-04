@@ -123,6 +123,7 @@
     <ClCompile Include="RoomFrontierTests.cpp" />
     <ClCompile Include="ChestKindTests.cpp" />
     <ClCompile Include="MonsterMarksTests.cpp" />
+    <ClCompile Include="TownsfolkMarksTests.cpp" />
     <ClCompile Include="ItemGridTests.cpp" />
     <ClCompile Include="PortalDelayTests.cpp" />
     <ClCompile Include="HudLayoutTests.cpp" />
@@ -183,6 +184,8 @@
     <ClCompile Include="..\BH\Modules\Maphack\RoomFrontier.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\ChestKind.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterMarks.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\UnitMarks.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\TownsfolkMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterNames.cpp" />
     <ClCompile Include="..\BH\Modules\ItemMover\ItemGrid.cpp" />
     <ClCompile Include="..\BH\Modules\TownPortal\PortalDelay.cpp" />

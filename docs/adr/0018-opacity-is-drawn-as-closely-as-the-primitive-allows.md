@@ -37,6 +37,14 @@ corner past its last pixel, which is where D2GL ends it. Under any other
 renderer the line would be drawn opaque anyway, so the row is a box at the
 nearest quarter, which is the closest those renderers can draw it.
 
+The Cross is the exception. The game marks players and townsfolk with an X of
+its own, twelve lines from a table in D2Client, and a BH cross beside it has to
+be the same X. As the renderers do not agree on a line's pixels, only the same
+lines can be the same X under all of them, so a Cross that is nothing but a
+border a pixel wide is drawn from the game's lines. One with a fill or a wider
+border, which the game never draws, is boxes, as a border of lines would not
+meet its fill. So is a see-through one where a line cannot be drawn see-through.
+
 ## So the slider follows the drawing
 
 A colour drawn as lines slides smoothly, from 10% in steps of 5. A colour drawn

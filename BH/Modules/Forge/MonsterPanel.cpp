@@ -233,7 +233,7 @@ void MonsterPanel::BuildControls() {
 MapIconStyle MonsterPanel::ShownStyle(const Rule& rule) {
 	unsigned int base = (unsigned int)ShownRank(rule);
 	MapIconStyle style = base < MarkerCount() ? MarkerStyle(base) : MapIconStyle();
-	Apply(rule, style);
+	rule.Apply(style);
 	return style;
 }
 

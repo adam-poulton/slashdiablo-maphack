@@ -29,6 +29,17 @@ class FieldPairs {
 
 		void Add(Drawing::Flexhook* row, Drawing::Flexhook* field) { fields.push_back({ row, field }); };
 
+		// Lays the second column to start where something else's does, or every
+		// field under the one before it where that is 0.
+		void AlignTo(unsigned int width, unsigned int second) {
+			typedef Drawing::Flexhook::Rule Rule;
+			for (size_t i = 0; i < fields.size(); i++) {
+				Rule rule = second == 0 ? Rule::Fixed((int)width) :
+					i % 2 == 0 ? Rule::Fixed((int)second - Gap()) : Rule::Grow();
+				fields[i].row->SetRule(fields[i].field, rule.Aligned(Drawing::Flex::AlignStart));
+			}
+		};
+
 		// Shares a width among the fields, the second column at least as wide as
 		// is said, and answers with the columns, for whatever else is laid to
 		// them.
