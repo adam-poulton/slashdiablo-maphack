@@ -148,8 +148,9 @@ std::string RecipeTab::GetStatus() {
 		return "No recipes match \"" + search + "\"";
 
 	char line[64];
-	sprintf_s(line, sizeof(line), "%u recipes in %u group%s",
-		(unsigned int)results.size(), shownHeadings, (shownHeadings == 1) ? "" : "s");
+	sprintf_s(line, sizeof(line), "%u recipe%s in %u group%s",
+		(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+		shownHeadings, (shownHeadings == 1) ? "" : "s");
 	return line;
 }
 

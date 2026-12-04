@@ -141,8 +141,9 @@ std::string BaseTab::GetStatus() {
 		return "No base items match \"" + search + "\"";
 
 	char line[64];
-	sprintf_s(line, sizeof(line), "%u base items in %u type%s",
-		(unsigned int)results.size(), shownTypes, (shownTypes == 1) ? "" : "s");
+	sprintf_s(line, sizeof(line), "%u base item%s in %u type%s",
+		(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+		shownTypes, (shownTypes == 1) ? "" : "s");
 	return line;
 }
 

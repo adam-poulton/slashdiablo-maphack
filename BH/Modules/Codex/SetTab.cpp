@@ -175,8 +175,9 @@ std::string SetTab::GetStatus() {
 	}
 
 	char line[64];
-	sprintf_s(line, sizeof(line), "%u set items in %u set%s",
-		(unsigned int)results.size(), shownSets, (shownSets == 1) ? "" : "s");
+	sprintf_s(line, sizeof(line), "%u set item%s in %u set%s",
+		(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+		shownSets, (shownSets == 1) ? "" : "s");
 
 	// What narrowed the list, after what it came to. A list short because a
 	// condition is applied looks the same as one short because there is little
