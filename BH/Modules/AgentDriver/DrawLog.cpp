@@ -15,7 +15,7 @@ std::vector<DrawRecord> records;
 
 nlohmann::json ToJson(const DrawRecord& record) {
 	nlohmann::json json = {{"kind", record.kind}};
-	if (record.kind != "frame" && record.kind != "window")
+	if (record.kind != "frame" && record.kind != "window" && record.kind != "image")
 		json["color"] = record.color;
 	if (record.kind == "line") {
 		json["from"] = {record.x, record.y};
@@ -31,7 +31,7 @@ nlohmann::json ToJson(const DrawRecord& record) {
 		json["alpha"] = record.alpha;
 	if (record.kind == "text")
 		json["text"] = ToUtf8(record.text);
-	if (record.kind == "icon" || record.kind == "window")
+	if (record.kind == "icon" || record.kind == "window" || record.kind == "image")
 		json[record.kind] = record.name;
 	return json;
 }
@@ -123,6 +123,19 @@ void Icon(const char* name, int x, int y, int side, unsigned int color) {
 	record.width = side;
 	record.height = side;
 	record.color = color;
+	record.name = name;
+	records.push_back(std::move(record));
+}
+
+void Image(const std::string& name, int x, int y, int width, int height) {
+	if (!recording)
+		return;
+	DrawRecord record;
+	record.kind = "image";
+	record.x = x;
+	record.y = y;
+	record.width = width;
+	record.height = height;
 	record.name = name;
 	records.push_back(std::move(record));
 }

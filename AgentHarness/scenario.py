@@ -48,8 +48,9 @@ STEP_KINDS = {
     "leave": {"leave"},
     "enter": {"enter"},
 }
-MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside", "icon", "window"}
-DRAWN_KINDS = ("text", "box", "frame", "line", "icon", "window")
+MATCHER_FIELDS = {"kind", "text", "contains", "font", "color", "alpha", "trans", "rect", "inside", "icon", "image",
+                  "window"}
+DRAWN_KINDS = ("text", "box", "frame", "line", "icon", "image", "window")
 # The marks Drawing::Icons draws, as the draw log names them.
 ICONS = ("close", "filter", "chevron-down", "chevron-up", "chevron-right", "plus", "minus", "check", "search",
          "grip", "handle", "warning")
@@ -63,7 +64,7 @@ TARGET_ACTIONS = {"click": set(), "rclick": set(), "move": set(), "press": set()
                   "drag": {"by"}, "wheel": {"notches"}}
 NAME = re.compile(r"[A-Za-z0-9_-]+")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
-BASELINE_FIELDS = ("kind", "text", "icon", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
+BASELINE_FIELDS = ("kind", "text", "icon", "image", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
 # A line is drawn see-through at an alpha below this, and is logged with one only then.
 OPAQUE_ALPHA = 255
 ITEM_FIELDS = {"code", "name", "contains", "id"}
@@ -98,7 +99,7 @@ def validate_selector(where, selector, what='"drawn"', related=False):
             fail(where, f'{what} has no field {field!r}; it takes {", ".join(sorted(SELECTOR_FIELDS))}')
     if "kind" in selector and selector["kind"] not in DRAWN_KINDS:
         fail(where, f'"kind" is one of {", ".join(DRAWN_KINDS)}')
-    for field in ("text", "contains", "window"):
+    for field in ("text", "contains", "image", "window"):
         if field in selector and not isinstance(selector[field], str):
             fail(where, f'"{field}" is a string')
     if "icon" in selector and selector["icon"] not in ICONS:
@@ -444,7 +445,7 @@ def matches(matcher, item):
         return False
     if "contains" in matcher and (item["kind"] != "text" or matcher["contains"] not in text):
         return False
-    for field in ("icon", "window"):
+    for field in ("icon", "image", "window"):
         if field in matcher and (item["kind"] != field or item.get(field) != matcher[field]):
             return False
     for field in ("font", "color"):
@@ -599,8 +600,8 @@ def describe_item(item):
         return f"frame around {x},{y} {w}x{h}"
     if item["kind"] == "icon":
         return f'icon "{item.get("icon")}" at {x},{y} {w}x{h}, colour {item.get("color")}'
-    if item["kind"] == "window":
-        return f'window "{item.get("window")}" at {x},{y} {w}x{h}'
+    if item["kind"] in ("image", "window"):
+        return f'{item["kind"]} "{item.get(item["kind"])}" at {x},{y} {w}x{h}'
     return f"box at {x},{y} {w}x{h}, colour {item.get('color')}, trans {item.get('trans')}"
 
 
@@ -618,7 +619,7 @@ def describe_selector(selector):
     if "ref" in selector:
         return f'the item kept as "{selector["ref"]}"'
     parts = []
-    for field in ("kind", "text", "contains", "icon", "window", "font", "color", "alpha", "trans", "rect", "inside"):
+    for field in ("kind", "text", "contains", "icon", "image", "window", "font", "color", "alpha", "trans", "rect", "inside"):
         if field in selector:
             value = selector[field]
             parts.append(f'{field} {json.dumps(value) if isinstance(value, str) else value}')

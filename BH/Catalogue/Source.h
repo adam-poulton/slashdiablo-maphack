@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "../Drawing/Atoms/ItemImage/ItemPicture.h"
 #include "../ItemDescription.h"
 #include "../ItemRarity.h"
 #include "../PropertyStats.h"
@@ -63,6 +64,9 @@ namespace Catalogue {
 		// names a range of them, down to the ones it is not allowed in:
 		// "Sword, Axe, Mace" or "Any Weapon (not Bow, Crossbow)".
 		std::string itemType;
+
+		// What the inventory draws it as. A source made on no one base has none.
+		Drawing::ItemPicture picture;
 
 		// The set it belongs to, for a piece of one. The code is what the sets
 		// table calls the set, which is what a piece names it by; the name is

@@ -183,6 +183,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\MapIcon\MapIcon.cpp" />
     <ClCompile Include="Drawing\MapIcon\MapIconDraw.cpp" />
     <ClCompile Include="Drawing\Atoms\Framehook\Framehook.cpp" />
+    <ClCompile Include="Drawing\Atoms\ItemImage\ItemImage.cpp" />
     <ClCompile Include="Drawing\Atoms\Linehook\Linehook.cpp" />
     <ClCompile Include="Drawing\Atoms\Texthook\Texthook.cpp" />
     <ClCompile Include="Drawing\Hook.cpp" />
@@ -394,6 +395,11 @@ if defined D2Path (
     <ClInclude Include="Drawing\MapIcon\MapIconStyle.h" />
     <ClInclude Include="Drawing\Atoms\Framehook\FrameArt.h" />
     <ClInclude Include="Drawing\Atoms\Framehook\Framehook.h" />
+    <ClInclude Include="Drawing\Atoms\ItemImage\CellColors.h" />
+    <ClInclude Include="Drawing\Atoms\ItemImage\CellPlace.h" />
+    <ClInclude Include="Drawing\Atoms\ItemImage\CellSize.h" />
+    <ClInclude Include="Drawing\Atoms\ItemImage\ItemImage.h" />
+    <ClInclude Include="Drawing\Atoms\ItemImage\ItemPicture.h" />
     <ClInclude Include="Drawing\Atoms\Linehook\Linehook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\Texthook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\TextMetrics.h" />

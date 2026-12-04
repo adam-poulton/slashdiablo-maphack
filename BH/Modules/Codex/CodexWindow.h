@@ -32,6 +32,8 @@ class CodexWindow : public WindowModule {
 		// release does not go on to close the window as well.
 		bool escapeShutPicker;
 
+		bool showItemImages;
+
 		// Adds a panel that offers conditions, under the kind its stats come
 		// from.
 		void AddConditionPanel(UIPanel* panel, const std::string& kind);
@@ -46,9 +48,11 @@ class CodexWindow : public WindowModule {
 
 	public:
 		CodexWindow() : WindowModule("Codex", CODEX_TOGGLE_NAME, "VK_NUMPAD9"),
-			conditions(NULL), escapeShutPicker(false) {};
+			conditions(NULL), escapeShutPicker(false), showItemImages(true) {};
 
 		void OnLoad();
+		void LoadConfig();
+		void OnSettingsChanged(const std::vector<std::string>& keys);
 		void OnDraw();
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 		void OnUserInput(const wchar_t* msg, bool fromGame, bool* block);

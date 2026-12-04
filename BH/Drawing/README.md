@@ -7,8 +7,9 @@ do, ADR 0017 why they are laid out and answered as they are, and ADR 0018 what
 can be drawn see-through.
 
 Everything here is drawn every frame from the game's own primitives: a filled
-rectangle in a colour of the game's palette, a line, and text in one of the
-game's fonts. There is no clipping and no font but the game's. A rectangle can
+rectangle in a colour of the game's palette, a line, text in one of the game's
+fonts, and the game's picture of an item. There is no clipping, but for such a
+picture, and no font but the game's. A rectangle can
 be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 (`Opacity/Opacity.h`). The system is shaped to that.
 
@@ -17,7 +18,7 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 | Folder | What is in it |
 |---|---|
 | `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
-| `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `Dividerhook`, `Badgehook`, `Scrollbar` |
+| `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `ItemImage`, `Dividerhook`, `Badgehook`, `Scrollbar` |
 | `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Tooltiphook` |
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
 | `Layout/` | `Flexhook`, the container, the solver under it, and `Columns.h`, which cuts a width into columns |
@@ -294,7 +295,8 @@ every click and key while it is up.
   by itself.
 - `Tooltiphook`: what something is, over it, while the mouse rests there. One
   that describes an item is black, as the game's own is:
-  `SetFill(Tokens::Fill::Base)`.
+  `SetFill(Tokens::Fill::Base)`. Given an `ItemImage` with its lines, it draws
+  the picture over them where the screen is tall enough for both.
 - `Completionhook`: what a word being typed in a text box could be, hung
   under the box from where the word starts, as the Forge offers a label's
   tokens. It is built with the box and a source that says, from the text and

@@ -80,8 +80,12 @@ static std::vector<Catalogue::Source> ReadRows(Table& table,
 
 		// What makes a search for "amulet" work; the base's name rarely says.
 		const ItemDescription::Base* base = ItemDescription::FindBase(baseCode);
-		if (base)
+		if (base) {
 			source.itemType = base->typeName;
+			source.picture = ItemDescription::PictureOf(*base, source.rarity,
+				Trim(entry->getString("invfile")),
+				Trim(entry->getString("invtransform")));
+		}
 
 		source.properties = ReadProperties(entry);
 		source.lines = PropertyStats::Lines(source.properties);

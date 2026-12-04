@@ -2,7 +2,9 @@
 #include <string>
 #include <vector>
 #include "Constants.h"
+#include "Drawing/Atoms/ItemImage/ItemPicture.h"
 #include "Drawing/Molecules/Tooltiphook/TooltipLine.h"
+#include "ItemRarity.h"
 #include "StatDescriptions.h"
 
 class JSONObject;
@@ -75,6 +77,14 @@ namespace ItemDescription {
 		std::string type;			// its ItemTypes.txt code, "helm"
 		std::string typeName;		// what that type is called, "Helm"
 
+		// What the inventory draws it as, "invcap", and what it draws a unique and
+		// a piece of a set made on it as, where those have no picture of their own.
+		// The last two can be empty, for drawn as the base is.
+		std::string image;
+		std::string uniqueImage;
+		std::string setImage;
+		int colorTable;				// which table colors a unique or a set item made on it
+
 		Tier tier;
 		bool weapon;				// out of Weapons.txt, so speed means something
 		bool spawnable;				// whether the game ever drops it at all
@@ -115,7 +125,7 @@ namespace ItemDescription {
 		int maxSockets;
 
 		Base() : tier(TierNormal), weapon(false), spawnable(false), level(0),
-			quest(0), durability(0), speed(0), maxSockets(0) {};
+			colorTable(0), quest(0), durability(0), speed(0), maxSockets(0) {};
 	};
 
 	// Every base the tables carry, in the order they are read: the weapons, then
@@ -126,6 +136,11 @@ namespace ItemDescription {
 	// The base item a code names, or NULL where the tables do not carry it.
 	// Valid until the game data is reloaded.
 	const Base* FindBase(const std::string& code);
+
+	// What the inventory draws a unique or a piece of a set as, from the invfile
+	// and the invtransform its own row names, either of which can be empty.
+	Drawing::ItemPicture PictureOf(const Base& base, ItemRarity rarity,
+		const std::string& image, const std::string& color);
 
 	// The line of a string table entry that is an item's name. A few items carry
 	// how to use them in the same string as their name, and the game draws the

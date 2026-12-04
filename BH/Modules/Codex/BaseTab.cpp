@@ -107,7 +107,7 @@ void BaseTab::UpdateSummary() {
 	}
 
 	if (row != shownSummary) {
-		summary->SetLines(BuildSummaryLines(*rowBases[row]));
+		summary->SetLines(BuildSummaryLines(*rowBases[row]), rowBases[row]->picture);
 		shownSummary = row;
 	}
 

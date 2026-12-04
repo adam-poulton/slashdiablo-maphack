@@ -98,7 +98,8 @@ void UniqueTab::UpdateSummary() {
 	}
 
 	if (row != shownSummary) {
-		summary->SetLines(BuildSummaryLines(*results[row].entry->source));
+		const Catalogue::Source& source = *results[row].entry->source;
+		summary->SetLines(BuildSummaryLines(source), source.picture);
 		shownSummary = row;
 	}
 

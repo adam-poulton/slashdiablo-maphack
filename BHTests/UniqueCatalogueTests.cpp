@@ -199,3 +199,32 @@ TEST_CASE("a table with nothing flagged enabled falls back to every row") {
 	CHECK(sources[0].lines == std::vector<std::string>({ "+10 to Strength" }));
 }
 
+
+TEST_CASE("a unique is pictured as the inventory draws it") {
+	SUBCASE("in its base's artwork and a color of its own") {
+		const Drawing::ItemPicture& shako = Resolve("Harlequin Crest").picture;
+		CHECK(shako.file == "invcap");
+		CHECK(shako.table == 8);
+		CHECK(shako.color == 12);
+	}
+
+	SUBCASE("in the artwork its base keeps for uniques, unless it has its own") {
+		ItemDescription::Base base;
+		base.image = "plain";
+		base.setImage = "set";
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "", "").file == "plain");
+		base.uniqueImage = "unique";
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "", "").file == "unique");
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "own", "").file == "own");
+	}
+
+	SUBCASE("in its artwork's own colors where it names none the game has") {
+		TableFixture::Load();
+		ItemDescription::Base base;
+		base.colorTable = 8;
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "own", "").color == -1);
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "own", "zzzz").color == -1);
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "own", "whit").color == 0);
+		CHECK(ItemDescription::PictureOf(base, RarityUnique, "own", "bwht").color == 20);
+	}
+}

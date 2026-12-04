@@ -149,6 +149,7 @@
     <ClCompile Include="HudStyleTests.cpp" />
     <ClCompile Include="GambleRefreshTests.cpp" />
     <ClCompile Include="TalkMenuTests.cpp" />
+    <ClCompile Include="ItemImageTests.cpp" />
     <ClCompile Include="MapIconTests.cpp" />
     <ClCompile Include="ShopTests.cpp" />
     <ClCompile Include="PropertyStatsTests.cpp" />

@@ -24,6 +24,30 @@ Closing the window clears where you had got to, so it opens on a clean list
 rather than on the last thing you searched for. That includes any conditions you
 had set.
 
+## Pictures
+
+On the Uniques, Sets and Bases tabs the description has a picture of the item
+over it, as the game draws it in your inventory. A unique or a set item has the
+artwork and the colour of its own the game gives it. The game has several
+pictures of a ring, an amulet, a jewel and a charm and picks one for each it
+drops, and the first of them is shown. Runewords and recipes are made on a range
+of things and have none.
+
+In a wide window the picture is in the pane beside the list and scrolls with the
+description. In a narrower one, where the description floats beside the window,
+the picture is left out when the two together would be taller than the screen.
+
+A picture is read from your game's archives the first time you point at
+something that shows it.
+
+To have the descriptions without pictures, untick **Show item images**, under
+**Codex** on the Display tab of the settings window, or set it in
+`BH_settings.cfg`:
+
+```
+Codex Item Images: False
+```
+
 ## Searching by what something grants
 
 Searching matches words. To ask what something *grants* - every unique that can

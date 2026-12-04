@@ -8,12 +8,14 @@ using namespace Drawing;
 #define TIP_LINE_HEIGHT	12
 #define TIP_GAP			Tokens::Space::S	// between the panel and whatever it describes
 #define TIP_SCREEN_EDGE	Tokens::Space::XS	// how close to the screen edge it may sit
+#define TIP_IMAGE_GAP	Tokens::Space::S	// between the picture and the first line
 
 // Wide enough for a full stat line without running the panel across the screen.
 #define TIP_DEFAULT_MAX_WIDTH	360
 
 Tooltiphook::Tooltiphook(HookVisibility visibility, unsigned int x, unsigned int y) :
-Hook(visibility, x, y), xSize(0), ySize(0), font(Tokens::Type::Body), maxWidth(TIP_DEFAULT_MAX_WIDTH),
+Hook(visibility, x, y), image(NULL), imageShown(false), textWidth(0), textHeight(0),
+xSize(0), ySize(0), font(Tokens::Type::Body), maxWidth(TIP_DEFAULT_MAX_WIDTH),
 fill(Tokens::Fill::Raised) {
 }
 
@@ -39,9 +41,11 @@ void Tooltiphook::SetFill(int newFill) {
 	Unlock();
 }
 
-void Tooltiphook::SetLines(const std::vector<TooltipLine>& newLines) {
+void Tooltiphook::SetLines(const std::vector<TooltipLine>& newLines,
+		const ItemImage* newImage) {
 	Lock();
 	source = newLines;
+	image = newImage;
 	Rebuild();
 	Unlock();
 }
@@ -49,9 +53,8 @@ void Tooltiphook::SetLines(const std::vector<TooltipLine>& newLines) {
 void Tooltiphook::Clear() {
 	Lock();
 	source.clear();
-	wrapped.clear();
-	xSize = 0;
-	ySize = 0;
+	image = NULL;
+	Rebuild();
 	Unlock();
 }
 
@@ -94,16 +97,32 @@ void Tooltiphook::Rebuild() {
 	for (unsigned int i = 0; i < source.size(); i++)
 		WrapLine(source[i]);
 
-	unsigned int widest = 0;
+	textWidth = 0;
 	for (unsigned int i = 0; i < wrapped.size(); i++) {
 		unsigned int width = (unsigned int)Texthook::GetTextSize(wrapped[i].text, font).x;
-		if (width > widest)
-			widest = width;
+		if (width > textWidth)
+			textWidth = width;
 	}
+	textHeight = (unsigned int)(wrapped.size() * TIP_LINE_HEIGHT);
+	FitToScreen();
+}
 
-	xSize = wrapped.empty() ? 0 : widest + (2 * TIP_PADDING);
-	ySize = wrapped.empty() ? 0 :
-		(unsigned int)(wrapped.size() * TIP_LINE_HEIGHT) + (2 * TIP_PADDING);
+// The lines are what the panel is for, so the picture is what goes where the
+// screen is too short for both.
+void Tooltiphook::FitToScreen() {
+	imageShown = false;
+	xSize = wrapped.empty() ? 0 : textWidth + (2 * TIP_PADDING);
+	ySize = wrapped.empty() ? 0 : textHeight + (2 * TIP_PADDING);
+	if (wrapped.empty() || !image)
+		return;
+
+	unsigned int withImage = ySize + image->GetYSize() + TIP_IMAGE_GAP;
+	if (withImage + (2 * TIP_SCREEN_EDGE) > Hook::GetScreenHeight())
+		return;
+	imageShown = true;
+	ySize = withImage;
+	if (image->GetXSize() > textWidth)
+		xSize = image->GetXSize() + (2 * TIP_PADDING);
 }
 
 void Tooltiphook::PlaceBeside(unsigned int x, unsigned int y,
@@ -112,6 +131,7 @@ void Tooltiphook::PlaceBeside(unsigned int x, unsigned int y,
 	unsigned int screenHeight = Hook::GetScreenHeight();
 
 	Lock();
+	FitToScreen();
 	// Beside it on the right by preference, on the left when there is no room
 	// there, and pinned to the edge when there is room on neither side.
 	unsigned int left = x + width + TIP_GAP;
@@ -139,6 +159,7 @@ void Tooltiphook::PlaceAbove(unsigned int x, unsigned int y,
 	unsigned int screenHeight = Hook::GetScreenHeight();
 
 	Lock();
+	FitToScreen();
 	// Over it by preference, under it when there is no room over, and against the
 	// top edge when there is room for neither.
 	unsigned int top;
@@ -176,6 +197,10 @@ void Tooltiphook::Paint() {
 	Framehook::Draw(GetX(), GetY(), xSize, ySize, fill, BTNormal);
 
 	unsigned int y = GetY() + TIP_PADDING;
+	if (imageShown) {
+		image->Draw(GetX() + ((xSize - image->GetXSize()) / 2), y);
+		y += image->GetYSize() + TIP_IMAGE_GAP;
+	}
 	for (unsigned int i = 0; i < wrapped.size(); i++, y += TIP_LINE_HEIGHT) {
 		if (wrapped[i].text.length() == 0)
 			continue;	// a blank line is just a gap

@@ -4,11 +4,13 @@
 #include <vector>
 #include "TooltipLine.h"
 #include "../../Hook.h"
+#include "../../Atoms/ItemImage/ItemImage.h"
 #include "../../Atoms/Texthook/Texthook.h"
 
 namespace Drawing {
 	// A bordered panel that describes something the way the game describes an
-	// item: lines of text centred inside a border sized to hold them.
+	// item: lines of text centred inside a border sized to hold them, and over
+	// them a picture of it where there is one and the screen has the height.
 	//
 	// It knows nothing about what it is describing. Callers hand it lines and a
 	// rectangle to sit beside; it wraps those lines to its maximum width, sizes
@@ -26,7 +28,10 @@ namespace Drawing {
 		private:
 			std::vector<TooltipLine> source;		// as supplied
 			std::vector<TooltipLine> wrapped;		// broken to fit maxWidth
-			unsigned int xSize, ySize;				// sized to the wrapped lines
+			const ItemImage* image;					// NULL for none
+			bool imageShown;						// whether the screen has room for it
+			unsigned int textWidth, textHeight;		// of the wrapped lines
+			unsigned int xSize, ySize;				// sized to what is shown
 			unsigned int font;
 			unsigned int maxWidth;
 			int fill;
@@ -35,6 +40,10 @@ namespace Drawing {
 			// is already held.
 			void Rebuild();
 			void WrapLine(const TooltipLine& line);
+
+			// Sizes the panel to its lines, and to the picture where the two fit
+			// the screen together. Assumes the lock is already held.
+			void FitToScreen();
 
 		public:
 			Tooltiphook(HookVisibility visibility, unsigned int x, unsigned int y);
@@ -57,7 +66,8 @@ namespace Drawing {
 			void SetFill(int newFill);
 
 			bool IsEmpty() { return wrapped.empty(); };
-			void SetLines(const std::vector<TooltipLine>& newLines);
+			void SetLines(const std::vector<TooltipLine>& newLines,
+				const ItemImage* newImage = NULL);
 			void Clear();
 
 			// Puts the panel alongside the given rectangle, on whichever side

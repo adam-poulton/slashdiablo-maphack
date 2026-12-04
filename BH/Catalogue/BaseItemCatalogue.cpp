@@ -36,6 +36,7 @@ static Catalogue::Source SourceFor(const ItemDescription::Base& base) {
 	source.baseCode = base.code;
 	source.baseName = base.name;
 	source.itemType = base.typeName;
+	source.picture = Drawing::ItemPicture(base.image);
 	source.tier = base.tier;
 	source.level = base.level;
 	source.requiredLevel = base.requirements.level;

@@ -23,8 +23,25 @@ using namespace Drawing;
 #define CODEX_FILTER_ON			Tokens::Fill::Accent
 #define CODEX_FILTER_ON_LIT		Tokens::Fill::AccentLit
 
+#define CODEX_IMAGES_KEY	"Codex Item Images"
+
+void CodexWindow::LoadConfig() {
+	WindowModule::LoadConfig();
+	BH::config->ReadBoolean(CODEX_IMAGES_KEY, showItemImages);
+}
+
+void CodexWindow::OnSettingsChanged(const std::vector<std::string>& keys) {
+	CodexSummary::SetImagesShown(showItemImages);
+}
+
 void CodexWindow::OnLoad() {
 	LoadConfig();
+
+	Settings::AddHeading(GetName(), Settings::Category::Display, "Codex");
+	Settings::AddBool(GetName(), Settings::Category::Display, CODEX_IMAGES_KEY,
+		"Show item images", &showItemImages,
+		"Shows a picture of the item over its description in the Codex, for uniques, "
+		"set items and bases.");
 
 	RegisterToggleKey(Settings::Category::Input, "Codex",
 		"Opens the codex of runewords, uniques, sets, recipes and bases.");
