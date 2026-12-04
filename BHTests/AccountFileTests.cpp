@@ -136,6 +136,24 @@ TEST_CASE("a file that cannot be read is not written over") {
 	CHECK(temp.Read() == "{\"accounts\": [");
 }
 
+TEST_CASE("accounts in a file something else has open for itself are not written over") {
+	TempFile temp("held");
+	AccountFile file(temp.Path());
+	REQUIRE(file.Modify([](AccountStore& store) { return store.Save("first", "one"); }));
+	const std::string before = temp.Read();
+
+	HANDLE held = CreateFileA(temp.Path().c_str(), GENERIC_READ, FILE_SHARE_DELETE, NULL,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	REQUIRE(held != INVALID_HANDLE_VALUE);
+	AccountStore drawn;
+	drawn.Save("first", "one");
+	CHECK_FALSE(file.Read(drawn));
+	CHECK(drawn.Count() == 1);
+	CHECK_FALSE(file.Modify([](AccountStore& store) { return store.Save("second", "two"); }));
+	CloseHandle(held);
+	CHECK(temp.Read() == before);
+}
+
 TEST_CASE("an empty file is nothing kept rather than something corrupted") {
 	TempFile temp("empty");
 	temp.Write("   \r\n");

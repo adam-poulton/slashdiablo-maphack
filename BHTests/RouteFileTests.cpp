@@ -136,6 +136,22 @@ TEST_CASE("A routes file broken while it is in use takes changes again once it i
 	CHECK(client.file.GetProblem().empty());
 }
 
+TEST_CASE("A routes file something else has open for itself is not written over") {
+	TempRoutes temp;
+	Client one(temp), other(temp);
+	REQUIRE(other.Rename("act2", "Dury"));
+	const std::string before = temp.Text();
+
+	HANDLE held = CreateFileA(temp.Path().c_str(), GENERIC_READ, FILE_SHARE_DELETE, NULL,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	REQUIRE(held != INVALID_HANDLE_VALUE);
+	CHECK_FALSE(one.Rename("act1", "Andy"));
+	CHECK(one.file.GetProblem() == "race-routes.json could not be read");
+	CloseHandle(held);
+	CHECK(temp.Text() == before);
+	CHECK(one.Rename("act1", "Andy"));
+}
+
 TEST_CASE("A routes file that has gone is made again from the routes held") {
 	TempRoutes temp;
 	Client client(temp);

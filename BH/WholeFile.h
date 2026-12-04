@@ -5,12 +5,20 @@
 // A file that is only ever read and written whole, by every client of one
 // install at once: each runs its own copy of BH, and any of them may save.
 namespace WholeFile {
-	// Answers false where there is no file, or it could not be opened.
-	bool Read(const std::string& path, std::string& into);
+	// A file that could not be read still holds something, so it is never to be
+	// written over as though there were none.
+	enum class Found { Text, Nothing, Unreadable };
+
+	// Takes no lock and keeps no other client from saving. The text is only
+	// given where the whole file was read. A file something else has open for
+	// itself alone, as a virus scanner can, is waited for, and is unreadable if
+	// it is not let go of within a fraction of a second.
+	Found Read(const std::string& path, std::string& into);
 
 	// Written beside the file and moved over it, so that a client dying
 	// mid-write leaves the file it had rather than half of the new one. The
-	// folder it goes in is made where there is none.
+	// folder it goes in is made where there is none. Waits as Read does for a
+	// file that is in use.
 	bool Write(const std::string& path, const std::string& text);
 
 	// Whether the text is nothing but whitespace, which is what a file something

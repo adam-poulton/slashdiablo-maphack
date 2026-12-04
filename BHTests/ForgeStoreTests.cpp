@@ -379,6 +379,30 @@ TEST_CASE("A Forge file that is not valid is left as it is, and says why") {
 	CHECK(temp.Read().find("\"size\": 3") != std::string::npos);
 }
 
+TEST_CASE("A Forge file something else has open for itself is not written over") {
+	TempPath temp("forge_held");
+	const std::string kept = "{ \"chests\": { \"locked\": { \"size\": 4 } } }";
+	temp.Write(kept);
+	ForgeFile file(temp.Path());
+
+	HANDLE held = CreateFileA(temp.Path().c_str(), GENERIC_READ, FILE_SHARE_DELETE, NULL,
+		OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	REQUIRE(held != INVALID_HANDLE_VALUE);
+	CHECK_FALSE(file.Load());
+	CHECK(file.GetProblem().find("Could not read BH_forge_held_") == 0);
+	MapIconStyle style;
+	file.GetStore().BindStyle("chests", "chest", &style, Defaults());
+	style.size = 3;
+	CHECK_FALSE(file.Save());
+	CloseHandle(held);
+	CHECK(temp.Read() == kept);
+
+	// Once it is let go of, the save goes onto what it holds.
+	CHECK(file.Save());
+	CHECK(file.GetProblem().empty());
+	CHECK(temp.Read().find("\"locked\"") != std::string::npos);
+}
+
 namespace {
 
 // A list of numbers kept as a tab's own value, the way a module keeps one.

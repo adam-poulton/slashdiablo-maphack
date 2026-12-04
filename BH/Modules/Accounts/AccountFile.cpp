@@ -12,7 +12,10 @@ AccountFile::AccountFile(const std::string& path) : path(path) {
 // only ever waited on by something about to write.
 bool AccountFile::Read(AccountStore& into) const {
 	std::string text;
-	if (!WholeFile::Read(path, text)) {
+	const WholeFile::Found found = WholeFile::Read(path, text);
+	if (found == WholeFile::Found::Unreadable)
+		return false;
+	if (found == WholeFile::Found::Nothing) {
 		// Nothing kept yet, which is every player before their first save.
 		into = AccountStore();
 		return true;
@@ -35,13 +38,14 @@ bool AccountFile::Modify(const std::function<bool(AccountStore&)>& change) {
 
 	AccountStore held;
 	std::string text;
-	if (WholeFile::Read(path, text) && !WholeFile::IsBlank(text)) {
-		// A file that cannot be read is not written over. What is in it is a
-		// player's accounts, and replacing them with one change made against
-		// nothing is the loss this whole class exists to prevent.
-		if (!held.FromJson(text))
-			return false;
-	}
+	const WholeFile::Found found = WholeFile::Read(path, text);
+	// A file that cannot be read is not written over. What is in it is a
+	// player's accounts, and replacing them with one change made against
+	// nothing is the loss this whole class exists to prevent.
+	if (found == WholeFile::Found::Unreadable)
+		return false;
+	if (found == WholeFile::Found::Text && !WholeFile::IsBlank(text) && !held.FromJson(text))
+		return false;
 
 	if (!change(held))
 		return false;
