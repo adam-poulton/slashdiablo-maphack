@@ -29,6 +29,7 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), docked(false), shown(false),
 
 	// Placed and switched on by Show().
 	floating = new Tooltiphook(InGame, 0, 0);
+	floating->SetFill(Tokens::Fill::Base);
 	floating->SetActive(false);
 
 	root = new Flexhook(tab, Flexhook::Row);

@@ -42,8 +42,7 @@ void SettingsWindow::OnLoad() {
 		"shows behind it. Off, every open window stays solid.");
 	Settings::AddBool(GetName(), Settings::Category::Display,
 		"Animate Interface", "Animate interface", &animateInterface,
-		"Slides a switch's knob and the mark under a tab into place. Off, they are "
-		"where they belong at once.");
+		"Plays animations in BH's windows and menus.");
 
 	RegisterToggleKey(Settings::Category::Input, "Settings window",
 		"Opens this window. Bound to nothing, it is still reached by typing "

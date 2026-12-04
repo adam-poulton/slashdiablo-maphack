@@ -13,7 +13,8 @@ using namespace Drawing;
 #define TIP_DEFAULT_MAX_WIDTH	360
 
 Tooltiphook::Tooltiphook(HookVisibility visibility, unsigned int x, unsigned int y) :
-Hook(visibility, x, y), xSize(0), ySize(0), font(Tokens::Type::Body), maxWidth(TIP_DEFAULT_MAX_WIDTH) {
+Hook(visibility, x, y), xSize(0), ySize(0), font(Tokens::Type::Body), maxWidth(TIP_DEFAULT_MAX_WIDTH),
+fill(Tokens::Fill::Raised) {
 }
 
 void Tooltiphook::SetFont(unsigned int newFont) {
@@ -29,6 +30,12 @@ void Tooltiphook::SetMaxWidth(unsigned int newMaxWidth) {
 	Lock();
 	maxWidth = newMaxWidth;
 	Rebuild();
+	Unlock();
+}
+
+void Tooltiphook::SetFill(int newFill) {
+	Lock();
+	fill = newFill;
 	Unlock();
 }
 
@@ -166,7 +173,7 @@ void Tooltiphook::Paint() {
 		return;
 
 	Lock();
-	Framehook::Draw(GetX(), GetY(), xSize, ySize, Tokens::Fill::Raised, BTNormal);
+	Framehook::Draw(GetX(), GetY(), xSize, ySize, fill, BTNormal);
 
 	unsigned int y = GetY() + TIP_PADDING;
 	for (unsigned int i = 0; i < wrapped.size(); i++, y += TIP_LINE_HEIGHT) {
