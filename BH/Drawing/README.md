@@ -263,6 +263,10 @@ the one that nests. The Gallery's `Lists` tab shows both.
 
 - `SetOnClick(std::function<void()>)` on any hook. It runs once for each click,
   which is a press and a release on the same hook.
+- An open window, and anything hanging over one, takes every click and turn of
+  the wheel over it, whether or not a control there answers it, so nothing
+  reaches the game or a module's `OnLeftClick` or `OnRightClick` through it. The
+  game still sees the release of every press it saw.
 - A list reports a row with `SetOnRowClicked` and `SetOnRowRightClicked`, a
   text box Enter with `SetOnSubmit`.
 - A handler does not run where the click was seen. It is queued and run by

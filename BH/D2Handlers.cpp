@@ -162,6 +162,69 @@ DWORD WINAPI GameThread(VOID* lpvoid) {
 // our controls took has to take its character with it.
 static bool charBelongsToHook = false;
 
+// Whether the last press of each button was kept from the game. The game goes on
+// walking or using a skill until it sees the button come up, so it has to see the
+// release of every press it saw, wherever the mouse has got to by then, and has
+// no use for the release of one it did not.
+static bool leftPressKept = false;
+static bool rightPressKept = false;
+
+// Whether the last press of the left button was on a window, or on something
+// hanging over one, and so is let go of there.
+static bool leftPressOnWindow = false;
+
+// Offers a press of the left button to everything of ours, and says whether it is
+// kept from the game. One on a window, or on a list or a menu hanging over the
+// screen, is on nothing behind it: not the game, and not a module that acts on
+// the item lying there.
+static bool LeftPress(Drawing::HookVisibility screen, int mouseX, int mouseY) {
+	// Asked first, since the press can be what sends the overlay away.
+	const bool onOverlay = Drawing::Overlays::At(screen, mouseX, mouseY);
+	bool block = Drawing::Hook::LeftClick(screen, false, mouseX, mouseY);
+	leftPressOnWindow = false;
+	// An open colour picker's or dropdown list's alone: not even the window it
+	// belongs to hears it.
+	if (Drawing::Hook::ClickOnOverlay())
+		return true;
+	leftPressOnWindow = Drawing::UI::LeftClick(screen, false, mouseX, mouseY) || onOverlay;
+	if (leftPressOnWindow)
+		return true;
+	if (screen == Drawing::InGame && Drawing::StatsDisplay::Click(false, mouseX, mouseY))
+		block = true;
+	__raise BH::moduleManager->OnLeftClick(false, mouseX, mouseY, &block);
+	return block;
+}
+
+// Gives the release to whatever heard the press, wherever the mouse is by now: a
+// window being dragged, or a module whose button is held down.
+static void LeftRelease(Drawing::HookVisibility screen, int mouseX, int mouseY) {
+	Drawing::Hook::LeftClick(screen, true, mouseX, mouseY);
+	if (Drawing::Hook::ClickOnOverlay())
+		return;
+	if (leftPressOnWindow) {
+		Drawing::UI::LeftClick(screen, true, mouseX, mouseY);
+		return;
+	}
+	if (screen == Drawing::InGame)
+		Drawing::StatsDisplay::Click(true, mouseX, mouseY);
+	// The press has already settled whether the game sees the release.
+	bool block = leftPressKept;
+	__raise BH::moduleManager->OnLeftClick(true, mouseX, mouseY, &block);
+}
+
+// Offers a press or a release of the right button to everything of ours, and
+// says whether it is kept from the game, as LeftPress() does.
+static bool RightClick(Drawing::HookVisibility screen, bool up, int mouseX, int mouseY) {
+	const bool onOverlay = Drawing::Overlays::At(screen, mouseX, mouseY);
+	bool block = Drawing::Hook::RightClick(screen, up, mouseX, mouseY);
+	if (onOverlay || Drawing::UI::RightClick(screen, up, mouseX, mouseY))
+		return true;
+	if (screen == Drawing::InGame && Drawing::StatsDisplay::Click(up, mouseX, mouseY))
+		block = true;
+	__raise BH::moduleManager->OnRightClick(up, mouseX, mouseY, &block);
+	return block;
+}
+
 LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 
 	bool blockEvent = false;
@@ -197,50 +260,26 @@ LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	int mouseX = Drawing::Hook::GetMouseX();
 	int mouseY = Drawing::Hook::GetMouseY();
 
-	// A click on an open colour picker or dropdown list is that overlay's alone:
-	// the windows, panels and game under it never hear it.
 	if (uMsg == WM_LBUTTONDOWN) {
-		if (Drawing::Hook::LeftClick(screen, false, mouseX, mouseY))
-			blockEvent = true;
-		if (!Drawing::Hook::ClickOnOverlay()) {
-			if (Drawing::UI::LeftClick(screen, false, mouseX, mouseY))
-				blockEvent = true;
-			if (inGame && Drawing::StatsDisplay::Click(false, mouseX, mouseY))
-				blockEvent = true;
-			__raise BH::moduleManager->OnLeftClick(false, mouseX, mouseY, &blockEvent);
-		}
+		leftPressKept = LeftPress(screen, mouseX, mouseY);
+		blockEvent = leftPressKept;
 	}
 
 	if (uMsg == WM_LBUTTONUP) {
-		if (Drawing::Hook::LeftClick(screen, true, mouseX, mouseY))
-			blockEvent = true;
-		if (!Drawing::Hook::ClickOnOverlay()) {
-			if (Drawing::UI::LeftClick(screen, true, mouseX, mouseY))
-				blockEvent = true;
-			if (inGame && Drawing::StatsDisplay::Click(true, mouseX, mouseY))
-				blockEvent = true;
-			__raise BH::moduleManager->OnLeftClick(true, mouseX, mouseY, &blockEvent);
-		}
+		LeftRelease(screen, mouseX, mouseY);
+		blockEvent = leftPressKept;
+		leftPressKept = false;
 	}
 
 	if (uMsg == WM_RBUTTONDOWN) {
-		if (Drawing::Hook::RightClick(screen, false, mouseX, mouseY))
-			blockEvent = true;
-		if (Drawing::UI::RightClick(screen, false, mouseX, mouseY))
-			blockEvent = true;
-		if (inGame && Drawing::StatsDisplay::Click(false, mouseX, mouseY))
-			blockEvent = true;
-		__raise BH::moduleManager->OnRightClick(false, mouseX, mouseY, &blockEvent);
+		rightPressKept = RightClick(screen, false, mouseX, mouseY);
+		blockEvent = rightPressKept;
 	}
 
 	if (uMsg == WM_RBUTTONUP) {
-		if (Drawing::Hook::RightClick(screen, true, mouseX, mouseY))
-			blockEvent = true;
-		if (Drawing::UI::RightClick(screen, true, mouseX, mouseY))
-			blockEvent = true;
-		if (inGame && Drawing::StatsDisplay::Click(true, mouseX, mouseY))
-			blockEvent = true;
-		__raise BH::moduleManager->OnRightClick(true, mouseX, mouseY, &blockEvent);
+		RightClick(screen, true, mouseX, mouseY);
+		blockEvent = rightPressKept;
+		rightPressKept = false;
 	}
 
 	if (uMsg == WM_MOUSEWHEEL) {
@@ -248,6 +287,10 @@ LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 		// so use the game's cursor position like every other handler here.
 		int notches = (int)(short)HIWORD(wParam) / WHEEL_DELTA;
 		if (notches != 0 && Drawing::Hook::MouseWheel(screen, notches, mouseX, mouseY))
+			blockEvent = true;
+		// Over a window or an overlay the wheel is ours, even where nothing
+		// scrolls or the turn is less than a notch.
+		if (Drawing::Overlays::At(screen, mouseX, mouseY) || Drawing::UI::At(screen, mouseX, mouseY))
 			blockEvent = true;
 	}
 
