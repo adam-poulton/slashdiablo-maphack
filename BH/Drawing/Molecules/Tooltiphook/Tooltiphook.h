@@ -29,6 +29,7 @@ namespace Drawing {
 			unsigned int xSize, ySize;				// sized to the wrapped lines
 			unsigned int font;
 			unsigned int maxWidth;
+			int fill;
 
 			// Rewraps the source lines and resizes to fit them. Assumes the lock
 			// is already held.
@@ -48,6 +49,12 @@ namespace Drawing {
 			// comes out wider than this by its padding.
 			unsigned int GetMaxWidth() { return maxWidth; };
 			void SetMaxWidth(unsigned int newMaxWidth);
+
+			// What the panel is filled with, one of Tokens::Fill: Raised unless
+			// said otherwise, and Base for an item's description, which is black
+			// as the game's own is.
+			int GetFill() { return fill; };
+			void SetFill(int newFill);
 
 			bool IsEmpty() { return wrapped.empty(); };
 			void SetLines(const std::vector<TooltipLine>& newLines);

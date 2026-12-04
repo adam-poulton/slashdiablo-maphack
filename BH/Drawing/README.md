@@ -292,7 +292,9 @@ every click and key while it is up.
   screen with everything behind it dimmed.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
   by itself.
-- `Tooltiphook`: what something is, over it, while the mouse rests there.
+- `Tooltiphook`: what something is, over it, while the mouse rests there. One
+  that describes an item is black, as the game's own is:
+  `SetFill(Tokens::Fill::Base)`.
 - `Completionhook`: what a word being typed in a text box could be, hung
   under the box from where the word starts, as the Forge offers a label's
   tokens. It is built with the box and a source that says, from the text and
