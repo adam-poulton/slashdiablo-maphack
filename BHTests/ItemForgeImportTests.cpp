@@ -128,12 +128,18 @@ TEST_CASE("A line that carries on is a name part") {
 }
 
 TEST_CASE("What the Forge has no way of saying is refused, with why") {
-	CHECK(Refused("UNI rin") == "Not an ItemDisplay line: it starts ItemDisplay[");
+	CHECK(Refused("UNI rin") == "Not an ItemDisplay line: it has to start with ItemDisplay[");
 	CHECK(Refused("ItemDisplay[UNI rin") ==
-		"Not an ItemDisplay line: nothing follows its condition");
+		"Not an ItemDisplay line: its condition has to end with ]:");
 	CHECK(Refused("ItemDisplay[rvs]: %PURPLE%R1%MAP-91%%CONTINUE%").find("cannot mark the map") !=
 		std::string::npos);
 	CHECK(Refused("ItemDisplay[ETH]: [%NAME%]%CONTINUE%").find("both sides") != std::string::npos);
+}
+
+TEST_CASE("Lines pasted together are refused, a comment between them or not") {
+	const std::string why = "More than one ItemDisplay line: paste them one at a time";
+	CHECK(Refused("ItemDisplay[rin]: %NAME% ItemDisplay[amu]: %NAME%") == why);
+	CHECK(Refused("ItemDisplay[rin]: %NAME% // rings ItemDisplay[amu]: %NAME%") == why);
 }
 
 TEST_CASE("An alias the file defines is written out where the line names it") {

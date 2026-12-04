@@ -42,6 +42,26 @@ TEST_CASE("A menu with room on neither side opens beside") {
 	CHECK(at.x == 142);
 }
 
+TEST_CASE("A submenu opens to the right of its menu, with their edges one line") {
+	const Point at = Beside(Rect(100, 200, 90, 52), 218, 140, 80, 1, 800, Screen);
+	CHECK(at.x == 189);
+	CHECK(at.y == 218);
+	// The last column it can open in and still end on the screen.
+	CHECK(Beside(Rect(571, 200, 90, 52), 218, 140, 80, 1, 800, Screen).x == 660);
+}
+
+TEST_CASE("A submenu with no room on the right opens on the left") {
+	CHECK(Beside(Rect(572, 200, 90, 52), 218, 140, 80, 1, 800, Screen).x == 433);
+	// With room on neither side it stays where it is looked for first.
+	CHECK(Beside(Rect(60, 200, 90, 52), 218, 140, 80, 1, 200, Screen).x == 149);
+}
+
+TEST_CASE("A submenu that would run off the foot of the screen is moved up") {
+	CHECK(Beside(Rect(100, 500, 90, 52), 520, 140, 80, 1, 800, Screen).y == 520);
+	CHECK(Beside(Rect(100, 501, 90, 52), 521, 140, 80, 1, 800, Screen).y == 520);
+	CHECK(Beside(Rect(100, 500, 90, 52), 520, 140, 700, 1, 800, Screen).y == 0);
+}
+
 TEST_CASE("The roomier side is the one the middle of the screen is on") {
 	CHECK(RoomierSide(Rect(0, 547, 40, 15), Screen) == Over);
 	CHECK(RoomierSide(Rect(0, 20, 40, 15), Screen) == Under);

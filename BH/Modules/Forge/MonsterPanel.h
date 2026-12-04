@@ -84,6 +84,8 @@ class MonsterPanel : public MarkerPanel {
 		// Asked for by a click, which is not on the thread the list is changed
 		// on, and done as the panel next draws.
 		bool wantAdd;
+		bool wantNameFocus = false;	// the rule in hand was just made, and is to be named
+		int menuDelete = -1;		// the id of the row Delete was picked for from its menu, or -1
 		int removeConfirmed;	// the rule the dialog was answered for, or -1
 
 		unsigned int rankWidth, difficultyWidth, modifierWidth, levelWidth, conditionsWidth;
@@ -92,6 +94,7 @@ class MonsterPanel : public MarkerPanel {
 		void TakeRules();
 		void Commit();
 		void LoadEditing(int index);
+		void ShowName(const std::string& name);
 		void CollectEditing();
 		void DoRequests();
 		void RefreshLabels();

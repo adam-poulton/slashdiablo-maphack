@@ -1,11 +1,13 @@
 #pragma once
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 #include "../Overlay.h"
 #include "../Molecules/Buttonhook/Buttonhook.h"
 #include "../Motion/Motion.h"
 #include "MenuPlace.h"
+#include "Submenu.h"
 
 namespace Drawing {
 	// A menu's rows, the space round them, and the least a menu is wide.
@@ -28,7 +30,19 @@ namespace Drawing {
 	// The least clear space between a row's label and its hotkey.
 	#define MENU_HOTKEY_GAP		::Drawing::Tokens::Space::XL
 
+	// The caret on a row with a submenu, against the far edge.
+	#define MENU_CARET_SIZE		7
+
+	// How long the mouse can be on another row before the submenu that is open
+	// gives way to it, in milliseconds. The short way into a submenu is across the
+	// corner of the rows below the one that opened it.
+	#define MENU_STRAY_MS		200
+
 	// One thing a menu offers. One that destroys something is written in red.
+	//
+	// One with options opens a submenu of them beside it, under a search, and what
+	// picking one of those does is its own affair: the menu's own handler never
+	// hears of the row.
 	struct MenuItem {
 		std::string label;
 		bool enabled;
@@ -36,10 +50,26 @@ namespace Drawing {
 		bool divided;			// a line over it, between it and another sort of thing to do
 		std::string hotkey;		// what else does it, against the far edge
 
+		std::vector<std::string> options;
+		std::string searchHint, noneText;	// in the empty search box, and where a search finds nothing
+		std::function<void(unsigned int)> onOption;
+
 		MenuItem(std::string label, bool enabled = true, bool danger = false) :
 			label(label), enabled(enabled), danger(danger), divided(false) {};
 
 		MenuItem Divided() const { MenuItem item = *this; item.divided = true; return item; };
+
+		MenuItem Opening(const std::vector<std::string>& choices, const std::string& hint,
+				const std::string& none, std::function<void(unsigned int)> picked) const {
+			MenuItem item = *this;
+			item.options = choices;
+			item.searchHint = hint;
+			item.noneText = none;
+			item.onOption = picked;
+			return item;
+		};
+
+		bool HasSubmenu() const { return !options.empty(); };
 	};
 
 	// A short list of things to do, opened at a point: where the mouse was
@@ -48,6 +78,11 @@ namespace Drawing {
 	// by sends it away and does nothing else, so that what opens it shuts it.
 	// The arrows move down and up its rows, and Enter or Space picks the one
 	// they are on.
+	//
+	// A row with a submenu opens it as soon as the mouse is on it, or with the
+	// right arrow. It stays while the mouse is on that row, in the submenu or off
+	// the menu altogether, and goes when the mouse settles on another row, or with
+	// the left arrow while nothing is typed in it.
 	//
 	// It belongs to a screen rather than to a window, since it opens wherever
 	// it is asked to and may hang past its window's edge. Whoever opens it says
@@ -61,8 +96,20 @@ namespace Drawing {
 			int keyed;		// the row the arrows are on, or -1
 			MenuPlace::Rect anchor;	// what it was opened by, empty at a point
 
+			std::unique_ptr<Submenu> submenu;	// made for the first menu with a row that has one
+			int opened;				// the row whose submenu is open, or -1
+			int seenX, seenY;		// where the mouse was when last drawn
+			DWORD strayedAt;		// when it left that row for another, or 0
+
+			MenuPlace::Rect Box();
+			unsigned int RowTop(unsigned int row);
+			bool InSubmenu(unsigned int x, unsigned int y);
 			int RowAt(unsigned int x, unsigned int y);
 			void Pick(int row);
+			void PickOption(int option);
+			void OpenSubmenu(int row);
+			void CloseSubmenu();
+			void FollowMouse();
 
 		public:
 			Menuhook(HookVisibility screen);
@@ -89,6 +136,7 @@ namespace Drawing {
 
 			Hook* OverlayHook() { return this; };
 			bool OverlayContains(unsigned int x, unsigned int y);
+			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
 			void DrawOverlay();
 			void DismissOverlay() { Close(); };
 	};

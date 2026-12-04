@@ -272,6 +272,13 @@ what is under it along, which is part of the placeholder. The panel asks
   deep the rows are. The name of a row that is off is dimmed, and one whose group
   is off is dimmed with its box and keeps what it is set to. The panel asks
   `TakeSwitch`.
+- A row given as `Named()` is renamed in a box over its name, on a double click or
+  by `Rename`. Enter or a click elsewhere keeps what is typed and Escape leaves it.
+  The panel asks `TakeRename`.
+- A list that `SetHasMenus()` picks the row under a right click and reports it. The
+  panel asks `TakeMenu` and opens its menu there with `OpenRowMenu`. Everything in
+  the menu can be done some other way as well, since nothing on a row says that it
+  has one.
 - The end of a row is for what acts on it, so how a row is set is never said there.
 
 `ListDrag.h` works out where a row would land in either kind of list. It is pure,
@@ -315,6 +322,9 @@ every click and key while it is up.
   from, or over it where the screen has no room under. A row can name
   the hotkey that does the same thing (`MenuItem::hotkey`). One that is
   `Divided()` has a line over it, for one of another sort from those ahead.
+  One that is `Opening()` a list of options has a caret at its end and opens a
+  submenu of them as the mouse reaches it, under a search with the caret
+  already in it. What picking an option does is given with the options.
 - `Dialoghook`: a question that has to be answered, in the middle of the
   screen with everything behind it dimmed.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
@@ -396,6 +406,13 @@ in it, so nothing moves as things come and go.
   brings it, so the control stays under the mouse, as the Forge does for a rule
   that is on in a group that is off.
 - What is wrong with one field is said on the line under that field.
+- Why something asked for was not done, such as a form that could not be
+  submitted, is said in a `Bannerhook` in its `Danger` tone over the buttons it
+  was asked for with. Once it is up it follows what is put right.
+
+A text box whose text is worth seeing whole, such as a pasted line, wraps and
+grows to hold it with `Inputhook::SetWraps(lines)`, and scrolls past that many.
+Give it a row that is as tall as what is in it.
 
 ## Seeing your work
 

@@ -9,6 +9,7 @@
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
+#include "../../Drawing/Organisms/Popups.h"
 
 using namespace Drawing;
 using namespace MonsterMarks;
@@ -125,6 +126,7 @@ MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
 // monsters is the last thing here and is drawn over everything else.
 void MonsterPanel::BuildControls() {
 	built = true;
+	list->SetHasMenus(true);
 	typedef Flexhook::Rule Rule;
 
 	form = DetailColumn()->Add(new Flexhook(DetailColumn()->GetContent(), Flexhook::Column), Rule::Grow());
@@ -239,6 +241,9 @@ MapIconStyle MonsterPanel::ShownStyle(const Rule& rule) {
 
 // The rules as something else left them: a revert, or a reload.
 void MonsterPanel::TakeRules() {
+	list->CancelRename();
+	CloseRowMenu();
+	menuDelete = -1;
 	model = rules->Get();
 	seenRevision = rules->Revision();
 	modelStamp++;
@@ -291,11 +296,15 @@ void MonsterPanel::LoadEditing(int index) {
 	modifierIndex = (unsigned int)(found - modifierValues.begin());
 	modifierBox->SetOptions(modifiers);
 
-	nameBox->SetText("%s", editing.name.c_str());
-	nameBox->SetTextPos(0);
+	ShowName(editing.name);
 	WriteLevel(minBox, editing.minLevel);
 	WriteLevel(maxBox, editing.maxLevel);
 	UpdateSummary(true);
+}
+
+void MonsterPanel::ShowName(const std::string& name) {
+	nameBox->SetText("%s", name.c_str());
+	nameBox->SetTextPos(0);
 }
 
 // What the controls hold, put back into the list where it differs from what the
@@ -326,6 +335,31 @@ void MonsterPanel::CollectEditing() {
 }
 
 void MonsterPanel::DoRequests() {
+	int renamed;
+	std::string typed;
+	if (list->TakeRename(renamed, typed) && renamed >= ExtraIdBase &&
+			renamed - ExtraIdBase < (int)model.size()) {
+		const int index = renamed - ExtraIdBase;
+		typed = Trim(typed);
+		if (typed != model[index].name) {
+			model[index].name = typed;
+			Commit();
+			if (index == editingIndex)
+				ShowName(typed);
+		}
+	}
+
+	int menuFor;
+	unsigned int menuX, menuY;
+	if (list->TakeMenu(menuFor, menuX, menuY) && menuFor >= ExtraIdBase)
+		OpenRowMenu(menuX, menuY, { MenuItem("Rename"), MenuItem("Delete", true, true) },
+			[this, menuFor](unsigned int item) {
+				if (item == 0)
+					this->list->Rename(menuFor);
+				else
+					menuDelete = menuFor;
+			});
+
 	MarkerListMove move;
 	const int count = (int)model.size();
 	if (list->TakeMove(move) && move.id >= ExtraIdBase && move.id - ExtraIdBase < count &&
@@ -347,13 +381,15 @@ void MonsterPanel::DoRequests() {
 		Commit();
 		list->SetSelected(ExtraIdBase + (int)model.size() - 1);
 		LoadEditing((int)model.size() - 1);
+		wantNameFocus = true;
 	}
 
-	int id;
-	if (list->TakeRemove(id) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
+	int id = menuDelete;
+	menuDelete = -1;
+	if ((id >= 0 || list->TakeRemove(id)) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
 			editingIndex < (int)rowLabels.size()) {
 		const int asked = editingIndex;
-		AskToRemove("Remove rule", "Remove " + rowLabels[asked] + "?",
+		AskToDelete("Delete rule", "Delete " + rowLabels[asked] + "?",
 			[this, asked]() { removeConfirmed = asked; });
 	}
 
@@ -606,7 +642,7 @@ void MonsterPanel::AppendRows(std::vector<MarkerListRow>& rows) {
 	rows.push_back(MarkerListRow::Caption(MP_RULES_CAPTION, MP_RULES_HELP));
 	for (unsigned int i = 0; i < model.size(); i++)
 		rows.push_back(MarkerListRow::Marker(ExtraIdBase + (int)i, rowLabels[i],
-			ShownStyle(model[i]), rowHelps[i]).Movable().Removable());
+			ShownStyle(model[i]), rowHelps[i]).Movable().Removable().Named(model[i].name));
 }
 
 void MonsterPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
@@ -636,6 +672,10 @@ void MonsterPanel::ShowExtra(int selectedId) {
 	picker->SetActive(on && pickerOpen);
 	if (!on)
 		return;
+	if (wantNameFocus) {
+		wantNameFocus = false;
+		nameBox->SetFocused(true);
+	}
 	editor->SetLabelWidth(LabelWidth());
 	LayOutNow();
 	fields.Share(form->GetXSize());

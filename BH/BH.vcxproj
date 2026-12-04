@@ -196,6 +196,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\Molecules\Paragraphhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Sectionhook.cpp" />
     <ClCompile Include="Drawing\Organisms\Popups.cpp" />
+    <ClCompile Include="Drawing\Organisms\Submenu.cpp" />
     <ClCompile Include="Drawing\Motion\Motion.cpp" />
     <ClCompile Include="Drawing\Atoms\Icons\Icons.cpp" />
     <ClCompile Include="Drawing\Layout\Flexhook.cpp" />
@@ -391,7 +392,9 @@ if defined D2Path (
     <ClInclude Include="Drawing\Organisms\MapIconhook\MapIconhook.h" />
     <ClInclude Include="Drawing\Molecules\Combohook\Combohook.h" />
     <ClInclude Include="Drawing\Molecules\Inputhook\CaretStops.h" />
+    <ClInclude Include="Drawing\Molecules\Inputhook\PastedText.h" />
     <ClInclude Include="Drawing\Molecules\Inputhook\ShownRun.h" />
+    <ClInclude Include="Drawing\Molecules\Inputhook\WrappedLines.h" />
     <ClInclude Include="Drawing\Molecules\Inputhook\Inputhook.h" />
     <ClInclude Include="Drawing\Molecules\Keyhook\Keyhook.h" />
     <ClInclude Include="Drawing\Organisms\Listhook\Listhook.h" />
@@ -429,6 +432,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\Molecules\Sectionhook.h" />
     <ClInclude Include="Drawing\Organisms\MenuPlace.h" />
     <ClInclude Include="Drawing\Organisms\Popups.h" />
+    <ClInclude Include="Drawing\Organisms\Submenu.h" />
     <ClInclude Include="Drawing\Motion\Fold.h" />
     <ClInclude Include="Drawing\Motion\Motion.h" />
     <ClInclude Include="Drawing\Motion\MotionCurve.h" />

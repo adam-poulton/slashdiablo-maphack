@@ -12,6 +12,8 @@
 namespace Drawing {
 	class Bannerhook;
 	class Dialoghook;
+	class Menuhook;
+	struct MenuItem;
 }
 
 // How one kind of marker on the automap is drawn, one marker at a time: the list
@@ -120,8 +122,9 @@ class MarkerPanel : public UIPanel {
 		Drawing::Tooltiphook* tip;
 		int shownTip;				// the row it was last filled for, or -1
 
-		// Over the screen rather than in the tab, as a dialog is.
+		// Over the screen rather than in the tab, as a dialog and a menu are.
 		Drawing::Dialoghook* confirm;
+		Drawing::Menuhook* menu;
 
 		// Measured when the markers are built: the label column the editors and
 		// what is attached to them share, and the least the editor column and the
@@ -211,12 +214,22 @@ class MarkerPanel : public UIPanel {
 		// where something of its own went before the frame is drawn.
 		void LayOutNow() { frame->LayOut(); };
 
-		// Asks in a dialog whether to remove something, the button that goes
-		// ahead saying what it removes. What removing does is run once it is
-		// confirmed, with the other queued events. Measures text, so from the
-		// draw thread.
-		void AskToRemove(const std::string& title, const std::string& question,
+		// Asks in a dialog whether to delete something, under what is being
+		// deleted. What deleting does is run once it is confirmed, with the other
+		// queued events. Measures text, so from the draw thread.
+		void AskToDelete(const std::string& title, const std::string& question,
 			std::function<void()> confirmed);
+
+		// Opens a menu for a row of the list, where the list says it was asked for,
+		// and sends it away where the rows turn out not to be the ones there were.
+		// From the draw thread, as AskToDelete() is.
+		void OpenRowMenu(unsigned int x, unsigned int y, const std::vector<Drawing::MenuItem>& items,
+			std::function<void(unsigned int)> picked);
+		void CloseRowMenu();
+
+		// A labelled row as tall as what is added to it, for a box that grows with
+		// its text.
+		Drawing::Flexhook* AddTallRow(Drawing::Flexhook* column, const char* label);
 
 		// What a derived panel adds. All but Sync() and AppendRows() are asked
 		// only once the markers are built.

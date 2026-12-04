@@ -6,7 +6,6 @@
 #include <cstdlib>
 #include "../Item/DropSounds.h"
 #include "../Item/ItemDisplay.h"
-#include "../Item/ItemForgeImport.h"
 #include "../Item/Item.h"
 #include "../Item/ItemSample.h"
 #include "../Item/TestItems.h"
@@ -15,15 +14,18 @@
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
 #include "../../Drawing/Atoms/Framehook/Framehook.h"
+#include "../../Drawing/Atoms/Dividerhook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
 #include "../../Drawing/Molecules/Choicehook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
 #include "../../Drawing/Molecules/Paragraphhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
+#include "../../Drawing/Organisms/Popups.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
 
@@ -77,7 +79,12 @@ using namespace ItemForge;
 #define IP_TEST_NO_ITEM		"Choose an item to see its label and marker."
 #define IP_TEST_UNKNOWN		"\377c5No item chosen"
 
-#define IP_IMPORT_HINT		"Paste one ItemDisplay line and press Enter."
+// The lines a pasted one is shown over before it scrolls.
+#define IP_IMPORT_LINES		12
+#define IP_IMPORT_HINT		"Paste an ItemDisplay line"
+
+#define IP_GROUP_SEARCH_HINT	"Search groups"
+#define IP_GROUP_SEARCH_EMPTY	"No groups match"
 
 #define IP_SEARCH_HINT		"Search rules"
 #define IP_SEARCH_EMPTY		"No rules match"
@@ -155,12 +162,6 @@ namespace {
 	ItemAttributes* LookUpItem(const std::string& code) {
 		std::map<std::string, ItemAttributes*>::iterator found = ItemAttributeMap.find(code);
 		return found == ItemAttributeMap.end() ? NULL : found->second;
-	}
-
-	std::string Capitalised(std::string text) {
-		if (!text.empty())
-			text[0] = (char)std::toupper((unsigned char)text[0]);
-		return text;
 	}
 
 	// One line for a label the game would write on several.
@@ -284,7 +285,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),
 		testBoard(NULL),
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
-		ownSound(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
+		ownSound(false), importEnabled(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
 		testGeneration(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
@@ -345,6 +346,7 @@ void ItemPanel::BuildControls() {
 	searchBox = box(searchRow, IP_SEARCH_HINT);
 	searchBox->SetSelectOnFocus(true);
 	list->SetEmptyText(IP_SEARCH_EMPTY);
+	list->SetHasMenus(true);
 
 	line = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
 	line->SetGap(IP_ADD_GAP);
@@ -363,11 +365,40 @@ void ItemPanel::BuildControls() {
 
 	// A line pasted in from BH.cfg, and what is wrong with it.
 	importForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
-	importHint = label(AddPlainRow(importForm), IP_IMPORT_HINT, Tokens::Text::Muted);
-	importBox = box(AddPlainRow(importForm), "ItemDisplay[...]: ...");
+	Flexhook* importHeading = AddPlainRow(importForm);
+	importHeading->Add(new Texthook(importHeading->GetContent(), 0, 0, "From BH.cfg"))->SetColor(
+		Tokens::Text::Muted);
+	importHeading->AddSpace(Tokens::Space::M);
+	importHeading->Add(new Dividerhook(importHeading->GetContent(), false),
+		Rule::Grow().Aligned(Flex::AlignCenter));
+	line = AddFormRow(importForm, "Name");
+	importNameBox = box(line, "");
+	line->AddSpace(IP_OWN_GAP);
+	importToggle = line->Add(new Togglehook(line->GetContent(), 0, 0, &importEnabled));
+	importBox = box(AddTallRow(importForm, "Line"), IP_IMPORT_HINT);
+	importBox->SetWraps(IP_IMPORT_LINES);
+	// With no line yet, Enter on the name goes on to it.
+	importNameBox->SetOnSubmit([this]() {
+		if (Trim(importBox->GetText()).empty())
+			importBox->SetFocused(true);
+		else
+			importSubmitted = true;
+	});
 	importBox->SetOnSubmit([this]() { importSubmitted = true; });
-	importResult = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
-	importAdvice = label(AddPlainRow(importForm), "", Tokens::Text::Danger);
+	importProblemRow = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column));
+	importProblemRow->SetPadding(0, Tokens::Space::XS, 0, 0);
+	importProblemBanner = importProblemRow->Add(new Bannerhook(importProblemRow->GetContent(), 0, 0, "",
+		Bannerhook::Danger));
+	line = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Row));
+	line->SetPadding(0, Tokens::Space::M, 0, 0);
+	line->SetJustify(Flex::JustifyEnd);
+	line->SetGap(Tokens::Space::S);
+	line->Add(new Buttonhook(line->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")))
+		->SetOnClick([this]() { importCancelled = true; });
+	importSubmit = line->Add(new Buttonhook(line->GetContent(), 0, 0, Tokens::Size::ControlTall,
+		std::string("Submit")));
+	importSubmit->SetVariant(Buttonhook::Primary);
+	importSubmit->SetOnClick([this]() { importSubmitted = true; });
 
 	// What edits the one picked. Its name and whether it is used stay where
 	// they are, over the page, which scrolls in the room the column has left.
@@ -397,6 +428,7 @@ void ItemPanel::BuildControls() {
 	// its scrollbar.
 	editPage = new FormPage(tab);
 	nameRow->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	importForm->SetPadding(0, 0, (int)editPage->Gutter(), 0);
 	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
@@ -715,6 +747,9 @@ bool ItemPanel::ShowSilence() {
 
 // The filter as something else left it: a revert, or a reload.
 void ItemPanel::TakeModel() {
+	list->CancelRename();
+	CloseRowMenu();
+	menuAsk = AskNothing;
 	model = shared->Get();
 	seenRevision = shared->Revision();
 	modelStamp++;
@@ -848,7 +883,7 @@ void ItemPanel::CloseFoldGap(int removed) {
 
 void ItemPanel::DropFocus() {
 	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, partDescriptionBox, textBox,
-		importBox, rawBox };
+		importNameBox, importBox, rawBox };
 	for (Inputhook* box : boxes)
 		box->SetFocused(false);
 	form->Close();
@@ -906,9 +941,8 @@ bool ItemPanel::CollectCondition(std::string& condition) {
 }
 
 // Reads a condition the way the game will, to say what is wrong with it where
-// something is. Where the game can read it, a range that runs backwards is
-// what is wrong.
-void ItemPanel::CheckCondition(const std::string& condition) {
+// something is.
+static std::string WhyUnreadable(const std::string& condition) {
 	Filter one;
 	ItemForge::Group holder;
 	ItemForge::Rule asked;
@@ -916,8 +950,13 @@ void ItemPanel::CheckCondition(const std::string& condition) {
 	holder.rules.push_back(asked);
 	one.groups.push_back(holder);
 	Compiled compiled(one, ItemDisplay::FilterSettings());
-	conditionProblem = compiled.Problems().empty() ? std::string() :
-		compiled.Problems()[0].message;
+	return compiled.Problems().empty() ? std::string() : compiled.Problems()[0].message;
+}
+
+// Where the game can read a condition, a range that runs backwards is what is
+// wrong with it.
+void ItemPanel::CheckCondition(const std::string& condition) {
+	conditionProblem = WhyUnreadable(condition);
 	if (conditionProblem.empty())
 		conditionProblem = ItemNames::Backwards(ConditionRows::Read(condition));
 }
@@ -1231,24 +1270,55 @@ void ItemPanel::CollectRule() {
 	soundBox->SetEnabled(!in || ownSound);
 }
 
-// A pasted line, read as a rule or a name part once Enter is pressed on it.
+// Reads the pasted line, and says what is wrong with it where it cannot be used: it
+// is no such line, or it asks something the game could not make out.
+bool ItemPanel::ReadImport(Imported& imported) {
+	importRead = Trim(importBox->GetText());
+	importProblem.clear();
+	if (!ImportLine(importRead, model, condition_group, imported, &importProblem))
+		return false;
+	const std::string unread = WhyUnreadable(imported.kind == Imported::IsNamePart ?
+		imported.part.condition : imported.rule.condition);
+	if (!unread.empty())
+		importProblem = "Its condition cannot be read. " + unread;
+	return unread.empty();
+}
+
+// Leaves the form as it is to be found the next time.
+void ItemPanel::StopImporting() {
+	importing = false;
+	importNameBox->Clear();
+	importNameBox->SetFocused(false);
+	importBox->Clear();
+	importBox->SetFocused(false);
+	importEnabled = false;
+	importProblem.clear();
+}
+
+// A pasted line, made into a rule or a name part once it is submitted. One that was
+// refused is read again as it is put right, so that what is said of it is true of
+// what is in the box.
 void ItemPanel::DoImport() {
-	if (!importSubmitted)
+	if (importCancelled) {
+		importCancelled = importSubmitted = false;
+		StopImporting();
 		return;
+	}
+	const std::string line = Trim(importBox->GetText());
+	importSubmit->SetEnabled(!line.empty());
+	const bool submitted = importSubmitted && !line.empty();
 	importSubmitted = false;
-	std::string line = Trim(importBox->GetText());
 	if (line.empty())
+		importProblem.clear();
+	if (!submitted && (importProblem.empty() || line == importRead))
 		return;
 
 	Imported imported;
-	std::string error;
-	if (!ImportLine(line, model, condition_group, imported, &error)) {
-		importSaid = error;
+	if (!ReadImport(imported) || !submitted)
 		return;
-	}
-	importSaid.clear();
-	importBox->Clear();
-	importing = false;
+	imported.part.name = imported.rule.name = Trim(importNameBox->GetText());
+	imported.part.enabled = imported.rule.enabled = importEnabled;
+	StopImporting();
 
 	if (imported.kind == Imported::IsNamePart) {
 		model.nameParts.push_back(imported.part);
@@ -1283,17 +1353,80 @@ ItemPanel::Held ItemPanel::Find(int id) const {
 	return Held();
 }
 
-// What is in hand has its own switch, which is turned along with the box.
-void ItemPanel::DoSwitch(const Held& held) {
-	bool* on = held.kind == PartKind ? &model.nameParts[held.index].enabled :
+// NULL for what is always in use.
+bool* ItemPanel::SwitchOf(const Held& held) {
+	return held.kind == PartKind ? &model.nameParts[held.index].enabled :
 		held.kind == GroupKind ? &model.groups[held.index].enabled :
 		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].enabled : NULL;
+}
+
+// What is in hand has its own switch, which is turned along with the box.
+void ItemPanel::DoSwitch(const Held& held) {
+	bool* on = SwitchOf(held);
 	if (!on)
 		return;
 	*on = !*on;
 	if (IsInHand(held))
 		enabled = *on;
 	Commit();
+}
+
+// What is in hand has a box with its name in, which is given the new one along with
+// it. A tier keeps its name where the one typed is nothing or another tier's.
+void ItemPanel::DoRename(const Held& held, const std::string& typed) {
+	const std::string name = Trim(typed);
+	std::string* called = held.kind == PartKind ? &model.nameParts[held.index].name :
+		held.kind == TestKind ? &model.testItems[held.index].name :
+		held.kind == GroupKind ? &model.groups[held.index].name :
+		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].name : NULL;
+	if (held.kind == TierKind) {
+		if (name.empty() || !RenameTier(model, std::string(model.tiers[held.index].name), name))
+			return;
+	} else if (!called || *called == name) {
+		return;
+	} else {
+		*called = name;
+	}
+	Commit();
+	if (IsInHand(held))
+		FillBox(nameBox, held.kind == TierKind ? model.tiers[held.index].name : name);
+}
+
+// What was asked of a row is done as the panel next draws, by when the row is the
+// one in hand.
+void ItemPanel::OpenMenu(int id, unsigned int x, unsigned int y) {
+	const Held held = Find(id);
+	if (held.kind == NoKind)
+		return;
+	std::vector<MenuItem> items(1, MenuItem("Rename"));
+	std::vector<MenuAsk> asks(1, AskRename);
+	if (const bool* on = SwitchOf(held)) {
+		items.push_back(MenuItem(*on ? "Disable" : "Enable"));
+		asks.push_back(AskSwitch);
+	}
+	if (held.kind == RuleKind) {
+		std::vector<std::string> names;
+		std::vector<int> groups;
+		for (int g = 0; g < (int)model.groups.size(); g++) {
+			if (g == held.group)
+				continue;
+			names.push_back(GroupLabel(model.groups[g]));
+			groups.push_back(g);
+		}
+		items.push_back(MenuItem("Move to group", !groups.empty()).Opening(names, IP_GROUP_SEARCH_HINT,
+			IP_GROUP_SEARCH_EMPTY, [this, id, groups](unsigned int option) {
+				menuAsk = AskMove;
+				menuRow = id;
+				menuGroup = groups[option];
+			}));
+		asks.push_back(AskMove);
+	}
+	items.push_back(MenuItem("Delete", true, true));
+	asks.push_back(AskDelete);
+	OpenRowMenu(x, y, items, [this, id, asks](unsigned int item) {
+		menuAsk = asks[item];
+		menuRow = id;
+	});
 }
 
 // What was moved is picked. Where it is what is in hand it keeps what its controls
@@ -1346,6 +1479,29 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 }
 
 void ItemPanel::DoRequests() {
+	int renamed;
+	std::string typed;
+	if (list->TakeRename(renamed, typed))
+		DoRename(Find(renamed), typed);
+
+	const MenuAsk asked = menuAsk;
+	menuAsk = AskNothing;
+	const Held of = Find(menuRow);
+	if (asked == AskRename) {
+		list->Rename(menuRow);
+	} else if (asked == AskSwitch) {
+		DoSwitch(of);
+	} else if (asked == AskMove && of.kind == RuleKind && menuGroup < (int)model.groups.size()) {
+		MarkerListMove to = {};
+		to.id = menuRow;
+		to.parent = PlaceId(menuGroup);
+		to.at = (unsigned int)model.groups[menuGroup].rules.size();
+		DoMove(to);
+	} else if (asked == AskDelete && IsInHand(of)) {
+		importing = false;
+		AskToDeleteEditing();
+	}
+
 	MarkerListMove move;
 	if (list->TakeMove(move))
 		DoMove(move);
@@ -1354,8 +1510,11 @@ void ItemPanel::DoRequests() {
 		DoSwitch(Find(id));
 	if (list->TakeRemove(id) && IsInHand(Find(id))) {
 		importing = false;
-		AskToRemoveEditing();
+		AskToDeleteEditing();
 	}
+	unsigned int menuX, menuY;
+	if (list->TakeMenu(id, menuX, menuY))
+		OpenMenu(id, menuX, menuY);
 
 	if (wantView >= 0)
 		ShowView((unsigned int)wantView);
@@ -1383,7 +1542,7 @@ void ItemPanel::DoRequests() {
 		DropFocus();
 		importing = true;
 		importPicked = list->GetSelected();
-		importBox->SetFocused(true);
+		wantNameFocus = true;
 	}
 	if (importing)
 		DoImport();
@@ -1395,6 +1554,7 @@ void ItemPanel::DoRequests() {
 	if (wantAddTest) {
 		wantAddTest = false;
 		AddTest(TestItem());
+		wantNameFocus = true;
 	}
 	if (wantCopyTest) {
 		wantCopyTest = false;
@@ -1411,6 +1571,7 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.tiers.size() - 1;
 		Pick(PlaceId(index));
 		LoadTier(index);
+		wantNameFocus = true;
 	}
 
 	if (wantAddPart) {
@@ -1424,6 +1585,7 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.nameParts.size() - 1;
 		Pick(PlaceId(index));
 		LoadPart(index);
+		wantNameFocus = true;
 	}
 
 	if (wantAddGroup) {
@@ -1437,6 +1599,7 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.groups.size() - 1;
 		Pick(PlaceId(index));
 		LoadGroup(index);
+		wantNameFocus = true;
 	}
 
 	if (wantAddRule) {
@@ -1448,6 +1611,7 @@ void ItemPanel::DoRequests() {
 		ItemForge::Rule added;
 		added.enabled = false;
 		InsertRule(added, into, (int)model.groups[into].rules.size());
+		wantNameFocus = true;
 	}
 
 	if (!handedRules.empty()) {
@@ -1505,32 +1669,32 @@ void ItemPanel::DoRequests() {
 
 // What goes with the one in hand is said in the question: a group's rules, and
 // the rules that take their look from a tier, which keep it as their own.
-void ItemPanel::AskToRemoveEditing() {
+void ItemPanel::AskToDeleteEditing() {
 	std::string title, question;
 	switch (editingKind) {
 	case TierKind: {
 		const std::string& name = model.tiers[editingIndex].name;
 		unsigned int used = RulesUsing(model, name);
-		title = "Remove tier";
-		question = "Remove " + name + "?";
+		title = "Delete tier";
+		question = "Delete " + name + "?";
 		if (used > 0)
 			question += used == 1 ? " The rule that uses it keeps its look as its own." :
 				" The " + std::to_string(used) + " rules that use it keep its look as their own.";
 		break;
 	}
 	case PartKind:
-		title = "Remove name part";
-		question = "Remove " + PartLabel(model.nameParts[editingIndex]) + "?";
+		title = "Delete name part";
+		question = "Delete " + PartLabel(model.nameParts[editingIndex]) + "?";
 		break;
 	case TestKind:
-		title = "Remove item";
-		question = "Remove " + TestLabel(model.testItems[editingIndex], itemEntries) + "?";
+		title = "Delete item";
+		question = "Delete " + TestLabel(model.testItems[editingIndex], itemEntries) + "?";
 		break;
 	case GroupKind: {
 		const ItemForge::Group& group = model.groups[editingIndex];
 		size_t held = group.rules.size();
-		title = "Remove group";
-		question = "Remove " + (group.name.empty() ? std::string("this group") : group.name);
+		title = "Delete group";
+		question = "Delete " + (group.name.empty() ? std::string("this group") : group.name);
 		question += held == 0 ? "?" : held == 1 ? " and the rule in it?" :
 			" and the " + std::to_string(held) + " rules in it?";
 		break;
@@ -1539,8 +1703,8 @@ void ItemPanel::AskToRemoveEditing() {
 		int flat = FlatIndex(editingGroup, editingIndex);
 		if (flat < 0)
 			return;
-		title = "Remove rule";
-		question = "Remove " + ruleLabels[flat] + "?";
+		title = "Delete rule";
+		question = "Delete " + ruleLabels[flat] + "?";
 		break;
 	}
 	default:
@@ -1549,7 +1713,7 @@ void ItemPanel::AskToRemoveEditing() {
 	removeKind = editingKind;
 	removeGroup = editingGroup;
 	removeIndex = editingIndex;
-	AskToRemove(title, question, [this]() { removeConfirmed = true; });
+	AskToDelete(title, question, [this]() { removeConfirmed = true; });
 }
 
 void ItemPanel::UpdateActions() {
@@ -1569,16 +1733,7 @@ void ItemPanel::UpdateActions() {
 		if (groupSaid->GetText() != said)
 			groupSaid->SetText("%s", said.c_str());
 	}
-	// What is wrong on one line and what to do about it on the next, which is
-	// how the reason is worded: the two either side of a colon.
-	size_t colon = importSaid.find(": ");
-	std::string wrong = importSaid.substr(0, colon);
-	std::string advice = colon == std::string::npos ? std::string() :
-		Capitalised(importSaid.substr(colon + 2));
-	if (importResult->GetText() != wrong)
-		importResult->SetText("%s", wrong.c_str());
-	if (importAdvice->GetText() != advice)
-		importAdvice->SetText("%s", advice.c_str());
+	importProblemBanner->SetText(importProblem);
 	emptyHint->SetText(EmptyHints[view]);
 
 	// With no name of its own a rule or a name part goes by what it does, which
@@ -1858,7 +2013,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	if (view == TiersView) {
 		for (unsigned int i = 0; i < model.tiers.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i), model.tiers[i].name,
-				model.tiers[i].look.marker, model.tiers[i].look.label).Movable().Removable());
+				model.tiers[i].look.marker, model.tiers[i].look.label).Movable().Removable()
+				.Named(model.tiers[i].name));
 		return;
 	}
 	if (view == TesterView) {
@@ -1872,7 +2028,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.testItems.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i),
 				TestLabel(model.testItems[i], itemEntries), ownTraces[i].marker,
-				TestSaid(model.testItems[i], itemEntries)).Movable().Removable());
+				TestSaid(model.testItems[i], itemEntries)).Movable().Removable()
+				.Named(model.testItems[i].name));
 		if (!model.testItems.empty())
 			listed.push_back(MarkerListRow::Caption(IP_TEST_OTHERS));
 		const std::vector<TestItems::Group>& groups = TestItems::Presets();
@@ -1888,7 +2045,8 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
 				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
-				.Switched(model.nameParts[i].enabled).Movable().Removable());
+				.Switched(model.nameParts[i].enabled).Movable().Removable()
+				.Named(model.nameParts[i].name));
 		return;
 	}
 
@@ -1896,12 +2054,12 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		const ItemForge::Group& each = model.groups[g];
 		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled).Movable().Removable());
+			.Switched(each.enabled).Movable().Removable().Named(each.name));
 		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
 			const ItemForge::Rule& in = each.rules[r];
 			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled).Under(1).Movable().Removable());
+				.Switched(in.enabled, !each.enabled).Under(1).Movable().Removable().Named(in.name));
 		}
 	}
 }
@@ -1966,6 +2124,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 		view == RulesView && model.groups.empty();
 	emptyHint->SetActive(empty && !importing);
 	importForm->SetActive(importing);
+	importProblemRow->SetActive(importing && !importProblem.empty());
 
 	// A tier is always in use, so only its name is over its page. So is the name
 	// of an item of the player's, and nothing is over the rest of the tester.
@@ -1975,6 +2134,14 @@ void ItemPanel::ShowExtra(int selectedId) {
 	groupOffRow->SetActive(onRule && enabled && !model.groups[editingGroup].enabled);
 	previewForm->SetActive(onTier || onRule || onPart ||
 		(testing && testPick.IsOne() && testTrace.judged));
+
+	// Once its form is shown, since the caret does not stay in a box that is not.
+	if (wantNameFocus) {
+		wantNameFocus = false;
+		Inputhook* box = importing ? importNameBox : nameBox;
+		box->SetFocused(true);
+		box->SelectAll();
+	}
 
 	if (editing || testing)
 		LayOutNow();

@@ -40,5 +40,21 @@ namespace Drawing {
 				return { by.x, foot };
 			return { by.x + by.width + gap, foot };
 		}
+
+		// Beside the menu whose row opened it, its top at the height asked for:
+		// on the right, lapping over the menu's edge by so many pixels, and on the
+		// left where the screen has no room on the right. Moved up as far as it
+		// takes to end on the screen.
+		inline Point Beside(const Rect& menu, unsigned int top, unsigned int width,
+				unsigned int height, unsigned int lap, unsigned int screenWidth,
+				unsigned int screenHeight) {
+			const unsigned int right = menu.x + menu.width - lap;
+			const bool fitsLeft = menu.x + lap >= width;
+			const unsigned int x = right + width <= screenWidth || !fitsLeft ? right :
+				menu.x + lap - width;
+			if (top + height > screenHeight)
+				top = screenHeight > height ? screenHeight - height : 0;
+			return { x, top };
+		}
 	}
 }

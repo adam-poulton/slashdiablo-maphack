@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "../Atoms/Boxhook/Boxhook.h"
 #include "../Atoms/Framehook/Framehook.h"
+#include "../Atoms/Icons/Icons.h"
 #include "../Atoms/Texthook/Texthook.h"
 #include "../Atoms/Texthook/TextMetrics.h"
 
@@ -13,19 +14,24 @@ using namespace Drawing;
 #define TOAST_RISE		8
 
 Menuhook::Menuhook(HookVisibility screen) : Hook(screen, 0, 0), open(false), pressed(-1),
-		keyed(-1) {
+		keyed(-1), opened(-1), seenX(-1), seenY(-1), strayedAt(0) {
 	SetActive(false);
 }
 
 void Menuhook::Open(unsigned int x, unsigned int y, const std::vector<MenuItem>& choices,
 		std::function<void(unsigned int)> picked) {
 	Lock();
+	CloseSubmenu();
 	items = choices;
 	onPick = picked;
 	pressed = -1;
 	keyed = -1;
+	seenX = seenY = -1;
 	anchor = MenuPlace::Rect();
 	open = true;
+	for (const MenuItem& item : items)
+		if (item.HasSubmenu() && !submenu)
+			submenu.reset(new Submenu(GetVisibility()));
 	Unlock();
 	SetActive(true);
 
@@ -60,6 +66,7 @@ void Menuhook::OpenBy(const MenuPlace::Rect& by, unsigned int gap, MenuPlace::Si
 
 void Menuhook::Close() {
 	Lock();
+	CloseSubmenu();
 	open = false;
 	pressed = -1;
 	Unlock();
@@ -74,6 +81,8 @@ unsigned int Menuhook::GetXSize() {
 		if (!item.hotkey.empty())
 			widestHotkey = (std::max)(widestHotkey, (unsigned int)MENU_HOTKEY_GAP +
 				(unsigned int)Texthook::GetTextSize(item.hotkey, POPUP_FONT).x);
+		if (item.HasSubmenu())
+			widestHotkey = (std::max)(widestHotkey, (unsigned int)(MENU_HOTKEY_GAP + MENU_CARET_SIZE));
 	}
 	return (std::max)((unsigned int)MENU_MIN_WIDTH,
 		widest + widestHotkey + 2 * Tokens::Size::PadButton + 2 * MENU_PADDING);
@@ -83,12 +92,24 @@ unsigned int Menuhook::GetYSize() {
 	return (unsigned int)items.size() * MENU_ROW_HEIGHT + 2 * MENU_PADDING;
 }
 
+MenuPlace::Rect Menuhook::Box() {
+	return MenuPlace::Rect(GetX(), GetY(), GetXSize(), GetYSize());
+}
+
+unsigned int Menuhook::RowTop(unsigned int row) {
+	return GetY() + MENU_PADDING + row * MENU_ROW_HEIGHT;
+}
+
+bool Menuhook::InSubmenu(unsigned int x, unsigned int y) {
+	return opened >= 0 && submenu->Contains(x, y);
+}
+
 bool Menuhook::OverlayContains(unsigned int x, unsigned int y) {
-	return open && x >= GetX() && y >= GetY() && x < GetX() + GetXSize() && y < GetY() + GetYSize();
+	return open && (InSubmenu(x, y) || Box().Contains(x, y));
 }
 
 int Menuhook::RowAt(unsigned int x, unsigned int y) {
-	if (!OverlayContains(x, y) || y < GetY() + MENU_PADDING)
+	if (!open || InSubmenu(x, y) || !Box().Contains(x, y) || y < GetY() + MENU_PADDING)
 		return -1;
 	const unsigned int row = (y - GetY() - MENU_PADDING) / MENU_ROW_HEIGHT;
 	return row < items.size() ? (int)row : -1;
@@ -98,6 +119,11 @@ int Menuhook::RowAt(unsigned int x, unsigned int y) {
 // A press off the menu is not the menu's, and is what sends it away. One on what
 // it was opened by is taken, release and all, or it would be opened again.
 bool Menuhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
+	// What was pressed in the submenu is let go of there, wherever the mouse is.
+	if (opened >= 0 && (up ? submenu->IsHeld() : submenu->Contains(x, y))) {
+		PickOption(submenu->LeftClick(up, x, y));
+		return true;
+	}
 	if (!OverlayContains(x, y)) {
 		if (up)
 			pressed = -1;
@@ -123,17 +149,92 @@ bool Menuhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 void Menuhook::Pick(int row) {
 	if (row < 0 || row >= (int)items.size() || !items[row].enabled)
 		return;
+	if (items[row].HasSubmenu()) {
+		if (opened != row)
+			OpenSubmenu(row);
+		return;
+	}
 	std::function<void(unsigned int)> picked = onPick;
 	Close();
 	if (picked)
 		Post([picked, row]() { picked((unsigned int)row); });
 }
 
-// Every key of the three is the menu's while it is up. An arrow steps over a
-// row that cannot be picked, and round from one end to the other.
+void Menuhook::PickOption(int option) {
+	if (option < 0)
+		return;
+	std::function<void(unsigned int)> picked = items[opened].onOption;
+	Close();
+	if (picked)
+		Post([picked, option]() { picked((unsigned int)option); });
+}
+
+void Menuhook::OpenSubmenu(int row) {
+	Lock();
+	CloseSubmenu();
+	const MenuItem& item = items[row];
+	submenu->Open(Box(), RowTop((unsigned int)row) - SUBMENU_PADDING, item.options, item.searchHint,
+		item.noneText);
+	opened = row;
+	Unlock();
+}
+
+void Menuhook::CloseSubmenu() {
+	if (opened >= 0)
+		submenu->Close();
+	opened = -1;
+	strayedAt = 0;
+}
+
+// There is no mouse move event, so a submenu opens and closes here, once a frame.
+// A mouse that has not moved says nothing: the arrows may have opened a submenu
+// or left one while it lay on some row.
+void Menuhook::FollowMouse() {
+	const int x = Hook::GetMouseX(), y = Hook::GetMouseY();
+	const bool moved = x != seenX || y != seenY;
+	seenX = x;
+	seenY = y;
+	const int row = RowAt((unsigned int)x, (unsigned int)y);
+	if (opened >= 0) {
+		if (row < 0 || row == opened || submenu->IsHeld()) {
+			strayedAt = 0;
+			return;
+		}
+		const DWORD now = GetTickCount();
+		if (!strayedAt && moved)
+			strayedAt = now ? now : 1;
+		if (!strayedAt || now - strayedAt < MENU_STRAY_MS)
+			return;
+		CloseSubmenu();
+	} else if (!moved) {
+		return;
+	}
+	if (row >= 0 && items[row].enabled && items[row].HasSubmenu())
+		OpenSubmenu(row);
+}
+
+// Every key of the three is the menu's while it is up, and every key at all while
+// a submenu is, whose search is being typed in. An arrow steps over a row that
+// cannot be picked, and round from one end to the other.
 bool Menuhook::OnKey(bool up, BYTE key, LPARAM lParam) {
 	if (!open)
 		return false;
+	if (opened >= 0) {
+		if (key == VK_LEFT && submenu->IsSearchEmpty()) {
+			if (!up) {
+				keyed = opened;
+				CloseSubmenu();
+			}
+			return true;
+		}
+		PickOption(submenu->Key(up, key, lParam));
+		return true;
+	}
+	if (key == VK_RIGHT && keyed >= 0 && items[keyed].HasSubmenu()) {
+		if (!up)
+			OpenSubmenu(keyed);
+		return true;
+	}
 	if (key == VK_RETURN || key == VK_SPACE) {
 		if (up)
 			Pick(keyed);
@@ -156,18 +257,27 @@ bool Menuhook::OnKey(bool up, BYTE key, LPARAM lParam) {
 	return true;
 }
 
+bool Menuhook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
+	if (!OverlayContains(x, y))
+		return false;
+	if (InSubmenu(x, y))
+		submenu->Wheel(notches);
+	return true;
+}
+
 void Menuhook::DrawOverlay() {
 	if (!open)
 		return;
 	Lock();
+	FollowMouse();
 	const unsigned int x = GetX(), y = GetY(), width = GetXSize();
 	Framehook::Draw(x, y, width, GetYSize(), Tokens::Fill::Raised, BTNormal);
-	// The row under the mouse is the one lit, and the row the arrows are on
-	// while the mouse is on none.
+	// The row under the mouse is the one lit, the row whose submenu is open while
+	// the mouse is on none, and the row the arrows are on failing both.
 	const int mouse = RowAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
-	const int over = mouse >= 0 ? mouse : keyed;
+	const int over = mouse >= 0 ? mouse : (opened >= 0 ? opened : keyed);
 	for (size_t i = 0; i < items.size(); i++) {
-		const unsigned int rowY = y + MENU_PADDING + (unsigned int)i * MENU_ROW_HEIGHT;
+		const unsigned int rowY = RowTop((unsigned int)i);
 		const bool lit = (int)i == over && items[i].enabled;
 		if (lit)
 			Boxhook::Draw(x + 1, rowY, width - 2, MENU_ROW_HEIGHT,
@@ -176,14 +286,20 @@ void Menuhook::DrawOverlay() {
 			Boxhook::Draw(x + 1, rowY, width - 2, 1, Tokens::Fill::Rule, BTNormal);
 		const TextColor tone = !items[i].enabled ? Tokens::Text::Disabled :
 			(items[i].danger ? Tokens::Text::Danger : (lit ? Tokens::Text::Body : Tokens::Text::Value));
-		const unsigned int textY = rowY + (MENU_ROW_HEIGHT - BodyTextHeight) / 2;
+		const unsigned int textY = rowY + TextInset(POPUP_FONT, MENU_ROW_HEIGHT);
 		Texthook::Draw(x + MENU_PADDING + Tokens::Size::PadButton, textY, None, POPUP_FONT, tone,
 			"%s", items[i].label.c_str());
 		if (!items[i].hotkey.empty())
 			Texthook::Draw(x + width - MENU_PADDING - Tokens::Size::PadButton -
 				(unsigned int)Texthook::GetTextSize(items[i].hotkey, POPUP_FONT).x, textY, None,
 				POPUP_FONT, Tokens::Text::Muted, "%s", items[i].hotkey.c_str());
+		if (items[i].HasSubmenu())
+			Icons::Draw(Icons::ChevronRight, x + width - MENU_PADDING - Tokens::Size::PadButton -
+				MENU_CARET_SIZE, rowY + (MENU_ROW_HEIGHT - MENU_CARET_SIZE) / 2, MENU_CARET_SIZE,
+				lit ? Tokens::Fill::Mark : Tokens::Fill::Edge);
 	}
+	if (opened >= 0)
+		submenu->Draw();
 	Unlock();
 }
 

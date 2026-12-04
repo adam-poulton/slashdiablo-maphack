@@ -55,7 +55,7 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
 		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
 		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
-		tip(NULL), shownTip(-1), confirm(NULL),
+		tip(NULL), shownTip(-1), confirm(NULL), menu(NULL),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
@@ -94,17 +94,30 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
 	tip->SetActive(false);
 
 	confirm = new Dialoghook(ui->GetVisibility());
+	menu = new Menuhook(ui->GetVisibility());
 }
 
 MarkerPanel::~MarkerPanel() {
 	delete tip;
 	delete confirm;
+	delete menu;
 }
 
-void MarkerPanel::AskToRemove(const std::string& title, const std::string& question,
+void MarkerPanel::AskToDelete(const std::string& title, const std::string& question,
 		std::function<void()> confirmed) {
 	HideTip();
-	confirm->Ask(title, question, "Remove", true, confirmed);
+	confirm->Ask(title, question, "Delete", true, confirmed);
+}
+
+void MarkerPanel::OpenRowMenu(unsigned int x, unsigned int y, const std::vector<MenuItem>& items,
+		std::function<void(unsigned int)> picked) {
+	HideTip();
+	menu->Open(x, y, items, picked);
+}
+
+void MarkerPanel::CloseRowMenu() {
+	if (menu->IsOpen())
+		menu->Close();
 }
 
 Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {
@@ -129,6 +142,16 @@ Flexhook* MarkerPanel::AddFormRow(Flexhook* column, const char* label, Texthook*
 	Texthook* name = StartWithLabel(line, label);
 	if (made)
 		*made = name;
+	return line;
+}
+
+// Padded under what is in it to the height of the other rows while that is one
+// line tall.
+Flexhook* MarkerPanel::AddTallRow(Flexhook* column, const char* label) {
+	Flexhook* line = column->Add(new Flexhook(column->GetContent(), Flexhook::Row));
+	line->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	line->SetPadding(0, 0, 0, MAP_ICON_ROW_TEXT_TOP);
+	StartWithLabel(line, label);
 	return line;
 }
 
@@ -359,10 +382,11 @@ unsigned int MarkerPanel::GetMinHeight() {
 
 // Over the row the pointer is on, rebuilt only when that changes: the pointer
 // rests on one row for many frames. Not while a picker or a dropdown is open,
-// which the tip would be drawn over, nor through a window drawn over this one.
+// which the tip would be drawn over, nor through a window drawn over this one,
+// nor while a row's name is being typed.
 void MarkerPanel::UpdateTip() {
 	int over = -1;
-	if (IsActive() && !Overlays::AnyTransient() && !OverlayOpen())
+	if (IsActive() && !Overlays::AnyTransient() && !OverlayOpen() && !list->IsRenaming())
 		over = list->GetHoveredRow();
 	const MarkerListRow* row = over < 0 ? NULL : list->GetRow((unsigned int)over);
 	unsigned int x = 0, y = 0, width = 0, height = 0;
@@ -393,6 +417,7 @@ void MarkerPanel::HideTip() {
 void MarkerPanel::OnClose() {
 	HideTip();
 	confirm->Close();
+	CloseRowMenu();
 }
 
 // Up and down the list, as through the settings window's rows, and left and

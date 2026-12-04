@@ -753,6 +753,13 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	levelBox->SetCompact(true);
 	level->SetError("A level is from 1 to 99.");
 
+	Fieldhook* line = root->Add(new Fieldhook(in, "Line", kLayoutLabel));
+	Inputhook* lineBox = line->SetControl(new Inputhook(line->GetControlGroup(), 0, 0, 0, "%s",
+		"ItemDisplay[amu (RARE OR UNI) !ID]: %YELLOW%<<< %ORANGE%Amulet %NAME% %YELLOW%>>> "
+		"%BORDER-0A% %MAP-60% %LINE-9B% // a box that wraps grows to show the whole of a long text"));
+	lineBox->SetCompact(true);
+	lineBox->SetWraps(4);
+
 	root->Add(new Paragraphhook(in, 0, 0, "ItemDisplay[!CLASSIC UNI ci3]: %ORANGE%T1%MAP%%LINE-68% %NAME% "
 		"is shown whole, however many lines that takes in the width it is given, and the row it is on "
 		"is as tall as they come to."));
@@ -810,9 +817,15 @@ void GalleryMorePanel::OnDraw() {
 		items.push_back(MenuItem("Label"));
 		items.back().hotkey = "F2";
 		items.push_back(MenuItem("Sign in", false));
+		std::vector<std::string> realms;
+		for (const char* each : { "Useast", "Uswest", "Europe", "Asia" })
+			for (const char* kind : { "ladder", "softcore", "hardcore" })
+				realms.push_back(std::string(each) + " " + kind);
+		items.push_back(MenuItem("Move to realm").Opening(realms, "Search realms", "No realms match",
+			[realms](unsigned int picked) { Toasthook::Show("Moved to " + realms[picked]); }));
 		items.push_back(MenuItem("Forget", true, true));
 		menu->OpenBy(menuButton, 0, items,
-			[](unsigned int picked) { Toasthook::Show(picked == 3 ? "Forgotten" : "Picked"); });
+			[](unsigned int picked) { Toasthook::Show(picked == 4 ? "Forgotten" : "Picked"); });
 	}
 	if (wantDialog)
 		dialog->Ask("Delete route", "Delete Act bosses? This cannot be undone.", "Delete", true,
