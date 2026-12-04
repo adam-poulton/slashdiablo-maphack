@@ -1,6 +1,6 @@
 ---
 name: run-game
-description: Run Diablo II with a BH build yourself, hidden and sandboxed, to check a change in game, see or measure how BH's windows and overlays are drawn, under the game's own renderer or under D2GL as players see it, or reproduce something that only happens in a running game. Writes a report, with screenshots of what you ask to see. For putting a build in front of the user to test, use deploy-dev-bh instead.
+description: Run Diablo II with a BH build yourself, hidden and sandboxed, to check a change in game, see or measure how BH's windows and overlays are drawn, under D2GL with HD text as most players see it or under the game's own renderer, or reproduce something that only happens in a running game. Writes a report, with screenshots of what you ask to see. For putting a build in front of the user to test, use deploy-dev-bh instead.
 ---
 
 # Run the game
@@ -51,8 +51,9 @@ reference for every command and the scenario format.
    and `item-drops.json` of drops.
    When you do not yet know what to check, look first (below).
 4. **Run it**: `python AgentHarness\bhctl.py scenario FILE.json`. It tears its
-   run down whatever happens and prints where the report is. When the change
-   is one a player would see, run it again with `--renderer d2gl` (below).
+   run down whatever happens and prints where the report is. The game is drawn
+   by D2GL with HD text, as most players see it. When the change is one a player
+   would see, run it the other two ways as well before it is finished (below).
 5. **Read the report**: `report.md`, then its screenshots with the Read tool:
    one for each `shot`, and a marked one for each check that failed. A failed
    check lists what BH drew instead, outlined in yellow, and what it measured
@@ -62,7 +63,9 @@ reference for every command and the scenario format.
    check settles alone: alignment, clipping, overlap and colour are judged by eye.
 6. **Show the user as you go**: while a feature is taking shape, send the
    `shot` pictures of each version worth a look with SendUserFile, so they can
-   steer it early, not only once it is finished.
+   steer it early, not only once it is finished. Send the ones drawn by D2GL with
+   HD text. Send one drawn another way only when it shows a difference the user
+   should see, and say which it is.
 7. **Run the kept scenarios** before a change to BH is finished:
    `python AgentHarness\bhctl.py scenario AgentHarness\scenarios`, under a
    minute for all of them. One that fails is a regression until shown otherwise.
@@ -74,26 +77,30 @@ reference for every command and the scenario format.
 
 ## Which renderer
 
-- **GDI**, the default, is the game's own renderer, identical on every machine.
-  Use it for what BH draws and where.
-- **D2GL** (`--renderer d2gl`, or `"renderer": "d2gl"` in the scenario) is what
-  Slash Diablo players look at. Use it for how a change looks to them, and for
-  anything D2GL has a hand in: scaling, HD text, the HD cursor, the minimap.
-  D2GL's features are off, as its defaults have them, until the scenario turns
-  them on: `"d2gl": {"Feature.hd_text": "true"}`. `"window": [1612, 840]`
-  scales the game up as a player's window does; without it the window is the
-  in-game resolution and a screenshot's pixels are the game's.
-- A scenario runs under both unless it checks an exact `rect` of text: with HD
-  text on, text is a pixel or two wider or narrower than under GDI. Check such
+BH supports three ways of drawing the game. Design and judge a change by the
+first, and check that it holds in the other two:
+
+1. **D2GL with HD text**, the default, is what most players look at.
+2. **D2GL with the game's own text**: `--d2gl "Feature.hd_text=false"`.
+3. **GDI**, the game's own renderer: `--renderer gdi`. It is identical on every
+   machine, so baselines are of it.
+
+- A scenario runs all three ways unless it checks an exact `rect` of text: with
+  HD text on, text is a pixel or two wider or narrower than without. Check such
   text by `text` and its relations, with a `tolerance` where an edge may move
   by a pixel.
+- D2GL's other features, the HD cursor and the minimap among them, are off until
+  the scenario turns them on: `"d2gl": {"Feature.hd_cursor": "true"}`.
+- `"window": [1612, 840]` scales the game up as a player's window does. Without
+  it the window is the in-game resolution and a screenshot's pixels are the
+  game's.
 
 ## Looking first
 
 To explore before writing checks, drive a run by hand:
 
 ```powershell
-$id = python AgentHarness\bhctl.py create     # --setting "KEY=VALUE", --character FILE.d2s, --renderer d2gl
+$id = python AgentHarness\bhctl.py create     # --setting "KEY=VALUE", --character FILE.d2s, --renderer gdi
 python AgentHarness\bhctl.py launch $id       # returns at the main menu
 python AgentHarness\bhctl.py enter $id        # into a game in Normal, or --difficulty
 ```
@@ -117,8 +124,8 @@ same.
   shortcuts) are seen as held, but only within one `input` call or `do` step,
   which releases them at its end. A check that needs a key held says `hold`.
 - **Settings** are BH's shipped defaults (`Packaging/BH_settings.cfg`, which
-  also lists the hotkeys), the game's defaults and D2GL's, not the user's, and
-  the item filter is the shipped `Packaging/BH.cfg`.
+  also lists the hotkeys), the game's defaults and D2GL's with HD text on, not
+  the user's, and the item filter is the shipped `Packaging/BH.cfg`.
 - **BH's windows** start closed. Two bars are at the bottom left: ctrl+click
   `Settings` to open the settings, or `Tools` for a menu of the Codex, the Forge,
   Race and Session (`{"do": ["down:ctrl", {"click": {"text": "Tools"}}, "up:ctrl"]}`,

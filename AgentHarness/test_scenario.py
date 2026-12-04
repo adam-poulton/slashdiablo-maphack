@@ -90,9 +90,14 @@ class D2glConfig(unittest.TestCase):
         self.assertEqual((screen["fullscreen"], screen["unlock_cursor"], screen["vsync"]), ("false", "true", "false"))
 
     def test_a_runs_settings_go_in_their_sections(self):
-        sections = self.sections(bhctl.d2gl_ini((1344, 700), {"Feature.hd_text": "true", "Graphic.fxaa": "true"}))
-        self.assertEqual(sections["Feature"]["hd_text"], "true")
+        sections = self.sections(bhctl.d2gl_ini((1344, 700), {"Feature.hd_cursor": "true", "Graphic.fxaa": "true"}))
+        self.assertEqual(sections["Feature"]["hd_cursor"], "true")
         self.assertEqual(sections["Graphic"], {"fxaa": "true"})
+
+    def test_hd_text_is_on_as_most_players_have_it_unless_a_run_turns_it_off(self):
+        self.assertEqual(self.sections(bhctl.d2gl_ini((1344, 700), {}))["Feature"]["hd_text"], "true")
+        off = bhctl.d2gl_ini((1344, 700), {"Feature.hd_text": "false"})
+        self.assertEqual((off.count("hd_text="), self.sections(off)["Feature"]["hd_text"]), (1, "false"))
 
     def test_what_the_sandbox_sets_is_not_a_runs_to_change(self):
         for name in ("Screen.unlock_cursor", "Screen.window_width", "Screen.fullscreen"):
@@ -191,20 +196,20 @@ class ReadingScenarios(unittest.TestCase):
 
     def test_a_baseline_has_a_file_of_its_own_and_is_of_what_gdi_draws(self):
         check = {"check": "as it was", "baseline": "settings", "inside": [0, 0, 460, 400]}
-        scenario.load_scenario(scenario_with(check))
-        self.assertRefused(scenario_with(check, dict(check)), "the same name")
-        self.assertRefused(scenario_with(check, renderer="d2gl"), "GDI renderer")
+        scenario.load_scenario(scenario_with(check, renderer="gdi"))
+        self.assertRefused(scenario_with(check, dict(check), renderer="gdi"), "the same name")
+        self.assertRefused(scenario_with(check), "GDI renderer")
 
     def test_a_check_for_one_renderer_is_left_out_of_a_run_drawn_by_the_other(self):
         gdi = {"check": "a box", "drawn": {"kind": "box"}, "renderer": "gdi"}
         d2gl = {"check": "a line", "drawn": {"kind": "line"}, "renderer": "d2gl"}
         both = {"check": "anything", "drawn": {"color": 125}}
-        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both))["steps"], [gdi, both])
-        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both, renderer="d2gl"))["steps"],
-                         [d2gl, both])
+        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both))["steps"], [d2gl, both])
+        self.assertEqual(scenario.load_scenario(scenario_with(gdi, d2gl, both, renderer="gdi"))["steps"],
+                         [gdi, both])
         baseline = {"check": "as it was", "baseline": "settings", "inside": [0, 0, 460, 400], "renderer": "gdi"}
-        scenario.load_scenario(scenario_with(baseline, renderer="d2gl"))
-        self.assertRefused(scenario_with(dict(gdi, renderer="opengl")), '"renderer" is one of gdi, d2gl')
+        scenario.load_scenario(scenario_with(baseline, both))
+        self.assertRefused(scenario_with(dict(gdi, renderer="opengl")), '"renderer" is one of d2gl, gdi')
         self.assertRefused(scenario_with({"leave": True, "renderer": "gdi"}), "does not take renderer")
 
     def test_a_scenario_can_play_a_character_in_a_difficulty_it_has_reached(self):
@@ -219,19 +224,29 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"leave": True}, character="Hero.d2s", difficulty="easy"), '"difficulty"')
         self.assertRefused(scenario_with({"leave": True}, character=""), '"character"')
 
-    def test_a_scenario_is_drawn_by_gdi_unless_it_asks_for_d2gl(self):
-        loaded = scenario.load_scenario(scenario_with({"leave": True}))
-        self.assertEqual((loaded["renderer"], loaded["window"], loaded["d2gl"]), ("gdi", None, {}))
-        loaded = scenario.load_scenario(scenario_with({"leave": True}, renderer="d2gl", window=[1612, 840],
-                                                      d2gl={"Feature.hd_text": "true"}))
+    def test_a_scenario_is_drawn_by_d2gl_unless_it_asks_for_gdi(self):
+        loaded = scenario.load_scenario(scenario_with({"leave": True}, window=[1612, 840],
+                                                      d2gl={"Feature.hd_text": "false"}))
         self.assertEqual((loaded["renderer"], loaded["window"], loaded["d2gl"]),
-                         ("d2gl", [1612, 840], {"Feature.hd_text": "true"}))
+                         ("d2gl", [1612, 840], {"Feature.hd_text": "false"}))
+        loaded = scenario.load_scenario(scenario_with({"leave": True}, renderer="gdi"))
+        self.assertEqual((loaded["renderer"], loaded["window"], loaded["d2gl"]), ("gdi", None, {}))
+
+    def test_a_run_can_be_drawn_otherwise_than_its_scenario_says(self):
+        written = scenario_with({"leave": True}, window=[1612, 840],
+                                d2gl={"Feature.hd_text": "true", "Feature.hd_cursor": "true"})
+        self.assertEqual(scenario.drawn_by(written, None, {}), written)
+        self.assertEqual(scenario.drawn_by(written, None, {"Feature.hd_text": "false"})["d2gl"],
+                         {"Feature.hd_text": "false", "Feature.hd_cursor": "true"})
+        gdi = scenario.load_scenario(scenario.drawn_by(written, "gdi", {}))
+        self.assertEqual((gdi["renderer"], gdi["window"], gdi["d2gl"]), ("gdi", None, {}))
+        self.assertRefused(scenario.drawn_by(written, "gdi", {"Feature.hd_text": "false"}), "drawn by D2GL, not GDI")
 
     def test_what_is_asked_of_d2gl_is_refused_with_its_reason(self):
-        self.assertRefused(scenario_with({"leave": True}, renderer="opengl"), '"renderer" is one of gdi, d2gl')
-        self.assertRefused(scenario_with({"leave": True}, window=[1612, 840]), 'are for a scenario with "renderer"')
-        self.assertRefused(scenario_with({"leave": True}, d2gl={"Feature.hd_text": "true"}),
-                           'are for a scenario with "renderer"')
+        self.assertRefused(scenario_with({"leave": True}, renderer="opengl"), '"renderer" is one of d2gl, gdi')
+        self.assertRefused(scenario_with({"leave": True}, renderer="gdi", window=[1612, 840]), "drawn by D2GL, not GDI")
+        self.assertRefused(scenario_with({"leave": True}, renderer="gdi", d2gl={"Feature.hd_text": "true"}),
+                           "drawn by D2GL, not GDI")
         self.assertRefused(scenario_with({"leave": True}, renderer="d2gl", window="1612x840"), '"window" is')
         self.assertRefused(scenario_with({"leave": True}, renderer="d2gl", window=[640, 480]), "at least 800x600")
         self.assertRefused(scenario_with({"leave": True}, renderer="d2gl", d2gl={"hd_text": "true"}), "Section.key")
@@ -554,8 +569,8 @@ class ReadingSelectors(unittest.TestCase):
     def test_an_item_kept_for_another_renderer_is_not_there_to_measure_against(self):
         gdi_only = self.check({"text": "b"}, **{"as": "b", "renderer": "gdi"})
         uses = self.check({"text": "a", "row_of": {"ref": "b"}})
-        scenario.load_scenario(scenario_with(gdi_only, uses))
-        self.assertRefused(scenario_with(gdi_only, uses, renderer="d2gl"), "step 2: no step before")
+        scenario.load_scenario(scenario_with(gdi_only, uses, renderer="gdi"))
+        self.assertRefused(scenario_with(gdi_only, uses), "step 2: no step before")
 
     def test_as_keeps_exactly_one_item_that_drawn_matched(self):
         self.assertRefused(scenario_with({"check": "x", "state": {"screen": "game"}, "as": "s"}), '"as" keeps the item')

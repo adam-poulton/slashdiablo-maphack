@@ -10,10 +10,10 @@ keyboard. Why it is built this way is ADR 0011.
   later. The harness uses nothing outside Python's standard library.
 - A Diablo II 1.13c install with the Slash Diablo mods (D2Template and
   SGD2FreeRes), to copy the game's files from. It is read and never written.
-- For runs drawn by D2GL: D2GL in that install (`glide3x.dll` and `d2gl.mpq`),
-  and a GPU. A run draws with the D2GL installed there when it is created:
-  `create` copies into the base whatever the install has changed since, and a
-  report names the D2GL version its run drew with.
+- D2GL in that install (`glide3x.dll` and `d2gl.mpq`), and a GPU. Without them
+  every run needs `--renderer gdi`. A run draws with the D2GL installed there
+  when it is created: `create` copies into the base whatever the install has
+  changed since, and a report names the D2GL version its run drew with.
 
 What differs from one machine to the next is read from the environment, and
 nothing in the harness names a path of anyone's:
@@ -76,20 +76,26 @@ A run's game is drawn by one of two renderers, chosen when the sandbox is made:
 
 | `create --renderer` | Draws | For |
 |---|---|---|
-| `gdi`, the default | the game's own windowed renderer, the same on every machine | what BH draws and where: layout, text, colour |
-| `d2gl` | the game through D2GL, as Slash Diablo players see it (ADR 0015) | how it looks to a player: scaling, D2GL's HD text, cursor and map over BH's drawing |
+| `d2gl`, the default | the game through D2GL with HD text on, as most Slash Diablo players see it (ADR 0015) | how BH looks and behaves, and every picture shown to someone |
+| `gdi` | the game's own windowed renderer, the same on every machine | that BH is right without D2GL as well, and baselines |
+
+BH supports both renderers, and D2GL with its HD text on or off. D2GL with HD
+text comes first: it is what a change is designed and judged by, and the other
+two are checked after it.
 
 ```powershell
-$id = python AgentHarness\bhctl.py create --renderer d2gl --window 1612x840 --d2gl "Feature.hd_text=true"
+$id = python AgentHarness\bhctl.py create                                   # D2GL with HD text
+$id = python AgentHarness\bhctl.py create --d2gl "Feature.hd_text=false"    # D2GL with the game's own text
+$id = python AgentHarness\bhctl.py create --renderer gdi                    # no D2GL
 ```
 
 - `--window WIDTHxHEIGHT` is the window D2GL scales the game into, at least
   800x600. It defaults to the in-game resolution, 1344x700, where a pixel of a
   screenshot taken in a game is a pixel of the game.
 - `--d2gl "SECTION.KEY=VALUE"`, repeatable, writes a setting of `d2gl.ini`.
-  Everything else is D2GL's own default, not the player's: HD text, the HD
-  cursor and the minimap are all off until a run turns them on
-  (`Feature.hd_text=true`, `Feature.hd_cursor=true`, `Feature.mini_map=true`).
+  HD text is on unless a run sets `Feature.hd_text=false`. Everything else is
+  D2GL's own default, not the player's: the HD cursor and the minimap are off
+  until a run turns them on (`Feature.hd_cursor=true`, `Feature.mini_map=true`).
 - What a sandbox needs of D2GL is not a run's to set: the window's place and
   style, the unlocked cursor, vertical sync and the frame rate cap.
 
@@ -150,7 +156,7 @@ same way every time and reports what it found (ADR 0013):
 
 ```powershell
 python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json
-python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json --renderer d2gl
+python AgentHarness\bhctl.py scenario AgentHarness\scenarios\smoke.json --renderer gdi
 python AgentHarness\bhctl.py scenario AgentHarness\scenarios    # all of them, three at a time
 ```
 
@@ -159,9 +165,11 @@ writes `report.md` and `report.json` to `AgentHarness\reports\<time>-<name>\`
 (or `--out DIR`), with a screenshot for every `shot` step and every check that
 does not hold. It exits 0 when every check holds, 1 when one does not, and 2
 when the scenario could not finish. `--keep` leaves the run up afterwards and
-prints its id. `--renderer` draws the game with that renderer whatever the
-scenario says, which is how one scenario is run under both. Given several files, or a folder, it runs `--jobs` of them at a time
-(`-j`, default 3), each in a game of its own, and exits with the worst result.
+prints its id. `--renderer` and `--d2gl "SECTION.KEY=VALUE"` draw the game that
+way whatever the scenario says, which is how one scenario is run under GDI, or
+with `Feature.hd_text=false`, as well. Given several files, or a folder, it runs
+`--jobs` of them at a time (`-j`, default 3), each in a game of its own, and
+exits with the worst result.
 
 ```json
 {
@@ -187,10 +195,11 @@ scenario says, which is how one scenario is run under both. Given several files,
   `Agent`, in Normal.
 - `settings` maps `BH_settings.cfg` keys to values, as `create --setting` does.
   A key the shipped file does not set is added, and the report notes it.
-- `renderer` is `gdi` (the default) or `d2gl`. With `d2gl`, `window` is
+- `renderer` is `d2gl` (the default) or `gdi`. With `d2gl`, `window` is
   `[width, height]` and `d2gl` maps `d2gl.ini` settings to values, as
   `create --window` and `--d2gl` take them:
-  `"d2gl": {"Feature.hd_text": "true"}`.
+  `"d2gl": {"Feature.hd_cursor": "true"}`. Leave `renderer` and HD text out of a
+  scenario that is not about them, so that it can be run every way.
 
 Paths in a scenario are from the repository's root unless absolute.
 
@@ -230,7 +239,8 @@ something that does, take a `shot` of it.
   `AgentHarness\baseline\<scenario>\NAME.json`, which is not committed, and
   `bhctl.py scenario FILE.json --rebaseline` records it in place of comparing,
   once two frames in a row are alike. A check has `drawn`, `item` or
-  `baseline`, one of them. A baseline is of what the GDI renderer draws.
+  `baseline`, one of them. A baseline is of what the GDI renderer draws, so
+  its scenario says `"renderer": "gdi"`.
 - `"hold": [KEY, ...]` keeps keys held down while the check runs: `["alt"]`
   shows the items' names.
 - `"during": [ACTION, ...]` sends input first, as a `do` does, and what it leaves

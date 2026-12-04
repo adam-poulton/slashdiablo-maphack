@@ -354,7 +354,7 @@ def load_scenario(data):
     if not isinstance(settings, dict) or not all(
             isinstance(k, str) and isinstance(v, str) and k and "\n" not in k + v for k, v in settings.items()):
         fail("top", '"settings" maps BH_settings.cfg keys to the values to write, both strings')
-    renderer = data.get("renderer", "gdi")
+    renderer = data.get("renderer", bhctl.DEFAULT_RENDERER)
     if renderer not in bhctl.RENDERERS:
         fail("top", f'"renderer" is one of {", ".join(bhctl.RENDERERS)}')
     window = data.get("window")
@@ -364,7 +364,7 @@ def load_scenario(data):
     if not isinstance(d2gl, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in d2gl.items()):
         fail("top", '"d2gl" maps d2gl.ini settings, as "Section.key", to the values to write, both strings')
     if renderer != "d2gl" and (window is not None or d2gl):
-        fail("top", '"window" and "d2gl" are for a scenario with "renderer": "d2gl"')
+        fail("top", '"window" and "d2gl" are for a scenario drawn by D2GL, not GDI')
     if renderer == "d2gl":
         try:
             bhctl.d2gl_ini(window or bhctl.default_window(), d2gl)
@@ -382,7 +382,7 @@ def load_scenario(data):
     kept = [(index, step) for index, step in enumerate(steps, 1) if step.get("renderer", renderer) == renderer]
     steps = [step for _, step in kept]
     if renderer == "d2gl" and any("baseline" in step for step in steps):
-        fail("top", 'a "baseline" is of what the GDI renderer draws: D2GL measures text otherwise')
+        fail("top", 'a "baseline" is of what the GDI renderer draws: the scenario needs "renderer": "gdi"')
     validate_refs(kept)
     return {"title": data["title"], "start": start, "name": name, "character": character,
             "difficulty": difficulty, "settings": settings, "renderer": renderer, "window": window,
@@ -1257,20 +1257,33 @@ def parse_scenario(text):
     return json.loads(text, object_pairs_hook=unique)
 
 
-def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
+def drawn_by(data, renderer, d2gl):
+    """The scenario, drawn by the renderer given and with the D2GL settings
+    given, whatever it says itself. None and no settings leave it as it is."""
+    if not isinstance(data, dict):
+        return data
+    data = dict(data)
+    if renderer:
+        data["renderer"] = renderer
+        if renderer != "d2gl":
+            data.pop("window", None)
+            data.pop("d2gl", None)
+    if d2gl and isinstance(data.get("d2gl", {}), dict):
+        data["d2gl"] = {**data.get("d2gl", {}), **d2gl}
+    return data
+
+
+def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False, d2gl=None):
     """Runs the scenario at path and writes report.md and report.json into out.
-    Returns the report. A renderer given is the one the game is drawn with,
-    whatever the scenario says. A run that rebaselines records what its
-    baseline checks see, in place of comparing it."""
+    Returns the report. A renderer and D2GL settings given are what the game is
+    drawn with, whatever the scenario says. A run that rebaselines records what
+    its baseline checks see, in place of comparing it."""
     try:
         # PowerShell 5.1 writes UTF-8 with a byte order mark.
         data = parse_scenario(Path(path).read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as error:
         raise HarnessError(f"scenario: {path} is not JSON: {error}") from None
-    if renderer and isinstance(data, dict):
-        d2gl_only = () if renderer == "d2gl" else ("window", "d2gl")
-        data = {**{key: value for key, value in data.items() if key not in d2gl_only}, "renderer": renderer}
-    scenario = load_scenario(data)
+    scenario = load_scenario(drawn_by(data, renderer, d2gl))
     if not bh_dll.exists():
         raise HarnessError(f"no BH.dll at {bh_dll}")
     if scenario["character"]:
@@ -1291,7 +1304,7 @@ def run_scenario(path, out, bh_dll, keep, renderer=None, rebaseline=False):
         "settings": scenario["settings"],
         "renderer": scenario["renderer"],
         "window": list(scenario["window"] or bhctl.default_window()) if scenario["renderer"] == "d2gl" else None,
-        "d2gl": scenario["d2gl"],
+        "d2gl": bhctl.d2gl_settings(scenario["d2gl"]) if scenario["renderer"] == "d2gl" else {},
         "notes": [f'"{key}" is not in the shipped BH_settings.cfg: it was added, and does nothing unless BH reads it'
                   for key in scenario["settings"] if key not in shipped],
         "started": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),

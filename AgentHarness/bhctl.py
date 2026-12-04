@@ -161,22 +161,26 @@ SANDBOX_COPIES = {
 RESOLUTION = "1344x700"
 SGD2_CONFIG = "SGD2FreeResolution.json"
 
-# What draws a run's game. The game's own GDI renderer is the same on every
-# machine, pixel for pixel. D2GL is what Slash Diablo players see: the game
+# What draws a run's game. D2GL is what most Slash Diablo players see: the game
 # through OpenGL, scaled to its window, with D2GL's own text, cursor and map.
-RENDERERS = ("gdi", "d2gl")
+# The game's own GDI renderer is the same on every machine, pixel for pixel.
+RENDERERS = ("d2gl", "gdi")
+DEFAULT_RENDERER = "d2gl"
 LAUNCH_ARGS = {"gdi": ["-w", "-ns"], "d2gl": ["-3dfx", "-ns"]}
 
 D2GL_CONFIG = "d2gl.ini"
 # The smallest window D2GL makes, whatever its config asks for.
 D2GL_MIN_WINDOW = (800, 600)
+# How most players have D2GL set, where that is not D2GL's own default. A run
+# can set these otherwise.
+D2GL_PLAYER_SETTINGS = {"Feature.hd_text": "true"}
 # What a sandbox needs of D2GL, which a run cannot ask otherwise. Everything
-# else is D2GL's own default unless the run sets it. The window is a plain one
-# at a known place. The cursor is left free, because the one D2GL would confine
-# to its window is the player's. Nothing waits on a monitor's refresh, which a
-# desktop nobody is looking at does not have, and the frame rate is capped
-# whether or not the window counts as focused, so a run costs the player's own
-# game little.
+# else is as players have it, or D2GL's own default, unless the run sets it.
+# The window is a plain one at a known place. The cursor is left free, because
+# the one D2GL would confine to its window is the player's. Nothing waits on a
+# monitor's refresh, which a desktop nobody is looking at does not have, and the
+# frame rate is capped whether or not the window counts as focused, so a run
+# costs the player's own game little.
 D2GL_SANDBOX_SETTINGS = {
     "Screen.fullscreen": "false",
     "Screen.borderless_window": "true",
@@ -306,7 +310,7 @@ def build_base():
         else:
             print(f"removed {name}, no longer part of the base")
     if not set(D2GL_FILES) <= set(wanted):
-        print(f"note: {source_dir} has no D2GL ({', '.join(D2GL_FILES)}), so runs render with GDI only")
+        print(f"note: {source_dir} has no D2GL ({', '.join(D2GL_FILES)}), so runs need --renderer gdi")
     else:
         print(f"D2GL {d2gl_version() or 'of no known version'}")
     print(f"base ready: {BASE}, from {source_dir}")
@@ -378,19 +382,19 @@ def character_name(save):
     return name
 
 
-def create(bh_dll, settings=None, character=None, renderer="gdi", window=None, d2gl=None):
+def create(bh_dll, settings=None, character=None, renderer=DEFAULT_RENDERER, window=None, d2gl=None):
     """A new sandbox, with BH's shipped settings except for those given, a
     dict of BH_settings.cfg keys to the values to write for them, and with the
     character in the save file given, if one is. The run plays a copy: the
     file itself is never written.
 
-    The renderer is the game's own GDI unless it is "d2gl", which takes a
-    window size, the in-game resolution unless given, and a dict of D2GL's
-    own settings as "Section.key" to the values to write for them."""
+    The renderer is D2GL unless it is "gdi", the game's own. D2GL takes a
+    window size, the in-game resolution unless given, and a dict of its own
+    settings as "Section.key" to the values to write for them."""
     if renderer not in RENDERERS:
         raise HarnessError(f"a renderer is one of {', '.join(RENDERERS)}, not {renderer!r}")
     if renderer != "d2gl" and (window or d2gl):
-        raise HarnessError("a window size and D2GL's settings are for a run rendered by D2GL (--renderer d2gl)")
+        raise HarnessError("a window size and D2GL's settings are for a run rendered by D2GL, not GDI")
     for name in BASE_FILES:
         if not (BASE / name).exists():
             raise HarnessError("the base is missing or incomplete: run `bhctl.py base` first")
@@ -401,7 +405,7 @@ def create(bh_dll, settings=None, character=None, renderer="gdi", window=None, d
         for name in D2GL_FILES:
             if not (BASE / name).exists():
                 raise HarnessError(f"the base has no D2GL ({name}): run `bhctl.py base` with {GAME_SOURCE_VARIABLE} "
-                                   "naming an install that has D2GL")
+                                   "naming an install that has D2GL, or ask for --renderer gdi")
         links += D2GL_FILES
     if not bh_dll.exists():
         raise HarnessError(f"no BH.dll at {bh_dll}")
@@ -444,16 +448,22 @@ def default_window():
     return int(width), int(height)
 
 
-def d2gl_ini(window, settings):
+def d2gl_settings(given):
+    """The D2GL settings a run is drawn with: as most players have them, except
+    for those given, as "Section.key" to value."""
+    return {**D2GL_PLAYER_SETTINGS, **given}
+
+
+def d2gl_ini(window, given):
     """A run's d2gl.ini: what a sandbox needs of D2GL, the window's size, and
-    the settings given, as "Section.key" to value. D2GL fills in every setting
-    the file leaves out with its own default, and rewrites the file whole."""
+    the run's settings (d2gl_settings). D2GL fills in every setting the file
+    leaves out with its own default, and rewrites the file whole."""
     width, height = window
     if width < D2GL_MIN_WINDOW[0] or height < D2GL_MIN_WINDOW[1]:
         raise HarnessError(f"D2GL's window is at least {D2GL_MIN_WINDOW[0]}x{D2GL_MIN_WINDOW[1]}, not {width}x{height}")
     values = dict(D2GL_SANDBOX_SETTINGS)
     values.update(zip(D2GL_WINDOW_SETTINGS, (str(width), str(height))))
-    for name, value in settings.items():
+    for name, value in d2gl_settings(given).items():
         section, dot, key = name.partition(".")
         if not dot or not section or not key or any(c in name + value for c in "[]=\r\n"):
             raise HarnessError(f"a D2GL setting is Section.key, as in Feature.hd_text, not {name!r}")
@@ -1584,8 +1594,8 @@ MIN_WINDOWS_BUILD = 17763
 
 def doctor():
     """What a run needs of this machine, each with whether it is there and
-    what to do when it is not. Returns whether every need is met; what only
-    the D2GL renderer needs is reported and not counted."""
+    what to do when it is not. Returns whether every need is met; what a run
+    drawn by GDI does without is reported and not counted."""
     needs = []
 
     def need(met, what, remedy, required=True):
@@ -1606,8 +1616,9 @@ def doctor():
     named_d2gl = "D2GL"
     if has_d2gl and (version := file_version(source / "glide3x.dll")):
         named_d2gl += " " + version
-    need(has_d2gl, f"{named_d2gl} in the game source, for --renderer d2gl",
-         f"the source has no {', '.join(D2GL_FILES)}: runs render with GDI only", required=False)
+    need(has_d2gl, f"{named_d2gl} in the game source, which draws a run unless it asks for GDI",
+         f"the source has no {', '.join(D2GL_FILES)}: give every run --renderer gdi, "
+         f"or set {GAME_SOURCE_VARIABLE} to an install that has D2GL", required=False)
     need(all((BASE / name).exists() for name in BASE_FILES), f"base {BASE}, which create brings up to date",
          "run `bhctl.py base`")
     need(not has_d2gl or all((BASE / name).exists() for name in D2GL_FILES), "D2GL in the base",
@@ -1658,12 +1669,12 @@ def main():
                             help="a BH_settings.cfg line to write in place of the shipped one; repeatable")
     create_cmd.add_argument("--character", type=Path, metavar="FILE.d2s",
                             help="play a copy of this character, for enter to pick from the character list")
-    create_cmd.add_argument("--renderer", choices=RENDERERS, default="gdi",
-                            help="what draws the game: its own GDI (the default), or D2GL as players see it")
+    create_cmd.add_argument("--renderer", choices=RENDERERS, default=DEFAULT_RENDERER,
+                            help="what draws the game: D2GL as most players see it (the default), or its own GDI")
     create_cmd.add_argument("--window", type=window_size, metavar="WIDTHxHEIGHT",
-                            help=f"with --renderer d2gl: the window D2GL scales the game into (default {RESOLUTION})")
+                            help=f"the window D2GL scales the game into (default {RESOLUTION})")
     create_cmd.add_argument("--d2gl", type=setting, action="append", default=[], metavar="SECTION.KEY=VALUE",
-                            help="with --renderer d2gl: a d2gl.ini setting, as in Feature.hd_text=true; repeatable")
+                            help="a d2gl.ini setting, as in Feature.hd_text=false, which is true otherwise; repeatable")
     launch_cmd = commands.add_parser("launch")
     launch_cmd.add_argument("id")
     launch_cmd.add_argument("--lifetime", type=float, default=LIFETIME_SECONDS,
@@ -1718,6 +1729,9 @@ def main():
     scenario_cmd.add_argument("--bh", type=Path, default=AGENT_BH)
     scenario_cmd.add_argument("--renderer", choices=RENDERERS,
                               help="draw the game with this, whatever the scenario says")
+    scenario_cmd.add_argument("--d2gl", type=setting, action="append", default=[], metavar="SECTION.KEY=VALUE",
+                              help="a d2gl.ini setting, whatever the scenario says, as in Feature.hd_text=false; "
+                                   "repeatable")
     scenario_cmd.add_argument("--keep", action="store_true", help="leave the run up afterwards, for a closer look")
     scenario_cmd.add_argument("--rebaseline", action="store_true",
                               help="record what the scenario's baseline checks see, in place of comparing it")
@@ -1785,11 +1799,12 @@ def main():
                 refresh_base(sys.stderr)
                 options = ["--bh", str(args.bh)]
                 options += ["--renderer", args.renderer] if args.renderer else []
+                options += [f"--d2gl={key}={value}" for key, value in args.d2gl]
                 options += ["--rebaseline"] if args.rebaseline else []
                 sys.exit(scenario.run_several(files, args.jobs, options,
                                               lambda path, said: print(f"{path.stem}\n{said}", flush=True)))
             report = scenario.run_scenario(files[0], args.out, args.bh, args.keep, args.renderer,
-                                           args.rebaseline)
+                                           args.rebaseline, dict(args.d2gl))
             emit({"result": report["result"], "report": str(Path(report["out"]) / "report.md"),
                   **({"error": report["error"]} if "error" in report else {}),
                   **({"run": report["run"]} if args.keep and "run" in report else {})})
