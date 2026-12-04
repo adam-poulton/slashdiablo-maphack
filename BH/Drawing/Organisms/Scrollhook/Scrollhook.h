@@ -144,8 +144,9 @@ namespace Drawing {
 
 			// Adds a row for each band of a hook that shows itself in bands, and
 			// answers the first of them, which is where the hook's own top goes.
-			// The box shows the bands whose rows are in view.
-			unsigned int AddBanded(Hook* hook, Banded* bands);
+			// The box shows the bands whose rows are in view. Given a most, the
+			// bands past so many have no row and are not shown.
+			unsigned int AddBanded(Hook* hook, Banded* bands, unsigned int most = ~0u);
 
 			// Destroys one hook built into the box, and takes it out of whatever
 			// row it is in: for contents that come and go a row at a time.

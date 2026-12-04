@@ -366,6 +366,18 @@ void Flexhook::LayOut() {
 	Unlock();
 }
 
+void Flexhook::ShowTo(int height) {
+	if (direction != Column) {
+		Hook::ShowTo(height);
+		return;
+	}
+	Lock();
+	for (const Child& child : children)
+		if (child.hook && Lays(child))
+			child.hook->ShowTo(height - (int)child.hook->GetBaseY());
+	Unlock();
+}
+
 void Flexhook::OnDraw() {
 	if (!IsActive())
 		return;

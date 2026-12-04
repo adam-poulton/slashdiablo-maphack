@@ -104,6 +104,7 @@
     <ClCompile Include="FlexSolverTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
+    <ClCompile Include="WholeRowsTests.cpp" />
     <ClCompile Include="ItemNamesTests.cpp" />
     <ClCompile Include="ItemForgeImportTests.cpp" />
     <ClCompile Include="AreaConditionTests.cpp" />

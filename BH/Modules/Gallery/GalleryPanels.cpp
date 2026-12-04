@@ -5,7 +5,9 @@
 #include <vector>
 #include "../Forge/TokenCompletions.h"
 #include "../Tracking/HudStyle.h"
+#include "../../Drawing/Layout/Foldhook.h"
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
+#include "../../Drawing/Molecules/Sectionhook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
@@ -638,8 +640,11 @@ GalleryLayoutPanel::GalleryLayoutPanel(UI* ui) : UIPanel("Layout", ui), filled(f
 		spread->Add(new Buttonhook(spread->GetContent(), 0, 0, kIconButton, std::string(label)));
 
 	// Two fields side by side where the window has room for both, and one
-	// under the other where it has not.
-	Flexhook* pair = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	// under the other where it has not, under a heading that folds them away.
+	Flexhook* section = root->Add(new Flexhook(root->GetContent(), Flexhook::Column));
+	section->Add(new Sectionhook(section->GetContent(), "Fields", &fieldsFold));
+	Foldhook* fields = section->Add(new Foldhook(section->GetContent(), &fieldsFold));
+	Flexhook* pair = fields->Add(new Flexhook(fields->GetContent(), Flexhook::Row));
 	pair->SetWrap(true, Tokens::Size::RowForm);
 	pair->SetGap(Tokens::Space::XL);
 	for (const char* label : { "First", "Second" }) {

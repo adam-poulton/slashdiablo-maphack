@@ -204,6 +204,10 @@ namespace Drawing {
 			// from the draw thread.
 			void LayOut();
 
+			// A column shows each child as far as it is whole, and anything else
+			// is shown as one.
+			void ShowTo(int height);
+
 			void OnDraw();
 	};
 };

@@ -79,6 +79,11 @@ namespace Drawing {
 			CRITICAL_SECTION crit;//Critical Section so we don't have race conditions.
 			bool active;//Boolean to hold if we should draw the hook or not.
 
+			//Whether the hook is past what is shown of the container that lays it
+			//out. Apart from active, which is its owner's: a hook that is cut off
+			//still takes its place in the layout.
+			bool cut;
+
 			//Whether the hook will answer input. Separate from active, which is
 			//whether it is drawn at all
 			bool enabled;
@@ -168,6 +173,12 @@ namespace Drawing {
 			//drawn, for whoever has to read where things went this frame. A hook
 			//that lays nothing out has nothing to do.
 			virtual void LayOut() {};
+
+			//Shows only what is whole of the hook within so many pixels of its top,
+			//for a container that shows part of what it lays out. All of it or none,
+			//for a hook that is not made of rows.
+			virtual void ShowTo(int height) { SetCut((int)GetYSize() > height); };
+			void SetCut(bool isCut) { Lock(); cut = isCut; Unlock(); };
 
 
 			//Returns when the hook will be drawn compared to other hooks.

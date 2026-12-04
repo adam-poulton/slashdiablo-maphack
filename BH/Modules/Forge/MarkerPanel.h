@@ -7,6 +7,7 @@
 #include "../../Config.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Layout/Flexhook.h"
+#include "../../Drawing/Motion/Fold.h"
 
 namespace Drawing {
 	class Bannerhook;
@@ -48,6 +49,10 @@ class MarkerPanel : public UIPanel {
 
 			Passage() : column(NULL), width(0) {};
 		};
+
+		// Whether how things look is folded away, and what they match: one of each
+		// for the tab, so a part that is folded stays so whatever is picked.
+		Drawing::Fold lookFold, matchFold;
 
 	private:
 		struct Attached {
@@ -184,8 +189,10 @@ class MarkerPanel : public UIPanel {
 		Drawing::Flexhook* AddField(Drawing::Flexhook* pair, const char* label,
 			Drawing::Texthook** made = NULL);
 
-		// A row that heads what is laid after it.
-		Drawing::Flexhook* AddSection(Drawing::Flexhook* column, const char* text);
+		// Adds a part that folds to a column: its heading, and under that the
+		// column handed back, which what is in the part is added to.
+		Drawing::Flexhook* AddSection(Drawing::Flexhook* column, const char* text,
+			Drawing::Fold* fold);
 
 		// The column under a marker's own editor, for a derived panel that says more
 		// of how each marker looks than its style holds.
