@@ -31,6 +31,10 @@ UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, Tokens::Text::Selected));
 	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, Tokens::Text::Selected));
 	list->SetColumns(columns);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)results.size() ? results[row].entry->source : NULL;
+	}, UniqueCatalogue::Sources);
 }
 
 std::vector<ChatCommand> UniqueTab::GetCommands() {

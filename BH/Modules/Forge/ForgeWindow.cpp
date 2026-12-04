@@ -54,6 +54,15 @@ void ForgeWindow::OnLoad() {
 	});
 }
 
+void ForgeWindow::AddItemRule(const ItemForge::Rule& rule) {
+	ShowPanel(items);
+	ShowWindow(true);
+	// What Revert changes goes back to is remembered as the window is seen to
+	// have opened, which has to be before the rule is in.
+	CheckOpenState();
+	items->AddRule(rule);
+}
+
 // A file that cannot be saved is said across the top of every tab while the
 // window is open, and here, as the window goes, where that can no longer be read.
 void ForgeWindow::OnOpenStateChanged(bool open) {

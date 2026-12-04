@@ -231,6 +231,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeMatch.cpp" />
+    <ClCompile Include="Modules\Item\ItemForgeSeed.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeShared.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="Modules\Item\ConditionRows.cpp" />
@@ -476,6 +477,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ItemForge.h" />
     <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
     <ClInclude Include="Modules\Item\ItemForgeMatch.h" />
+    <ClInclude Include="Modules\Item\ItemForgeSeed.h" />
     <ClInclude Include="Modules\Item\ItemForgeShared.h" />
     <ClInclude Include="Modules\Item\ItemForgeImport.h" />
     <ClInclude Include="Modules\Item\ConditionRows.h" />

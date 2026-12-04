@@ -31,6 +31,10 @@ BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 		Tokens::Text::Selected));
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)rowBases.size() ? rowBases[row] : NULL;
+	}, BaseItemCatalogue::Sources);
 }
 
 std::vector<ChatCommand> BaseTab::GetCommands() {

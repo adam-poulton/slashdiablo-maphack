@@ -34,6 +34,10 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, Tokens::Text::Selected));
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
+
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)rowPieces.size() ? rowPieces[row] : NULL;
+	}, SetCatalogue::Pieces);
 }
 
 std::vector<ChatCommand> SetTab::GetCommands() {

@@ -47,7 +47,8 @@ class ItemNamePreview;
 // scrolled, are the item as the game would name it, on an item made up to fit,
 // and beside that its marker as the map would draw it.
 //
-// A rule can also be made from a line of a BH.cfg filter, pasted in.
+// A rule can also be made from a line of a BH.cfg filter, pasted in, or handed
+// over from another window, as the Codex does.
 //
 // The controls edit a copy of what is in hand, which is put back into the
 // filter whenever it differs. Nothing holds a pointer into the filter itself,
@@ -245,6 +246,7 @@ class ItemPanel : public MarkerPanel {
 		bool wantPlay;
 		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;		// Enter was pressed on a pasted line
+		std::vector<ItemForge::Rule> handedRules;	// by another window, to be put in
 
 		// What the dialog was asked to remove, and whether it was answered yes.
 		Kind removeKind;
@@ -273,6 +275,7 @@ class ItemPanel : public MarkerPanel {
 		void RefreshRules();
 		int FlatIndex(int group, int index) const;
 		int TargetGroup();
+		void InsertRule(const ItemForge::Rule& added, int group, int index);
 		void ShowView(unsigned int next);
 		void Pick(int id);
 		void ClearSearch();
@@ -335,6 +338,11 @@ class ItemPanel : public MarkerPanel {
 	public:
 		// The tab is called name, and edits the filter given.
 		ItemPanel(Drawing::UI* ui, std::string name, ItemForge::Shared* shared);
+
+		// Puts a rule made elsewhere first in the group in hand and picks it, as the
+		// panel next draws. First, so that no wider rule of the group claims its
+		// items ahead of it.
+		void AddRule(const ItemForge::Rule& rule) { handedRules.push_back(rule); };
 
 		void OnClose();
 		std::string GetStatus();

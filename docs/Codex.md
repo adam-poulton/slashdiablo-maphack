@@ -92,6 +92,26 @@ listed in `docs/adr/0005`: amounts granted per character level, poison damage,
 and a handful of properties the tables give no stat to. A search for life does
 not find Harlequin Crest, whose life is granted per level.
 
+## Starting a Forge rule from an item
+
+On the Uniques, Sets and Bases tabs, the selected item can be the start of an
+item rule in the Forge. Click the **+** at the end of its row, or **+ Forge rule**
+under its description where the window is wide enough to show one beside the
+list. The Forge opens in front on its rules, with the new rule picked, and the
+Codex stays open behind it.
+
+* The rule asks for the item's base, and for a unique or a set piece its quality
+  as well. It asks for no stats: the game does not say what an item rolled until
+  it is identified, so a rule that did would miss it on the ground.
+* Uniques that share a base cannot be told apart until they are identified, so a
+  rule started from Nagelring matches every unique ring. It is named
+  `Unique Ring` to say so, where Harlequin Crest's takes its name. Set pieces
+  that share a base are the same.
+* A rule from the Bases tab matches the base in any quality.
+* The rule is **off** until you switch it on, and goes first in the group you last
+  had in hand, ahead of any wider rule there. The first rule an item matches
+  decides about it.
+
 ## Runewords tab
 
 Every runeword recipe the game allows, read from your `Runes.txt` and
