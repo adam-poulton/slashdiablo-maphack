@@ -32,6 +32,9 @@ using namespace Drawing;
 #define SUMMARY_IMAGE_BAND		14
 
 #define SUMMARY_HINT_TEXT		"Select an item to view"
+
+// Between a panel's toolbar and its list.
+#define SUMMARY_TOOLBAR_GAP		Tokens::Space::S
 #define SUMMARY_RULE_TEXT		"+ Forge rule"
 
 namespace {
@@ -78,7 +81,8 @@ void CodexSummary::SetImagesShown(bool shown) {
 }
 
 CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(false), docked(false),
-		shown(false), filledWidth(0) {
+		shown(false), filledWidth(0), panePercent(SUMMARY_PANE_PERCENT), paneLeast(SUMMARY_PANE_MIN),
+		paneMost(SUMMARY_PANE_MAX) {
 	typedef Flexhook::Rule Rule;
 
 	// Placed and switched on by Show().
@@ -89,7 +93,14 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(fals
 	root = new Flexhook(tab, Flexhook::Row);
 	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, 0);
 	root->SetAlign(Flex::AlignStretch);
-	list = root->Add(new Listhook(root->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	Flexhook* main = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
+	main->SetAlign(Flex::AlignStretch);
+	toolbar = main->Add(new Flexhook(main->GetContent(), Flexhook::Row),
+		Rule::Fixed(Tokens::Size::Control + SUMMARY_TOOLBAR_GAP));
+	toolbar->SetPadding(0, 0, 0, SUMMARY_TOOLBAR_GAP);
+	toolbar->SetAlign(Flex::AlignCenter);
+	toolbar->SetActive(false);
+	list = main->Add(new Listhook(main->GetContent(), 0, 0, 0, 0), Rule::Grow());
 
 	// The line and the pane's scrollbar stop short of the footer's rule, as far
 	// as the search band leaves them below the search box. How wide the pane is
@@ -121,6 +132,21 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(fals
 	side->SetActive(false);
 }
 
+Flexhook* CodexSummary::GetToolbar() {
+	toolbar->SetActive(true);
+	return toolbar;
+}
+
+void CodexSummary::SetHint(const std::string& text) {
+	hint->SetText(text);
+}
+
+void CodexSummary::SetPaneShare(unsigned int percent, unsigned int least, unsigned int most) {
+	panePercent = percent;
+	paneLeast = least;
+	paneMost = most;
+}
+
 void CodexSummary::OfferRules(std::function<const Catalogue::Source*(int)> sourceOfRow,
 		std::function<const std::vector<Catalogue::Source>&()> everyOne) {
 	sourceAt = sourceOfRow;
@@ -144,7 +170,7 @@ void CodexSummary::Fit() {
 		width - 2 * UI_CONTENT_MARGIN : 0;
 
 	const bool wasDocked = docked;
-	docked = content >= SUMMARY_LIST_MIN + SUMMARY_GAP + SUMMARY_PANE_MIN;
+	docked = content >= SUMMARY_LIST_MIN + SUMMARY_GAP + paneLeast;
 	side->SetActive(docked);
 
 	const bool imageStale = shown && imageWanted != imagesShown;
@@ -158,11 +184,11 @@ void CodexSummary::Fit() {
 		return;
 	}
 
-	unsigned int share = (content * SUMMARY_PANE_PERCENT) / 100;
-	if (share < SUMMARY_PANE_MIN)
-		share = SUMMARY_PANE_MIN;
-	if (share > SUMMARY_PANE_MAX)
-		share = SUMMARY_PANE_MAX;
+	unsigned int share = (content * panePercent) / 100;
+	if (share < paneLeast)
+		share = paneLeast;
+	if (share > paneMost)
+		share = paneMost;
 	root->SetRule(side, Flexhook::Rule::Fixed((int)(SUMMARY_GAP + share)));
 
 	hint->SetActive(!shown);
@@ -184,6 +210,10 @@ void CodexSummary::FillPane() {
 	filledWidth = width;
 	if (width == 0)
 		return;
+	if (filler) {
+		filler(pane, width);
+		return;
+	}
 	if (image) {
 		SummaryImage* picture = new SummaryImage(pane->GetContent(),
 			width > image->GetXSize() ? (width - image->GetXSize()) / 2 : 0, 0, image);
@@ -212,12 +242,29 @@ void CodexSummary::FillPane() {
 void CodexSummary::SetLines(const std::vector<TooltipLine>& newLines,
 		const ItemPicture& newPicture) {
 	lines = newLines;
+	filler = nullptr;
 	picture = newPicture;
 	FindImage();
 	if (docked)
 		FillPane();
 	else
 		floating->SetLines(lines, image);
+}
+
+void CodexSummary::SetContent(const std::vector<TooltipLine>& newLines, Filler fill) {
+	lines = newLines;
+	filler = fill;
+	picture = ItemPicture();
+	image = NULL;
+	if (docked)
+		FillPane();
+	else
+		floating->SetLines(lines, NULL);
+}
+
+void CodexSummary::Refill() {
+	if (shown && docked)
+		FillPane();
 }
 
 void CodexSummary::Show() {
@@ -242,12 +289,16 @@ bool CodexSummary::OverPane() {
 		y >= side->GetY() && y < side->GetY() + side->GetYSize();
 }
 
+bool CodexSummary::IsHeld() {
+	return shown && docked && tab->IsActive() && OverPane();
+}
+
 // A description in the pane stays while the pointer is on the pane, although
 // that takes it off the row that raised it: reaching the pane is how one too
 // long for it is scrolled.
 void CodexSummary::Hide() {
 	floating->SetActive(false);
-	if (shown && docked && tab->IsActive() && OverPane())
+	if (IsHeld())
 		return;
 	if (shown && docked)
 		pane->ClearContents();

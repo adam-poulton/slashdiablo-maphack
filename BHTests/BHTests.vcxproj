@@ -80,6 +80,9 @@
   <ItemGroup>
     <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="BaseItemTests.cpp" />
+    <ClCompile Include="BestiaryTests.cpp" />
+    <ClCompile Include="BestiaryTextTests.cpp" />
+    <ClCompile Include="..\BH\Modules\Codex\BestiaryText.cpp" />
     <ClCompile Include="BitReaderTests.cpp" />
     <ClCompile Include="CaptureFormatTests.cpp" />
     <ClCompile Include="FixtureTests.cpp" />
@@ -167,6 +170,7 @@
     <ClCompile Include="StatIndexTests.cpp" />
     <ClCompile Include="RunewordCatalogueTests.cpp" />
     <ClCompile Include="UniqueCatalogueTests.cpp" />
+    <ClCompile Include="UnitSpriteTests.cpp" />
     <ClCompile Include="RecipeCatalogueTests.cpp" />
     <ClCompile Include="AffixCatalogueTests.cpp" />
     <ClCompile Include="BaseItemCatalogueTests.cpp" />
@@ -240,6 +244,9 @@
     <ClCompile Include="..\BH\Catalogue\SetCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\StatIndex.cpp" />
     <ClCompile Include="..\BH\Catalogue\UniqueCatalogue.cpp" />
+    <ClCompile Include="..\BH\Catalogue\Bestiary.cpp" />
+    <ClCompile Include="..\BH\Drawing\Atoms\UnitSprite\Dcc.cpp" />
+    <ClCompile Include="..\BH\Drawing\Atoms\UnitSprite\SpriteSheet.cpp" />
     <ClCompile Include="..\BH\Catalogue\RecipeCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\AffixCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\BaseItemCatalogue.cpp" />

@@ -24,7 +24,15 @@
 // A panel whose rows are items can offer the one selected as the start of a rule
 // in the Forge: by a plus at the end of its row, and by a link at the foot of
 // the pane where that is docked.
+//
+// A panel whose rows are not items says more of one than lines under a picture:
+// it fills the docked pane itself, with whatever it has to show and to be
+// clicked, and gives lines for the tooltip, which only reads.
 class CodexSummary {
+	public:
+		// Fills the docked pane, which is empty, with rows as wide as given.
+		typedef std::function<void(Drawing::Scrollhook* pane, unsigned int width)> Filler;
+
 	private:
 		Drawing::UITab* tab;
 		Drawing::Tooltiphook* floating;
@@ -33,6 +41,7 @@ class CodexSummary {
 		// near side, and the description in a box that scrolls, over what the
 		// pane says while there is no row in hand.
 		Drawing::Flexhook* root;
+		Drawing::Flexhook* toolbar;		// over the list, and out of the way until asked for
 		Drawing::Listhook* list;
 		Drawing::Flexhook* side;
 		Drawing::Scrollhook* pane;
@@ -45,6 +54,7 @@ class CodexSummary {
 		std::function<const std::vector<Catalogue::Source>&()> catalogue;
 
 		std::vector<Drawing::TooltipLine> lines;
+		Filler filler;							// in place of the lines, in the docked pane
 		Drawing::ItemPicture picture;
 		const Drawing::ItemImage* image;		// NULL for none, or none shown
 		bool imageWanted;						// whether images were shown when it was found
@@ -55,6 +65,9 @@ class CodexSummary {
 		// width as it is drawn, so the lines are wrapped again once it has
 		// changed.
 		unsigned int filledWidth;
+
+		// The pane's share of the panel, and the least and most it is wide.
+		unsigned int panePercent, paneLeast, paneMost;
 
 		// Finds the picture, where pictures are shown.
 		void FindImage();
@@ -77,6 +90,17 @@ class CodexSummary {
 		// The panel's list, which is given whatever the pane leaves it.
 		Drawing::Listhook* GetList() { return list; };
 
+		// A row over the list, as wide as it, for the controls that say what the
+		// list holds. There is none until a panel asks for it.
+		Drawing::Flexhook* GetToolbar();
+
+		// What the pane says while there is no row in hand.
+		void SetHint(const std::string& text);
+
+		// How much of the panel the docked pane takes, for a panel whose list
+		// needs more of it than a list of items does.
+		void SetPaneShare(unsigned int percent, unsigned int least, unsigned int most);
+
 		// Offers the selected row as the start of a rule in the Forge. sourceAt is
 		// asked of any row number, -1 and ones past the last among them.
 		void OfferRules(std::function<const Catalogue::Source*(int)> sourceAt,
@@ -92,8 +116,22 @@ class CodexSummary {
 		void SetLines(const std::vector<Drawing::TooltipLine>& newLines,
 			const Drawing::ItemPicture& newPicture = Drawing::ItemPicture());
 
+		// The same for a row that fills the docked pane itself. The filler is
+		// called now and whenever the pane's width changes, until the next row
+		// is given.
+		void SetContent(const std::vector<Drawing::TooltipLine>& newLines, Filler fill);
+
+		// Fills the pane again from the filler it was given, for a row that has
+		// changed what it has to say.
+		void Refill();
+
 		// Called every frame: Show() while there is a row to describe, after
 		// SetLines() where the row has changed, and Hide() while there is none.
 		void Show();
 		void Hide();
+
+		// Whether the pointer is on the docked pane while it describes a row, which
+		// keeps the description there. A panel whose pane is clicked asks, so as
+		// not to change what the pointer has gone over to.
+		bool IsHeld();
 };

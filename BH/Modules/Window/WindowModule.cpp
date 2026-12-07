@@ -330,7 +330,7 @@ void WindowModule::OnDraw() {
 
 // A tab spans the window's width, and its height is what the chrome leaves.
 void WindowModule::ApplyMinSize() {
-	unsigned int width = 0, height = 0;
+	unsigned int width = GetMinWidth(), height = 0;
 	for (unsigned int i = 0; i < panels.size(); i++) {
 		if (panels[i]->GetMinWidth() > width)
 			width = panels[i]->GetMinWidth();

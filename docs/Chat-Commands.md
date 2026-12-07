@@ -21,6 +21,8 @@ Codex:
   .set (.sets) <search> - Opens the Sets tab
   .cube (.recipe, .recipes) <search> - Opens the Recipes tab
   .base (.bases) <search> - Opens the Bases tab
+  .monster (.monsters) <search> - Opens the Monsters tab
+  .area (.areas) <search> - Opens the Areas tab
 Session:
   .session <new> - Opens the session window
   .hud <view|move> - Changes or moves the HUD
@@ -75,6 +77,8 @@ already typed in its search box.
 | `.set` | `.sets` | Opens the Sets tab. |
 | `.cube` | `.recipe`, `.recipes` | Opens the Recipes tab. |
 | `.base` | `.bases` | Opens the Bases tab. |
+| `.monster` | `.monsters` | Opens the Monsters tab. |
+| `.area` | `.areas` | Opens the Areas tab. |
 
 ## Session
 

@@ -4,6 +4,7 @@
 #include "Constants.h"
 #include "D2Version.h"
 #include "Drawing/Atoms/ItemImage/ItemImage.h"
+#include "Drawing/Atoms/UnitSprite/MonsterSprite.h"
 #include "Modules/AgentDriver/AgentDriver.h"
 
 #include <iterator>
@@ -25,6 +26,7 @@ void GameAutomapDraw() {
 
 void OOGDraw() {
 	Drawing::ItemImage::ForgetAllTextures();
+	Drawing::MonsterSprite::ForgetAllTextures();
 	// The menus run no loop of the game's, so what the controls queued is run here.
 	Drawing::Hook::DeliverEvents();
 	Drawing::Hook::Draw(Drawing::OutOfGame);

@@ -1,4 +1,5 @@
 #include "CodexWindow.h"
+#include <algorithm>
 #include "../../BH.h"
 #include "../../Catalogue/RunewordCatalogue.h"
 #include "../../Catalogue/SetCatalogue.h"
@@ -24,10 +25,15 @@ using namespace Drawing;
 #define CODEX_FILTER_ON_LIT		Tokens::Fill::AccentLit
 
 #define CODEX_IMAGES_KEY	"Codex Item Images"
+#define CODEX_MONSTERS_KEY	"Codex Monster Images"
+
+// The least either side of a tab's label.
+#define CODEX_TAB_PAD		Tokens::Space::S
 
 void CodexWindow::LoadConfig() {
 	WindowModule::LoadConfig();
 	BH::config->ReadBoolean(CODEX_IMAGES_KEY, showItemImages);
+	BH::config->ReadBoolean(CODEX_MONSTERS_KEY, showMonsterImages);
 }
 
 void CodexWindow::OnSettingsChanged(const std::vector<std::string>& keys) {
@@ -42,9 +48,13 @@ void CodexWindow::OnLoad() {
 		"Show item images", &showItemImages,
 		"Shows a picture of the item over its description in the Codex, for uniques, "
 		"set items and bases.");
+	Settings::AddBool(GetName(), Settings::Category::Display, CODEX_MONSTERS_KEY,
+		"Show monster images", &showMonsterImages,
+		"Shows a monster standing, as the game draws it, over its description in the "
+		"Codex.");
 
 	RegisterToggleKey(Settings::Category::Input, "Codex",
-		"Opens the codex of runewords, uniques, sets, recipes and bases.");
+		"Opens the codex of runewords, uniques, sets, recipes, bases, monsters and areas.");
 
 	CreateTool("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);
 
@@ -72,8 +82,46 @@ void CodexWindow::OnLoad() {
 	AddPanel(new RecipeTab(GetUI()));
 	AddPanel(new BaseTab(GetUI()));
 
+	monsters = new MonsterTab(GetUI(), &difficulty, &showMonsterImages);
+	areas = new AreaTab(GetUI(), &difficulty);
+	monsters->SetLinks([this](int monster) { OpenMonster(monster); },
+		[this](int area) { OpenArea(area); });
+	areas->SetLinks([this](int monster) { OpenMonster(monster); });
+	AddPanel(monsters);
+	AddPanel(areas);
+
 	// UI.ini remembers whether it starts collapsed, so leave that alone here.
 	// OnLoop() drives visibility, so it stays hidden until we are in a game.
+}
+
+// The search is emptied first: it is the window's, and what was typed to find
+// one row would leave out the row the link names.
+void CodexWindow::OpenMonster(int monster) {
+	ShowPanel(monsters);
+	SetSearchText("");
+	monsters->Open(monster);
+}
+
+void CodexWindow::OpenArea(int area) {
+	ShowPanel(areas);
+	SetSearchText("");
+	areas->Open(area);
+}
+
+// Heard off the game's thread, so only noted here.
+void CodexWindow::OnGameJoin() {
+	followGame = true;
+}
+
+// The tabs share the window's width equally, and there are enough of them that
+// the widest label would run into the next at the least a window is otherwise
+// let go to.
+unsigned int CodexWindow::GetMinWidth() {
+	unsigned int widest = 0;
+	for (UIPanel* panel : GetPanels())
+		widest = (std::max)(widest,
+			(unsigned int)Texthook::GetTextSize(panel->GetTab()->GetName(), Tokens::Type::Body).x);
+	return (unsigned int)GetPanels().size() * (widest + 2 * CODEX_TAB_PAD);
 }
 
 void CodexWindow::AddConditionPanel(UIPanel* panel, const std::string& kind) {
@@ -131,6 +179,10 @@ void CodexWindow::UpdateConditions() {
 // panels answer this frame, and so the room the rows take is out of the tab's
 // height before the tab measures itself against it.
 void CodexWindow::OnDraw() {
+	if (followGame.exchange(false)) {
+		const unsigned int playing = D2CLIENT_GetDifficulty();
+		difficulty = playing < Bestiary::DifficultyCount ? playing : 0;
+	}
 	if (conditions && IsOpen()) {
 		Lock();
 		UpdateConditions();

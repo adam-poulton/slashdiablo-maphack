@@ -51,8 +51,9 @@ class WindowModule : public Module {
 		// held.
 		void DeliverSearch(const std::string& text);
 
-		// Keeps the window at least as large as its panels say they need. 0 from
-		// every panel leaves the window's own minimum. Assumes the lock is held.
+		// Keeps the window at least as large as it and its panels say they need.
+		// 0 from all of them leaves the window's own minimum. Assumes the lock is
+		// held.
 		void ApplyMinSize();
 
 	protected:
@@ -82,6 +83,10 @@ class WindowModule : public Module {
 
 		// Whether the window is away only for a moment, to come back as it was.
 		virtual bool IsAside() const { return false; };
+
+		// The least width the window itself needs, whatever its panels do. Asked
+		// as the window is drawn, so it can measure text.
+		virtual unsigned int GetMinWidth() { return 0; };
 
 		// Builds the window. Called from the subclass's OnLoad before any panel
 		// is added, since a panel measures itself against the window. Made

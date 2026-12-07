@@ -80,12 +80,17 @@ Listhook::~Listhook() {
 
 void Listhook::SetSize(unsigned int newXSize, unsigned int newYSize) {
 	Lock();
+	const bool hadNoRows = GetVisibleRows() == 0;
 	xSize = newXSize;
 	ySize = newYSize;
 	// Width decides the column pixels, height decides how many rows are visible,
 	// and both of those move the floor the view has to sit above.
 	Layout();
 	ClampScroll();
+	// A row selected before the list had any room, as on a tab that has yet to
+	// be shown, could not be scrolled to then.
+	if (hadNoRows)
+		ScrollSelectionIntoView();
 	Unlock();
 }
 
@@ -1078,7 +1083,9 @@ void Listhook::Paint() {
 		if (columns[c].header.length() == 0)
 			continue;
 		hasHeader = true;
-		Texthook::Draw(GetX() + layout[c].x, y, None, font, headerColor, "%s", columns[c].header.c_str());
+		Texthook::Draw(GetX() + layout[c].x, y, None, font,
+				columns[c].headerColor != Disabled ? columns[c].headerColor : headerColor, "%s",
+				columns[c].header.c_str());
 	}
 	if (hasHeader)
 		y += BaselineOffset(font) + LIST_HEADER_GAP;

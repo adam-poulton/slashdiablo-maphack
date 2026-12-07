@@ -18,7 +18,7 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 | Folder | What is in it |
 |---|---|
 | `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
-| `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `ItemImage`, `Dividerhook`, `Badgehook`, `Scrollbar` |
+| `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `ItemImage`, `MonsterSprite` (in `UnitSprite/`), `Dividerhook`, `Badgehook`, `Scrollbar` |
 | `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Paragraphhook`, `Tooltiphook`, `Sectionhook` |
 | `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
 | `Layout/` | `Flexhook`, the container, the solver under it, `Foldhook`, a column that folds away, and `Columns.h`, which cuts a width into columns |

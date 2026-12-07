@@ -1,84 +1,16 @@
 #include "MonsterNames.h"
 #include <algorithm>
-#include <cctype>
-#include <cstdlib>
 #include <map>
 #include "../../StatDescriptions.h"
+#include "../../TextTable.h"
 
 namespace MonsterNames {
 	const char* const HerdName = "Cow King's herd";
 
 	namespace {
-		std::string Lower(std::string text) {
-			for (char& c : text)
-				c = (char)std::tolower((unsigned char)c);
-			return text;
+		std::string Lower(const std::string& text) {
+			return TextTable::Lower(text);
 		}
-
-		std::vector<std::string> Split(const std::string& line) {
-			std::vector<std::string> cells;
-			size_t start = 0;
-			while (true) {
-				size_t tab = line.find('\t', start);
-				cells.push_back(line.substr(start, tab == std::string::npos ? tab : tab - start));
-				if (tab == std::string::npos)
-					break;
-				start = tab + 1;
-			}
-			return cells;
-		}
-
-		// A tab separated table, read by column name whatever its case.
-		class Table {
-			private:
-				std::map<std::string, size_t> columns;
-				std::vector<std::vector<std::string>> rows;
-			public:
-				explicit Table(const std::string& text) {
-					size_t start = 0;
-					bool header = true;
-					while (start < text.size()) {
-						size_t end = text.find('\n', start);
-						if (end == std::string::npos)
-							end = text.size();
-						std::string line = text.substr(start, end - start);
-						if (!line.empty() && line.back() == '\r')
-							line.pop_back();
-						start = end + 1;
-						std::vector<std::string> cells = Split(line);
-						if (header) {
-							for (size_t i = 0; i < cells.size(); i++)
-								columns.emplace(Lower(cells[i]), i);
-							header = false;
-						} else {
-							rows.push_back(cells);
-						}
-					}
-				}
-
-				size_t Rows() const { return rows.size(); }
-
-				std::string Cell(size_t row, const char* column) const {
-					std::map<std::string, size_t>::const_iterator found = columns.find(column);
-					if (found == columns.end() || found->second >= rows[row].size())
-						return std::string();
-					return rows[row][found->second];
-				}
-
-				bool Flag(size_t row, const char* column) const {
-					return std::atoi(Cell(row, column).c_str()) != 0;
-				}
-
-				// Whether the cell holds a whole number, which a row that only
-				// divides the table does not.
-				bool Number(size_t row, const char* column, unsigned int& value) const {
-					std::string cell = Cell(row, column);
-					if (cell.empty() || !std::isdigit((unsigned char)cell[0]))
-						return false;
-					value = (unsigned int)std::strtoul(cell.c_str(), NULL, 10);
-					return true;
-				}
-		};
 
 		// The rows of monstats.txt that are an uber, by the Id the table keys them
 		// with: what each is called, where the table's own name is another
@@ -149,7 +81,7 @@ namespace MonsterNames {
 
 		// What a player fights: switched on, able to die, not a townsperson, and
 		// not on the player's side, as a hireling or a summoned thing is.
-		Table monsters(monStats);
+		TextTable monsters(monStats);
 		std::vector<Named> named, ubers;
 		for (size_t row = 0; row < monsters.Rows(); row++) {
 			unsigned int id = 0;
@@ -172,7 +104,7 @@ namespace MonsterNames {
 		Gather(entries, Uber, ubers);
 		Gather(entries, Monster, named);
 
-		Table uniques(superUniques);
+		TextTable uniques(superUniques);
 		named.clear();
 		for (size_t row = 0; row < uniques.Rows(); row++) {
 			unsigned int id = 0;

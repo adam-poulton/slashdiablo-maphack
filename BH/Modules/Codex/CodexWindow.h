@@ -1,9 +1,12 @@
 #pragma once
+#include <atomic>
 #include <map>
 #include <string>
 #include <vector>
 #include "../Window/WindowModule.h"
+#include "AreaTab.h"
 #include "BaseTab.h"
+#include "MonsterTab.h"
 #include "QueryBuilder.h"
 #include "RecipeTab.h"
 #include "RunewordTab.h"
@@ -33,6 +36,20 @@ class CodexWindow : public WindowModule {
 		bool escapeShutPicker;
 
 		bool showItemImages;
+		bool showMonsterImages;
+
+		// The difficulty the monsters and the areas are shown at, which is one
+		// choice for both panels: a link from one to the other lands on the same
+		// figures. It follows the game being played until the player chooses.
+		unsigned int difficulty;
+		std::atomic<bool> followGame;
+		MonsterTab* monsters;
+		AreaTab* areas;
+
+		// Brings a monster's row, or an area's, to the front with nothing
+		// narrowing the list it is on. Where a link in either panel leads.
+		void OpenMonster(int monster);
+		void OpenArea(int area);
 
 		// Adds a panel that offers conditions, under the kind its stats come
 		// from.
@@ -45,12 +62,16 @@ class CodexWindow : public WindowModule {
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
 		void OnOpenStateChanged(bool open);
+		unsigned int GetMinWidth();
 
 	public:
 		CodexWindow() : WindowModule("Codex", CODEX_TOGGLE_NAME, "VK_NUMPAD9"),
-			conditions(NULL), escapeShutPicker(false), showItemImages(true) {};
+			conditions(NULL), escapeShutPicker(false), showItemImages(true),
+			showMonsterImages(true), difficulty(0), followGame(true), monsters(NULL),
+			areas(NULL) {};
 
 		void OnLoad();
+		void OnGameJoin();
 		void LoadConfig();
 		void OnSettingsChanged(const std::vector<std::string>& keys);
 		void OnDraw();
