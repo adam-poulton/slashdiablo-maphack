@@ -39,8 +39,9 @@ namespace BestiaryText {
 	// What a monster is, beside its name: "Super unique - Demon".
 	std::string KindLine(const Bestiary::Monster& monster);
 
-	// How many more modifiers a super unique is given at random, as the line
-	// that follows the ones it always has. Empty where it is given none.
+	// How many more modifiers a super unique is given at random: as the line
+	// that follows the ones it always has, or said whole where it has none.
+	// Empty where it is given none.
 	std::string RandomModifiers(const Bestiary::Monster& monster,
 		Bestiary::Difficulty difficulty);
 

@@ -57,6 +57,20 @@ namespace BestiaryView {
 	// Selects a row and unfolds the group it is under, so that it is on show.
 	void Reveal(Drawing::Listhook* list, int row);
 
+	// The pointer where a link left it. A row it is over then is one the page
+	// happened to put there and not one that was pointed at, so the row the link
+	// chose is described until the pointer moves.
+	class RestingPointer {
+		private:
+			int x, y;
+			bool resting;
+
+		public:
+			RestingPointer() : x(0), y(0), resting(false) {};
+			void Rest();
+			bool IsResting();
+	};
+
 	// Six columns of figures, each given by where it ends.
 	struct ElementColumns {
 		unsigned int right[Bestiary::ElementCount];

@@ -6,6 +6,7 @@
 #include "../../Catalogue/Bestiary.h"
 #include "../Window/UIPanel.h"
 #include "BestiaryText.h"
+#include "BestiaryView.h"
 #include "CodexSummary.h"
 
 // The areas panel: every area of the game under its act, with its level at the
@@ -47,6 +48,7 @@ class AreaTab : public UIPanel {
 
 		// The area a link asked for, selected at the next draw. -1 for none.
 		std::atomic<int> wanted;
+		BestiaryView::RestingPointer pointer;
 
 		void SetColumns();
 		void PushRows();

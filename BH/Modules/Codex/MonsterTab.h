@@ -5,6 +5,7 @@
 #include <vector>
 #include "../../Catalogue/Bestiary.h"
 #include "../Window/UIPanel.h"
+#include "BestiaryView.h"
 #include "CodexSummary.h"
 
 // The monsters panel: every monster the bestiary holds that is fought at the
@@ -46,6 +47,7 @@ class MonsterTab : public UIPanel {
 
 		// The monster a link asked for, selected at the next draw. -1 for none.
 		std::atomic<int> wanted;
+		BestiaryView::RestingPointer pointer;
 
 		// The columns follow the list's width: the level and the life are listed
 		// only where the names and the resistances leave them room.

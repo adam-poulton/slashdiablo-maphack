@@ -79,6 +79,10 @@ TEST_CASE("A super unique is given more modifiers at random above Normal") {
 	Monster unique;
 	unique.superUnique = 3;
 	CHECK(RandomModifiers(unique, Normal) == "");
+	CHECK(RandomModifiers(unique, Nightmare) == "One modifier at random");
+	CHECK(RandomModifiers(unique, Hell) == "Two modifiers at random");
+
+	unique.modifiers.push_back("Fire Enchanted");
 	CHECK(RandomModifiers(unique, Nightmare) == "and one more at random");
 	CHECK(RandomModifiers(unique, Hell) == "and two more at random");
 

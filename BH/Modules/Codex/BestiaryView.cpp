@@ -165,6 +165,18 @@ void Reveal(Listhook* list, int row) {
 	list->SetSelectedRow(row);
 }
 
+void RestingPointer::Rest() {
+	x = Hook::GetMouseX();
+	y = Hook::GetMouseY();
+	resting = true;
+}
+
+bool RestingPointer::IsResting() {
+	if (resting && (x != (int)Hook::GetMouseX() || y != (int)Hook::GetMouseY()))
+		resting = false;
+	return resting;
+}
+
 namespace {
 
 // The monster in the docked pane, shown a band at a time as the pane scrolls.

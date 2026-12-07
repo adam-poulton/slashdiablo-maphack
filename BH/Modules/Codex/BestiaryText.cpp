@@ -68,9 +68,10 @@ std::string KindLine(const Monster& monster) {
 std::string RandomModifiers(const Monster& monster, Difficulty difficulty) {
 	if (monster.superUnique < 0)
 		return "";
+	const bool alone = monster.modifiers.empty();
 	switch (difficulty) {
-		case Nightmare:	return "and one more at random";
-		case Hell:		return "and two more at random";
+		case Nightmare:	return alone ? "One modifier at random" : "and one more at random";
+		case Hell:		return alone ? "Two modifiers at random" : "and two more at random";
 		default:		return "";
 	}
 }
