@@ -31,6 +31,10 @@ using BestiaryView::Page;
 
 #define MT_PART_GAP			Tokens::Space::M
 
+// The box the players in the game are chosen in, which is one figure and the
+// arrow.
+#define MT_PLAYERS_BOX		40
+
 // An area under the level it is found at, in from the level.
 #define MT_AREA_INDENT		Tokens::Space::M
 
@@ -60,6 +64,8 @@ MonsterTab::MonsterTab(UI* ui, unsigned int* difficulty, const bool* pictured) :
 	UIPanel("Monsters", ui),
 	difficulty(difficulty),
 	shownDifficulty(*difficulty),
+	players(1),
+	shownPlayers(1),
 	pictured(pictured),
 	shownPictured(*pictured),
 	shownCount(0),
@@ -78,7 +84,18 @@ MonsterTab::MonsterTab(UI* ui, unsigned int* difficulty, const bool* pictured) :
 	list = summary->GetList();
 	list->SetGroupColor(Tokens::Text::Heading);
 
-	BestiaryView::AddDifficulty(summary->GetToolbar(), difficulty);
+	Flexhook* bar = summary->GetToolbar();
+	BestiaryView::AddDifficulty(bar, difficulty);
+	bar->AddSpace(0, 1);
+	Texthook* label = bar->Add(new Texthook(bar->GetContent(), 0, 0, "Players"));
+	label->SetColor(Tokens::Text::Label);
+	bar->AddSpace(Tokens::Space::S);
+	Combohook* count = bar->Add(new Combohook(bar->GetContent(), 0, 0, MT_PLAYERS_BOX, &players,
+		BestiaryText::PlayerCounts()), Flexhook::Rule::Fixed(MT_PLAYERS_BOX));
+	std::vector<unsigned int> counts;
+	for (unsigned int each = 1; each <= (unsigned int)MostPlayers; each++)
+		counts.push_back(each);
+	count->SetOptionValues(counts);
 }
 
 void MonsterTab::SetLinks(std::function<void(int)> monster, std::function<void(int)> area) {
@@ -167,7 +184,7 @@ void MonsterTab::PushRows() {
 			row.colors.push_back(Disabled);
 		}
 		if (withLife) {
-			row.cells.push_back(BestiaryText::BriefFigures(form.life));
+			row.cells.push_back(BestiaryText::BriefFigures(LifeWith(form.life, shownPlayers)));
 			row.colors.push_back(Disabled);
 		}
 		for (int each = 0; each < ElementCount; each++) {
@@ -246,10 +263,12 @@ std::vector<TooltipLine> MonsterTab::Lines(int place) {
 
 	lines.push_back(TooltipLine(""));
 	lines.push_back(TooltipLine("Level " + BestiaryText::Figures(form.level)));
-	lines.push_back(TooltipLine("Life " + BestiaryText::Figures(form.life)));
-	const std::vector<std::string> damage = BestiaryText::Damage(form);
+	lines.push_back(TooltipLine("Life " + BestiaryText::Figures(LifeWith(form.life, shownPlayers))));
+	const std::vector<std::string> damage = BestiaryText::Damage(form, shownPlayers);
 	for (size_t attack = 0; attack < damage.size(); attack++)
 		lines.push_back(TooltipLine(std::string(DamageLabels[attack != 0]) + " " + damage[attack]));
+	lines.push_back(TooltipLine("Experience " +
+		BestiaryText::Figures(ExperienceWith(form.experience, shownPlayers))));
 	lines.push_back(TooltipLine(""));
 	for (int each = 0; each < ElementCount; each++) {
 		BestiaryView::Cell cell = BestiaryView::ResistCell(form.resists[each], (Element)each);
@@ -291,10 +310,11 @@ void MonsterTab::FillPane(Scrollhook* pane, unsigned int width, int place) {
 
 	page.Gap(MT_PART_GAP);
 	page.Fact("Level", BestiaryText::Figures(form.level));
-	page.Fact("Life", BestiaryText::Figures(form.life));
-	const std::vector<std::string> damage = BestiaryText::Damage(form);
+	page.Fact("Life", BestiaryText::Figures(LifeWith(form.life, shownPlayers)));
+	const std::vector<std::string> damage = BestiaryText::Damage(form, shownPlayers);
 	for (size_t attack = 0; attack < damage.size(); attack++)
 		page.Fact(DamageLabels[attack != 0], damage[attack]);
+	page.Fact("Experience", BestiaryText::Figures(ExperienceWith(form.experience, shownPlayers)));
 
 	page.Gap(MT_PART_GAP);
 	page.ResistFacts(form.resists);
@@ -332,7 +352,8 @@ void MonsterTab::FillPane(Scrollhook* pane, unsigned int width, int place) {
 		if (varies) {
 			row = page.Row();
 			page.Left(row, 0, "Level " + std::to_string(strength.level), Tokens::Text::Value);
-			page.Right(row, width, BestiaryText::Figures(strength.life), Tokens::Text::Body);
+			page.Right(row, width, BestiaryText::Figures(LifeWith(strength.life, shownPlayers)),
+				Tokens::Text::Body);
 		}
 		for (int area : strength.areas) {
 			page.Link(page.Row(), indent, book.areas[area].name,
@@ -408,6 +429,8 @@ std::string MonsterTab::GetStatus() {
 	char line[64];
 	sprintf_s(line, sizeof(line), "%u monster%s in %s", shownCount, (shownCount == 1) ? "" : "s",
 		DifficultyNames[shownDifficulty]);
+	if (shownPlayers > 1)
+		return std::string(line) + " with " + std::to_string(shownPlayers) + " players";
 	return line;
 }
 
@@ -436,6 +459,12 @@ void MonsterTab::OnDraw() {
 	FitColumns();
 	if (shownDifficulty != *difficulty) {
 		shownDifficulty = *difficulty;
+		needsRefresh = true;
+		keepSelection = true;
+	}
+
+	if (shownPlayers != players) {
+		shownPlayers = players;
 		needsRefresh = true;
 		keepSelection = true;
 	}

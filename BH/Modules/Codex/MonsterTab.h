@@ -26,6 +26,11 @@ class MonsterTab : public UIPanel {
 		unsigned int* difficulty;
 		unsigned int shownDifficulty;
 
+		// The players the life, the damage and the experience are for, and the
+		// count the rows were last built for.
+		unsigned int players;
+		unsigned int shownPlayers;
+
 		// Whether a monster is pictured, which is a setting of the window's, and
 		// whether the description in the pane was built with one.
 		const bool* pictured;

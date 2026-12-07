@@ -64,11 +64,10 @@ std::string KindLine(const Monster& monster) {
 	return line;
 }
 
-// The game gives a super unique one more in Nightmare and two more in Hell.
-std::vector<std::string> Damage(const Form& form) {
+std::vector<std::string> Damage(const Form& form, int players) {
 	std::vector<std::string> figures;
 	for (int attack = 0; attack < AttackCount; attack++) {
-		const Range& damage = form.damage[attack];
+		const Range damage = DamageWith(form.damage[attack], players);
 		if (damage.high <= 0)
 			continue;
 		const std::string figure = Figures(damage);
@@ -78,6 +77,14 @@ std::vector<std::string> Damage(const Form& form) {
 	return figures;
 }
 
+std::vector<std::string> PlayerCounts() {
+	std::vector<std::string> counts;
+	for (int players = 1; players <= MostPlayers; players++)
+		counts.push_back(std::to_string(players));
+	return counts;
+}
+
+// The game gives a super unique one more in Nightmare and two more in Hell.
 std::string RandomModifiers(const Monster& monster, Difficulty difficulty) {
 	if (monster.superUnique < 0)
 		return "";

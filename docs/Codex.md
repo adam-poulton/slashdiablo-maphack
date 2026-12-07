@@ -274,8 +274,12 @@ one, and the Areas tab shares it. Only what is fought at that difficulty is
 listed, so the monsters the last act borrows from the others in Nightmare and
 Hell are not among Normal's.
 
-The columns after the name are the level, the life with one player in the game,
-and the six resistances: `Fi` fire, `Co` cold, `Li` lightning, `Po` poison,
+`Players`, at the other end of that line, is how many players the figures are
+for, from 1 to 8. Each player after the first adds half to a monster's life and
+to the experience it is worth, and a sixteenth to the damage of its attacks. It
+starts at 1 each time the game is started.
+
+The columns after the name are the level, the life, and the six resistances: `Fi` fire, `Co` cold, `Li` lightning, `Po` poison,
 `Ma` magic and `Ph` physical, each heading in its element's colour.
 
 * A resistance of 100 or more is an **immunity**, and is written in the colour
@@ -309,6 +313,9 @@ Point at a monster and it is described beside the window:
   give it for its level. A monster with two attacks that differ has the second
   under the first. What its missiles, spells and other skills do is not given,
   so one that only casts or shoots has no damage listed.
+* The **experience** it is worth, before what the game takes off for a
+  character far above or below its level, and before a party shares it. A super
+  unique is worth five times what the monster it is a variant of is.
 * Its six resistances by name. A super unique's include what its fixed
   modifiers add.
 * **Found in**: every area it is fought in at the difficulty chosen. Each is a

@@ -26,9 +26,26 @@ const int ListSlots = 10;		// monsters an area lists in each of its lists
 const int ModifierSlots = 3;	// modifiers a super unique is given
 
 // A unique monster is this many levels above the monster it is one of, and
-// has this many times its life unless that monster is a boss already.
+// has this many times its life and is worth this many times its experience
+// unless that monster is a boss already.
 const int UniqueLevels = 3;
 const int UniqueLife[DifficultyCount] = { 4, 3, 2 };
+const int UniqueExperience = 5;
+
+// What each player after the first adds to a figure, as a share of it.
+const int LifePerPlayer = 2;
+const int ExperiencePerPlayer = 2;
+const int DamagePerPlayer = 16;
+
+int Players(int players) {
+	return (std::max)(1, (std::min)(players, MostPlayers));
+}
+
+// A figure with one part in so many added for each player after the first.
+Range WithPlayers(const Range& alone, int players, int parts) {
+	const long long share = parts + Players(players) - 1;
+	return Range((int)(alone.low * share / parts), (int)(alone.high * share / parts));
+}
 
 // The row of a palshift.dat a monster's colours are taken through, from the
 // number monstats.txt gives its colouring.
@@ -213,6 +230,7 @@ struct Row {
 	int level[DifficultyCount];
 	Range life[DifficultyCount];		// percent of what its level gives, or itself where fixed
 	Range damage[DifficultyCount][AttackCount];	// as its life is
+	int experience[DifficultyCount];	// as its life is
 	int resists[DifficultyCount][ElementCount];
 	std::vector<std::string> spawns;	// the Ids of what it brings with it
 	Drawing::Sprite::Look look;
@@ -240,7 +258,8 @@ struct Draft {
 struct Reader {
 	std::vector<Row> rows;
 	std::map<std::string, size_t> rowById;
-	std::vector<int> lifeByLevel[DifficultyCount], damageByLevel[DifficultyCount];
+	std::vector<int> lifeByLevel[DifficultyCount], damageByLevel[DifficultyCount],
+		experienceByLevel[DifficultyCount];
 	std::vector<Zone> zones;
 	std::map<unsigned int, size_t> zoneById;
 
@@ -254,9 +273,11 @@ struct Reader {
 				if (lifeByLevel[d].size() <= level) {
 					lifeByLevel[d].resize(level + 1, 0);
 					damageByLevel[d].resize(level + 1, 0);
+					experienceByLevel[d].resize(level + 1, 0);
 				}
 				lifeByLevel[d][level] = table.Int(at, std::string("l-hp") + DifficultySuffix[d]);
 				damageByLevel[d][level] = table.Int(at, std::string("l-dm") + DifficultySuffix[d]);
+				experienceByLevel[d][level] = table.Int(at, std::string("l-xp") + DifficultySuffix[d]);
 			}
 		}
 	}
@@ -298,6 +319,7 @@ struct Reader {
 					row.damage[d][attack] = Range(table.Int(at, column + "mind" + suffix),
 						table.Int(at, column + "maxd" + suffix));
 				}
+				row.experience[d] = table.Int(at, "exp" + suffix);
 				for (int e = 0; e < ElementCount; e++)
 					row.resists[d][e] = table.Int(at, ResistColumns[e] + suffix);
 			}
@@ -441,11 +463,14 @@ struct Reader {
 		for (int attack = 0; attack < AttackCount; attack++)
 			seen.damage[attack] = Scaled(row, row.damage[difficulty][attack],
 				damageByLevel[difficulty], seen.level);
+		seen.experience = Scaled(row, Range(row.experience[difficulty], row.experience[difficulty]),
+			experienceByLevel[difficulty], seen.level).low;
 		if (draft.unique) {
 			seen.level += UniqueLevels;
 			if (!row.boss) {
 				seen.life.low *= UniqueLife[difficulty];
 				seen.life.high *= UniqueLife[difficulty];
+				seen.experience *= UniqueExperience;
 			}
 		}
 		return seen;
@@ -458,7 +483,7 @@ bool SameMonster(const Row& a, const Row& b) {
 			a.look.token != b.look.token || a.look.paletteShift != b.look.paletteShift)
 		return false;
 	for (int d = 0; d < DifficultyCount; d++) {
-		if (a.level[d] != b.level[d] || a.life[d] != b.life[d])
+		if (a.level[d] != b.level[d] || a.life[d] != b.life[d] || a.experience[d] != b.experience[d])
 			return false;
 		for (int attack = 0; attack < AttackCount; attack++)
 			if (a.damage[d][attack] != b.damage[d][attack])
@@ -496,6 +521,18 @@ Draft Drafted(const Row& row, size_t at, Kind kind) {
 }
 
 }	// namespace
+
+Range LifeWith(const Range& alone, int players) {
+	return WithPlayers(alone, players, LifePerPlayer);
+}
+
+Range DamageWith(const Range& alone, int players) {
+	return WithPlayers(alone, players, DamagePerPlayer);
+}
+
+Range ExperienceWith(const Range& alone, int players) {
+	return WithPlayers(alone, players, ExperiencePerPlayer);
+}
 
 const Sighting* Monster::In(Difficulty difficulty, int area) const {
 	for (const Sighting& seen : forms[difficulty].found)
@@ -729,17 +766,20 @@ Book Build(const Tables& tables, const std::function<std::string(const std::stri
 				const Sighting seen = reader.See(*draftOf[at], d, 0);
 				form.level = Range(seen.level, seen.level);
 				form.life = seen.life;
+				form.experience = Range(seen.experience, seen.experience);
 				for (int attack = 0; attack < AttackCount; attack++)
 					form.damage[attack] = seen.damage[attack];
 				continue;
 			}
 			form.level = Range(form.found[0].level, form.found[0].level);
 			form.life = form.found[0].life;
+			form.experience = Range(form.found[0].experience, form.found[0].experience);
 			for (int attack = 0; attack < AttackCount; attack++)
 				form.damage[attack] = form.found[0].damage[attack];
 			for (const Sighting& seen : form.found) {
 				form.level.Include(Range(seen.level, seen.level));
 				form.life.Include(seen.life);
+				form.experience.Include(Range(seen.experience, seen.experience));
 				for (int attack = 0; attack < AttackCount; attack++)
 					form.damage[attack].Include(seen.damage[attack]);
 			}

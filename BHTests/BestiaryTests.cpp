@@ -70,14 +70,17 @@ Cells Unique(const std::string& key, int number, const std::string& name,
 }
 
 // Life of ten times the level in Normal, a hundred in Nightmare and a thousand in
-// Hell, and damage of twice, three and four times the level.
+// Hell, damage of twice, three and four times the level, and experience of
+// five, six and seven times it.
 std::string LifeTable() {
-	std::string text = "Level\tL-HP\tL-HP(N)\tL-HP(H)\tL-DM\tL-DM(N)\tL-DM(H)\r\n";
-	for (int level = 0; level <= 110; level++)
-		text += std::to_string(level) + "\t" + std::to_string(level * 10) + "\t" +
-			std::to_string(level * 100) + "\t" + std::to_string(level * 1000) + "\t" +
-			std::to_string(level * 2) + "\t" + std::to_string(level * 3) + "\t" +
-			std::to_string(level * 4) + "\r\n";
+	std::string text = "Level\tL-HP\tL-HP(N)\tL-HP(H)\tL-DM\tL-DM(N)\tL-DM(H)"
+		"\tL-XP\tL-XP(N)\tL-XP(H)\r\n";
+	for (int level = 0; level <= 110; level++) {
+		text += std::to_string(level);
+		for (int each : { 10, 100, 1000, 2, 3, 4, 5, 6, 7 })
+			text += "\t" + std::to_string(level * each);
+		text += "\r\n";
+	}
 	return text;
 }
 
@@ -176,6 +179,39 @@ TEST_CASE("A monster hits as hard as its level does, by the share its row gives 
 	CHECK(monster.forms[Hell].damage[1] == Range(640, 960));
 
 	CHECK(Named(book, "Fixed").forms[Normal].damage[0] == Range(7, 9));
+}
+
+TEST_CASE("A monster is worth what its level is, by the share its row gives, and a super unique five times that") {
+	Cells fallen = With(Mon("fallen1", 19, "Fallen"), { { "Exp", "200" }, { "Exp(H)", "50" } });
+	Cells fixed = With(Mon("fixed1", 20, "Fixed"), { { "noRatio", "1" }, { "Exp", "33" } });
+	Book book = Read({ fallen, fixed }, {
+		With(Zone(3, "Cold Plains", 0, 2, 36, 80),
+			{ { "mon1", "fallen1" }, { "mon2", "fixed1" }, { "nmon1", "fallen1" } }),
+		With(Zone(4, "Stony Field", 0, 4, 40, 84), { { "nmon1", "fallen1" } }),
+	}, { Unique("Bishibosh", 0, "Bishibosh", "fallen1") });
+
+	const Monster& monster = Named(book, "Fallen");
+	// Level 1 in Normal, where experience is five times the level.
+	CHECK(monster.forms[Normal].experience == Range(10, 10));
+	// The areas' levels 80 and 84 in Hell, where it is seven times the level.
+	CHECK(monster.forms[Hell].found[0].experience == 280);
+	CHECK(monster.forms[Hell].experience == Range(280, 294));
+
+	CHECK(Named(book, "Fixed").forms[Normal].experience == Range(33, 33));
+	CHECK(Named(book, "Bishibosh").forms[Normal].experience == Range(50, 50));
+}
+
+TEST_CASE("Each player after the first adds half to life and experience and a sixteenth to damage") {
+	CHECK(LifeWith(Range(100, 201), 1) == Range(100, 201));
+	CHECK(LifeWith(Range(100, 201), 2) == Range(150, 301));
+	CHECK(LifeWith(Range(100, 201), 8) == Range(450, 904));
+	CHECK(ExperienceWith(Range(11, 11), 8) == Range(49, 49));
+	CHECK(DamageWith(Range(16, 32), 2) == Range(17, 34));
+	CHECK(DamageWith(Range(16, 32), 8) == Range(23, 46));
+
+	// A count no game holds is the nearest one that it does.
+	CHECK(LifeWith(Range(100, 100), 0) == Range(100, 100));
+	CHECK(LifeWith(Range(100, 100), 20) == Range(450, 450));
 }
 
 TEST_CASE("A boss is as strong as itself everywhere, and stands where the maps put it") {

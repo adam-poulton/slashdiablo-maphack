@@ -39,9 +39,13 @@ namespace BestiaryText {
 	// What a monster is, beside its name: "Super unique - Demon".
 	std::string KindLine(const Bestiary::Monster& monster);
 
-	// What each of a monster's attacks does, one figure for each that differs:
-	// none for a monster that only casts or shoots.
-	std::vector<std::string> Damage(const Bestiary::Form& form);
+	// What each of a monster's attacks does with so many players in the game,
+	// one figure for each that differs: none for a monster that only casts or
+	// shoots.
+	std::vector<std::string> Damage(const Bestiary::Form& form, int players);
+
+	// The players in a game as a list offers them, "1" to "8".
+	std::vector<std::string> PlayerCounts();
 
 	// How many more modifiers a super unique is given at random: as the line
 	// that follows the ones it always has, or said whole where it has none.

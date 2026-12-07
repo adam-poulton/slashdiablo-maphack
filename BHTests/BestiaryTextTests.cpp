@@ -77,17 +77,19 @@ TEST_CASE("What a monster is follows its kind and its type") {
 
 TEST_CASE("Damage is said once for each attack that differs") {
 	Form form;
-	CHECK(Damage(form).empty());
+	CHECK(Damage(form, 1).empty());
 
 	form.damage[0] = Range(12, 18);
 	form.damage[1] = Range(12, 18);
-	CHECK(Damage(form) == std::vector<std::string>{ "12-18" });
+	CHECK(Damage(form, 1) == std::vector<std::string>{ "12-18" });
 
 	form.damage[1] = Range(20, 30);
-	CHECK(Damage(form) == std::vector<std::string>{ "12-18", "20-30" });
+	CHECK(Damage(form, 1) == std::vector<std::string>{ "12-18", "20-30" });
+	// A sixteenth more for each of the seven other players.
+	CHECK(Damage(form, 8) == std::vector<std::string>{ "17-25", "28-43" });
 
 	form.damage[0] = Range(0, 0);
-	CHECK(Damage(form) == std::vector<std::string>{ "20-30" });
+	CHECK(Damage(form, 1) == std::vector<std::string>{ "20-30" });
 }
 
 TEST_CASE("A super unique is given more modifiers at random above Normal") {

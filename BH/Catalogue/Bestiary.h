@@ -41,6 +41,9 @@ namespace Bestiary {
 	// A resistance from which nothing of the element gets through.
 	const int Immune = 100;
 
+	// The most players a game holds.
+	const int MostPlayers = 8;
+
 	struct Range {
 		int low, high;
 
@@ -56,12 +59,22 @@ namespace Bestiary {
 		}
 	};
 
-	// A monster as it is in one area.
+	// What a figure for one player in the game is with more of them in it. Each
+	// player after the first adds half to a monster's life and to the experience
+	// it is worth, and a sixteenth to what its attacks do.
+	Range LifeWith(const Range& alone, int players);
+	Range DamageWith(const Range& alone, int players);
+	Range ExperienceWith(const Range& alone, int players);
+
+	// A monster as it is in one area, with one player in the game.
 	struct Sighting {
 		int area;			// its place in the book's areas
 		int level;
-		Range life;			// with one player in the game
+		Range life;
 		Range damage[AttackCount];	// before any modifier, zero for an attack it has not got
+		// What killing it is worth, before what the game takes off for a
+		// character far above or below its level.
+		int experience;
 	};
 
 	// A monster as it is at one difficulty.
@@ -74,6 +87,7 @@ namespace Bestiary {
 		Range level;
 		Range life;
 		Range damage[AttackCount];
+		Range experience;
 
 		Form() : resists() {};
 
