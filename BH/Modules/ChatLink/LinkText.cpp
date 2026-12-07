@@ -87,6 +87,41 @@ std::vector<Found> FindLinks(const std::wstring& text) {
 	return found;
 }
 
+Renamed Rename(const std::wstring& text, const std::vector<Named>& links, wchar_t base,
+		bool restate, size_t limit) {
+	Renamed out;
+	size_t at = 0;
+	for (size_t i = 0; i < links.size(); i++) {
+		const Named& link = links[i];
+		if (link.start < at || link.start + link.length > text.length())
+			continue;
+		std::wstring name = L"[";
+		for (size_t c = 0; c < link.name.length(); c++) {
+			name += link.name[c];
+			if (restate && link.name[c] == L' ')
+				name += ColorCode(link.color);
+		}
+		name += L"]";
+
+		std::wstring before = text.substr(at, link.start - at);
+		size_t after = text.length() - (link.start + link.length);
+		if (out.text.length() + before.length() + name.length() + 6 + after > limit)
+			continue;
+		out.text += before;
+		wchar_t previous = ColorAt(out.text, out.text.length(), base);
+		out.text += ColorCode(link.color);
+		Found span;
+		span.start = out.text.length();
+		span.length = name.length();
+		out.spans.push_back(span);
+		out.links.push_back(i);
+		out.text += name + ColorCode(previous);
+		at = link.start + link.length;
+	}
+	out.text += text.substr(at);
+	return out;
+}
+
 bool LayLines(const std::wstring& text, const std::vector<std::wstring>& lines,
 		bool truncated, std::vector<size_t>& starts) {
 	starts.clear();

@@ -62,10 +62,36 @@ namespace LinkText {
 	// message can be, in order and without overlap.
 	std::vector<Found> FindLinks(const std::wstring& text);
 
+	// A link that read: where it sits in the text, and the name and colour code
+	// it is drawn as.
+	struct Named {
+		size_t start;
+		size_t length;
+		std::wstring name;
+		wchar_t color;
+	};
+
+	// A line with its links written as names, and where each name sits in it,
+	// brackets included, with the index of the link it stands for.
+	struct Renamed {
+		std::wstring text;
+		std::vector<Found> spans;
+		std::vector<size_t> links;
+	};
+
+	// The text with each link, given in order, written as its name in brackets
+	// in its colour, and the colour that was in force before it after it. base
+	// is the colour the line is drawn in. With restate, the name's colour is
+	// written again after each space in it, for a wrap that starts each line in
+	// the line's own colour. A name that would take the text past limit
+	// characters leaves its link as it was.
+	Renamed Rename(const std::wstring& text, const std::vector<Named>& links, wchar_t base,
+		bool restate, size_t limit);
+
 	// Where each wrapped line of a printed message starts in the text it was
 	// printed from. Each line must follow the one before, past at most the
 	// spaces a wrap drops at a break, and the lines must cover the whole text,
-	// unless 	runcated says the game kept only the first of them. False when
+	// unless truncated says the game kept only the first of them. False when
 	// the lines are not that text, which makes them another message's.
 	bool LayLines(const std::wstring& text, const std::vector<std::wstring>& lines,
 		bool truncated, std::vector<size_t>& starts);

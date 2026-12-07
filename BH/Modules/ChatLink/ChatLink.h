@@ -36,6 +36,12 @@ struct UnitAny;
  * - the text over a speaker's head is rewritten as it is wrapped (0x7CA93).
  * Sending needs no patch: the game's window procedure is handed the expanded
  * message as it reads Enter.
+ *
+ * In the Battle.net lobby, every line of the chat box, whispers included, is
+ * added through D2Multi's PrintChannelText once the game has stripped its
+ * colour codes; the line is rewritten there (D2Multi 0xFCEB). Each line of a
+ * D2Win textbox is drawn at one place, where the chat box's lines are hit
+ * tested (D2Win 0x915C).
  */
 class ChatLink : public Module {
 public:
@@ -47,6 +53,7 @@ public:
 	void OnSettingsChanged(const vector<string>& keys);
 	void OnLoop();
 	void OnDraw();
+	void OnOOGDraw();
 	void OnGameExit();
 	void OnLeftClick(bool up, unsigned int x, unsigned int y, bool* block);
 
@@ -71,6 +78,10 @@ public:
 	static const wchar_t* LogLine(const wchar_t* text, int x, int y, int right,
 		const BYTE* entry);
 	static const wchar_t* OverheadText(const wchar_t* text);
+	static void ChannelText(void* box, const wchar_t* text, DWORD color, DWORD flag,
+		DWORD mode);
+	static void ChannelLineDraw(const BYTE* box, const BYTE* node, DWORD column,
+		const wchar_t* text, int x, int y);
 
 private:
 	static ChatLink* self;
@@ -81,6 +92,17 @@ private:
 		std::wstring text;
 		wchar_t base;
 		std::vector<LinkText::Found> spans;
+		std::vector<ItemLink::Link> links;
+	};
+
+	// A line of the lobby's chat box that holds part of a link: the textbox
+	// node it is, the text the node held when it was added, which is how a node
+	// freed and made again for another line is told apart, and the links' names
+	// in that text.
+	struct ChannelLine {
+		const void* node;
+		std::wstring text;
+		std::vector<LinkText::Part> parts;
 		std::vector<ItemLink::Link> links;
 	};
 
@@ -112,6 +134,18 @@ private:
 	bool tooltipSet;
 	ItemLink::Link tooltipLink;
 
+	// The lobby's chat box lines that hold links, and the link under the cursor
+	// there this frame. Lines are added from Battle.net's handling, guarded by
+	// the lock; the draw and OnOOGDraw are on the menus' draw.
+	std::mutex channelLock;
+	std::vector<ChannelLine> channelLines;
+	bool channelHovering;
+	ItemLink::Link channelHovered;
+	RECT channelRect;
+	Drawing::Tooltiphook* channelTooltip;
+	bool channelTooltipSet;
+	ItemLink::Link channelTooltipLink;
+
 	// With a side panel open the game wraps each chat line again and draws the
 	// pieces in order; how far into the line the pieces drawn so far reach.
 	// Forgotten each frame.
@@ -125,7 +159,8 @@ private:
 	Refusal Insert(UnitAny* item);
 	void CollapseRecalled();
 	bool Fits(const std::wstring& message);
-	std::wstring Rewrite(const std::wstring& message, wchar_t base, Printed& entry);
+	std::wstring Rewrite(const std::wstring& message, wchar_t base, Printed& entry,
+		bool restate = false, size_t limit = std::wstring::npos);
 	std::wstring Place(const std::vector<std::wstring>& lines, bool truncated,
 		size_t index, const std::wstring& piece, size_t pieceAt, int x, int y, int right,
 		bool* hit);

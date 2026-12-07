@@ -177,6 +177,7 @@ TEST_CASE("a span is cut to the part of it a line holds") {
 
 	CHECK(LinkText::PartsInLine(spans, 13, 7).empty());
 }
+
 TEST_CASE("a coloured run is coloured again after each of its spaces") {
 	std::wstring in = L"look \xFF" L"c3[Small Charm of Luck]\xFF" L"c0 here";
 	std::wstring want = L"look \xFF" L"c3[Small \xFF" L"c3" L"Charm \xFF" L"c3of \xFF" L"c3Luck]\xFF" L"c0 here";
@@ -192,4 +193,73 @@ TEST_CASE("text in the base colour, and a space before a colour code, are left a
 	CHECK(LinkText::RecolorAfterSpaces(trailing, L'0') == trailing);
 	std::wstring cut = L"a \xFF" L"c";
 	CHECK(LinkText::RecolorAfterSpaces(cut, L'0') == cut);
+}
+
+namespace {
+
+LinkText::Named Name(size_t start, size_t length, const wchar_t* name, wchar_t color) {
+	LinkText::Named named;
+	named.start = start;
+	named.length = length;
+	named.name = name;
+	named.color = color;
+	return named;
+}
+
+}	// namespace
+
+TEST_CASE("links are renamed in their colours, with the base colour after each") {
+	std::vector<LinkText::Named> links = { Name(2, 3, L"Ring", L'3'), Name(8, 3, L"Shako", L'4') };
+	LinkText::Renamed out = LinkText::Rename(L"a {x} b {y}", links, L'0', false,
+		std::wstring::npos);
+	CHECK(out.text == L"a " + Code(L'3') + L"[Ring]" + Code(L'0') + L" b " + Code(L'4') +
+		L"[Shako]" + Code(L'0'));
+	REQUIRE(out.spans.size() == 2);
+	CHECK(out.spans[0].start == 5);
+	CHECK(out.spans[0].length == 6);
+	CHECK(out.spans[1].start == 20);
+	CHECK(out.spans[1].length == 7);
+	CHECK(out.links == std::vector<size_t>{ 0, 1 });
+}
+
+TEST_CASE("a renamed link gives back the colour that was in force before it") {
+	std::vector<LinkText::Named> links = { Name(6, 3, L"Ring", L'3') };
+	LinkText::Renamed out = LinkText::Rename(Code(L'1') + L"hi {x} there", links, L'0', false,
+		std::wstring::npos);
+	CHECK(out.text == Code(L'1') + L"hi " + Code(L'3') + L"[Ring]" + Code(L'1') + L" there");
+}
+
+TEST_CASE("restating writes a name's colour again after each space in it") {
+	std::vector<LinkText::Named> links = { Name(0, 3, L"Small Charm of Luck", L'3') };
+	LinkText::Renamed out = LinkText::Rename(L"{x} here", links, L'0', true, std::wstring::npos);
+	CHECK(out.text == Code(L'3') + L"[Small " + Code(L'3') + L"Charm " + Code(L'3') + L"of " +
+		Code(L'3') + L"Luck]" + Code(L'0') + L" here");
+	REQUIRE(out.spans.size() == 1);
+	CHECK(out.spans[0].start == 3);
+	CHECK(out.spans[0].length == out.text.length() - 3 - 3 - 5);
+}
+
+TEST_CASE("a link whose name would pass the limit stays as it was") {
+	std::vector<LinkText::Named> links = { Name(0, 3, L"Ring", L'3'), Name(8, 3, L"Shako", L'4') };
+	LinkText::Renamed out = LinkText::Rename(L"{x} and {y}", links, L'0', false, 20);
+	CHECK(out.text == Code(L'3') + L"[Ring]" + Code(L'0') + L" and {y}");
+	CHECK(out.text.length() == 20);
+	CHECK(out.links == std::vector<size_t>{ 0 });
+}
+
+TEST_CASE("a later link that fits is renamed after an earlier one that did not") {
+	std::vector<LinkText::Named> links = { Name(0, 5, L"Longer name", L'3'), Name(6, 3, L"R", L'4') };
+	LinkText::Renamed out = LinkText::Rename(L"{abc} {x}", links, L'0', false, 16);
+	CHECK(out.text == L"{abc} " + Code(L'4') + L"[R]" + Code(L'0'));
+	REQUIRE(out.spans.size() == 1);
+	CHECK(out.spans[0].start == 9);
+	CHECK(out.links == std::vector<size_t>{ 1 });
+}
+
+TEST_CASE("a link that overlaps the one before it, or runs past the text, is skipped") {
+	std::vector<LinkText::Named> links = { Name(0, 5, L"A", L'3'), Name(2, 3, L"B", L'4'),
+		Name(6, 9, L"C", L'1') };
+	LinkText::Renamed out = LinkText::Rename(L"{abc} x", links, L'0', false, std::wstring::npos);
+	CHECK(out.text == Code(L'3') + L"[A]" + Code(L'0') + L" x");
+	CHECK(out.links == std::vector<size_t>{ 0 });
 }

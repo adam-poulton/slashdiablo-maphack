@@ -8,6 +8,7 @@
 #include "../../D2Ptrs.h"
 #include "../../D2Structs.h"
 #include "../../Patch.h"
+#include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/Molecules/Tooltiphook/Tooltiphook.h"
 #include "../Settings/SettingsRegistry.h"
 #ifdef BH_AGENT
@@ -272,6 +273,69 @@ __declspec(naked) void OverheadText_Interception() {
 	}
 }
 
+// D2Multi's PrintChannelText widens a line into a buffer of 0x240 characters
+// and adds that to the chat box, so a rewritten line keeps to the same.
+const size_t ChannelLimit = 0x23F;
+
+// How many of the chat box's lines that hold links are remembered: more than
+// the box shows, so a line scrolled back to is still found.
+const size_t ChannelKept = 0x100;
+
+// A D2Win textbox's first and last line at +0x48 and +0x4C and its font at
+// +0x94; a line's text is its first word, the next line at +0x1C.
+const int BoxFirst = 0x48;
+const int BoxLast = 0x4C;
+const int BoxFont = 0x94;
+const int NodeNext = 0x1C;
+
+// How far below a textbox line's baseline its descenders reach.
+const int ChannelDescent = 2;
+
+const BYTE* NodeAfter(const BYTE* node) {
+	return *(const BYTE* const*)(node + NodeNext);
+}
+
+const wchar_t* NodeText(const BYTE* node) {
+	return *(const wchar_t* const*)node;
+}
+
+// The call at D2Multi 0xFCEB pushes the colour, 0 and 1 for D2Win #10000 and
+// passes the box and text in ecx and edx, which is this function's own
+// convention, so the call goes straight here.
+void __fastcall ChannelText_Interception(void* box, const wchar_t* text, DWORD color,
+		DWORD flag, DWORD mode) {
+	ChatLink::ChannelText(box, text, color, flag, mode);
+}
+
+void __stdcall ChannelLineDraw(const BYTE* box, const BYTE* node, DWORD column,
+		const wchar_t* text, int x, int y) {
+	ChatLink::ChannelLineDraw(box, node, column, text, x, y);
+}
+
+// Stands in for the call to D2Win's DrawTextBuffer at 0x915C (x in eax, then
+// the text, y, 0, colour and 0 on the stack, ret 0x14), where esi is the box,
+// ebp the line and ebx the column, and draws the line as the game would once
+// the line is hit tested.
+__declspec(naked) void ChannelLineDraw_Interception() {
+	__asm {
+		pushad
+		push dword ptr [esp + 0x28]
+		push eax
+		push dword ptr [esp + 0x2C]
+		push ebx
+		push ebp
+		push esi
+		call ChannelLineDraw
+		popad
+		jmp D2WIN_DrawTextBuffer
+	}
+}
+
+Patch* channelTextPatch = new Patch(Call, D2MULTI, { 0xFCEB, 0 },
+	(int)ChannelText_Interception, 5);
+Patch* channelLinePatch = new Patch(Call, D2WIN, { 0x915C, 0 },
+	(int)ChannelLineDraw_Interception, 5);
+
 Patch* inputTextPatch = new Patch(Call, D2CLIENT, { 0x703CD, 0 },
 	(int)ChatInputText_Interception, 8);
 Patch* recallPatch = new Patch(Jump, D2CLIENT, { 0x6EEC0, 0 },
@@ -295,7 +359,8 @@ Patch* logLinePatches[] = {
 
 std::vector<Patch*> AllPatches() {
 	std::vector<Patch*> patches = { inputTextPatch, recallPatch, printPatch,
-		lineDrawPatch, panelLineDrawPatch, overheadPatch };
+		lineDrawPatch, panelLineDrawPatch, overheadPatch, channelTextPatch,
+		channelLinePatch };
 	patches.insert(patches.end(), logLinePatches,
 		logLinePatches + sizeof(logLinePatches) / sizeof(logLinePatches[0]));
 	return patches;
@@ -305,8 +370,10 @@ std::vector<Patch*> AllPatches() {
 
 ChatLink::ChatLink() : Module("Chat Link"), enabled(true), modifier(0),
 		slots(LinkText::Slots), pendingItem(0), hovering(false), tooltip(NULL),
-		tooltipSet(false), pieceMessage(NULL), pieceIndex(0), pieceEnd(0) {
+		tooltipSet(false), channelHovering(false), channelTooltip(NULL),
+		channelTooltipSet(false), pieceMessage(NULL), pieceIndex(0), pieceEnd(0) {
 	hoveredRect = RECT();
+	channelRect = RECT();
 	self = this;
 }
 
@@ -536,28 +603,28 @@ bool ChatLink::OnChatChar(WPARAM c) {
 		!self->Fits(candidate);
 }
 
-std::wstring ChatLink::Rewrite(const std::wstring& message, wchar_t base, Printed& entry) {
+std::wstring ChatLink::Rewrite(const std::wstring& message, wchar_t base, Printed& entry,
+		bool restate, size_t limit) {
 	std::vector<LinkText::Found> found = LinkText::FindLinks(message);
-	std::wstring out;
-	size_t at = 0;
+	std::vector<LinkText::Named> named;
+	std::vector<Link> links;
 	for (size_t i = 0; i < found.size(); i++) {
 		Link link;
 		if (!Decode(Narrow(message.substr(found[i].start, found[i].length)), tables, link))
 			continue;
-		out += message.substr(at, found[i].start - at);
-		wchar_t before = LinkText::ColorAt(out, out.length(), base);
-		out += LinkText::ColorCode(LinkText::ColorChar(LinkDescribe::Color(link)));
-		std::wstring name = L"[" + Widen(LinkDescribe::Name(link, tables)) + L"]";
-		LinkText::Found span;
-		span.start = out.length();
-		span.length = name.length();
-		entry.spans.push_back(span);
-		entry.links.push_back(link);
-		out += name + LinkText::ColorCode(before);
-		at = found[i].start + found[i].length;
+		LinkText::Named name;
+		name.start = found[i].start;
+		name.length = found[i].length;
+		name.name = Widen(LinkDescribe::Name(link, tables));
+		name.color = LinkText::ColorChar(LinkDescribe::Color(link));
+		named.push_back(name);
+		links.push_back(link);
 	}
-	out += message.substr(at);
-	return out;
+	LinkText::Renamed renamed = LinkText::Rename(message, named, base, restate, limit);
+	entry.spans = renamed.spans;
+	for (size_t i = 0; i < renamed.links.size(); i++)
+		entry.links.push_back(links[renamed.links[i]]);
+	return renamed.text;
 }
 
 void ChatLink::Print(wchar_t* message, int color) {
@@ -704,6 +771,151 @@ const wchar_t* ChatLink::OverheadText(const wchar_t* text) {
 	Printed entry;
 	self->overhead = LinkText::RecolorAfterSpaces(self->Rewrite(text, L'0', entry), L'0');
 	return self->overhead.c_str();
+}
+
+/*
+ * A line for the lobby's chat box, colour codes already stripped. Its links
+ * are written as names, with their colour restated after each space so the
+ * box's wrap keeps it, and each line the box makes of it that holds part of a
+ * name is remembered.
+ */
+void ChatLink::ChannelText(void* box, const wchar_t* text, DWORD color, DWORD flag,
+		DWORD mode) {
+	Control* control = (Control*)box;
+	if (!self || !self->enabled || !box || !text || !wcschr(text, (wchar_t)Opener) ||
+			!self->tables.Ready()) {
+		D2WIN_AddBoxText(control, text, color, flag, mode);
+		return;
+	}
+	Printed entry;
+	entry.base = LinkText::ColorChar((unsigned int)color);
+	entry.text = self->Rewrite(text, entry.base, entry, true, ChannelLimit);
+	if (entry.spans.empty()) {
+		D2WIN_AddBoxText(control, text, color, flag, mode);
+		return;
+	}
+
+	const BYTE* before = *(const BYTE* const*)((const BYTE*)box + BoxLast);
+	D2WIN_AddBoxText(control, entry.text.c_str(), color, flag, mode);
+
+	// The lines added follow the box's last line before, unless the box let go
+	// of that line to make room, when every line it holds is looked at.
+	std::vector<const BYTE*> nodes;
+	bool afterBefore = before == NULL;
+	for (const BYTE* node = *(const BYTE* const*)((const BYTE*)box + BoxFirst); node;
+			node = NodeAfter(node)) {
+		if (afterBefore)
+			nodes.push_back(node);
+		else if (node == before)
+			afterBefore = true;
+	}
+	if (!afterBefore) {
+		for (const BYTE* node = *(const BYTE* const*)((const BYTE*)box + BoxFirst); node;
+				node = NodeAfter(node))
+			nodes.push_back(node);
+	}
+
+	// The added lines are the fewest last ones whose texts lay end to end over
+	// the whole line; a wrap only drops characters, so no more than its length.
+	std::vector<std::wstring> lines;
+	std::vector<size_t> starts;
+	size_t first = nodes.size();
+	size_t covered = 0;
+	for (size_t from = nodes.size(); from-- > 0 && first == nodes.size(); ) {
+		const wchar_t* nodeText = NodeText(nodes[from]);
+		lines.insert(lines.begin(), nodeText ? nodeText : L"");
+		covered += lines.front().length();
+		if (covered > entry.text.length())
+			return;
+		if (LinkText::LayLines(entry.text, lines, false, starts))
+			first = from;
+	}
+	if (first == nodes.size())
+		return;
+
+	std::lock_guard<std::mutex> lock(self->channelLock);
+	for (size_t i = 0; i < lines.size(); i++) {
+		ChannelLine line;
+		line.node = nodes[first + i];
+		line.text = lines[i];
+		line.parts = LinkText::PartsInLine(entry.spans, starts[i], lines[i].length());
+		if (line.parts.empty())
+			continue;
+		for (size_t p = 0; p < line.parts.size(); p++) {
+			line.links.push_back(entry.links[line.parts[p].span]);
+			line.parts[p].span = p;
+		}
+		self->channelLines.push_back(line);
+	}
+	if (self->channelLines.size() > ChannelKept)
+		self->channelLines.erase(self->channelLines.begin(),
+			self->channelLines.end() - ChannelKept);
+}
+
+void ChatLink::ChannelLineDraw(const BYTE* box, const BYTE* node, DWORD column,
+		const wchar_t* text, int x, int y) {
+	if (!self || !self->enabled || column != 0 || !box || !node || !text ||
+			box != (const BYTE*)*p_D2MULTI_ChannelBox)
+		return;
+	DWORD font = *(const DWORD*)(box + BoxFont);
+	int mouseX = Drawing::Hook::GetMouseX();
+	int mouseY = Drawing::Hook::GetMouseY();
+	int top = y - (int)Drawing::BaselineOffset(font);
+	if (mouseY < top || mouseY > y + ChannelDescent)
+		return;
+	const wchar_t* current = NodeText(node);
+	if (!current)
+		return;
+
+	std::lock_guard<std::mutex> lock(self->channelLock);
+	const ChannelLine* line = NULL;
+	for (size_t i = self->channelLines.size(); i-- > 0 && !line; ) {
+		if (self->channelLines[i].node == node && self->channelLines[i].text == current)
+			line = &self->channelLines[i];
+	}
+	if (!line)
+		return;
+
+	std::wstring drawn = text;
+	DWORD oldFont = D2WIN_SetTextSize(font);
+	for (size_t i = 0; i < line->parts.size(); i++) {
+		const LinkText::Part& part = line->parts[i];
+		if (part.start >= drawn.length())
+			continue;
+		size_t length = (std::min)(part.length, drawn.length() - part.start);
+		int left = x + D2WIN_GetTextWidth(drawn.substr(0, part.start).c_str());
+		int width = D2WIN_GetTextWidth(drawn.substr(part.start, length).c_str());
+		if (width <= 0 || mouseX < left || mouseX >= left + width)
+			continue;
+		self->channelHovering = true;
+		self->channelHovered = line->links[part.span];
+		self->channelRect.left = left;
+		self->channelRect.top = top;
+		self->channelRect.right = left + width;
+		self->channelRect.bottom = y + ChannelDescent;
+	}
+	D2WIN_SetTextSize(oldFont);
+}
+
+// The menus draw the chat box before this, so the tooltip is painted over it
+// here rather than left to the hooks' pass, which runs first.
+void ChatLink::OnOOGDraw() {
+	if (!channelHovering)
+		return;
+	channelHovering = false;
+	if (!channelTooltip) {
+		channelTooltip = new Drawing::Tooltiphook(Drawing::OutOfGame, 0, 0);
+		channelTooltip->SetFill(Drawing::Tokens::Fill::Base);
+		channelTooltip->SetActive(false);
+	}
+	if (!channelTooltipSet || !(channelTooltipLink == channelHovered)) {
+		channelTooltip->SetLines(LinkDescribe::Tooltip(channelHovered, tables));
+		channelTooltipLink = channelHovered;
+		channelTooltipSet = true;
+	}
+	channelTooltip->PlaceAbove(channelRect.left, channelRect.top,
+		channelRect.right - channelRect.left, channelRect.bottom - channelRect.top);
+	channelTooltip->Paint();
 }
 
 void ChatLink::OnDraw() {
