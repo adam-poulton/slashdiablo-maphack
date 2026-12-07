@@ -34,6 +34,10 @@ namespace Bestiary {
 	// In the order they are listed to a player.
 	enum Kind { Boss, SuperUnique, Base, KindCount };
 
+	// The attacks a monster makes with its own hands, which the tables give a
+	// damage each. What its missiles and its skills do is not among them.
+	const int AttackCount = 2;
+
 	// A resistance from which nothing of the element gets through.
 	const int Immune = 100;
 
@@ -57,6 +61,7 @@ namespace Bestiary {
 		int area;			// its place in the book's areas
 		int level;
 		Range life;			// with one player in the game
+		Range damage[AttackCount];	// before any modifier, zero for an attack it has not got
 	};
 
 	// A monster as it is at one difficulty.
@@ -68,6 +73,7 @@ namespace Bestiary {
 		// Across the areas it is found in.
 		Range level;
 		Range life;
+		Range damage[AttackCount];
 
 		Form() : resists() {};
 

@@ -212,6 +212,7 @@ struct Row {
 	bool fightable, boss, fixedLife, undead, demon;
 	int level[DifficultyCount];
 	Range life[DifficultyCount];		// percent of what its level gives, or itself where fixed
+	Range damage[DifficultyCount][AttackCount];	// as its life is
 	int resists[DifficultyCount][ElementCount];
 	std::vector<std::string> spawns;	// the Ids of what it brings with it
 	Drawing::Sprite::Look look;
@@ -239,20 +240,23 @@ struct Draft {
 struct Reader {
 	std::vector<Row> rows;
 	std::map<std::string, size_t> rowById;
-	std::vector<int> lifeByLevel[DifficultyCount];
+	std::vector<int> lifeByLevel[DifficultyCount], damageByLevel[DifficultyCount];
 	std::vector<Zone> zones;
 	std::map<unsigned int, size_t> zoneById;
 
-	void ReadLife(const std::string& text) {
+	void ReadLevels(const std::string& text) {
 		TextTable table(text);
 		for (size_t at = 0; at < table.Rows(); at++) {
 			unsigned int level = 0;
 			if (!table.Number(at, "level", level))
 				continue;
 			for (int d = 0; d < DifficultyCount; d++) {
-				if (lifeByLevel[d].size() <= level)
+				if (lifeByLevel[d].size() <= level) {
 					lifeByLevel[d].resize(level + 1, 0);
+					damageByLevel[d].resize(level + 1, 0);
+				}
 				lifeByLevel[d][level] = table.Int(at, std::string("l-hp") + DifficultySuffix[d]);
+				damageByLevel[d][level] = table.Int(at, std::string("l-dm") + DifficultySuffix[d]);
 			}
 		}
 	}
@@ -289,6 +293,11 @@ struct Reader {
 				const std::string suffix = DifficultySuffix[d];
 				row.level[d] = table.Int(at, "level" + suffix);
 				row.life[d] = Range(table.Int(at, "minhp" + suffix), table.Int(at, "maxhp" + suffix));
+				for (int attack = 0; attack < AttackCount; attack++) {
+					const std::string column = "a" + std::to_string(attack + 1);
+					row.damage[d][attack] = Range(table.Int(at, column + "mind" + suffix),
+						table.Int(at, column + "maxd" + suffix));
+				}
 				for (int e = 0; e < ElementCount; e++)
 					row.resists[d][e] = table.Int(at, ResistColumns[e] + suffix);
 			}
@@ -410,13 +419,13 @@ struct Reader {
 		}
 	}
 
-	Range LifeAt(const Row& row, int difficulty, int level) const {
+	// What a row gives as a share of what its level does, at that level.
+	static Range Scaled(const Row& row, const Range& share, const std::vector<int>& byLevel,
+			int level) {
 		if (row.fixedLife)
-			return row.life[difficulty];
-		const std::vector<int>& byLevel = lifeByLevel[difficulty];
+			return share;
 		const long long each = level >= 0 && (size_t)level < byLevel.size() ? byLevel[level] : 0;
-		return Range((int)(each * row.life[difficulty].low / 100),
-			(int)(each * row.life[difficulty].high / 100));
+		return Range((int)(each * share.low / 100), (int)(each * share.high / 100));
 	}
 
 	// A monster as it is in an area of a level, or anywhere where that is zero.
@@ -428,7 +437,10 @@ struct Reader {
 		Sighting seen;
 		seen.area = -1;
 		seen.level = own ? row.level[difficulty] : areaLevel;
-		seen.life = LifeAt(row, difficulty, seen.level);
+		seen.life = Scaled(row, row.life[difficulty], lifeByLevel[difficulty], seen.level);
+		for (int attack = 0; attack < AttackCount; attack++)
+			seen.damage[attack] = Scaled(row, row.damage[difficulty][attack],
+				damageByLevel[difficulty], seen.level);
 		if (draft.unique) {
 			seen.level += UniqueLevels;
 			if (!row.boss) {
@@ -448,6 +460,9 @@ bool SameMonster(const Row& a, const Row& b) {
 	for (int d = 0; d < DifficultyCount; d++) {
 		if (a.level[d] != b.level[d] || a.life[d] != b.life[d])
 			return false;
+		for (int attack = 0; attack < AttackCount; attack++)
+			if (a.damage[d][attack] != b.damage[d][attack])
+				return false;
 		for (int e = 0; e < ElementCount; e++)
 			if (a.resists[d][e] != b.resists[d][e])
 				return false;
@@ -491,7 +506,7 @@ const Sighting* Monster::In(Difficulty difficulty, int area) const {
 
 Book Build(const Tables& tables, const std::function<std::string(const std::string&)>& name) {
 	Reader reader;
-	reader.ReadLife(tables.monLvl);
+	reader.ReadLevels(tables.monLvl);
 	reader.ReadMonsters(tables.monStats, tables.monStats2, name);
 	reader.ReadZones(tables.levels, name);
 
@@ -714,13 +729,19 @@ Book Build(const Tables& tables, const std::function<std::string(const std::stri
 				const Sighting seen = reader.See(*draftOf[at], d, 0);
 				form.level = Range(seen.level, seen.level);
 				form.life = seen.life;
+				for (int attack = 0; attack < AttackCount; attack++)
+					form.damage[attack] = seen.damage[attack];
 				continue;
 			}
 			form.level = Range(form.found[0].level, form.found[0].level);
 			form.life = form.found[0].life;
+			for (int attack = 0; attack < AttackCount; attack++)
+				form.damage[attack] = form.found[0].damage[attack];
 			for (const Sighting& seen : form.found) {
 				form.level.Include(Range(seen.level, seen.level));
 				form.life.Include(seen.life);
+				for (int attack = 0; attack < AttackCount; attack++)
+					form.damage[attack].Include(seen.damage[attack]);
 			}
 		}
 	}

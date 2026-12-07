@@ -69,12 +69,15 @@ Cells Unique(const std::string& key, int number, const std::string& name,
 		{ "Class", monster } };
 }
 
-// Ten times the level in Normal, a hundred in Nightmare and a thousand in Hell.
+// Life of ten times the level in Normal, a hundred in Nightmare and a thousand in
+// Hell, and damage of twice, three and four times the level.
 std::string LifeTable() {
-	std::string text = "Level\tL-HP\tL-HP(N)\tL-HP(H)\r\n";
+	std::string text = "Level\tL-HP\tL-HP(N)\tL-HP(H)\tL-DM\tL-DM(N)\tL-DM(H)\r\n";
 	for (int level = 0; level <= 110; level++)
 		text += std::to_string(level) + "\t" + std::to_string(level * 10) + "\t" +
-			std::to_string(level * 100) + "\t" + std::to_string(level * 1000) + "\r\n";
+			std::to_string(level * 100) + "\t" + std::to_string(level * 1000) + "\t" +
+			std::to_string(level * 2) + "\t" + std::to_string(level * 3) + "\t" +
+			std::to_string(level * 4) + "\r\n";
 	return text;
 }
 
@@ -153,6 +156,26 @@ TEST_CASE("A monster is as strong as itself in Normal and as its area above it")
 
 	CHECK(fallen.forms[Hell].level == Range(67, 70));
 	CHECK(fallen.In(Hell, 2) == NULL);
+}
+
+TEST_CASE("A monster hits as hard as its level does, by the share its row gives each attack") {
+	Cells fallen = With(Mon("fallen1", 19, "Fallen"), { { "A1MinD", "50" }, { "A1MaxD", "100" },
+		{ "A1MinD(H)", "50" }, { "A1MaxD(H)", "100" }, { "A2MinD(H)", "200" },
+		{ "A2MaxD(H)", "300" } });
+	Cells fixed = With(Mon("fixed1", 20, "Fixed"), { { "noRatio", "1" }, { "A1MinD", "7" },
+		{ "A1MaxD", "9" } });
+	Book book = Read({ fallen, fixed }, { With(Zone(2, "Blood Moor", 0, 1, 36, 80),
+		{ { "mon1", "fallen1" }, { "mon2", "fixed1" }, { "nmon1", "fallen1" } }) });
+
+	const Monster& monster = Named(book, "Fallen");
+	// Level 1 in Normal, where damage is twice the level.
+	CHECK(monster.forms[Normal].damage[0] == Range(1, 2));
+	CHECK(monster.forms[Normal].damage[1] == Range(0, 0));
+	// The area's level 80 in Hell, where it is four times the level.
+	CHECK(monster.forms[Hell].found[0].damage[0] == Range(160, 320));
+	CHECK(monster.forms[Hell].damage[1] == Range(640, 960));
+
+	CHECK(Named(book, "Fixed").forms[Normal].damage[0] == Range(7, 9));
 }
 
 TEST_CASE("A boss is as strong as itself everywhere, and stands where the maps put it") {

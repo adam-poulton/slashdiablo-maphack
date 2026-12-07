@@ -44,6 +44,9 @@ struct Strength {
 	std::vector<int> areas;
 };
 
+// A monster's attack, and the other where the two differ.
+const char* const DamageLabels[] = { "Damage", "Second attack" };
+
 std::string Join(const std::vector<std::string>& words) {
 	std::string joined;
 	for (const std::string& word : words)
@@ -244,6 +247,9 @@ std::vector<TooltipLine> MonsterTab::Lines(int place) {
 	lines.push_back(TooltipLine(""));
 	lines.push_back(TooltipLine("Level " + BestiaryText::Figures(form.level)));
 	lines.push_back(TooltipLine("Life " + BestiaryText::Figures(form.life)));
+	const std::vector<std::string> damage = BestiaryText::Damage(form);
+	for (size_t attack = 0; attack < damage.size(); attack++)
+		lines.push_back(TooltipLine(std::string(DamageLabels[attack != 0]) + " " + damage[attack]));
 	lines.push_back(TooltipLine(""));
 	for (int each = 0; each < ElementCount; each++) {
 		BestiaryView::Cell cell = BestiaryView::ResistCell(form.resists[each], (Element)each);
@@ -286,6 +292,9 @@ void MonsterTab::FillPane(Scrollhook* pane, unsigned int width, int place) {
 	page.Gap(MT_PART_GAP);
 	page.Fact("Level", BestiaryText::Figures(form.level));
 	page.Fact("Life", BestiaryText::Figures(form.life));
+	const std::vector<std::string> damage = BestiaryText::Damage(form);
+	for (size_t attack = 0; attack < damage.size(); attack++)
+		page.Fact(DamageLabels[attack != 0], damage[attack]);
 
 	page.Gap(MT_PART_GAP);
 	page.ResistFacts(form.resists);

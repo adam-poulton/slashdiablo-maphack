@@ -75,6 +75,21 @@ TEST_CASE("What a monster is follows its kind and its type") {
 	CHECK(KindLine(monster) == "Boss");
 }
 
+TEST_CASE("Damage is said once for each attack that differs") {
+	Form form;
+	CHECK(Damage(form).empty());
+
+	form.damage[0] = Range(12, 18);
+	form.damage[1] = Range(12, 18);
+	CHECK(Damage(form) == std::vector<std::string>{ "12-18" });
+
+	form.damage[1] = Range(20, 30);
+	CHECK(Damage(form) == std::vector<std::string>{ "12-18", "20-30" });
+
+	form.damage[0] = Range(0, 0);
+	CHECK(Damage(form) == std::vector<std::string>{ "20-30" });
+}
+
 TEST_CASE("A super unique is given more modifiers at random above Normal") {
 	Monster unique;
 	unique.superUnique = 3;

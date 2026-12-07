@@ -304,8 +304,13 @@ Point at a monster and it is described beside the window:
   monster's row, and the modifiers it always has. In Nightmare it has one more
   chosen at random and in Hell two, and the description says so; what those add
   is not in the figures.
-* Its level and its life, and its six resistances by name. A super unique's
-  include what its fixed modifiers add.
+* Its level and its life.
+* Its **damage**: what a hit from it does before any modifier, as the tables
+  give it for its level. A monster with two attacks that differ has the second
+  under the first. What its missiles, spells and other skills do is not given,
+  so one that only casts or shoots has no damage listed.
+* Its six resistances by name. A super unique's include what its fixed
+  modifiers add.
 * **Found in**: every area it is fought in at the difficulty chosen. Each is a
   link to that area on the Areas tab. Where it is stronger in some areas than in
   others, the areas are under the level and the life it has there.
