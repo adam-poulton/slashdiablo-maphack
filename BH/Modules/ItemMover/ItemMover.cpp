@@ -1,5 +1,6 @@
 ﻿#include "ItemMover.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../ChatLink/ChatLink.h"
 #include "../Item/Item.h"
 #include "../Item/ItemCapture.h"
 #include "../Item/ItemFactsLive.h"
@@ -403,6 +404,10 @@ void ItemMover::PutItemOnGround() {
 }
 
 void ItemMover::OnLeftClick(bool up, unsigned int x, unsigned int y, bool* block) {
+	// A click that links the item into an open chat box is that click's only use.
+	if (ChatLink::WantsClick())
+		return;
+
 	UnitAny *unit = D2CLIENT_GetPlayerUnit();
 	bool shiftState = ((GetKeyState(VK_LSHIFT) & 0x80) || (GetKeyState(VK_RSHIFT) & 0x80));
 	

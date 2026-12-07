@@ -6,6 +6,7 @@
 #include "Drawing/Atoms/ItemImage/ItemImage.h"
 #include "Drawing/Atoms/UnitSprite/MonsterSprite.h"
 #include "Modules/AgentDriver/AgentDriver.h"
+#include "Modules/ChatLink/ChatLink.h"
 
 #include <iterator>
 
@@ -307,6 +308,8 @@ LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 	// take the keystroke out of the game's hands. That is only safe because the
 	// controls stand down while the game's own box has the caret.
 	bool typing = inGame && D2CLIENT_GetUIState(UI_CHAT_CONSOLE);
+	if (typing && uMsg == WM_CHAR && ChatLink::OnChatChar(wParam))
+		return NULL;
 	if (!typing) {
 		if (uMsg == WM_KEYDOWN) {
 			// Set either way: a key nothing took leaves its character to the

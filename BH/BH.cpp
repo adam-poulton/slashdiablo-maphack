@@ -137,6 +137,7 @@ void BH::Initialize()
 	new ItemMover();
 	new Maphack();
 	new ChatColor();
+	new ChatLink();
 	new Shop();
 	new NpcTalk();
 	new TownPortal();

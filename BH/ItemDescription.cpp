@@ -213,6 +213,7 @@ static void LoadBases() {
 			base.quest = Column(row, "quest");
 			base.speed = weapon ? Column(row, "speed") : 0;
 			base.maxSockets = MaxSockets(row, base.type);
+			base.stackable = (Column(row, "stackable") == 1);
 
 			// A base pointing an upgrade column at itself has no upgrade there, and
 			// is itself the tier that column stands for.

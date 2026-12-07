@@ -319,6 +319,8 @@ VARPTR(D2CLIENT, NoPickUp, DWORD, 0x11C2F0, 0x11D574) // unused but I want to ad
 // VARPTR(D2CLIENT, ScreenCovered, DWORD, 0x1E8F9) // unused, appears to be an int specifying which screens (if any) are opened...
 
 VARPTR(D2CLIENT, ChatMsg, wchar_t*, 0x11EC80, 0x11D650)
+// How many characters ChatMsg holds, which the input's handler keeps beside it.
+VARPTR(D2CLIENT, ChatMsgLength, DWORD, 0x11C028, 0x11C028)
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
@@ -617,6 +619,10 @@ FUNCPTR(D2WIN, DrawRectText, void __fastcall, (const wchar_t* wStr, int X, int Y
 FUNCPTR(D2WIN, GetTextSize, DWORD __fastcall, (wchar_t *wStr, DWORD* dwWidth, DWORD* dwFileNo), -10177, -10179)
 FUNCPTR(D2WIN, SetTextSize, DWORD __fastcall, (DWORD dwSize), -10184, -10047)
 FUNCPTR(D2WIN, GetTextWidth, int __fastcall, (const wchar_t * wStr), -10028, -10150)
+// Breaks text into lines no wider than a width in the current font: a list of
+// { wchar_t* line, next } nodes, freed with FreeWrappedText.
+FUNCPTR(D2WIN, WrapText, void* __fastcall, (const wchar_t* wStr, DWORD* lines, int width), -10059, -10059)
+FUNCPTR(D2WIN, FreeWrappedText, void __fastcall, (void* lines), -10008, -10008)
 
 FUNCPTR(D2WIN, SetControlText, void* __fastcall, (Control* box, wchar_t* txt), -10042, -10007)
 FUNCPTR(D2WIN, GetTextWidthFileNo, DWORD __fastcall, (wchar_t *wStr, DWORD* dwWidth, DWORD* dwFileNo), -10177, -10179)

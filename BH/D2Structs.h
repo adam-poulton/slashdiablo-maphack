@@ -467,6 +467,7 @@ struct ItemData {
 	BYTE ItemLocation;				//0x45 Non-body/belt location (Body/Belt == 0xFF)
 	BYTE EarLevel;					//0x46
 	BYTE VarGfx;					//0x47
+	WORD _9;						//0x48
 	CHAR personalizedName[16];		//0x4A
 	WORD _10;						//0x5A
 	Inventory *pOwnerInventory;		//0x5C
