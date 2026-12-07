@@ -281,10 +281,12 @@ const size_t ChannelLimit = 0x23F;
 // the box shows, so a line scrolled back to is still found.
 const size_t ChannelKept = 0x100;
 
-// A D2Win textbox's first and last line at +0x48 and +0x4C and its font at
-// +0x94; a line's text is its first word, the next line at +0x1C.
+// A D2Win textbox's first and last line at +0x48 and +0x4C, the first it
+// shows at +0x50, which its draw starts from, and its font at +0x94; a line's
+// text is its first word, the next line at +0x1C.
 const int BoxFirst = 0x48;
 const int BoxLast = 0x4C;
+const int BoxTopShown = 0x50;
 const int BoxFont = 0x94;
 const int NodeNext = 0x1C;
 
@@ -297,6 +299,16 @@ const BYTE* NodeAfter(const BYTE* node) {
 
 const wchar_t* NodeText(const BYTE* node) {
 	return *(const wchar_t* const*)node;
+}
+
+// Whether a control is among those D2Win draws, which it stops being when its
+// screen is left.
+bool Drawn(const Control* control) {
+	for (const Control* at = *p_D2WIN_FirstControl; at; at = at->pNext) {
+		if (at == control)
+			return true;
+	}
+	return false;
 }
 
 // The call at D2Multi 0xFCEB pushes the colour, 0 and 1 for D2Win #10000 and
@@ -383,6 +395,7 @@ void ChatLink::OnLoad() {
 	recallResume = Patch::GetDllOffset(D2CLIENT, 0x6EEC5);
 	logLineDraw = Patch::GetDllOffset(D2CLIENT, 0x67AF0);
 	LoadConfig();
+	ApplyPatches();
 
 	Settings::AddHeading(GetName(), Settings::Category::Input, "Item links");
 	Settings::AddBool(GetName(), Settings::Category::Input, "Item Links",
@@ -414,8 +427,9 @@ void ChatLink::OnSettingsChanged(const vector<string>& keys) {
 	ApplyPatches();
 }
 
-// Settings change on the game's main thread, which is the only thread that
-// runs the code these patch.
+// At load, before the lobby is reached, and after that as settings change,
+// which they do on the game's main thread, the only thread that runs the code
+// these patch. Settings are only noticed changing in a game.
 void ChatLink::ApplyPatches() {
 	std::vector<Patch*> patches = AllPatches();
 	for (size_t i = 0; i < patches.size(); i++) {
@@ -857,6 +871,8 @@ void ChatLink::ChannelLineDraw(const BYTE* box, const BYTE* node, DWORD column,
 	if (!self || !self->enabled || column != 0 || !box || !node || !text ||
 			box != (const BYTE*)*p_D2MULTI_ChannelBox)
 		return;
+	if (node == *(const BYTE* const*)(box + BoxTopShown))
+		self->channelHovering = false;
 	DWORD font = *(const DWORD*)(box + BoxFont);
 	int mouseX = Drawing::Hook::GetMouseX();
 	int mouseY = Drawing::Hook::GetMouseY();
@@ -897,12 +913,18 @@ void ChatLink::ChannelLineDraw(const BYTE* box, const BYTE* node, DWORD column,
 	D2WIN_SetTextSize(oldFont);
 }
 
-// The menus draw the chat box before this, so the tooltip is painted over it
-// here rather than left to the hooks' pass, which runs first.
+// D2Win calls this after drawing each of the menu's controls, the hooks' pass
+// first, so the tooltip is painted after every control drawn after the chat
+// box, and the last paint is over them all. What was found under the cursor
+// holds until the box draws its lines again.
 void ChatLink::OnOOGDraw() {
-	if (!channelHovering)
+	if (!channelHovering || !Drawn(*p_D2MULTI_ChannelBox))
 		return;
-	channelHovering = false;
+	int mouseX = Drawing::Hook::GetMouseX();
+	int mouseY = Drawing::Hook::GetMouseY();
+	if (mouseX < channelRect.left || mouseX >= channelRect.right ||
+			mouseY < channelRect.top || mouseY > channelRect.bottom)
+		return;
 	if (!channelTooltip) {
 		channelTooltip = new Drawing::Tooltiphook(Drawing::OutOfGame, 0, 0);
 		channelTooltip->SetFill(Drawing::Tokens::Fill::Base);
