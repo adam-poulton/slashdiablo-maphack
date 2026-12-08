@@ -76,20 +76,72 @@ TEST_CASE("What a monster is follows its kind and its type") {
 }
 
 TEST_CASE("Damage is said once for each attack that differs") {
-	Form form;
-	CHECK(Damage(form, 1).empty());
+	Monster monster;
+	Form& form = monster.forms[Hell];
+	CHECK(Attacks(monster, Hell, 1).empty());
 
 	form.damage[0] = Range(12, 18);
 	form.damage[1] = Range(12, 18);
-	CHECK(Damage(form, 1) == std::vector<std::string>{ "12-18" });
+	CHECK(Attacks(monster, Hell, 1) == std::vector<Fact>{ { "Damage", "12-18" } });
 
 	form.damage[1] = Range(20, 30);
-	CHECK(Damage(form, 1) == std::vector<std::string>{ "12-18", "20-30" });
+	CHECK(Attacks(monster, Hell, 1) ==
+		std::vector<Fact>{ { "Damage", "12-18" }, { "Second attack", "20-30" } });
 	// A sixteenth more for each of the seven other players.
-	CHECK(Damage(form, 8) == std::vector<std::string>{ "17-25", "28-43" });
+	CHECK(Attacks(monster, Hell, 8) ==
+		std::vector<Fact>{ { "Damage", "17-25" }, { "Second attack", "28-43" } });
 
 	form.damage[0] = Range(0, 0);
-	CHECK(Damage(form, 1) == std::vector<std::string>{ "20-30" });
+	CHECK(Attacks(monster, Hell, 1) == std::vector<Fact>{ { "Second attack", "20-30" } });
+}
+
+TEST_CASE("An attack is followed by what it adds, and the spells come last") {
+	Monster monster;
+	monster.ranged[1] = true;
+	Form& form = monster.forms[Hell];
+	form.damage[0] = Range(16, 32);
+	form.damage[1] = Range(16, 32);
+	form.thrown[1] = Range(2, 4);
+
+	Extra spell;
+	spell.element = Lightning;
+	spell.damage = Range(15, 390);
+	form.extras.push_back(spell);
+	Extra cold;
+	cold.kind = Extra::OnHit;
+	cold.element = Cold;
+	cold.damage = Range(16, 32);
+	cold.chance = 55;
+	cold.grows = true;
+	form.extras.push_back(cold);
+	Extra poison;
+	poison.kind = Extra::OnHit;
+	poison.attack = 1;
+	poison.element = Poison;
+	poison.chance = 30;
+	form.extras.push_back(poison);
+	Extra cloud;
+	cloud.element = Poison;
+	cloud.damage = Range(137, 137);
+	cloud.seconds = 16;
+	form.extras.push_back(cloud);
+	Extra plain;
+	plain.damage = Range(108, 112);
+	form.extras.push_back(plain);
+
+	CHECK(Attacks(monster, Hell, 1) == std::vector<Fact>{
+		{ "Damage", "16-32" }, { "Cold on hit", "16-32 (55%)" },
+		{ "Second attack", "18-36 ranged" }, { "Poison, second attack", "30% of hits" },
+		{ "Lightning spell", "15-390" }, { "Poison spell", "137 over 16s" },
+		{ "Physical spell", "108-112" } });
+
+	// More players add to an attack and to what it adds, and not to what a
+	// missile or a spell does of itself.
+	CHECK(Attacks(monster, Hell, 8) == std::vector<Fact>{
+		{ "Damage", "23-46" }, { "Cold on hit", "23-46 (55%)" },
+		{ "Second attack", "25-50 ranged" }, { "Poison, second attack", "30% of hits" },
+		{ "Lightning spell", "15-390" }, { "Poison spell", "137 over 16s" },
+		{ "Physical spell", "108-112" } });
 }
 
 TEST_CASE("A super unique is given more modifiers at random above Normal") {

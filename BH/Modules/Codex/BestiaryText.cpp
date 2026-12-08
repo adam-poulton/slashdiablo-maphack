@@ -64,17 +64,68 @@ std::string KindLine(const Monster& monster) {
 	return line;
 }
 
-std::vector<std::string> Damage(const Form& form, int players) {
-	std::vector<std::string> figures;
-	for (int attack = 0; attack < AttackCount; attack++) {
-		const Range damage = DamageWith(form.damage[attack], players);
-		if (damage.high <= 0)
-			continue;
-		const std::string figure = Figures(damage);
-		if (figures.empty() || figures.back() != figure)
-			figures.push_back(figure);
+namespace {
+	const char* const AttackLabels[AttackCount] = { "Damage", "Second attack" };
+	const char* const HitLabels[AttackCount] = { " on hit", ", second attack" };
+
+	std::string ElementWord(int element) {
+		if (element == AnyElement)
+			return "Elemental";
+		return element >= 0 && element < ElementCount ? ElementNames[element] : "";
 	}
-	return figures;
+
+	Fact Said(const Extra& extra, Difficulty difficulty, int players) {
+		const Range damage = extra.grows ? DamageWith(extra.damage, difficulty, players) :
+			extra.damage;
+		Fact fact;
+		const std::string element = ElementWord(extra.element);
+		if (extra.kind == Extra::OnHit)
+			fact.label = element + HitLabels[extra.attack];
+		else
+			fact.label = (element.empty() ? ElementNames[Physical] : element) + " spell";
+
+		if (damage.high > 0) {
+			fact.value = Figures(damage);
+			if (extra.seconds > 0)
+				fact.value += " over " + std::to_string(extra.seconds) + "s";
+			if (extra.chance < 100)
+				fact.value += " (" + std::to_string(extra.chance) + "%)";
+		} else {
+			fact.value = extra.chance < 100 ? std::to_string(extra.chance) + "% of hits" : "Every hit";
+		}
+		return fact;
+	}
+}
+
+std::vector<Fact> Attacks(const Monster& monster, Difficulty difficulty, int players) {
+	const Form& form = monster.forms[difficulty];
+	std::vector<Fact> facts;
+	std::string last;
+	for (int attack = 0; attack < AttackCount; attack++) {
+		std::vector<Fact> added;
+		for (const Extra& extra : form.extras)
+			if (extra.kind == Extra::OnHit && extra.attack == attack)
+				added.push_back(Said(extra, difficulty, players));
+
+		Range damage = DamageWith(form.damage[attack], difficulty, players);
+		damage.low += form.thrown[attack].low;
+		damage.high += form.thrown[attack].high;
+		if (damage.high > 0) {
+			Fact fact;
+			fact.label = AttackLabels[attack];
+			fact.value = Figures(damage);
+			if (monster.ranged[attack])
+				fact.value += " ranged";
+			if (!added.empty() || fact.value != last)
+				facts.push_back(fact);
+			last = fact.value;
+		}
+		facts.insert(facts.end(), added.begin(), added.end());
+	}
+	for (const Extra& extra : form.extras)
+		if (extra.kind == Extra::Spell)
+			facts.push_back(Said(extra, difficulty, players));
+	return facts;
 }
 
 std::vector<std::string> PlayerCounts() {
