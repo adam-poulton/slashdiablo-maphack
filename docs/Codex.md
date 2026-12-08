@@ -2,9 +2,10 @@ Codex
 =====
 
 An in-game reference window. It is a tabbed panel, so lookups that would
-otherwise mean alt-tabbing to a wiki can live in the game. It has five tabs,
-**Runewords**, **Uniques**, **Sets**, **Recipes** and **Bases**. Click a tab to
-switch to it, `Tab` / `Shift + Tab` to cycle or use the chat commands.
+otherwise mean alt-tabbing to a wiki can live in the game. It has seven tabs,
+**Runewords**, **Uniques**, **Sets**, **Recipes**, **Bases**, **Monsters** and
+**Areas**. Click a tab to switch to it, `Tab` / `Shift + Tab` to cycle or use the
+chat commands.
 
 ## Opening it
 
@@ -48,6 +49,9 @@ To have the descriptions without pictures, untick **Show item images**, under
 Codex Item Images: False
 ```
 
+A monster has a picture too, with a setting of its own: see the
+[Monsters tab](#monsters-tab).
+
 ## Searching by what something grants
 
 Searching matches words. To ask what something *grants* - every unique that can
@@ -79,8 +83,8 @@ so every one of them has to be satisfied: `Faster Cast Rate > 20` and
   row left - which is how you call off the filter without closing the window.
 
 Conditions are shared between the Runewords, Uniques and Sets tabs, as the
-search box is, so you can ask the same question of each in turn. The Recipes and
-Bases tabs do not offer them and the button is not drawn there.
+search box is, so you can ask the same question of each in turn. The other tabs
+do not offer them and the button is not drawn there.
 
 Clicking the button again puts the rows away **but leaves them applied**, which
 is how you get the room back on a small window without losing the query. The
@@ -244,3 +248,131 @@ shows once an item has been made of it:
 * **Attack speed**, on weapons. `Weapons.txt` holds it as a modifier rather than
   as a rate, so it counts down - a weapon at `[-30]` swings faster than one at `[0]`.
 * **Sockets**, as the range an item made on the base can roll.
+
+## Monsters tab
+
+Every monster the game has you fight, with its level, its life and what it
+resists, read from your `MonStats.txt`, `MonStats2.txt`, `SuperUniques.txt`,
+`Levels.txt` and `MonLvl.txt` in the game MPQ archives when BH starts.
+
+`.monster <search>` opens the tab with that search already applied; `.monsters`
+is a longer alias.
+
+The monsters are under three headings:
+
+* **Bosses** are the monsters there is only one of, which no area spawns of
+  itself: the act bosses, the Ancients, the Smith, the monsters of the
+  Pandemonium event and the like.
+* **Super uniques** are always found in the same place under a name of their
+  own, with modifiers that never change, as Bishibosh and Pindleskin are. Each is
+  a variant of one of the monsters below.
+* **Monsters** are what an area spawns from its own lists.
+
+`Normal`, `Nightmare` and `Hell` over the list choose the difficulty the figures
+are for. It starts as the difficulty of the game you are in, each time you join
+one, and the Areas tab shares it. Only what is fought at that difficulty is
+listed, so the monsters the last act borrows from the others in Nightmare and
+Hell are not among Normal's.
+
+`Players`, at the other end of that line, is how many players the figures are
+for, from 1 to 8. Each player after the first adds half to a monster's life and
+to the experience it is worth, and a sixteenth to the damage of its attacks. It
+starts at 1 each time the game is started.
+
+The columns after the name are the level, the life, and the six resistances: `Fi` fire, `Co` cold, `Li` lightning, `Po` poison,
+`Ma` magic and `Ph` physical, each heading in its element's colour.
+
+* A resistance of 100 or more is an **immunity**, and is written in the colour
+  of its element. A lower one is white and none at all is grey.
+* A level or a life that differs from one area to the next is written as a
+  range. Above Normal a monster takes its level, and so its life, from the area
+  it is in.
+* A life range that runs to six figures is written in thousands in the list,
+  `650k-660k`. The description has it in full.
+* In a narrow window the level, and then the life, give their room to the names.
+
+Searching matches the monster's name, its kind and its type, so `boss` finds
+every boss, `super unique` every super unique and `undead` everything undead.
+
+A few monsters share a name and differ in what they are, as the Oblivion Knights
+of the fourth act and the fifth do. Each is a row of its own.
+
+### Summary panel
+
+Point at a monster and it is described beside the window:
+
+* The monster **standing**, as the game draws it and moving as it does. One the
+  game has no standing animation for is shown walking.
+* Its name, its kind, and whether it is undead or a demon.
+* For a super unique, the monster it is a **variant of**, which is a link to that
+  monster's row, and the modifiers it always has. In Nightmare it has one more
+  chosen at random and in Hell two, and the description says so; what those add
+  is not in the figures.
+* Its level and its life.
+* Its **damage**: what a hit from it does before any modifier, as the tables
+  give it for its level. A monster with two attacks that differ has the second
+  under the first. What its missiles, spells and other skills do is not given,
+  so one that only casts or shoots has no damage listed.
+* The **experience** it is worth, before what the game takes off for a
+  character far above or below its level, and before a party shares it. A super
+  unique is worth five times what the monster it is a variant of is.
+* Its six resistances by name. A super unique's include what its fixed
+  modifiers add.
+* **Found in**: every area it is fought in at the difficulty chosen. Each is a
+  link to that area on the Areas tab. Where it is stronger in some areas than in
+  others, the areas are under the level and the life it has there.
+
+To have the descriptions without the pictures, untick **Show monster images**,
+under **Codex** on the Display tab of the settings window, or set it in
+`BH_settings.cfg`:
+
+```
+Codex Monster Images: False
+```
+
+### What is not listed
+
+Where the bosses and the super uniques stand is not in any table: the maps place
+them. BH holds those places itself, so a realm that moved one would still see it
+where the game has it.
+
+Other things only the maps place are not in the tab at all: the tentacles of the
+rivers, the Pain Worms, Baal's Festering Appendages, the Flying Scimitars, and
+the traps, towers, catapults and barricades.
+
+## Areas tab
+
+Every area in the game under its act, with its level and how many of its
+monsters are immune to each element, read from your `Levels.txt` and the monster
+tables.
+
+`.area <search>` opens the tab with that search already applied; `.areas` is a
+longer alias.
+
+The difficulty is chosen as on the Monsters tab, and is the same one. After the
+name and the level are six counts, under the headings the Monsters tab uses:
+how many of the area's monsters are immune to fire, cold, lightning, poison,
+magic and physical damage. A count is of the kinds of monster the area spawns
+from its own lists. Its bosses and its super uniques are not counted: each is
+one monster in one place, and the area's description says what it resists. A
+town has no level and no counts.
+
+**Area level** over the list narrows it to a range of levels. Type the lowest
+level, the highest, or both: `85` in the first box alone lists the areas of
+level 85 and above at the difficulty chosen. Empty the boxes for every area.
+
+Searching matches the area's name and its act, so `act 3` finds every area of
+the third act.
+
+The left and right arrows fold and unfold acts, as they do sets on the Sets tab.
+
+### Summary panel
+
+Point at an area and it is described beside the window: its act and its level,
+the count of immune monsters again, and then every monster fought there, under
+`Bosses`, `Super uniques` and `Monsters`, each with its six resistances in the
+same columns. An immunity is in the colour of its element.
+
+Each monster's name is a link to its row on the Monsters tab. Following a link
+either way empties the search box, and the area level boxes where they would
+leave the area out, so the row it leads to is always listed.

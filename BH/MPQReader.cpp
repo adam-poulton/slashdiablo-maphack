@@ -1,5 +1,6 @@
 #include "MPQReader.h"
 #include "BH.h"
+#include "Catalogue/Bestiary.h"
 #include "Modules/Maphack/MonsterNames.h"
 
 std::map<std::string, MPQData*> MpqDataMap;
@@ -102,9 +103,10 @@ bool ReadMPQFiles() {
 
 	// Kept as text: these are the widest tables the game has, and all that is
 	// wanted of them is a handful of columns.
-	std::string monsterTables[2];
-	const char* const monsterFiles[2] = { "MonStats", "SuperUniques" };
-	for (int i = 0; i < 2; i++) {
+	const char* const monsterFiles[] = { "MonStats", "SuperUniques", "MonStats2", "Levels", "MonLvl" };
+	const int monsterFileCount = sizeof(monsterFiles) / sizeof(monsterFiles[0]);
+	std::string monsterTables[monsterFileCount];
+	for (int i = 0; i < monsterFileCount; i++) {
 		BufferData buffer = loadFile(std::string("data\\global\\excel\\") + monsterFiles[i] + ".txt");
 		if (buffer.data) {
 			monsterTables[i].assign((const char*)buffer.data, buffer.size);
@@ -112,6 +114,13 @@ bool ReadMPQFiles() {
 		}
 	}
 	MonsterNames::SetTables(monsterTables[0], monsterTables[1]);
+	Bestiary::Tables bestiary;
+	bestiary.monStats = monsterTables[0];
+	bestiary.superUniques = monsterTables[1];
+	bestiary.monStats2 = monsterTables[2];
+	bestiary.levels = monsterTables[3];
+	bestiary.monLvl = monsterTables[4];
+	Bestiary::SetTables(bestiary);
 	return true;
 }
 

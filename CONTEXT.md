@@ -207,6 +207,42 @@ that was asked. The range is part of the answer rather than a detail of it: an
 amount a source can roll is not one it will.
 _Avoid_: match, hit, answer
 
+### What is fought
+
+**Bestiary**:
+The monsters a player fights and the areas they are fought in, read from the
+game's tables into one book in which each knows the other. Not a catalogue:
+nothing in it grants stats, so the stat index holds none of it.
+_Avoid_: monster catalogue, monster database
+
+**Base monster**:
+A monster an area spawns from its own lists. The count of immune monsters an
+area is given is of these alone.
+_Avoid_: normal monster, regular monster, trash
+
+**Super unique**:
+One base monster that is always found in the same place under a name of its
+own, with modifiers that never change. It is a variant of that base monster,
+which is the one place the bestiary says variant, and it means nothing about
+bases as a source's variant does.
+_Avoid_: unique, named monster, mini boss
+
+**Boss**:
+A monster there is only one of, which no area spawns of itself: an act's end,
+an Ancient, a monster of the Pandemonium event. A super unique is not one,
+however strong.
+_Avoid_: act boss, unique
+
+**Sighting**:
+A monster as it is in one area at one difficulty: its level there and its life.
+Above Normal a monster takes its level from the area, so the same monster is a
+different sighting in each.
+_Avoid_: spawn, placement, location
+
+**Immune**:
+Resisting an element by 100 or more, so that nothing of it gets through.
+_Avoid_: resistant, invulnerable
+
 ### Signing in
 
 **Account**:

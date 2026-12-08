@@ -185,6 +185,9 @@ if defined D2Path (
     <ClCompile Include="Drawing\MapIcon\MapIconDraw.cpp" />
     <ClCompile Include="Drawing\Atoms\Framehook\Framehook.cpp" />
     <ClCompile Include="Drawing\Atoms\ItemImage\ItemImage.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\Dcc.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\MonsterSprite.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\SpriteSheet.cpp" />
     <ClCompile Include="Drawing\Atoms\Linehook\Linehook.cpp" />
     <ClCompile Include="Drawing\Atoms\Texthook\Texthook.cpp" />
     <ClCompile Include="Drawing\Hook.cpp" />
@@ -294,6 +297,10 @@ if defined D2Path (
     <ClCompile Include="Modules\Codex\RecipeTab.cpp" />
     <ClCompile Include="Modules\Codex\RunewordTab.cpp" />
     <ClCompile Include="Modules\Codex\SetTab.cpp" />
+    <ClCompile Include="Modules\Codex\AreaTab.cpp" />
+    <ClCompile Include="Modules\Codex\BestiaryText.cpp" />
+    <ClCompile Include="Modules\Codex\BestiaryView.cpp" />
+    <ClCompile Include="Modules\Codex\MonsterTab.cpp" />
     <ClCompile Include="Modules\Codex\UniqueTab.cpp" />
     <ClCompile Include="Modules\ScreenInfo\AutomapCorner.cpp" />
     <ClCompile Include="Modules\ScreenInfo\ScreenInfo.cpp" />
@@ -303,6 +310,7 @@ if defined D2Path (
     <ClCompile Include="Catalogue\BaseItemCatalogue.cpp" />
     <ClCompile Include="Catalogue\Catalogues.cpp" />
     <ClCompile Include="Catalogue\RecipeCatalogue.cpp" />
+    <ClCompile Include="Catalogue\Bestiary.cpp" />
     <ClCompile Include="Catalogue\RunewordCatalogue.cpp" />
     <ClCompile Include="Catalogue\SetCatalogue.cpp" />
     <ClCompile Include="Catalogue\StatIndex.cpp" />
@@ -411,6 +419,12 @@ if defined D2Path (
     <ClInclude Include="Drawing\Atoms\ItemImage\CellSize.h" />
     <ClInclude Include="Drawing\Atoms\ItemImage\ItemImage.h" />
     <ClInclude Include="Drawing\Atoms\ItemImage\ItemPicture.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\Cof.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\Dc6.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\Dcc.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\Facing.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\MonsterSprite.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\SpriteSheet.h" />
     <ClInclude Include="Drawing\Atoms\Linehook\Linehook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\Texthook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\TextMetrics.h" />
@@ -553,6 +567,10 @@ if defined D2Path (
     <ClInclude Include="Modules\Codex\RecipeTab.h" />
     <ClInclude Include="Modules\Codex\RunewordTab.h" />
     <ClInclude Include="Modules\Codex\SetTab.h" />
+    <ClInclude Include="Modules\Codex\AreaTab.h" />
+    <ClInclude Include="Modules\Codex\BestiaryText.h" />
+    <ClInclude Include="Modules\Codex\BestiaryView.h" />
+    <ClInclude Include="Modules\Codex\MonsterTab.h" />
     <ClInclude Include="Modules\Codex\UniqueTab.h" />
     <ClInclude Include="Modules\ScreenInfo\AutomapCorner.h" />
     <ClInclude Include="Modules\ScreenInfo\ScreenInfo.h" />
@@ -562,6 +580,7 @@ if defined D2Path (
     <ClInclude Include="Catalogue\BaseItemCatalogue.h" />
     <ClInclude Include="Catalogue\Catalogues.h" />
     <ClInclude Include="Catalogue\RecipeCatalogue.h" />
+    <ClInclude Include="Catalogue\Bestiary.h" />
     <ClInclude Include="Catalogue\RunewordCatalogue.h" />
     <ClInclude Include="Catalogue\SetCatalogue.h" />
     <ClInclude Include="Catalogue\StatIndex.h" />
@@ -623,6 +642,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Gallery\GalleryPanels.h" />
     <ClInclude Include="Modules\Gallery\GalleryWindow.h" />
     <ClInclude Include="TableReader.h" />
+    <ClInclude Include="TextTable.h" />
     <ClInclude Include="Task.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

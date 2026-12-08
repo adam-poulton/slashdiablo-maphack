@@ -44,6 +44,10 @@ namespace Drawing {
 		unsigned int gap;
 		TextColor color;
 		TextColor hoverColor;
+
+		// The heading's colour, where it is not the list's: for a heading that
+		// is read by its colour as much as by its letters.
+		TextColor headerColor;
 		bool flow;
 
 		// Draws what the column's cells say as badges: a word on a fill of its
@@ -55,12 +59,13 @@ namespace Drawing {
 		bool carried;
 
 		ListColumn() : minWidth(0), weight(0), gap(0), color(Tokens::Text::Body),
-			hoverColor(Disabled), flow(false), badge(false), carried(true) {};
+			hoverColor(Disabled), headerColor(Disabled), flow(false), badge(false), carried(true) {};
 		ListColumn(std::string header, unsigned int minWidth, unsigned int weight,
 				unsigned int gap, TextColor color, TextColor hoverColor = Disabled,
 				bool flow = false) :
 			header(header), minWidth(minWidth), weight(weight), gap(gap),
-			color(color), hoverColor(hoverColor), flow(flow), badge(false), carried(true) {};
+			color(color), hoverColor(hoverColor), headerColor(Disabled), flow(flow), badge(false),
+			carried(true) {};
 	};
 
 	// One row of a Listhook. A group row is a heading over the rows that follow:

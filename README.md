@@ -66,9 +66,9 @@ Major features include:
 * A `Tools` button in game: ctrl-click it for a menu of BH's tools (Codex, Forge,
   Race and Session), or shift-drag it to move it
 * Tabbed in-game codex (default hotkey: numpad 9): runeword, unique item, set
-  item, Horadric Cube recipe and item base lookups, each searchable and each with
-  its own chat command (`.rw`, `.uni`, `.set`, `.cube` and `.base`) - see
-  [Codex](docs/Codex.md)
+  item, Horadric Cube recipe, item base, monster and area lookups, each
+  searchable and each with its own chat command (`.rw`, `.uni`, `.set`, `.cube`,
+  `.base`, `.monster` and `.area`) - see [Codex](docs/Codex.md)
 * Gamble refresh hotkey for Gheed, Jamella and Anya (default: F5)
 * Reload configs in-game with ctrl+r or numpad 0 (both configurable)
 * Account manager on the login screen: save the accounts you sign in with, click
