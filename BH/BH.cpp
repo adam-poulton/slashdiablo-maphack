@@ -141,6 +141,7 @@ void BH::Initialize()
 	new Shop();
 	new NpcTalk();
 	new TownPortal();
+	new MovementMode();
 	new Session();
 	new SessionWindow();
 	new Race();

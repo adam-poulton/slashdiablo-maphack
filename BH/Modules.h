@@ -17,6 +17,7 @@
 #include "Modules\Shop\Shop.h"
 #include "Modules\NpcTalk\NpcTalk.h"
 #include "Modules\TownPortal\TownPortal.h"
+#include "Modules\MovementMode\MovementMode.h"
 #include "Modules\Session\Session.h"
 #include "Modules\Session\SessionWindow.h"
 #include "Modules\Race\Race.h"

@@ -156,6 +156,8 @@
     <ClCompile Include="Modules\Tools\ToolsMenu.cpp" />
     <ClCompile Include="Modules\TownPortal\PortalDelay.cpp" />
     <ClCompile Include="Modules\TownPortal\TownPortal.cpp" />
+    <ClCompile Include="Modules\MovementMode\MoveClick.cpp" />
+    <ClCompile Include="Modules\MovementMode\MovementMode.cpp" />
     <ClCompile Include="Modules\Race\EditPage.cpp" />
     <ClCompile Include="Modules\Race\Race.cpp" />
     <ClCompile Include="Modules\Race\RaceHudLayout.cpp" />
@@ -418,6 +420,8 @@
     <ClInclude Include="Modules\Tools\ToolsMenu.h" />
     <ClInclude Include="Modules\TownPortal\PortalDelay.h" />
     <ClInclude Include="Modules\TownPortal\TownPortal.h" />
+    <ClInclude Include="Modules\MovementMode\MoveClick.h" />
+    <ClInclude Include="Modules\MovementMode\MovementMode.h" />
     <ClInclude Include="Modules\Race\EditPage.h" />
     <ClInclude Include="Modules\Race\Race.h" />
     <ClInclude Include="Modules\Race\RaceHudLayout.h" />
