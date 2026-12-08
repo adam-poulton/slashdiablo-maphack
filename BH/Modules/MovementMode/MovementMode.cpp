@@ -60,7 +60,7 @@ void MovementMode::OnUnload() {
 }
 
 void MovementMode::LoadConfig() {
-	teleportToCursor = false;
+	teleportToCursor = true;
 	BH::config->ReadKey("Movement Mode", "None", moveKey);
 	BH::config->ReadBoolean("Movement Mode Teleport", teleportToCursor);
 }
