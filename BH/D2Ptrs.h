@@ -421,6 +421,8 @@ FUNCPTR(D2COMMON, GetRoomFromUnit,  Room1* __stdcall, (UnitAny * ptUnit), -10331
 FUNCPTR(D2COMMON, GetTargetUnitType, Path* __stdcall, (Path* pPath), -10392, -10704)
 
 FUNCPTR(D2COMMON, GetSkillLevel, int __stdcall, (UnitAny* pUnit, Skill* pSkill, BOOL bTotal), -10306, -10007)
+// What one of Skills.txt's compiled formulas, such as dwAuraLenCalc, comes to for a unit using the skill at a level. 0 for a calc of -1, which is a skill that has none.
+FUNCPTR(D2COMMON, EvalSkillCalc, int __stdcall, (UnitAny* pUnit, DWORD dwCalc, int nSkillId, int nSkillLevel), -10786, -10786)
 
 FUNCPTR(D2COMMON, GetItemLevelRequirement, DWORD __stdcall, (UnitAny* pItem, UnitAny* pPlayer), -11015, -10929)
 FUNCPTR(D2COMMON, GetItemPrice, DWORD __stdcall, (UnitAny* MyUnit, UnitAny* pItem, DWORD U1_,DWORD U2_,DWORD U3_,DWORD U4_), -10107, -10186)
