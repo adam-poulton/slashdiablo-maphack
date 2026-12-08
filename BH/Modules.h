@@ -13,6 +13,7 @@
 #include "Modules\AutoTele\AutoTele.h"
 #include "Modules\Party\Party.h"
 #include "Modules\ChatColor\ChatColor.h"
+#include "Modules\ChatLink\ChatLink.h"
 #include "Modules\Shop\Shop.h"
 #include "Modules\NpcTalk\NpcTalk.h"
 #include "Modules\TownPortal\TownPortal.h"

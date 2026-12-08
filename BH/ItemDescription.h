@@ -124,8 +124,11 @@ namespace ItemDescription {
 		// this is the cap at the highest of those bands.
 		int maxSockets;
 
+		// Whether it comes in a stack, which it prints the size of.
+		bool stackable;
+
 		Base() : tier(TierNormal), weapon(false), spawnable(false), level(0),
-			colorTable(0), quest(0), durability(0), speed(0), maxSockets(0) {};
+			colorTable(0), quest(0), durability(0), speed(0), maxSockets(0), stackable(false) {};
 	};
 
 	// Every base the tables carry, in the order they are read: the weapons, then

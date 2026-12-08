@@ -833,6 +833,297 @@ std::string StatLabel(const std::string& stat) {
 	return Trim(label);
 }
 
+// Stats an item holds as the two ends of one line, and the string pair that
+// line is worded by: the first for ends that are equal, the second with
+// "Range" after it for ends that differ.
+struct EntryPair {
+	unsigned int min;
+	unsigned int max;
+	const char* key;
+	const char* single;
+	const char* range;
+};
+
+static const EntryPair kEntryPairs[] = {
+	{ 21, 22, "strModMinDamage", "+%d damage", "Adds %d-%d damage" },
+	{ 48, 49, "strModFireDamage", "+%d fire damage", "Adds %d-%d fire damage" },
+	{ 50, 51, "strModLightningDamage", "+%d lightning damage", "Adds %d-%d lightning damage" },
+	{ 52, 53, "strModMagicDamage", "+%d magic damage", "Adds %d-%d magic damage" },
+	{ 54, 55, "strModColdDamage", "+%d cold damage", "Adds %d-%d cold damage" },
+};
+
+static const unsigned int kEntryMaxDamagePercent = 17;
+static const unsigned int kEntryMinDamagePercent = 18;
+static const unsigned int kEntryPoisonMin = 57;
+static const unsigned int kEntryPoisonMax = 58;
+static const unsigned int kEntryPoisonLength = 59;
+static const unsigned int kEntryPoisonCount = 326;
+static const unsigned int kEntryMinDamage = 21;
+static const unsigned int kEntryMaxDamage = 22;
+static const unsigned int kEntrySecondaryMinDamage = 23;
+static const unsigned int kEntrySecondaryMaxDamage = 24;
+static const unsigned int kEntryClassSkills = 83;
+static const unsigned int kEntryAura = 151;
+static const unsigned int kEntrySkillTab = 188;
+static const unsigned int kEntryCharges = 204;
+
+// Poison is held per frame in 256ths, and the game shows it at 25 frames to a
+// second.
+static int PoisonTotal(int perFrame, int frames) {
+	return (int)(((double)perFrame * frames / 256.0) + 0.5);
+}
+
+static std::string Text(const std::string& key, const char* fallback) {
+	std::string text = GetString(key);
+	return text.length() > 0 ? text : fallback;
+}
+
+static const Entry* FindEntry(const std::vector<Entry>& entries, unsigned int stat) {
+	for (unsigned int i = 0; i < entries.size(); i++) {
+		if (entries[i].stat == stat)
+			return &entries[i];
+	}
+	return NULL;
+}
+
+// "(Sorceress Only)" for a skill only one class has, and empty for any other.
+static std::string SkillClassOnly(unsigned int skill) {
+	JSONObject* row = Tables::Skills.findEntry("Id", ToText((int)skill));
+	return row ? GetClassOnly(Trim(row->getString("charclass"))) : "";
+}
+
+static std::string ClassOnly(int index) {
+	JSONObject* charClass = CharClass(index);
+	return charClass ? GetString(charClass->getString("StrClassOnly")) : "";
+}
+
+static void PushText(const std::string& id, const std::string& text, int priority,
+		std::vector<Stat>& stats) {
+	if (text.length() == 0)
+		return;
+	Stat stat;
+	stat.kind = StatKindText;
+	stat.id = id;
+	stat.text = Collapse(text);
+	stat.priority = priority;
+	stats.push_back(stat);
+}
+
+void CollectEntries(const std::vector<Entry>& entries, std::vector<Stat>& stats) {
+	std::vector<bool> done(entries.size(), false);
+	for (unsigned int i = 0; i < entries.size(); i++) {
+		if (done[i])
+			continue;
+		const Entry& entry = entries[i];
+		done[i] = true;
+		std::string unique = "entry|" + ToText((int)entry.stat) + "|" + ToText((int)entry.param);
+
+		// Enhanced damage is one line where the two percentages agree, which is
+		// how anything granting it grants it, and a line for each where not.
+		if (entry.stat == kEntryMaxDamagePercent || entry.stat == kEntryMinDamagePercent) {
+			unsigned int otherStat = (entry.stat == kEntryMaxDamagePercent) ?
+				kEntryMinDamagePercent : kEntryMaxDamagePercent;
+			const Entry* other = FindEntry(entries, otherStat);
+			if (other && other->value == entry.value) {
+				for (unsigned int j = 0; j < entries.size(); j++) {
+					if (entries[j].stat == otherStat)
+						done[j] = true;
+				}
+				PushText("entry|ed", "+" + ToText(entry.value) + "% " +
+					Text("strModEnhancedDamage", "Enhanced Damage"),
+					LookupPriority("item_mindamage_percent"), stats);
+				continue;
+			}
+			JSONObject* row = Tables::ItemStatCost.findEntry("ID", ToText((int)entry.stat));
+			if (row) {
+				PushText(unique, "+" + ToText(entry.value) + "% " +
+					GetString(row->getString("descstrpos")),
+					ToInt(row->getString("descpriority")), stats);
+			}
+			continue;
+		}
+
+		// Damage the game keeps as a minimum and a maximum stat, worded as one
+		// line where the item has both.
+		bool paired = false;
+		for (unsigned int p = 0; p < sizeof(kEntryPairs) / sizeof(kEntryPairs[0]) && !paired; p++) {
+			const EntryPair& pair = kEntryPairs[p];
+			if (entry.stat != pair.min && entry.stat != pair.max)
+				continue;
+			const Entry* low = FindEntry(entries, pair.min);
+			const Entry* high = FindEntry(entries, pair.max);
+			// Ends the wrong way round read as the two lines they are.
+			if (!low || !high || low->value > high->value)
+				break;
+			for (unsigned int j = 0; j < entries.size(); j++) {
+				if (entries[j].stat == pair.min || entries[j].stat == pair.max)
+					done[j] = true;
+			}
+			std::string key = pair.key;
+			std::string text = (low->value == high->value) ?
+				Substitute(Text(key, pair.single), { ToText(low->value) }) :
+				Substitute(Text(key + "Range", pair.range),
+					{ ToText(low->value), ToText(high->value) });
+			JSONObject* row = Tables::ItemStatCost.findEntry("ID", ToText((int)pair.min));
+			PushText("entry|pair|" + ToText((int)pair.min), text,
+				row ? ToInt(row->getString("descpriority")) : 0, stats);
+			paired = true;
+		}
+		if (paired)
+			continue;
+
+		if (entry.stat == kEntryPoisonMin || entry.stat == kEntryPoisonMax ||
+				entry.stat == kEntryPoisonLength) {
+			const Entry* low = FindEntry(entries, kEntryPoisonMin);
+			const Entry* high = FindEntry(entries, kEntryPoisonMax);
+			const Entry* length = FindEntry(entries, kEntryPoisonLength);
+			const Entry* count = FindEntry(entries, kEntryPoisonCount);
+			for (unsigned int j = 0; j < entries.size(); j++) {
+				unsigned int stat = entries[j].stat;
+				if (stat == kEntryPoisonMin || stat == kEntryPoisonMax || stat == kEntryPoisonLength)
+					done[j] = true;
+			}
+			if (!low && !high)
+				continue;
+			// The lengths of every source add up, and the game takes their mean.
+			int frames = length ? length->value : 0;
+			if (count && count->value > 1)
+				frames /= count->value;
+			if (frames <= 0)
+				frames = 1;
+			int min = PoisonTotal(low ? low->value : 0, frames);
+			int max = PoisonTotal(high ? high->value : 0, frames);
+			if (!low)
+				min = max;
+			if (!high)
+				max = min;
+			int seconds = (int)(((double)frames / 25.0) + 0.5);
+			if (seconds < 1)
+				seconds = 1;
+			std::string text = (min == max) ?
+				Substitute(Text("strModPoisonDamage", "+%d poison damage over %d seconds"),
+					{ ToText(min), ToText(seconds) }) :
+				Substitute(Text("strModPoisonDamageRange", "Adds %d-%d poison damage over %d seconds"),
+					{ ToText(min), ToText(max), ToText(seconds) });
+			PushText("entry|poison", text, LookupPriority("poisonmindam"), stats);
+			continue;
+		}
+
+		JSONObject* row = Tables::ItemStatCost.findEntry("ID", ToText((int)entry.stat));
+		if (!row)
+			continue;
+		std::string name = row->getString("Stat");
+		StatDescription desc;
+		if (!LookupStat(name, desc))
+			continue;
+
+		if (entry.stat == kEntryCharges) {
+			unsigned int skill = entry.param >> 6;
+			unsigned int level = entry.param & 0x3F;
+			int current = entry.value & 0xFF;
+			int maximum = (entry.value >> 8) & 0xFF;
+			PushText(unique, GetLevelWord() + " " + ToText((int)level) + " " +
+				GetSkillName(ToText((int)skill)) + " " +
+				Substitute(desc.positive, { ToText(current), ToText(maximum) }),
+				desc.priority, stats);
+			continue;
+		}
+
+		if (desc.func == 15) {
+			unsigned int skill = entry.param >> 6;
+			unsigned int level = entry.param & 0x3F;
+			PushText(unique, Substitute(desc.positive, { ToText(entry.value),
+				ToText((int)level), GetSkillName(ToText((int)skill)) }), desc.priority, stats);
+			continue;
+		}
+
+		if (entry.stat == kEntryAura || desc.func == 16) {
+			PushText(unique, Substitute(desc.positive, { ToText(entry.value),
+				GetSkillName(ToText((int)entry.param)) }), desc.priority, stats);
+			continue;
+		}
+
+		if (desc.func == 27 || desc.func == 28) {
+			std::string text = "+" + ToText(entry.value) + " " +
+				Text("ItemStast1k", "to") + " " + GetSkillName(ToText((int)entry.param));
+			if (desc.func == 27) {
+				std::string only = SkillClassOnly(entry.param);
+				if (only.length() > 0)
+					text += " " + only;
+			}
+			PushText(unique, text, desc.priority, stats);
+			continue;
+		}
+
+		// Reanimate as a monster: the sub index is a MonStats.txt row, which BH
+		// does not read, so the line names no monster.
+		if (desc.func == 23) {
+			PushText(unique, ToText(entry.value) + "% " + desc.positive, desc.priority, stats);
+			continue;
+		}
+
+		// The sub index is the class times eight and the tab, and CharStats.txt
+		// names each class's three tabs.
+		if (entry.stat == kEntrySkillTab) {
+			int tab = (int)(entry.param & 7);
+			int charClass = (int)(entry.param >> 3);
+			JSONObject* classRow = CharClass(charClass);
+			if (tab > 2 || !classRow)
+				continue;
+			std::string text = Substitute(
+				GetString(classRow->getString("StrSkillTab" + ToText(tab + 1))),
+				{ ToText(entry.value) });
+			std::string only = ClassOnly(charClass);
+			if (only.length() > 0)
+				text += " " + only;
+			PushText(unique, text, desc.priority, stats);
+			continue;
+		}
+
+		if (entry.stat == kEntryClassSkills) {
+			JSONObject* charClass = CharClass((int)entry.param);
+			if (!charClass)
+				continue;
+			Stat stat;
+			stat.stat = name;
+			stat.text = GetString(charClass->getString("StrAllSkills"));
+			stat.low = stat.high = entry.value;
+			stat.priority = desc.priority;
+			stat.id = unique;
+			stats.push_back(stat);
+			continue;
+		}
+
+		// The two handed damage a property grants alongside the one handed is the
+		// same bonus, worded once.
+		if ((entry.stat == kEntrySecondaryMinDamage && FindEntry(entries, kEntryMinDamage)) ||
+				(entry.stat == kEntrySecondaryMaxDamage && FindEntry(entries, kEntryMaxDamage)))
+			continue;
+
+		// Life, mana and stamina are held in 256ths: ValShift is how far.
+		int value = entry.value >> ToInt(row->getString("ValShift"));
+
+		Stat stat;
+		stat.stat = name;
+		stat.low = stat.high = value;
+		stat.priority = desc.priority;
+		stat.id = unique;
+		if (entry.param != 0)
+			stat.param = ToText((int)entry.param);
+
+		// Granted per character level, shifted by the op param; Render reads the
+		// amount in eighths.
+		int op = ToInt(row->getString("op"));
+		if (op >= 2 && op <= 5) {
+			int shift = ToInt(row->getString("op param"));
+			stat.perLevel = true;
+			stat.low = stat.high = (shift >= 3) ? (value >> (shift - 3)) :
+				(value << (3 - shift));
+		}
+		stats.push_back(stat);
+	}
+}
+
 bool StatIsPercent(const std::string& stat) {
 	StatDescription desc;
 	if (!LookupStat(stat, desc))

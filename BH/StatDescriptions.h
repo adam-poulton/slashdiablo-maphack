@@ -128,6 +128,28 @@ namespace StatDescriptions {
 	bool TotalFor(const std::vector<StatTotal>& totals, const std::string& stat,
 			int& low, int& high);
 
+	// One stat as an item holds it: the ItemStatCost id, the sub index that says
+	// which skill, class or tab it is about, and the value.
+	struct Entry {
+		unsigned int stat;
+		unsigned int param;
+		int value;
+
+		Entry() : stat(0), param(0), value(0) {};
+		Entry(unsigned int stat, unsigned int param, int value) :
+			stat(stat), param(param), value(value) {};
+	};
+
+	// Appends the stats a finished item's entries describe, each entry once, for
+	// BuildLines to group, order and word. Unlike a property, an entry holds what
+	// the item ended up with, packed the way the game stores it: a skill and its
+	// level share the sub index, charges keep both counts in the value, and per
+	// level amounts are shifted by ItemStatCost's op param. The lines the game
+	// builds from two or three stats together - a damage range, poison over a
+	// duration, enhanced damage - come out as the one line. Entries the tables
+	// give no wording are left out.
+	void CollectEntries(const std::vector<Entry>& entries, std::vector<Stat>& stats);
+
 	// Adds equal stats together in place, keeping the order they first appear.
 	void MergeStats(std::vector<Stat>& stats);
 
