@@ -253,7 +253,8 @@ shows once an item has been made of it:
 
 Every monster the game has you fight, with its level, its life and what it
 resists, read from your `MonStats.txt`, `MonStats2.txt`, `SuperUniques.txt`,
-`Levels.txt` and `MonLvl.txt` in the game MPQ archives when BH starts.
+`Levels.txt`, `MonLvl.txt`, `Skills.txt`, `Missiles.txt` and
+`DifficultyLevels.txt` in the game MPQ archives when BH starts.
 
 `.monster <search>` opens the tab with that search already applied; `.monsters`
 is a longer alias.
@@ -276,8 +277,9 @@ Hell are not among Normal's.
 
 `Players`, at the other end of that line, is how many players the figures are
 for, from 1 to 8. Each player after the first adds half to a monster's life and
-to the experience it is worth, and a sixteenth to the damage of its attacks. It
-starts at 1 each time the game is started.
+to the experience it is worth, and above Normal a sixteenth to the damage of its
+attacks and to the elements they add. What a spell does is the same however
+many players there are. It starts at 1 each time the game is started.
 
 The columns after the name are the level, the life, and the six resistances: `Fi` fire, `Co` cold, `Li` lightning, `Po` poison,
 `Ma` magic and `Ph` physical, each heading in its element's colour.
@@ -311,8 +313,17 @@ Point at a monster and it is described beside the window:
 * Its level and its life.
 * Its **damage**: what a hit from it does before any modifier, as the tables
   give it for its level. A monster with two attacks that differ has the second
-  under the first. What its missiles, spells and other skills do is not given,
-  so one that only casts or shoots has no damage listed.
+  under the first, and an attack made with a missile, as an archer's is, says
+  `ranged`.
+* Under an attack, each **element it adds**: `Cold on hit`, with the hits in a
+  hundred that add it where that is not all of them. Poison an attack adds is
+  given as how often only, since the tables do not give a whole amount for it.
+* Its **spells**: what the missile each of its skills fires does when it hits,
+  by element, as `Fire spell` or `Physical spell`. Poison is given whole, with
+  the seconds it takes. A spell that is held on you, as an inferno is, or that
+  burns where it lies, as a wall of fire does, is given as one hit of it. A
+  skill that does no damage of its own, as a curse or a heal does, is not
+  listed, and neither is what a spell's splash adds.
 * The **experience** it is worth, before what the game takes off for a
   character far above or below its level, and before a party shares it. A super
   unique is worth five times what the monster it is a variant of is.

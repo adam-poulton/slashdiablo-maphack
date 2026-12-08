@@ -103,7 +103,8 @@ bool ReadMPQFiles() {
 
 	// Kept as text: these are the widest tables the game has, and all that is
 	// wanted of them is a handful of columns.
-	const char* const monsterFiles[] = { "MonStats", "SuperUniques", "MonStats2", "Levels", "MonLvl" };
+	const char* const monsterFiles[] = { "MonStats", "SuperUniques", "MonStats2", "Levels", "MonLvl",
+		"Skills", "Missiles", "DifficultyLevels" };
 	const int monsterFileCount = sizeof(monsterFiles) / sizeof(monsterFiles[0]);
 	std::string monsterTables[monsterFileCount];
 	for (int i = 0; i < monsterFileCount; i++) {
@@ -120,6 +121,9 @@ bool ReadMPQFiles() {
 	bestiary.monStats2 = monsterTables[2];
 	bestiary.levels = monsterTables[3];
 	bestiary.monLvl = monsterTables[4];
+	bestiary.skills = monsterTables[5];
+	bestiary.missiles = monsterTables[6];
+	bestiary.difficultyLevels = monsterTables[7];
 	Bestiary::SetTables(bestiary);
 	return true;
 }

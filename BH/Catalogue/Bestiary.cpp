@@ -6,6 +6,7 @@
 #include <set>
 #include "../StatDescriptions.h"
 #include "../TextTable.h"
+#include "MonsterSpells.h"
 
 namespace Bestiary {
 
@@ -24,6 +25,31 @@ const char* const ResistColumns[ElementCount] = { "resfi", "resco", "resli", "re
 
 const int ListSlots = 10;		// monsters an area lists in each of its lists
 const int ModifierSlots = 3;	// modifiers a super unique is given
+const int SkillSlots = 8;		// skills a monster is given
+const int AddedSlots = 3;		// elements a monster's attacks are given
+
+// A missile carries all of its owner's attack at this share, and a missile a
+// monster fires of itself is of this level before what the difficulty adds.
+const int WholeShare = 128;
+const int MissileLevel = 1;
+
+// The attack an element is added to, by what monstats.txt calls the attack.
+const char* const AttackModes[AttackCount] = { "a1", "a2" };
+
+// The missiles a monster fires of itself other than in its attacks.
+const char* const SpellMissiles[] = { "misss1", "misss2", "misss3", "misss4", "missc", "misssq" };
+
+// What an element an attack adds is called in monstats.txt. The others the
+// table has, which drain or stun, are not damage.
+struct AddedElement {
+	const char* code;
+	int element;
+};
+
+const AddedElement AddedElements[] = {
+	{ "fire", Fire }, { "cold", Cold }, { "ltng", Lightning }, { "pois", Poison },
+	{ "mag", Magic }, { "rand", AnyElement },
+};
 
 // A unique monster is this many levels above the monster it is one of, and
 // has this many times its life and is worth this many times its experience
@@ -35,7 +61,7 @@ const int UniqueExperience = 5;
 // What each player after the first adds to a figure, as a share of it.
 const int LifePerPlayer = 2;
 const int ExperiencePerPlayer = 2;
-const int DamagePerPlayer = 16;
+const int DamagePerPlayer = 16;	// above Normal only
 
 int Players(int players) {
 	return (std::max)(1, (std::min)(players, MostPlayers));
@@ -234,6 +260,26 @@ struct Row {
 	int resists[DifficultyCount][ElementCount];
 	std::vector<std::string> spawns;	// the Ids of what it brings with it
 	Drawing::Sprite::Look look;
+
+	// An element its attacks add.
+	struct Added {
+		std::string mode;					// the attack, as the table calls it
+		int element;
+		int chance[DifficultyCount];
+		Range damage[DifficultyCount];		// as its life is
+	};
+	std::vector<Added> added;
+	std::string missiles[AttackCount];		// what each attack is made with, empty for its hands
+	std::vector<std::string> spellMissiles;
+	struct Skill {
+		std::string name;
+		int level;
+	};
+	std::vector<Skill> skills;
+	std::string family, next;	// the first of its family and the one after it, by Id
+	int place;					// how far into its family it is, from zero
+	// Every cell the above are read from, for telling two rows apart.
+	std::string arms;
 };
 
 // One row of levels.txt, and the rows of monstats.txt found there.
@@ -262,6 +308,9 @@ struct Reader {
 		experienceByLevel[DifficultyCount];
 	std::vector<Zone> zones;
 	std::map<unsigned int, size_t> zoneById;
+	const Spells* spells;
+
+	Reader() : spells(NULL) {};
 
 	void ReadLevels(const std::string& text) {
 		TextTable table(text);
@@ -328,6 +377,7 @@ struct Reader {
 				if (!spawn.empty())
 					row.spawns.push_back(spawn);
 			}
+			ReadArms(table, at, row);
 
 			row.look.token = table.Cell(at, "code");
 			row.look.paletteShift = table.Int(at, "translvl") + FirstPaletteShift;
@@ -352,6 +402,66 @@ struct Reader {
 
 			rowById.emplace(row.id, rows.size());
 			rows.push_back(row);
+		}
+
+		// A family is a chain of rows, each naming the one after it.
+		for (Row& row : rows) {
+			std::map<std::string, size_t>::const_iterator at = rowById.find(row.family);
+			for (size_t steps = 0; at != rowById.end() && steps < rows.size(); steps++) {
+				if (&rows[at->second] == &row) {
+					row.place = (int)steps;
+					break;
+				}
+				at = rowById.find(rows[at->second].next);
+			}
+		}
+	}
+
+	// What a row attacks with beyond its hands.
+	static void ReadArms(const TextTable& table, size_t at, Row& row) {
+		std::string& arms = row.arms;
+		const auto cell = [&](const std::string& column) {
+			const std::string text = Lower(Trimmed(table.Cell(at, column)));
+			arms += text + "|";
+			return text;
+		};
+
+		// Not among what tells two rows apart: the same monster is in more
+		// than one family where the table repeats it.
+		row.family = Lower(Trimmed(table.Cell(at, "baseid")));
+		row.next = Lower(Trimmed(table.Cell(at, "nextinclass")));
+		row.place = 0;
+		for (int attack = 0; attack < AttackCount; attack++)
+			row.missiles[attack] = cell(std::string("miss") + AttackModes[attack]);
+		for (const char* column : SpellMissiles) {
+			const std::string missile = cell(column);
+			if (!missile.empty())
+				row.spellMissiles.push_back(missile);
+		}
+		for (int slot = 1; slot <= SkillSlots; slot++) {
+			Row::Skill skill;
+			skill.name = cell("skill" + std::to_string(slot));
+			skill.level = std::atoi(cell("sk" + std::to_string(slot) + "lvl").c_str());
+			if (!skill.name.empty() && skill.level > 0)
+				row.skills.push_back(skill);
+		}
+		for (int slot = 1; slot <= AddedSlots; slot++) {
+			const std::string column = "el" + std::to_string(slot);
+			Row::Added added;
+			added.mode = cell(column + "mode");
+			const std::string code = cell(column + "type");
+			added.element = NoElement;
+			for (const AddedElement& known : AddedElements)
+				if (code == known.code)
+					added.element = known.element;
+			for (int d = 0; d < DifficultyCount; d++) {
+				const std::string suffix = DifficultySuffix[d];
+				added.chance[d] = std::atoi(cell(column + "pct" + suffix).c_str());
+				added.damage[d] = Range(std::atoi(cell(column + "mind" + suffix).c_str()),
+					std::atoi(cell(column + "maxd" + suffix).c_str()));
+			}
+			if (!added.mode.empty() && added.element != NoElement)
+				row.added.push_back(added);
 		}
 	}
 
@@ -450,6 +560,88 @@ struct Reader {
 		return Range((int)(each * share.low / 100), (int)(each * share.high / 100));
 	}
 
+	// What a missile a monster fires of itself does at a difficulty.
+	bool Missile(const std::string& name, int difficulty, Blow& blow) const {
+		return spells && !name.empty() &&
+			spells->OfMissile(name, MissileLevel + spells->Bonus(difficulty), blow);
+	}
+
+	static void Add(std::vector<Extra>& extras, const Extra& extra) {
+		for (const Extra& held : extras)
+			if (held.Like(extra) && held.damage == extra.damage)
+				return;
+		extras.push_back(extra);
+	}
+
+	// The two parts of what a missile does, as spells or as what an attack adds.
+	static void AddBlow(std::vector<Extra>& extras, const Blow& blow, Extra::Kind kind, int attack) {
+		Extra extra;
+		extra.kind = kind;
+		extra.attack = attack;
+		if (blow.element != NoElement && blow.elemental.high > 0) {
+			extra.element = blow.element;
+			extra.damage = blow.elemental;
+			extra.seconds = blow.seconds;
+			Add(extras, extra);
+		}
+		// What an attack's missile does in life is counted with the attack.
+		if (kind == Extra::Spell && blow.physical.high > 0) {
+			extra.element = NoElement;
+			extra.damage = blow.physical;
+			extra.seconds = 0;
+			Add(extras, extra);
+		}
+	}
+
+	// What a row does beyond the damage of its attacks, at a level.
+	std::vector<Extra> Extras(const Row& row, int difficulty, int level) const {
+		std::vector<Extra> extras;
+		for (const Row::Added& added : row.added) {
+			const bool poison = added.element == Poison;
+			if (added.chance[difficulty] <= 0 || (!poison && added.damage[difficulty].high <= 0))
+				continue;
+			Extra extra;
+			extra.element = added.element;
+			extra.grows = true;
+			// The game turns what the table gives for poison into a rate by a rule
+			// of its own, so only that the attack poisons is said.
+			if (!poison)
+				extra.damage = Scaled(row, added.damage[difficulty], damageByLevel[difficulty], level);
+			// An element added to anything but an attack is added to a missile the
+			// monster fires of itself, which carries nothing else.
+			extra.kind = Extra::Spell;
+			for (int attack = 0; attack < AttackCount; attack++) {
+				if (added.mode == AttackModes[attack]) {
+					extra.kind = Extra::OnHit;
+					extra.attack = attack;
+					extra.chance = (std::min)(added.chance[difficulty], 100);
+				}
+			}
+			if (extra.kind == Extra::Spell && poison)
+				continue;
+			Add(extras, extra);
+		}
+
+		Blow blow;
+		for (int attack = 0; attack < AttackCount; attack++)
+			if (Missile(row.missiles[attack], difficulty, blow))
+				AddBlow(extras, blow, Extra::OnHit, attack);
+		for (const std::string& missile : row.spellMissiles)
+			if (Missile(missile, difficulty, blow))
+				AddBlow(extras, blow, Extra::Spell, 0);
+		for (const Row::Skill& skill : row.skills)
+			if (spells && spells->OfSkill(skill.name, skill.level + spells->Bonus(difficulty),
+					row.place, blow))
+				AddBlow(extras, blow, Extra::Spell, 0);
+		return extras;
+	}
+
+	// What the missile an attack is made with does of itself in life.
+	Range Thrown(const Row& row, int difficulty, int attack) const {
+		Blow blow;
+		return Missile(row.missiles[attack], difficulty, blow) ? blow.physical : Range();
+	}
+
 	// A monster as it is in an area of a level, or anywhere where that is zero.
 	Sighting See(const Draft& draft, int difficulty, int areaLevel) const {
 		const Row& row = rows[draft.row];
@@ -465,6 +657,15 @@ struct Reader {
 				damageByLevel[difficulty], seen.level);
 		seen.experience = Scaled(row, Range(row.experience[difficulty], row.experience[difficulty]),
 			experienceByLevel[difficulty], seen.level).low;
+		// A missile carries the share of the attack its own row gives it.
+		for (int attack = 0; attack < AttackCount; attack++) {
+			Blow blow;
+			if (Missile(row.missiles[attack], difficulty, blow)) {
+				seen.damage[attack].low = seen.damage[attack].low * blow.share / WholeShare;
+				seen.damage[attack].high = seen.damage[attack].high * blow.share / WholeShare;
+			}
+		}
+		seen.extras = Extras(row, difficulty, seen.level);
 		if (draft.unique) {
 			seen.level += UniqueLevels;
 			if (!row.boss) {
@@ -480,7 +681,7 @@ struct Reader {
 // What two rows have to share to be one monster of the book.
 bool SameMonster(const Row& a, const Row& b) {
 	if (Lower(a.name) != Lower(b.name) || a.fixedLife != b.fixedLife || a.boss != b.boss ||
-			a.look.token != b.look.token || a.look.paletteShift != b.look.paletteShift)
+			a.arms != b.arms || a.look.token != b.look.token || a.look.paletteShift != b.look.paletteShift)
 		return false;
 	for (int d = 0; d < DifficultyCount; d++) {
 		if (a.level[d] != b.level[d] || a.life[d] != b.life[d] || a.experience[d] != b.experience[d])
@@ -516,6 +717,8 @@ Draft Drafted(const Row& row, size_t at, Kind kind) {
 	draft.monster.rows.push_back(row.number);
 	draft.monster.undead = row.undead;
 	draft.monster.demon = row.demon;
+	for (int attack = 0; attack < AttackCount; attack++)
+		draft.monster.ranged[attack] = !row.missiles[attack].empty();
 	draft.monster.look = row.look;
 	return draft;
 }
@@ -526,8 +729,8 @@ Range LifeWith(const Range& alone, int players) {
 	return WithPlayers(alone, players, LifePerPlayer);
 }
 
-Range DamageWith(const Range& alone, int players) {
-	return WithPlayers(alone, players, DamagePerPlayer);
+Range DamageWith(const Range& alone, Difficulty difficulty, int players) {
+	return difficulty == Normal ? alone : WithPlayers(alone, players, DamagePerPlayer);
 }
 
 Range ExperienceWith(const Range& alone, int players) {
@@ -542,7 +745,9 @@ const Sighting* Monster::In(Difficulty difficulty, int area) const {
 }
 
 Book Build(const Tables& tables, const std::function<std::string(const std::string&)>& name) {
+	const Spells spells(tables.skills, tables.missiles, tables.difficultyLevels);
 	Reader reader;
+	reader.spells = &spells;
 	reader.ReadLevels(tables.monLvl);
 	reader.ReadMonsters(tables.monStats, tables.monStats2, name);
 	reader.ReadZones(tables.levels, name);
@@ -762,26 +967,25 @@ Book Build(const Tables& tables, const std::function<std::string(const std::stri
 	for (size_t at = 0; at < book.monsters.size(); at++) {
 		for (int d = 0; d < DifficultyCount; d++) {
 			Form& form = book.monsters[at].forms[d];
-			if (form.found.empty()) {
-				const Sighting seen = reader.See(*draftOf[at], d, 0);
-				form.level = Range(seen.level, seen.level);
-				form.life = seen.life;
-				form.experience = Range(seen.experience, seen.experience);
-				for (int attack = 0; attack < AttackCount; attack++)
-					form.damage[attack] = seen.damage[attack];
-				continue;
-			}
-			form.level = Range(form.found[0].level, form.found[0].level);
-			form.life = form.found[0].life;
-			form.experience = Range(form.found[0].experience, form.found[0].experience);
 			for (int attack = 0; attack < AttackCount; attack++)
-				form.damage[attack] = form.found[0].damage[attack];
+				form.thrown[attack] = reader.Thrown(reader.rows[draftOf[at]->row], d, attack);
+			// Each sighting has the same extras in the same order, differing only
+			// in how much each does.
+			const Sighting first = form.found.empty() ? reader.See(*draftOf[at], d, 0) : form.found[0];
+			form.level = Range(first.level, first.level);
+			form.life = first.life;
+			form.experience = Range(first.experience, first.experience);
+			form.extras = first.extras;
+			for (int attack = 0; attack < AttackCount; attack++)
+				form.damage[attack] = first.damage[attack];
 			for (const Sighting& seen : form.found) {
 				form.level.Include(Range(seen.level, seen.level));
 				form.life.Include(seen.life);
 				form.experience.Include(Range(seen.experience, seen.experience));
 				for (int attack = 0; attack < AttackCount; attack++)
 					form.damage[attack].Include(seen.damage[attack]);
+				for (size_t extra = 0; extra < form.extras.size() && extra < seen.extras.size(); extra++)
+					form.extras[extra].damage.Include(seen.extras[extra].damage);
 			}
 		}
 	}

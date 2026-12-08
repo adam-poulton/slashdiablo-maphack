@@ -39,10 +39,21 @@ namespace BestiaryText {
 	// What a monster is, beside its name: "Super unique - Demon".
 	std::string KindLine(const Bestiary::Monster& monster);
 
-	// What each of a monster's attacks does with so many players in the game,
-	// one figure for each that differs: none for a monster that only casts or
-	// shoots.
-	std::vector<std::string> Damage(const Bestiary::Form& form, int players);
+	// A figure under what it is a figure of: "Fire on hit", "41-83 (55%)".
+	struct Fact {
+		std::string label, value;
+
+		bool operator==(const Fact& other) const {
+			return label == other.label && value == other.value;
+		}
+	};
+
+	// What a monster does to what it hits with so many players in the game: its
+	// attacks, each followed by the elements it adds, then its spells. An
+	// attack that does what the one before it does, and adds nothing, is not
+	// said twice.
+	std::vector<Fact> Attacks(const Bestiary::Monster& monster,
+		Bestiary::Difficulty difficulty, int players);
 
 	// The players in a game as a list offers them, "1" to "8".
 	std::vector<std::string> PlayerCounts();

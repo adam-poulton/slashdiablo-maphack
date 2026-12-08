@@ -90,9 +90,16 @@ std::string Words(const std::string& key) {
 	return key;
 }
 
+// What the bestiary is read with when a case gives it skills and missiles.
+std::string gSkills, gMissiles;
+
 Book Read(const std::vector<Cells>& monsters, const std::vector<Cells>& zones,
 		const std::vector<Cells>& uniques = {}, const std::vector<Cells>& looks = {}) {
 	Tables tables;
+	tables.skills = gSkills;
+	tables.missiles = gMissiles;
+	tables.difficultyLevels = "Name\tMonsterSkillBonus\r\nNormal\t0\r\nNightmare\t3\r\n"
+		"Hell\t7\r\n";
 	tables.monStats = Text(monsters);
 	tables.levels = Text(zones);
 	tables.superUniques = Text(uniques);
@@ -206,12 +213,152 @@ TEST_CASE("Each player after the first adds half to life and experience and a si
 	CHECK(LifeWith(Range(100, 201), 2) == Range(150, 301));
 	CHECK(LifeWith(Range(100, 201), 8) == Range(450, 904));
 	CHECK(ExperienceWith(Range(11, 11), 8) == Range(49, 49));
-	CHECK(DamageWith(Range(16, 32), 2) == Range(17, 34));
-	CHECK(DamageWith(Range(16, 32), 8) == Range(23, 46));
+	CHECK(DamageWith(Range(16, 32), Hell, 2) == Range(17, 34));
+	CHECK(DamageWith(Range(16, 32), Nightmare, 8) == Range(23, 46));
+	// In Normal an attack does what it does with one.
+	CHECK(DamageWith(Range(16, 32), Normal, 8) == Range(16, 32));
 
 	// A count no game holds is the nearest one that it does.
 	CHECK(LifeWith(Range(100, 100), 0) == Range(100, 100));
 	CHECK(LifeWith(Range(100, 100), 20) == Range(450, 450));
+}
+
+const Extra* Found(const Form& form, Extra::Kind kind, int element) {
+	for (const Extra& extra : form.extras)
+		if (extra.kind == kind && extra.element == element)
+			return &extra;
+	return NULL;
+}
+
+TEST_CASE("An attack adds the elements its row gives it, as strong as its level") {
+	Cells fallen = With(Mon("fallen1", 19, "Fallen"), { { "A1MinD", "100" }, { "A1MaxD", "100" },
+		{ "El1Mode", "A1" }, { "El1Type", "cold" }, { "El1Pct", "55" }, { "El1MinD", "50" },
+		{ "El1MaxD", "100" }, { "El1Pct(H)", "60" }, { "El1MinD(H)", "50" }, { "El1MaxD(H)", "100" },
+		{ "El2Mode", "A2" }, { "El2Type", "pois" }, { "El2Pct", "30" }, { "El2MinD", "50" },
+		{ "El2MaxD", "50" }, { "El3Mode", "A1" }, { "El3Type", "stun" }, { "El3Pct", "100" },
+		{ "El3MinD", "5" }, { "El3MaxD", "5" } });
+	Book book = Read({ fallen }, { With(Zone(2, "Blood Moor", 0, 10, 36, 80),
+		{ { "mon1", "fallen1" }, { "nmon1", "fallen1" } }) });
+	const Monster& monster = Named(book, "Fallen");
+
+	// Level 1 in Normal, where damage is twice the level.
+	const Form& normal = monster.forms[Normal];
+	REQUIRE(normal.extras.size() == 2);
+	const Extra* cold = Found(normal, Extra::OnHit, Cold);
+	REQUIRE(cold);
+	CHECK(cold->attack == 0);
+	CHECK(cold->chance == 55);
+	CHECK(cold->damage == Range(1, 2));
+	CHECK(cold->grows);
+	// Poison is said without an amount, and what only stuns is not said.
+	const Extra* poison = Found(normal, Extra::OnHit, Poison);
+	REQUIRE(poison);
+	CHECK(poison->attack == 1);
+	CHECK(poison->chance == 30);
+	CHECK(poison->damage == Range(0, 0));
+
+	// Nothing is added at a difficulty the row gives no chance for.
+	CHECK(monster.forms[Nightmare].extras.empty());
+	const Extra* hell = Found(monster.forms[Hell], Extra::OnHit, Cold);
+	REQUIRE(hell);
+	CHECK(hell->chance == 60);
+	CHECK(hell->damage == Range(160, 320));
+}
+
+TEST_CASE("A missile and a skill do what their tables give for the level they are fired at") {
+	gMissiles = Text({
+		// All of its owner's attack, and two to four of its own in 256ths of
+		// sixteen: so 32 to 64 over 256 a level, which is nothing at first.
+		{ { "Missile", "arrow" }, { "SrcDamage", "128" }, { "HitShift", "4" }, { "MinDamage", "2" },
+			{ "MaxDamage", "4" }, { "MinLevDam1", "62" }, { "MaxLevDam1", "124" } },
+		{ { "Missile", "bolt1" }, { "HitShift", "8" }, { "EType", "fire" }, { "EMin", "10" },
+			{ "Emax", "20" }, { "MinELev1", "2" }, { "MaxELev1", "3" }, { "MinELev2", "10" },
+			{ "MaxELev2", "10" } },
+		{ { "Missile", "bolt2" }, { "HitShift", "8" }, { "EType", "fire" }, { "EMin", "100" },
+			{ "Emax", "200" } },
+		{ { "Missile", "cloud" }, { "HitShift", "0" }, { "EType", "pois" }, { "EMin", "64" },
+			{ "Emax", "128" }, { "ELen", "100" }, { "ELevLen1", "50" } },
+		{ { "Missile", "novaring" }, { "Skill", "nova" } },
+		{ { "Missile", "spark" }, { "Skill", "nova" }, { "MissileSkill", "1" } },
+		{ { "Missile", "wallmaker" }, { "SubMissile1", "bolt2" } },
+	});
+	gSkills = Text({
+		{ { "skill", "firebolt" }, { "srvmissile", "bolt1" }, { "HitShift", "8" } },
+		{ { "skill", "familybolt" }, { "srvdofunc", "85" }, { "srvmissilea", "bolt1" } },
+		{ { "skill", "nova" }, { "srvdofunc", "22" }, { "srvmissilea", "novaring" },
+			{ "HitShift", "7" }, { "EType", "cold" }, { "EMin", "40" }, { "EMax", "60" } },
+		{ { "skill", "wall" }, { "srvdofunc", "24" }, { "srvmissilea", "wallmaker" } },
+		{ { "skill", "gaze" }, { "srvdofunc", "100" }, { "HitShift", "8" }, { "EType", "mag" },
+			{ "EMin", "15" }, { "EMax", "25" } },
+		{ { "skill", "heal" }, { "srvdofunc", "96" } },
+		{ { "skill", "shock" }, { "srvmissile", "spark" }, { "HitShift", "8" }, { "EType", "ltng" },
+			{ "EMin", "1" }, { "EMax", "9" } },
+	});
+
+	Cells archer = With(Mon("archer1", 30, "Archer"), { { "A1MinD", "100" }, { "A1MaxD", "200" },
+		{ "MissA1", "arrow" }, { "MissA2", "cloud" }, { "A2MinD", "100" }, { "A2MaxD", "100" } });
+	Cells mage = With(Mon("mage1", 31, "Mage"), { { "BaseId", "mage1" }, { "NextInClass", "mage2" },
+		{ "Skill1", "firebolt" }, { "Sk1lvl", "2" }, { "Skill2", "nova" }, { "Sk2lvl", "1" },
+		{ "Skill3", "wall" }, { "Sk3lvl", "1" }, { "Skill4", "gaze" }, { "Sk4lvl", "1" },
+		{ "Skill5", "heal" }, { "Sk5lvl", "1" }, { "Skill6", "familybolt" }, { "Sk6lvl", "1" },
+		{ "MissC", "cloud" } });
+	Cells elder = With(Mon("mage2", 32, "Elder Mage"), { { "BaseId", "mage1" },
+		{ "Skill1", "familybolt" }, { "Sk1lvl", "1" }, { "Skill2", "shock" }, { "Sk2lvl", "1" } });
+	Book book = Read({ archer, mage, elder }, { With(Zone(2, "Blood Moor", 0, 10, 36, 80),
+		{ { "mon1", "archer1" }, { "mon2", "mage1" }, { "mon3", "mage2" }, { "nmon1", "archer1" },
+			{ "nmon2", "mage1" } }) });
+	gMissiles.clear();
+	gSkills.clear();
+
+	// A missile a monster fires of itself is of the first level, and of the
+	// eighth in Hell.
+	const Monster& shooter = Named(book, "Archer");
+	CHECK(shooter.ranged[0]);
+	CHECK(shooter.forms[Normal].damage[0] == Range(2, 4));
+	CHECK(shooter.forms[Normal].thrown[0] == Range(0, 0));
+	CHECK(shooter.forms[Hell].thrown[0] == Range(27, 54));
+	// One that carries none of the attack leaves the attack nothing but
+	// itself: poison of a quarter to a half a frame, for four seconds.
+	CHECK(shooter.forms[Normal].damage[1] == Range(0, 0));
+	const Extra* breath = Found(shooter.forms[Normal], Extra::OnHit, Poison);
+	REQUIRE(breath);
+	CHECK(breath->attack == 1);
+	CHECK(breath->damage == Range(25, 50));
+	CHECK(breath->seconds == 4);
+	CHECK(!breath->grows);
+
+	// A skill is of its own level, and three more in Nightmare.
+	const Monster& caster = Named(book, "Mage");
+	const Extra* fire = Found(caster.forms[Normal], Extra::Spell, Fire);
+	REQUIRE(fire);
+	CHECK(fire->damage == Range(12, 23));
+	fire = Found(caster.forms[Nightmare], Extra::Spell, Fire);
+	REQUIRE(fire);
+	CHECK(fire->damage == Range(18, 32));
+	// A missile that names a skill does what the skill gives, one that only
+	// carries another does what the other does, and a skill that fires nothing
+	// does what it gives itself only where the game hits with it.
+	const Extra* cold = Found(caster.forms[Normal], Extra::Spell, Cold);
+	REQUIRE(cold);
+	CHECK(cold->damage == Range(20, 30));
+	const Extra* gaze = Found(caster.forms[Normal], Extra::Spell, Magic);
+	REQUIRE(gaze);
+	CHECK(gaze->damage == Range(15, 25));
+	CHECK(Found(caster.forms[Normal], Extra::Spell, Poison));
+	// Fire bolt, the wall's fire, and the family's bolt at the first level.
+	int fires = 0;
+	for (const Extra& extra : caster.forms[Normal].extras)
+		fires += extra.kind == Extra::Spell && extra.element == Fire;
+	CHECK(fires == 3);
+
+	// The second of a family fires the missile after the one the skill names.
+	const Extra* elderFire = Found(Named(book, "Elder Mage").forms[Normal], Extra::Spell, Fire);
+	REQUIRE(elderFire);
+	CHECK(elderFire->damage == Range(100, 200));
+	// A missile that says so does what the skill that fired it gives.
+	const Extra* shock = Found(Named(book, "Elder Mage").forms[Normal], Extra::Spell, Lightning);
+	REQUIRE(shock);
+	CHECK(shock->damage == Range(1, 9));
 }
 
 TEST_CASE("A boss is as strong as itself everywhere, and stands where the maps put it") {
