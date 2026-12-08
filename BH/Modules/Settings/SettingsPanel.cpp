@@ -117,6 +117,7 @@ static const struct {
 	{ Settings::Category::Map, "Monster colors" },
 	{ Settings::Category::Map, "Missile colors" },
 	{ Settings::Category::Display, "Experience" },
+	{ Settings::Category::Display, "Buffs" },
 	{ Settings::Category::Display, "Codex" },
 	{ Settings::Category::Display, "Session" },
 	{ Settings::Category::Display, "Race" },
