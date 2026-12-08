@@ -56,6 +56,8 @@ Major features include:
 * Screen showing detailed character stats, including the next
   FCR/FHR breakpoint (default hotkey: 8)
 * Warnings when buffs expire (see "Skill Warning" in config file)
+* Timers on the buff icons, counting down how long each buff has left
+  (`Buff Timers`, on by default)
 * Quest drop warnings for Mephisto/Diablo/Baal
 * Experience Meter
   * Show the current %, % gained, and exp/sec above the stamina bar

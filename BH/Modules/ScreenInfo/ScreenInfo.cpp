@@ -60,6 +60,156 @@ namespace {
 
 	// The bit of D2CLIENT_PanelsOpen for a panel over the right half of the screen.
 	const DWORD kRightPanelOpen = 1;
+
+	bool buffTimersOn = true;
+
+	// The game steps through Skills.txt in records of this size, and reads how
+	// long a skill's state lasts and which state it is from these places in one.
+	static_assert(sizeof(SkillsTxt) == 0x23C, "a record of Skills.txt");
+	static_assert(offsetof(SkillsTxt, dwAuraLenCalc) == 0x60, "auralencalc");
+	static_assert(offsetof(SkillsTxt, wAuraState) == 0x80, "aurastate");
+	static_assert(offsetof(SkillsTxt, wAuraTargetState) == 0x82, "auratargetstate");
+
+	// Whether a player in this mode is part way through using a skill.
+	bool IsUsingSkill(DWORD mode) {
+		switch (mode) {
+		case PLAYER_MODE_ATTACK1:
+		case PLAYER_MODE_ATTACK2:
+		case PLAYER_MODE_CAST:
+		case PLAYER_MODE_THROW:
+		case PLAYER_MODE_KICK:
+		case PLAYER_MODE_USESKILL1:
+		case PLAYER_MODE_USESKILL2:
+		case PLAYER_MODE_USESKILL3:
+		case PLAYER_MODE_USESKILL4:
+		case PLAYER_MODE_SEQUENCE:
+			return true;
+		}
+		return false;
+	}
+
+	// Whether a player in this mode is alive.
+	bool IsAlive(DWORD mode) {
+		return mode != PLAYER_MODE_DEATH && mode != PLAYER_MODE_DEAD;
+	}
+
+	// Whether using the skill gives the state, to its user or to those it is used on.
+	bool Gives(int skill, BYTE state) {
+		const sgptDataTable* tables = *p_D2COMMON_sgptDataTable;
+		if (skill < 0 || (DWORD)skill >= tables->dwSkillsRecs)
+			return false;
+		const SkillsTxt& record = tables->pSkillsTxt[skill];
+		return record.wAuraState == state || record.wAuraTargetState == state;
+	}
+
+	// How many frames the skill's state lasts at a level, as its formula comes to
+	// for the player. None for a skill whose state lasts as long as something else
+	// does, as an aura's or a summoned spirit's.
+	int FramesOf(UnitAny* player, int skill, int level) {
+		const SkillsTxt& record = (*p_D2COMMON_sgptDataTable)->pSkillsTxt[skill];
+		return D2COMMON_EvalSkillCalc(player, record.dwAuraLenCalc, skill, level);
+	}
+
+	// The skill and the level a state on the player came from, which the server
+	// sends among the state's stats. False for a state sent without them.
+	bool OriginOf(UnitAny* player, BYTE state, BuffTimer::Origin* origin) {
+		const StatList* list = D2COMMON_GetStatList(player, state, 0);
+		if (!list)
+			return false;
+		bool skill = false, level = false;
+		for (WORD i = 0; i < list->wStatCount1; i++) {
+			const Stat& stat = list->pStat[i];
+			if (stat.wStatIndex == STAT_MODIFIERLISTSKILL) {
+				origin->skill = (int)stat.dwStatValue;
+				skill = true;
+			} else if (stat.wStatIndex == STAT_MODIFIERLISTLEVEL) {
+				origin->level = (int)stat.dwStatValue;
+				level = true;
+			}
+		}
+		return skill && level;
+	}
+
+	const int kSkillShout = 138;
+	const int kSkillBattleOrders = 149;
+	const int kSkillBattleCommand = 155;
+
+	// Whether the skill is one of the war cries that reach the party, and which.
+	bool WarCryOf(int skill, BuffTimer::WarCry* cry) {
+		switch (skill) {
+		case kSkillShout: *cry = BuffTimer::Shout; return true;
+		case kSkillBattleOrders: *cry = BuffTimer::BattleOrders; return true;
+		case kSkillBattleCommand: *cry = BuffTimer::BattleCommand; return true;
+		}
+		return false;
+	}
+
+	// The points the player has put in a skill, which is none for one that only
+	// an item lends.
+	int PointsIn(UnitAny* player, int skill) {
+		for (Skill* known = player->pInfo ? player->pInfo->pFirstSkill : NULL; known;
+				known = known->pNextSkill) {
+			if (known->pSkillInfo && known->pSkillInfo->wSkillId == skill &&
+					known->dwOwnerId == (DWORD)-1)
+				return (int)known->dwSkillLevel;
+		}
+		return 0;
+	}
+
+	// The points of everybody who may have given the player a war cry: the
+	// player, should a cast of their own have gone unseen, with the points they
+	// have, and each barbarian of their party who is near enough for the game to
+	// have them, with those one of that level is taken to have in a game of this
+	// difficulty.
+	std::vector<BuffTimer::WarCryPoints> WarCryGivers(UnitAny* player,
+			const BuffTimer::WarCryPoints& own) {
+		std::vector<BuffTimer::WarCryPoints> givers(1, own);
+		const RosterUnit* self = NULL;
+		for (const RosterUnit* one = *p_D2CLIENT_PlayerUnitList; one && !self; one = one->pNext) {
+			if (one->dwUnitId == player->dwUnitId)
+				self = one;
+		}
+		if (!self || self->wPartyId == INVALID_PARTY_ID)
+			return givers;
+		for (const RosterUnit* one = *p_D2CLIENT_PlayerUnitList; one; one = one->pNext) {
+			if (one != self && one->dwClassId == CLASS_BAR && one->wPartyId == self->wPartyId &&
+					D2CLIENT_FindServerSideUnit(one->dwUnitId, UNIT_PLAYER))
+				givers.push_back(BuffTimer::AssumedWarCries(one->wLevel, D2CLIENT_GetDifficulty()));
+		}
+		return givers;
+	}
+
+	// How many frames a state somebody else's skill gave the player lasts. A war
+	// cry lasts par8 frames longer for each point its giver has in the other
+	// two, where the formula counts the player's own.
+	int FramesFromOther(UnitAny* player, const BuffTimer::Origin& origin) {
+		int frames = FramesOf(player, origin.skill, origin.level);
+		BuffTimer::WarCry cry;
+		if (WarCryOf(origin.skill, &cry)) {
+			const BuffTimer::WarCryPoints own(PointsIn(player, kSkillShout),
+				PointsIn(player, kSkillBattleOrders), PointsIn(player, kSkillBattleCommand));
+			const int theirs = BuffTimer::GiverSynergy(cry, origin.level, WarCryGivers(player, own));
+			const SkillsTxt& record = (*p_D2COMMON_sgptDataTable)->pSkillsTxt[origin.skill];
+			frames += (theirs - own.InOthers(cry)) * (int)record.dwParam8;
+		}
+		return frames;
+	}
+
+	// The icons from this one on are of debuffs.
+	const unsigned int kFirstDebuff = 39;
+
+	// Where a buff's time left is written: a band across the foot of its icon,
+	// dark enough to read text on whatever the icon is.
+	const int kTimerBandHeight = 9;
+
+	// The colon drawn between a timer's minutes and seconds in the game's own
+	// caption font: a clear pixel after the minutes, then its dots. The seconds
+	// follow at once, since a digit carries a clear pixel on its left.
+	const int kTimerDotGap = 1;
+	const int kTimerDotWidth = 2;
+	const int kTimerColonWidth = kTimerDotGap + kTimerDotWidth;
+	// The palette's match for muted text.
+	const int kTimerMutedDot = Tokens::Fill::Mark;
 }
 
 // ExpByLevel is indexed by level - 1, so level 99 is the last level the table
@@ -117,6 +267,13 @@ void ScreenInfo::OnLoad() {
 		"Experience Meter");
 	HudStyle::Register(kMeterStyle, GetName(), Settings::Category::Display, "Experience Meter",
 		meterStyle);
+
+	Settings::AddHeading(GetName(), Settings::Category::Display, "Buffs");
+	Settings::AddBool(GetName(), Settings::Category::Display, "Buff Timers",
+		"Buff timers", &buffTimersOn,
+		"Counts down on a buff's icon how long it has left. A curse counts down "
+		"in gray, as it can be lifted early. A war cry from another barbarian is "
+		"a guess at their points until one like it has been seen to run out.");
 
 	Settings::AddHeading(GetName(), Settings::Category::Map, "Automap text");
 	Settings::AddBool(GetName(), Settings::Category::Map, "Automap Info Customize",
@@ -186,6 +343,9 @@ void ScreenInfo::LoadConfig() {
 
 	HudStyle::Read(kMeterStyle, meterStyle);
 
+	buffTimersOn = true;
+	BH::config->ReadBoolean("Buff Timers", buffTimersOn);
+
 	BH::config->ReadArray("AutomapInfo", automapInfo);
 	automapCustomized = false;
 	BH::config->ReadBoolean("Automap Info Customize", automapCustomized);
@@ -249,6 +409,9 @@ void ScreenInfo::OnGameJoin() {
 	manageBuffs = true;
 	//}
 	activeBuffs = {};
+	statesBegun.clear();
+	lastCast = BuffTimer::Cast();
+	buffTimers.ForgetStates();
 
 	if (bFailedToWrite) {
 		bFailedToWrite = false;
@@ -583,6 +746,12 @@ void ScreenInfo::OnDraw() {
 	localtime_s(&time, &tTime);
 	strftime(szTime, sizeof(szTime), "%I:%M:%S %p", &time);
 
+	// The states are timed first: one that began since the last frame came from
+	// a skill the player was using by then.
+	TimeStatesBegun(pUnit);
+	NoteCast(pUnit, ticks);
+	buffTimers.Settle(ticks, IsAlive(pUnit->dwMode));
+
 	if (cf) {
 		//dc6 is loaded!		
 		if (manageBuffs) {
@@ -608,7 +777,7 @@ void ScreenInfo::OnDraw() {
 						manageConv = false;
 					}
 					else {
-						newBuff.isBuff = i < 39 ? true : false;
+						newBuff.isBuff = i < kFirstDebuff ? true : false;
 					}					
 					activeBuffs.push_back(newBuff);
 				} else if (state == 0 && buffFound) {
@@ -640,6 +809,8 @@ void ScreenInfo::OnDraw() {
 			unsigned int y = activeBuffs[i].isBuff ? buffY : debuffY;
 			int col = activeBuffs[i].isBuff ? 3 : 1; //3=Blue, 1=Red;
 			D2GFX_DrawCellContextEx(&buffContext, x, y, -1, DRAW_MODE_NORMAL, col);
+			if (buffTimersOn)
+				DrawBuffTimer(activeBuffs[i].state, ticks, x, y, cf->cells[0]->width);
 			if (mouseX > x && mouseX < x + cf->cells[0]->width && mouseY > y - cf->cells[0]->height && mouseY < y) {
 				DrawPopup(buffNames[activeBuffs[i].index], x + cf->cells[0]->width / 2, y - cf->cells[0]->height);
 			}
@@ -935,6 +1106,7 @@ void ScreenInfo::OnGamePacketRecv(BYTE* packet, bool* block) {
 			D2NET_SendPacket(1, 0, RequestQuestData);
 			break;
 		}
+
 	case 0xA8:
 		{
 	    	// Packet received when the character begins a new state (i.e. buff/effect received).
@@ -946,6 +1118,14 @@ void ScreenInfo::OnGamePacketRecv(BYTE* packet, bool* block) {
 			//DWORD me = pUnit ? pUnit->dwUnitId : 0;
 			if (state == 28) {
 				manageConv = true;
+			}
+			// The game has not read the packet yet, so the state's stats, which
+			// say where it came from, are not on the player until the next frame.
+			if (packet[1] == UNIT_PLAYER && pUnit && *(DWORD*)&packet[2] == pUnit->dwUnitId) {
+				const ULONGLONG now = BHGetTickCount();
+				if (!D2COMMON_GetUnitState(pUnit, state))
+					buffTimers.NewState(now);
+				statesBegun.push_back({ (BYTE)state, now });
 			}
 			manageBuffs = true;
 			break;
@@ -961,6 +1141,11 @@ void ScreenInfo::OnGamePacketRecv(BYTE* packet, bool* block) {
 				if (SkillWarningMap.find(state) != SkillWarningMap.end()) {
 					CurrentWarnings.push_back(new StateWarning(SkillWarningMap[state], BHGetTickCount()));
 				}
+				// One that began and ended between two frames is over with.
+				statesBegun.erase(std::remove_if(statesBegun.begin(), statesBegun.end(),
+					[state](const StateBegun& begun) { return begun.state == state; }),
+					statesBegun.end());
+				buffTimers.End(state, BHGetTickCount());
 			}
 			manageBuffs = true;
 			break;
@@ -1102,6 +1287,78 @@ void ScreenInfo::WriteRunTrackerData() {
 		os << ReplaceAutomapTokens(szColumnHeader) << endl; 
 	}
 	os << ReplaceAutomapTokens(szColumnData) << endl;
+}
+
+bool ScreenInfo::IsBuff(BYTE state) const {
+	const auto icon = std::find(buffs.begin(), buffs.end(), state);
+	return icon != buffs.end() && (unsigned int)(icon - buffs.begin()) < kFirstDebuff;
+}
+
+void ScreenInfo::NoteCast(UnitAny* player, ULONGLONG now) {
+	Skill* used = player->pInfo ? player->pInfo->pUsedSkill : NULL;
+	if (!used || !used->pSkillInfo || !IsUsingSkill(player->dwMode))
+		return;
+	lastCast.skill = used->pSkillInfo->wSkillId;
+	lastCast.level = D2COMMON_GetSkillLevel(player, used, TRUE);
+	lastCast.seenAt = now;
+	lastCast.seen = true;
+}
+
+void ScreenInfo::TimeStatesBegun(UnitAny* player) {
+	for (const StateBegun& begun : statesBegun) {
+		BuffTimer::Origin origin;
+		const bool sent = OriginOf(player, begun.state, &origin);
+		const bool cast = BuffTimer::CameFrom(lastCast, begun.at) &&
+			Gives(lastCast.skill, begun.state) && (!sent || origin.skill == lastCast.skill);
+		BuffTimer::WarCry cry;
+		if (cast) {
+			// The level is the server's where it sent one: it is the server that
+			// works out how long the state lasts.
+			buffTimers.Begin(begun.state, begun.at,
+				FramesOf(player, lastCast.skill, sent ? origin.level : lastCast.level));
+		} else if (!sent || !Gives(origin.skill, begun.state)) {
+			buffTimers.BeginUntimed(begun.state);
+		} else if (WarCryOf(origin.skill, &cry)) {
+			// A war cry lasts as long as its giver's points make it.
+			buffTimers.BeginGuessed(begun.state, begun.at, origin, FramesFromOther(player, origin));
+		} else {
+			buffTimers.Begin(begun.state, begun.at, FramesFromOther(player, origin));
+		}
+	}
+	statesBegun.clear();
+}
+
+// The icon is drawn up from x, y, its bottom left corner.
+void ScreenInfo::DrawBuffTimer(BYTE state, ULONGLONG now, int x, int y, int width) {
+	unsigned long long left = 0;
+	if (!buffTimers.Remaining(state, now, &left))
+		return;
+	// A buff lasts its time out. A curse can be lifted before then.
+	const bool lasts = IsBuff(state);
+	const int top = y - kTimerBandHeight;
+	Boxhook::Draw(x, top, width, kTimerBandHeight, Tokens::Fill::Base, BTOneFourth);
+	const TextColor color = lasts ?Tokens::Text::Body : Tokens::Text::Muted;
+	const std::string label = BuffTimer::Label(left);
+	const size_t colon = label.find(':');
+	if (colon == std::string::npos || D2gl::DrawsHdText()) {
+		Texthook::Draw(x + width / 2, top + 1, Center, Tokens::Type::Caption, color, label);
+		return;
+	}
+
+	// The game's own caption font draws a colon too dark to read, so its two
+	// dots are drawn here, in the room the glyph takes.
+	const std::string minutes = label.substr(0, colon);
+	const std::string seconds = label.substr(colon + 1);
+	const int minutesWidth = Texthook::GetTextSize(minutes, Tokens::Type::Caption).x;
+	const int secondsWidth = Texthook::GetTextSize(seconds, Tokens::Type::Caption).x;
+	const int textLeft = x + (width - (minutesWidth + kTimerColonWidth + secondsWidth)) / 2;
+	const int dots = textLeft + minutesWidth + kTimerDotGap;
+	const int dotColor = lasts ?Tokens::Fill::Lit : kTimerMutedDot;
+	Texthook::Draw(textLeft, top + 1, None, Tokens::Type::Caption, color, minutes);
+	Boxhook::Draw(dots, top + 2, kTimerDotWidth, 1, dotColor, BTNormal);
+	Boxhook::Draw(dots, top + 5, kTimerDotWidth, 1, dotColor, BTNormal);
+	Texthook::Draw(textLeft + minutesWidth + kTimerColonWidth, top + 1, None, Tokens::Type::Caption,
+		color, seconds);
 }
 
 void ScreenInfo::DrawPopup(wchar_t* buffName, int x, int y) {	

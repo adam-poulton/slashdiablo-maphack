@@ -5,6 +5,7 @@
 #include "../../Drawing.h"
 #include "../Tracking/HudStyle.h"
 #include "AutomapCorner.h"
+#include "BuffTimer.h"
 #include <deque>
 
 struct StateCode {
@@ -22,6 +23,11 @@ struct Buff {
 	BYTE state;
 	int index;
 	BOOL isBuff;
+};
+
+struct StateBegun {
+	BYTE state;
+	ULONGLONG at;
 };
 
 class ScreenInfo : public Module {
@@ -107,6 +113,17 @@ class ScreenInfo : public Module {
 		vector<Buff> activeBuffs;
 		vector<BYTE> buffs;
 		vector<wchar_t*> buffNames;
+
+		// The states the server has said began on the player, which the game has
+		// yet to act on, the skill the player was last seen using, and how long
+		// each state has left.
+		vector<StateBegun> statesBegun;
+		BuffTimer::Cast lastCast;
+		BuffTimer::Timers buffTimers;
+		bool IsBuff(BYTE state) const;
+		void NoteCast(UnitAny* player, ULONGLONG now);
+		void TimeStatesBegun(UnitAny* player);
+		void DrawBuffTimer(BYTE state, ULONGLONG now, int x, int y, int width);
 	public:
 		static map<std::string, Toggle> Toggles;
 

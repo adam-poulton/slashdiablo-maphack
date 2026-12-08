@@ -311,6 +311,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Codex\MonsterTab.cpp" />
     <ClCompile Include="Modules\Codex\UniqueTab.cpp" />
     <ClCompile Include="Modules\ScreenInfo\AutomapCorner.cpp" />
+    <ClCompile Include="Modules\ScreenInfo\BuffTimer.cpp" />
     <ClCompile Include="Modules\ScreenInfo\ScreenInfo.cpp" />
     <ClCompile Include="MPQInit.cpp" />
     <ClCompile Include="MPQReader.cpp" />
@@ -590,6 +591,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Codex\MonsterTab.h" />
     <ClInclude Include="Modules\Codex\UniqueTab.h" />
     <ClInclude Include="Modules\ScreenInfo\AutomapCorner.h" />
+    <ClInclude Include="Modules\ScreenInfo\BuffTimer.h" />
     <ClInclude Include="Modules\ScreenInfo\ScreenInfo.h" />
     <ClInclude Include="MPQInit.h" />
     <ClInclude Include="MPQReader.h" />

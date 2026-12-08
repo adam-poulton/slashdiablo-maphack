@@ -438,7 +438,7 @@ struct Skill {
 	DWORD _1[8];					//0x08
 	DWORD dwSkillLevel;				//0x28
 	DWORD _2[2];					//0x2C
-	DWORD dwFlags;					//0x30
+	DWORD dwOwnerId;				//0x34 the item lending the skill, -1 for the unit's own
 };
 
 struct Info {
@@ -446,6 +446,7 @@ struct Info {
 	Skill *pFirstSkill;				//0x04
 	Skill *pLeftSkill;				//0x08
 	Skill *pRightSkill;				//0x0C
+	Skill *pUsedSkill;				//0x10 the skill being used, NULL between uses
 };
 
 struct ItemData {
