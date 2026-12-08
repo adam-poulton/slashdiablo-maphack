@@ -338,6 +338,8 @@ if defined D2Path (
     <ClCompile Include="Modules\NpcTalk\TalkMenu.cpp" />
     <ClCompile Include="Modules\TownPortal\PortalDelay.cpp" />
     <ClCompile Include="Modules\TownPortal\TownPortal.cpp" />
+    <ClCompile Include="Modules\MovementMode\MoveClick.cpp" />
+    <ClCompile Include="Modules\MovementMode\MovementMode.cpp" />
     <ClCompile Include="Modules\Race\EditPage.cpp" />
     <ClCompile Include="Modules\Race\Race.cpp" />
     <ClCompile Include="Modules\Race\RaceHudLayout.cpp" />
@@ -619,6 +621,8 @@ if defined D2Path (
     <ClInclude Include="Modules\NpcTalk\TalkMenu.h" />
     <ClInclude Include="Modules\TownPortal\PortalDelay.h" />
     <ClInclude Include="Modules\TownPortal\TownPortal.h" />
+    <ClInclude Include="Modules\MovementMode\MoveClick.h" />
+    <ClInclude Include="Modules\MovementMode\MovementMode.h" />
     <ClInclude Include="Modules\Race\EditPage.h" />
     <ClInclude Include="Modules\Race\Race.h" />
     <ClInclude Include="Modules\Race\RaceHudLayout.h" />
