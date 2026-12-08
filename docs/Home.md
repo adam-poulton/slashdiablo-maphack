@@ -67,6 +67,8 @@ the `Tools` button off the screen: the hotkeys still open the menu and the tools
 * [Classes](Classes.md)
 * [Color Palette and Chat Colors](Color-Palette-and-Chat-Colors.md)
 * [Gem Types](Gem-Types.md)
+* [Item Link Format](Item-Link-Format.md) - how an item linked in chat is
+  written, for tools that read or relay links
 * [Monsters](Monsters.md)
 * [Skills](Skills.md)
 * [Skill Tabs](Skill-Tabs.md)
