@@ -269,6 +269,8 @@ if defined D2Path (
     <ClCompile Include="Modules\ItemMover\ItemGrid.cpp" />
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
     <ClCompile Include="Modules\Maphack\ChestKind.cpp" />
+    <ClCompile Include="Modules\Maphack\ShrineKind.cpp" />
+    <ClCompile Include="Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="Modules\Maphack\DarkLava.cpp" />
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
@@ -300,6 +302,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Forge\MarkerList.cpp" />
     <ClCompile Include="Modules\Forge\MonsterPanel.cpp" />
     <ClCompile Include="Modules\Forge\TownsfolkPanel.cpp" />
+    <ClCompile Include="Modules\Forge\ClickablesPanel.cpp" />
     <ClCompile Include="WholeFile.cpp" />
     <ClCompile Include="ConfigText.cpp" />
     <ClCompile Include="Modules\Codex\CodexSummary.cpp" />
@@ -555,6 +558,8 @@ if defined D2Path (
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />
     <ClInclude Include="Modules\Maphack\Maphack.h" />
     <ClInclude Include="Modules\Maphack\ChestKind.h" />
+    <ClInclude Include="Modules\Maphack\ShrineKind.h" />
+    <ClInclude Include="Modules\Maphack\ShrineMarks.h" />
     <ClInclude Include="Modules\Maphack\DarkLava.h" />
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
@@ -590,6 +595,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Forge\MarkerList.h" />
     <ClInclude Include="Modules\Forge\MonsterPanel.h" />
     <ClInclude Include="Modules\Forge\TownsfolkPanel.h" />
+    <ClInclude Include="Modules\Forge\ClickablesPanel.h" />
     <ClInclude Include="WholeFile.h" />
     <ClInclude Include="ConfigText.h" />
     <ClInclude Include="DataFiles.h" />

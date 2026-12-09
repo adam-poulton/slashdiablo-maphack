@@ -34,6 +34,7 @@ Major features include:
   * Configurable monster colors (see [Monster Colors](docs/Monster-Colors.md))
   * Indicators of current level's exits
   * Chests shown on the automap
+  * The kinds of shrine you choose marked on the automap while one is near you
   * Ring showing how close you have to be to a monster's death to gain
     experience from it
   * Configurable automap overlay offset for non-vanilla resolutions (1.13c only)
