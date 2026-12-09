@@ -21,6 +21,7 @@ void GalleryWindow::OnLoad() {
 	AddPanel(new GalleryTokensPanel(GetUI()));
 	AddPanel(new GalleryLayoutPanel(GetUI()));
 	AddPanel(new GalleryMorePanel(GetUI()));
+	AddPanel(new GalleryTablePanel(GetUI()));
 }
 
 // The footer as it is once something has been changed. Nothing here has been, so

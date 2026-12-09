@@ -1,4 +1,5 @@
 #include "AffixCatalogue.h"
+#include <map>
 #include <string>
 #include <vector>
 #include "../ItemDescription.h"
@@ -32,7 +33,16 @@ static std::string NameOf(const std::string& code) {
 	return (localized.length() > 0) ? localized : code;
 }
 
-bool ReadRow(Table& table, int row, Catalogue::Source& source) {
+// The highest an affix level goes, whatever the item and the monster dropping
+// it. A row asking for more is one the game holds and never rolls.
+static const int kAffixLevelMost = 99;
+
+// The kinds of base each wording of them comes to, kept while a table is read:
+// the thousand rows of one word their kinds a few dozen ways between them.
+typedef std::map<std::string, std::vector<std::string>> TypeNames;
+
+static bool ReadRow(Table& table, int row, Catalogue::Source& source,
+		TypeNames& known) {
 	if (row < 0)
 		return false;
 	JSONObject* entry = table.entryAt(row);
@@ -65,10 +75,22 @@ bool ReadRow(Table& table, int row, Catalogue::Source& source) {
 	// Armor, Ring, Amulet" or "Melee Weapon (not Wand, Orb)". The exclusions
 	// are the tables' own way of carving a kind out of a broader one, so
 	// leaving them off would say the affix rolls where it cannot.
-	source.itemType = ItemDescription::ReadTypes(*entry, kTypeCount,
-		kExcludedTypeCount).text;
+	ItemDescription::ItemTypes types = ItemDescription::ReadTypes(*entry,
+		kTypeCount, kExcludedTypeCount);
+	source.itemType = types.text;
+	auto names = known.find(types.text);
+	if (names == known.end()) {
+		names = known.insert(std::make_pair(types.text,
+			ItemDescription::TypesWithin(types))).first;
+	}
+	source.itemTypeNames = names->second;
+	source.itemTypesNamed = types.names;
 	source.level = atoi(entry->getString("level").c_str());
+	source.maxLevel = atoi(entry->getString("maxlevel").c_str());
 	source.requiredLevel = atoi(entry->getString("levelreq").c_str());
+	// The game passes a row over for a rare or a crafted item unless the table
+	// marks it for them, so an unmarked row is one only a magic item carries.
+	source.magicOnly = entry->getString("rare").compare("1") != 0;
 	// Magic is the only quality an affix is drawn in on its own. It also goes
 	// on rares and on crafted items, but there it shares the name with others
 	// and none of them colours it.
@@ -86,30 +108,47 @@ bool ReadRow(Table& table, int row, Catalogue::Source& source) {
 	return true;
 }
 
-static std::vector<Catalogue::Source> ReadRows(Table& table,
-		bool requireSpawnable) {
+bool ReadRow(Table& table, int row, Catalogue::Source& source) {
+	TypeNames known;
+	return ReadRow(table, row, source, known);
+}
+
+// Whether any row says anything in a column. A table without the column says
+// nothing about what it would have decided, so it decides nothing.
+static bool Carries(Table& table, const char* column) {
+	for (int i = 0; i < table.size(); i++) {
+		JSONObject* entry = table.entryAt(i);
+		if (entry && Trim(entry->getString(column)).length() > 0)
+			return true;
+	}
+	return false;
+}
+
+std::vector<Catalogue::Source> Read(Table& table) {
+	// Only what the game rolls. Picking an affix, it passes over a row that is
+	// not spawnable, a row whose frequency is zero, which is how the table
+	// retires the affixes the expansion replaced, and a row asking for a level
+	// no affix level reaches.
+	const bool flagged = Carries(table, "spawnable");
+	const bool weighted = Carries(table, "frequency");
+
 	std::vector<Catalogue::Source> read;
+	TypeNames known;
 	for (int i = 0; i < table.size(); i++) {
 		JSONObject* entry = table.entryAt(i);
 		if (!entry)
 			continue;
-		if (requireSpawnable && entry->getString("spawnable").compare("1") != 0)
+		if (flagged && entry->getString("spawnable").compare("1") != 0)
+			continue;
+		if (weighted && atoi(entry->getString("frequency").c_str()) <= 0)
+			continue;
+		if (atoi(entry->getString("level").c_str()) > kAffixLevelMost)
 			continue;
 
 		Catalogue::Source source;
-		if (ReadRow(table, i, source))
+		if (ReadRow(table, i, source, known))
 			read.push_back(source);
 	}
-	return read;
-}
-
-std::vector<Catalogue::Source> Read(Table& table) {
-	// Only what the game rolls, which leaves out the rows kept in the table but
-	// turned off. A table carrying no such column would leave nothing at all,
-	// so a second pass takes every row rather than no affixes.
-	std::vector<Catalogue::Source> read = ReadRows(table, true);
-	if (read.empty())
-		read = ReadRows(table, false);
 	return read;
 }
 

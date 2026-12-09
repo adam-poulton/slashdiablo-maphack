@@ -115,11 +115,11 @@ TEST_CASE("every source of every catalogue is in the index") {
 	expected.insert(expected.end(), bases.begin(), bases.end());
 
 	std::vector<std::string> prefixes = AnswersFrom(kPrefix, {});
-	CHECK(prefixes.size() == 587);
+	CHECK(prefixes.size() == 501);
 	expected.insert(expected.end(), prefixes.begin(), prefixes.end());
 
 	std::vector<std::string> suffixes = AnswersFrom(kSuffix, {});
-	CHECK(suffixes.size() == 574);
+	CHECK(suffixes.size() == 465);
 	expected.insert(expected.end(), suffixes.begin(), suffixes.end());
 
 	CHECK(Answers({}) == expected);
@@ -253,9 +253,9 @@ TEST_CASE("a query can be scoped to one kind") {
 	// The affixes are two kinds of source rather than one, so that a prefix is
 	// not mistaken for a suffix any more than for a unique.
 	query.kind = AffixCatalogue::PrefixKind;
-	CHECK(StatIndex::Find(query).size() == 587);
+	CHECK(StatIndex::Find(query).size() == 501);
 	query.kind = AffixCatalogue::SuffixKind;
-	CHECK(StatIndex::Find(query).size() == 574);
+	CHECK(StatIndex::Find(query).size() == 465);
 
 	// A kind no catalogue registers, which is what every catalogue not yet
 	// written looks like.
@@ -475,7 +475,7 @@ TEST_CASE("an affix is reachable by the words a player types about it") {
 
 	CHECK(AnswersFrom(kSuffix, {
 		Criterion::OnText("large charm"),
-		Criterion::OnStat("maxhp", StatIndex::GreaterThan, 45),
+		Criterion::OnStat("maxhp", StatIndex::GreaterThan, 40),
 	}) == std::vector<std::string>({ "of Vita" }));
 }
 

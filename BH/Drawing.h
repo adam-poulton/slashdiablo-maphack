@@ -10,10 +10,12 @@
 #include "Drawing\Molecules\Checkhook\Checkhook.h"
 #include "Drawing\Organisms\Colorhook\Colorhook.h"
 #include "Drawing\Molecules\Combohook\Combohook.h"
+#include "Drawing\Molecules\Combohook\MultiCombohook.h"
 #include "Drawing\Molecules\Inputhook\Inputhook.h"
 #include "Drawing\Molecules\Keyhook\Keyhook.h"
 #include "Drawing\Organisms\Listhook\Listhook.h"
 #include "Drawing\Organisms\Scrollhook\Scrollhook.h"
+#include "Drawing\Organisms\Tablehook\Tablehook.h"
 #include "Drawing\Molecules\Sliderhook\Sliderhook.h"
 #include "Drawing\Molecules\Tooltiphook\Tooltiphook.h"
 

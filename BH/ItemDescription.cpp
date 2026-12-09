@@ -1,6 +1,7 @@
 #include "ItemDescription.h"
 #include <algorithm>
 #include <map>
+#include <set>
 #include "StatDescriptions.h"
 #include "StringUtil.h"
 #include "TableReader.h"
@@ -318,11 +319,16 @@ std::string TypeName(const std::string& code) {
 // The kinds of base one of the two columns of them names, in table order and
 // without a repeat of one already named. The codes are kept alongside the names
 // for a caller that needs the type itself and not only what it is called.
+//
+// A code ItemTypes.txt does not have is left out: no item is of that kind, so
+// the row applies to nothing through it. MagicPrefix.txt spells "staf" as
+// "staff" on the sorceress skill tab prefixes, which is why those never roll
+// on a staff.
 static void AppendTypes(JSONObject& entry, const char* column, int count,
 		std::vector<std::string>& names, std::vector<std::string>* codes) {
 	for (int n = 1; n <= count; n++) {
 		std::string code = Trim(entry.getString(column + std::to_string(n)));
-		if (code.length() == 0)
+		if (code.length() == 0 || !Tables::ItemTypes.findEntry("Code", code))
 			continue;
 		std::string name = TypeName(code);
 		if (std::find(names.begin(), names.end(), name) != names.end())
@@ -338,12 +344,50 @@ ItemTypes ReadTypes(JSONObject& entry, int typeCount, int excludedTypeCount) {
 	AppendTypes(entry, "itype", typeCount, types.names, &types.codes);
 
 	std::vector<std::string> excluded;
-	AppendTypes(entry, "etype", excludedTypeCount, excluded, NULL);
+	AppendTypes(entry, "etype", excludedTypeCount, excluded, &types.excluded);
 
 	types.text = Join(types.names, ", ");
 	if (types.text.length() > 0 && !excluded.empty())
 		types.text += " (not " + Join(excluded, ", ") + ")";
 	return types;
+}
+
+// A kind and every kind it is under, through both of the kinds the table gives
+// it. seen is what stops a table whose kinds lead back to themselves.
+static void KindsOver(const std::string& code, std::set<std::string>& seen) {
+	if (code.length() == 0 || !seen.insert(code).second)
+		return;
+	JSONObject* entry = Tables::ItemTypes.findEntry("Code", code);
+	if (!entry)
+		return;
+	KindsOver(Trim(entry->getString("Equiv1")), seen);
+	KindsOver(Trim(entry->getString("Equiv2")), seen);
+}
+
+static bool HoldsAny(const std::set<std::string>& kinds, const std::vector<std::string>& codes) {
+	for (const std::string& code : codes) {
+		if (kinds.count(code) > 0)
+			return true;
+	}
+	return false;
+}
+
+std::vector<std::string> TypesWithin(const ItemTypes& types) {
+	std::vector<std::string> within;
+	for (int i = 0; i < Tables::ItemTypes.size(); i++) {
+		JSONObject* entry = Tables::ItemTypes.entryAt(i);
+		if (!entry)
+			continue;
+		const std::string code = Trim(entry->getString("Code"));
+		std::set<std::string> over;
+		KindsOver(code, over);
+		if (!HoldsAny(over, types.codes) || HoldsAny(over, types.excluded))
+			continue;
+		const std::string name = TypeName(code);
+		if (std::find(within.begin(), within.end(), name) == within.end())
+			within.push_back(name);
+	}
+	return within;
 }
 
 // Which stat moves which number. Going by the stat a property writes rather than

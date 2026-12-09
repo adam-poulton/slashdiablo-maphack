@@ -54,7 +54,7 @@ void CodexWindow::OnLoad() {
 		"Codex.");
 
 	RegisterToggleKey(Settings::Category::Input, "Codex",
-		"Opens the codex of runewords, uniques, sets, recipes, bases, monsters and areas.");
+		"Opens the codex of runewords, uniques, sets, recipes, bases, affixes, monsters and areas.");
 
 	CreateTool("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);
 
@@ -81,6 +81,7 @@ void CodexWindow::OnLoad() {
 	AddConditionPanel(new SetTab(GetUI(), conditions), SetCatalogue::Kind);
 	AddPanel(new RecipeTab(GetUI()));
 	AddPanel(new BaseTab(GetUI()));
+	AddPanel(new AffixTab(GetUI()));
 
 	monsters = new MonsterTab(GetUI(), &difficulty, &showMonsterImages);
 	areas = new AreaTab(GetUI(), &difficulty);

@@ -21,10 +21,12 @@
     <ClCompile Include="Drawing\Organisms\Completionhook\Completionhook.cpp" />
     <ClCompile Include="Drawing\Organisms\MapIconhook\MapIconhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Combohook\Combohook.cpp" />
+    <ClCompile Include="Drawing\Molecules\Combohook\MultiCombohook.cpp" />
     <ClCompile Include="Drawing\Molecules\Sliderhook\Sliderhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Inputhook\Inputhook.cpp" />
     <ClCompile Include="Drawing\Molecules\Keyhook\Keyhook.cpp" />
     <ClCompile Include="Drawing\Organisms\Listhook\Listhook.cpp" />
+    <ClCompile Include="Drawing\Organisms\Tablehook\Tablehook.cpp" />
     <ClCompile Include="Drawing\Molecules\Tooltiphook\Tooltiphook.cpp" />
     <ClCompile Include="Drawing\Atoms\Boxhook\Boxhook.cpp" />
     <ClCompile Include="Drawing\Atoms\Crosshook\Crosshook.cpp" />
@@ -131,6 +133,8 @@
     <ClCompile Include="Modules\Codex\BestiaryView.cpp" />
     <ClCompile Include="Modules\Codex\MonsterTab.cpp" />
     <ClCompile Include="Modules\Codex\UniqueTab.cpp" />
+    <ClCompile Include="Modules\Codex\AffixRows.cpp" />
+    <ClCompile Include="Modules\Codex\AffixTab.cpp" />
     <ClCompile Include="Modules\ScreenInfo\AutomapCorner.cpp" />
     <ClCompile Include="Modules\ScreenInfo\BuffTimer.cpp" />
     <ClCompile Include="Modules\ScreenInfo\ScreenInfo.cpp" />
@@ -249,6 +253,7 @@
     <ClInclude Include="Drawing\Organisms\Completionhook\Completionhook.h" />
     <ClInclude Include="Drawing\Organisms\MapIconhook\MapIconhook.h" />
     <ClInclude Include="Drawing\Molecules\Combohook\Combohook.h" />
+    <ClInclude Include="Drawing\Molecules\Combohook\MultiCombohook.h" />
     <ClInclude Include="Drawing\Molecules\Sliderhook\Sliderhook.h" />
     <ClInclude Include="Drawing\Molecules\Sliderhook\SliderRange.h" />
     <ClInclude Include="Drawing\Opacity\Opacity.h" />
@@ -259,6 +264,8 @@
     <ClInclude Include="Drawing\Molecules\Inputhook\Inputhook.h" />
     <ClInclude Include="Drawing\Molecules\Keyhook\Keyhook.h" />
     <ClInclude Include="Drawing\Organisms\Listhook\Listhook.h" />
+    <ClInclude Include="Drawing\Organisms\Tablehook\Tablehook.h" />
+    <ClInclude Include="Drawing\Organisms\Tablehook\TableRows.h" />
     <ClInclude Include="Drawing\Molecules\Tooltiphook\Tooltiphook.h" />
     <ClInclude Include="Drawing\Atoms\Boxhook\Boxhook.h" />
     <ClInclude Include="Drawing\Atoms\Crosshook\Crosshook.h" />
@@ -399,6 +406,8 @@
     <ClInclude Include="Modules\Codex\BestiaryView.h" />
     <ClInclude Include="Modules\Codex\MonsterTab.h" />
     <ClInclude Include="Modules\Codex\UniqueTab.h" />
+    <ClInclude Include="Modules\Codex\AffixRows.h" />
+    <ClInclude Include="Modules\Codex\AffixTab.h" />
     <ClInclude Include="Modules\ScreenInfo\AutomapCorner.h" />
     <ClInclude Include="Modules\ScreenInfo\BuffTimer.h" />
     <ClInclude Include="Modules\ScreenInfo\ScreenInfo.h" />

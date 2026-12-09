@@ -81,6 +81,8 @@
     <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="BaseItemTests.cpp" />
     <ClCompile Include="BestiaryTests.cpp" />
+    <ClCompile Include="AffixRowsTests.cpp" />
+    <ClCompile Include="..\BH\Modules\Codex\AffixRows.cpp" />
     <ClCompile Include="BestiaryTextTests.cpp" />
     <ClCompile Include="..\BH\Modules\Codex\BestiaryText.cpp" />
     <ClCompile Include="BitReaderTests.cpp" />
@@ -106,6 +108,7 @@
     <ClCompile Include="StatHelpTests.cpp" />
     <ClCompile Include="ColumnsTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />
+    <ClCompile Include="TableRowsTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="WholeRowsTests.cpp" />

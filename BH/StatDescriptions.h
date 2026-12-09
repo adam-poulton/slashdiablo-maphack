@@ -67,6 +67,22 @@ namespace StatDescriptions {
 	// they appear in property parameters.
 	std::string GetSkillName(const std::string& idOrName);
 
+	// What a property granting charges of a skill comes to: the levels the
+	// skill is charged at and how many charges of it there are, from the least
+	// to the most of each.
+	struct ChargeRange {
+		int levelLow, levelHigh;
+		int chargesLow, chargesHigh;
+	};
+
+	// A property says both outright where its min, the charges, and its max,
+	// the level, are above zero. Where one is not, the game works it out from
+	// the level of the item the property lands on, as it does for every affix
+	// that grants charges, so the answer here is the whole span an item level
+	// of 1 to 99 gives. The skill's required level and the most levels it can
+	// have, from Skills.txt, are what the game measures the item's level by.
+	ChargeRange ChargesFor(int min, int max, int skillRequiredLevel, int skillMostLevels);
+
 	// The game's own words for an item only one class can use, "(Amazon Only)",
 	// given the three letter class code the item tables restrict it by. Empty
 	// where the code names no class, which is what an unrestricted item's

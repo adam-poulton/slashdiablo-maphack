@@ -130,4 +130,22 @@ class GalleryMorePanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
+// A table: headings that sort, words that wrap in their column, a cell of two
+// lines, a column of ticks and one of figures, and more rows than fit so that
+// it scrolls. Its rows answer a click, and which was clicked is said under it.
+class GalleryTablePanel : public UIPanel {
+	private:
+		Drawing::Flexhook* root;
+		Drawing::Tablehook* table;
+		Drawing::Texthook* said;
+		bool filled;
+
+	public:
+		GalleryTablePanel(Drawing::UI* ui);
+
+		void OnDraw();
+		unsigned int GetMinWidth();
+		unsigned int GetMinHeight();
+};
+
 #endif
