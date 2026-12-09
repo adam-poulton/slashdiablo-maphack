@@ -68,6 +68,57 @@ TEST_CASE("a property list reads as the game words it") {
 	}));
 }
 
+TEST_CASE("charges a property names outright are the charges it grants") {
+	const StatDescriptions::ChargeRange charges = StatDescriptions::ChargesFor(30, 21, 30, 20);
+	CHECK(charges.levelLow == 21);
+	CHECK(charges.levelHigh == 21);
+	CHECK(charges.chargesLow == 30);
+	CHECK(charges.chargesHigh == 30);
+}
+
+TEST_CASE("charges left to the item span what its levels come to") {
+	SUBCASE("a level below zero is roughly the level reached on an item of 99") {
+		// Freezing Arrow asks for level 30, which leaves 69 item levels: a
+		// level for each 34 of them, and an eighth more charges with each.
+		const StatDescriptions::ChargeRange charges = StatDescriptions::ChargesFor(-20, -2, 30, 20);
+		CHECK(charges.levelLow == 1);
+		CHECK(charges.levelHigh == 2);
+		CHECK(charges.chargesLow == 22);
+		CHECK(charges.chargesHigh == 25);
+	}
+
+	SUBCASE("a level of zero is one for every four item levels, up to the skill's most") {
+		CHECK(StatDescriptions::ChargesFor(10, 0, 30, 20).levelHigh == 18);
+		CHECK(StatDescriptions::ChargesFor(10, 0, 1, 20).levelHigh == 20);
+		// A skill with no most of its own is held to twenty.
+		CHECK(StatDescriptions::ChargesFor(10, 0, 1, 0).levelHigh == 20);
+	}
+
+	SUBCASE("no charges named are five, and there are never more than 255") {
+		CHECK(StatDescriptions::ChargesFor(0, 3, 30, 20).chargesLow == 5);
+		CHECK(StatDescriptions::ChargesFor(-250, -20, 1, 20).chargesHigh == 255);
+	}
+
+	SUBCASE("a skill asking for more than any item level is still level one") {
+		const StatDescriptions::ChargeRange charges = StatDescriptions::ChargesFor(-20, -3, 120, 20);
+		CHECK(charges.levelLow == 1);
+		CHECK(charges.levelHigh == 1);
+	}
+}
+
+TEST_CASE("a line of charges left to the item says the span of them") {
+	// The suffix "of Teleportation" as amulets and circlets roll it.
+	Property charged = Make("charged", -20, -3, 0);
+	charged.param = "54";
+	CHECK(PropertyStats::Lines({ charged }) ==
+		std::vector<std::string>({ "Level 1-3 Teleport (22-27 Charges)" }));
+
+	charged.min = 33;
+	charged.max = 1;
+	CHECK(PropertyStats::Lines({ charged }) ==
+		std::vector<std::string>({ "Level 1 Teleport (33/33 Charges)" }));
+}
+
 TEST_CASE("a property list adds up to the totals it grants") {
 	std::vector<StatDescriptions::StatTotal> totals =
 		PropertyStats::Totals(UniqueProperties("Mara's Kaleidoscope"));

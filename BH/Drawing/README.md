@@ -19,8 +19,8 @@ be drawn a quarter, a half or three quarters opaque, and a line at any opacity
 |---|---|
 | `Tokens/` | Every colour, text role, font, step of spacing and standard height, said once |
 | `Atoms/` | What draws one thing: `Boxhook`, `Linehook`, `Framehook`, `Texthook`, `Icons`, `Iconhook`, `ItemImage`, `MonsterSprite` (in `UnitSprite/`), `Dividerhook`, `Badgehook`, `Scrollbar` |
-| `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Paragraphhook`, `Tooltiphook`, `Sectionhook` |
-| `Organisms/` | Several controls working as one: `Listhook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
+| `Molecules/` | One control: `Buttonhook`, `Checkhook`, `Togglehook`, `Inputhook`, `Keyhook`, `Combohook`, `MultiCombohook`, `Sliderhook`, `Tabhook`, `Segmentedhook`, `Radiohook`, `Fieldhook`, `Progresshook`, `Bannerhook`, `Emptyhook`, `Paragraphhook`, `Tooltiphook`, `Sectionhook` |
+| `Organisms/` | Several controls working as one: `Listhook`, `Tablehook`, `Scrollhook`, `Colorhook`, `MapIconhook`, `Menuhook`, `Dialoghook`, `Toasthook`, `Completionhook` |
 | `Layout/` | `Flexhook`, the container, the solver under it, `Foldhook`, a column that folds away, and `Columns.h`, which cuts a width into columns |
 | `Motion/` | `Tween`, `Fold`, and the switch that turns motion off |
 | `Opacity/` | What an opacity is drawn as, for a line and for a box |
@@ -222,6 +222,56 @@ A list whose groups nest, groups in groups, as the Forge's list does:
 or from a search: a search keeps the rows that hold it, the groups they are
 in, and everything under a group that holds it, and holds every group open
 until it is cleared. It is pure, and tested.
+
+## Tables
+
+A `Tablehook` is for rows that are read across and compared with one another:
+several things said of each of many. A `Listhook` is for rows that are picked,
+with what is picked described somewhere else. The Codex's Affixes tab is the
+worked example of a table, and its other tabs of a list.
+
+```cpp
+std::vector<TableColumn> columns;
+columns.push_back(TableColumn("Name", 0).Sorting());
+columns.push_back(TableColumn("Rolls on", 150, 1).Sorting().Wrapping());
+columns.push_back(TableColumn("Magic only", 0).Aligned(Center).Sorting());
+columns.push_back(TableColumn("Level", 0, 0, Tokens::Text::Value).Aligned(Right).Sorting());
+table->SetColumns(columns);
+```
+
+- A column is given its least width and a weight. What the columns do not need
+  goes to the ones with a weight, so the columns of words take the room and a
+  column of figures keeps its own. A column is never narrower than its heading,
+  so a least of 0 is "as wide as the heading". A column whose cells must not be
+  cut is given the width of the widest of them, measured with
+  `Tablehook::WidthOf` over every row it will ever hold and not only the ones
+  a search leaves, so that the columns do not move as the rows change.
+- A cell is a line of text, or several. In a column that is `Wrapping()` a line
+  too long for it goes on to the next line, and elsewhere it is cut short. A row
+  is as tall as its tallest cell, and has a rule under it.
+- A heading in gold is `Sorting()`: a click sorts by it upwards, again
+  downwards, and a third time puts the rows back as they were given. The
+  heading sorted by is white, with an arrow in the accent. A cell that is
+  `Numbered()` is sorted by its number and not by how it is spelled.
+- A cell that is `Marked()` draws an icon in place of its words: a tick down a
+  column that is yes or no. Number such cells so that the column sorts both
+  ways.
+- Rows lift under the mouse only once `SetOnRowClicked` is given a handler. A
+  table that is only read does not offer to be clicked.
+- `SetEmptyText` is what the table says in place of its rows while it has none.
+- The table measures text, so its columns and rows are set on the draw thread.
+
+A table is narrowed with controls in a row over it. One of several things that
+shut each other out is a `Segmentedhook`. Any number of many is a
+`MultiCombohook`: a dropdown whose rows are ticked and cleared, which stays
+open until it is clicked away from, and whose box says what is chosen, by name
+while that fits and then by how many. Its placeholder is what choosing nothing
+means, as in `Any base type`. The panel reads `GetChosen()` as it draws and
+fills the table again when that has changed.
+
+`TableRows.h` is the arithmetic under it: the order a column puts the rows in,
+and which rows are whole on screen where each has its own height. It is pure,
+and tested.
 
 ## Lists whose rows are carried
 

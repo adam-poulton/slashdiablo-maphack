@@ -76,6 +76,31 @@ namespace Drawing {
 			unsigned int ValueX(unsigned int x, unsigned int width);
 			int ValueAlignment();
 
+			bool IsOpen() { return active; };
+
+			// Told as the list shuts, however it came to.
+			virtual void OnShut() {};
+
+			// Scrolls the open list no further than it takes to show an option.
+			void Reveal(unsigned int index);
+
+			// What the closed box says, in a box whose top left is at x and y, with
+			// text no wider than room: the option in force.
+			virtual void DrawValue(unsigned int x, unsigned int y, unsigned int width,
+				unsigned int room, bool enabled);
+
+			// Whether an option of the open list has the band behind it that says
+			// where the box stands: the option in force.
+			virtual bool IsMarked(unsigned int index) { return index == GetSelectedIndex(); };
+
+			// Acts on an option clicked in the open list, and says whether the list
+			// then shuts.
+			virtual bool Choose(unsigned int index);
+
+			// The room a row of the list takes past its option's text and the
+			// padding either side of it.
+			virtual unsigned int OptionExtra() { return 0; };
+
 			// Draws one option, in the closed box or as a row of the open list, in
 			// a row whose top left is at x and y, with text no wider than room. The
 			// text is in the given colour, which says whether it is hovered or the
@@ -119,6 +144,7 @@ namespace Drawing {
 			bool Scrolls() { return VisibleRows() < options.size(); };
 
 			std::vector<std::string> GetOptions() { return options; };
+			unsigned int GetOptionCount() { return (unsigned int)options.size(); };
 
 			// Replaces what the box offers, for options that follow what is being
 			// edited. The value is left where it is.
@@ -182,7 +208,7 @@ namespace Drawing {
 			void SetXSize(unsigned int size) { Lock(); xSize = size; Unlock(); };
 
 			// Wide enough for its longest option, and its arrow where it has one.
-			unsigned int GetNaturalXSize();
+			virtual unsigned int GetNaturalXSize();
 			void Resize(unsigned int width, unsigned int height) { if (width != xSize) SetXSize(width); };
 
 			//The frame as drawn, not just the text in it.

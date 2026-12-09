@@ -21,6 +21,7 @@ Codex:
   .set (.sets) <search> - Opens the Sets tab
   .cube (.recipe, .recipes) <search> - Opens the Recipes tab
   .base (.bases) <search> - Opens the Bases tab
+  .affix (.affixes) <search> - Opens the Affixes tab
   .monster (.monsters) <search> - Opens the Monsters tab
   .area (.areas) <search> - Opens the Areas tab
 Session:
@@ -77,6 +78,7 @@ already typed in its search box.
 | `.set` | `.sets` | Opens the Sets tab. |
 | `.cube` | `.recipe`, `.recipes` | Opens the Recipes tab. |
 | `.base` | `.bases` | Opens the Bases tab. |
+| `.affix` | `.affixes` | Opens the Affixes tab. |
 | `.monster` | `.monsters` | Opens the Monsters tab. |
 | `.area` | `.areas` | Opens the Areas tab. |
 

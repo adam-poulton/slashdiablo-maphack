@@ -169,6 +169,7 @@ namespace ItemDescription {
 	struct ItemTypes {
 		std::vector<std::string> codes;		// the included types, in table order
 		std::vector<std::string> names;		// what each of those is called
+		std::vector<std::string> excluded;	// the types carved back out, in table order
 		std::string text;					// "Melee Weapon (not Wand, Orb)"
 	};
 
@@ -178,6 +179,15 @@ namespace ItemDescription {
 	// carving kinds out of nothing carves nothing, so the exclusions are only
 	// worded where there is a kind for them to narrow.
 	ItemTypes ReadTypes(JSONObject& entry, int typeCount, int excludedTypeCount);
+
+	// What every kind of base the types come to is called, in the order
+	// ItemTypes.txt lists them: each kind that is one of the included or is under
+	// one of them, and is neither one of the excluded nor under one. "Any Armor
+	// (not Gloves)" comes to Any Armor, Helm, Circlet, Boots and the rest, and
+	// not to Gloves. A kind is under another through either of the two the
+	// table gives it, as a shield is both armour and something held in a second
+	// hand.
+	std::vector<std::string> TypesWithin(const ItemTypes& types);
 
 	// What a tier is called. The game never writes one out anywhere, so the
 	// words are ours, and a tier of none has none.

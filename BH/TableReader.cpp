@@ -319,11 +319,13 @@ std::string Tables::getString(int index){
  * table for each stat that row grants, which walked is the better part of a
  * thousand rows for a single line. Both are keyed instead, so a line costs a
  * handful of lookups and the codex can word a whole list without the
- * player waiting on it.
+ * player waiting on it. The item types are keyed for the same reason: saying
+ * which kinds of base a source reaches climbs the type tree from every row.
  */
 void Tables::buildLookups(){
 	Properties.lookupBy("code");
 	ItemStatCost.lookupBy("Stat");
+	ItemTypes.lookupBy("Code");
 }
 
 bool Tables::isInitialized(){

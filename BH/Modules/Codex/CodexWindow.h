@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include "../Window/WindowModule.h"
+#include "AffixTab.h"
 #include "AreaTab.h"
 #include "BaseTab.h"
 #include "MonsterTab.h"

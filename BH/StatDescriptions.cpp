@@ -441,25 +441,65 @@ std::string GetClassOnly(const std::string& classCode) {
 	return "";
 }
 
-std::string GetSkillName(const std::string& idOrName) {
+// The Skills.txt row a property's parameter names, by its id or by its internal
+// name.
+static JSONObject* FindSkill(const std::string& idOrName) {
 	if (idOrName.length() == 0)
-		return "";
+		return NULL;
 
-	JSONObject* skill = NULL;
 	bool numeric = true;
 	for (unsigned int i = 0; i < idOrName.length() && numeric; i++)
 		numeric = (idOrName[i] >= '0' && idOrName[i] <= '9');
-	if (numeric) {
-		skill = Tables::Skills.findEntry("Id", idOrName);
+	if (numeric)
+		return Tables::Skills.findEntry("Id", idOrName);
+
+	std::string wanted = idOrName;
+	std::transform(wanted.begin(), wanted.end(), wanted.begin(), ::tolower);
+	return Tables::Skills.findEntry([&wanted](JSONObject* row) -> bool {
+		std::string name = row->getString("skill");
+		std::transform(name.begin(), name.end(), name.begin(), ::tolower);
+		return name.compare(wanted) == 0;
+	});
+}
+
+// The arithmetic of D2Common's property function 19 (1.13c, RVA 0x47420), with
+// its integer divisions, taken at the two ends of the item levels there are.
+ChargeRange ChargesFor(int min, int max, int skillRequiredLevel, int skillMostLevels) {
+	static const int kItemLevelMost = 99;
+	static const int kChargesMost = 255;
+	const int span = kItemLevelMost - skillRequiredLevel;
+
+	ChargeRange range;
+	if (max > 0) {
+		range.levelLow = range.levelHigh = max;
+	} else if (max == 0) {
+		const int most = skillMostLevels > 0 ? skillMostLevels : 20;
+		range.levelLow = 1;
+		range.levelHigh = (std::min)(most, (std::max)(1, span / 4 + 1));
 	} else {
-		std::string wanted = idOrName;
-		std::transform(wanted.begin(), wanted.end(), wanted.begin(), ::tolower);
-		skill = Tables::Skills.findEntry([&wanted](JSONObject* row) -> bool {
-			std::string name = row->getString("skill");
-			std::transform(name.begin(), name.end(), name.begin(), ::tolower);
-			return name.compare(wanted) == 0;
-		});
+		const int step = (std::max)(1, (std::max)(1, span) / -max);
+		range.levelLow = 1;
+		range.levelHigh = (std::max)(1, span / step);
 	}
+
+	int charges[2];
+	const int levels[2] = { range.levelLow, range.levelHigh };
+	for (int end = 0; end < 2; end++) {
+		if (min > 0)
+			charges[end] = min;
+		else if (min == 0)
+			charges[end] = 5;
+		else
+			charges[end] = -min + (-min * levels[end]) / 8;
+		charges[end] = (std::min)(kChargesMost, (std::max)(1, charges[end]));
+	}
+	range.chargesLow = charges[0];
+	range.chargesHigh = charges[1];
+	return range;
+}
+
+std::string GetSkillName(const std::string& idOrName) {
+	JSONObject* skill = FindSkill(idOrName);
 	if (!skill)
 		return idOrName;
 
@@ -804,6 +844,25 @@ std::string Render(const Stat& stat) {
 		value = "-" + range;
 	} else {
 		value = range;
+	}
+
+	if (desc.func == 24) {
+		JSONObject* skill = FindSkill(stat.param);
+		const ChargeRange charges = ChargesFor(stat.low, stat.high,
+			skill ? ToInt(skill->getString("reqlevel")) : 0,
+			skill ? ToInt(skill->getString("maxlvl")) : 0);
+		const std::string count = Range(charges.chargesLow, charges.chargesHigh);
+		std::string line = Describe(desc, value, GetSkillName(stat.param), percent, plus,
+			count, Range(charges.levelLow, charges.levelHigh));
+
+		// The game writes the charges left and the charges in all, "30/30". A
+		// span of them said twice over reads as four numbers, so it is said
+		// once.
+		const std::string twice = count + "/" + count;
+		const size_t at = line.find(twice);
+		if (charges.chargesLow != charges.chargesHigh && at != std::string::npos)
+			line.replace(at, twice.length(), count);
+		return line;
 	}
 
 	return Describe(desc, value, GetSkillName(stat.param), percent, plus,

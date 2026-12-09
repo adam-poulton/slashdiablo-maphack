@@ -65,6 +65,16 @@ namespace Catalogue {
 		// "Sword, Axe, Mace" or "Any Weapon (not Bow, Crossbow)".
 		std::string itemType;
 
+		// Every kind of base that comes to, each by name: "Any Armor (not
+		// Gloves)" is Any Armor, Helm, Boots and the rest, without Gloves. What
+		// a search for one kind of base reads, since the kind a player types is
+		// seldom the broader one the table names. Only an affix fills it.
+		std::vector<std::string> itemTypeNames;
+
+		// The kinds itemType names outright, without the ones carved back out:
+		// "Any Armor (not Gloves)" is Any Armor. Only an affix fills it.
+		std::vector<std::string> itemTypesNamed;
+
 		// What the inventory draws it as. A source made on no one base has none.
 		Drawing::ItemPicture picture;
 
@@ -85,6 +95,14 @@ namespace Catalogue {
 		// The level from which the game starts dropping it. What a character
 		// needs to use it is requiredLevel; this is where it begins to appear.
 		int level;
+
+		// The level past which the game stops rolling it, for the affixes that
+		// make way for a stronger one. Zero where it never stops.
+		int maxLevel;
+
+		// Whether it rolls on magic items alone, for an affix. The others roll
+		// on rare and crafted items as well.
+		bool magicOnly;
 
 		// How the game draws it, which is also what a rule matching on rarity
 		// would have to ask for.
@@ -131,7 +149,8 @@ namespace Catalogue {
 		std::vector<std::string> notes;
 
 		Source() : fileIndex(-1), tier(ItemDescription::TierNone),
-			requiredLevel(0), level(0), rarity(RarityNone) {};
+			requiredLevel(0), level(0), maxLevel(0), magicOnly(false),
+			rarity(RarityNone) {};
 	};
 
 }

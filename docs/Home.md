@@ -43,7 +43,7 @@ Here are some guides to creating your own configuration files:
 * [Race Timer](Race-Timer.md) - runs timed against a route, with splits marked
   from what happens in the game
 * [Codex](Codex.md) — the in-game reference window, its Runewords,
-  Uniques, Sets, Recipes, Bases, Monsters and Areas tabs and the chat commands
+  Uniques, Sets, Recipes, Bases, Affixes, Monsters and Areas tabs and the chat commands
   that open them
 * [Chat Commands](Chat-Commands.md) - every command BH answers, and why
   the game's own list does not mention them

@@ -27,7 +27,7 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 15;
+	const unsigned int kRowCount = 16;
 
 	// The last row carries an icon, and is as much taller than the rest as a
 	// box carrying one is, with a pixel clear above and below it.
@@ -76,6 +76,13 @@ namespace {
 	const int kLayoutFieldMin = 340;	// the least a field of a pair is drawn at
 	const int kLayoutSplitMin = 80;		// the least the list and its details are tall
 	const int kMoreEmptyHeight = 44;	// the card an empty panel's words stand in
+
+	// The table's tab.
+	const unsigned int kTableRows = 24;			// more than fit, so it scrolls
+	const unsigned int kTableNameLeast = 80;
+	const unsigned int kTableWordsLeast = 110;	// the least a column of words wraps in
+	const unsigned int kTableCutLeast = 70;		// narrower than what is in it
+	const int kTableMinHeight = 120;
 
 	Texthook* Line(HookGroup* group, unsigned int x, unsigned int y, TextColor color,
 			const std::string& text) {
@@ -213,6 +220,21 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 		std::vector<std::string>({ "<", "=", ">" }));
 	narrow->SetArrow(false);
 	Put(narrow, kOnX2, row);
+
+	// With nothing chosen, with more chosen than the box has room to name, and
+	// with what is chosen said by name.
+	Caption(++row, "Multiselect");
+	const std::vector<std::string> bases = { "Amulet", "Belt", "Boots", "Circlet", "Gloves", "Helm",
+		"Ring", "Shield" };
+	const std::vector<unsigned int> picked[] = { {}, { 0, 2, 4, 6 }, { 2, 4 } };
+	const unsigned int multiX[] = { kOnX, kOnX2, kOffX };
+	for (unsigned int each = 0; each < 3; each++) {
+		MultiCombohook* multi = new MultiCombohook(tab, 0, 0, kBoxWidth, bases, "Any base type");
+		multi->SetMaxVisible(6);
+		multi->SetChosen(picked[each]);
+		multi->SetEnabled(multiX[each] != kOffX);
+		Put(multi, multiX[each], row);
+	}
 
 	// Options that are colours, each in its own. Black, which could not be read,
 	// is in the usual one.
@@ -840,6 +862,71 @@ unsigned int GalleryMorePanel::GetMinWidth() {
 }
 
 unsigned int GalleryMorePanel::GetMinHeight() {
+	return root->GetMinYSize();
+}
+
+GalleryTablePanel::GalleryTablePanel(UI* ui) : UIPanel("Table", ui), filled(false) {
+	typedef Flexhook::Rule Rule;
+
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
+	root->SetGap(Tokens::Space::S);
+	root->SetAlign(Flex::AlignStretch);
+	table = root->Add(new Tablehook(root->GetContent(), 0, 0, 0, 0), Rule::Grow(1, kTableMinHeight));
+	said = root->Add(Line(root->GetContent(), 0, 0, Tokens::Text::Muted, "No row clicked"));
+	table->SetOnRowClicked([this](int row) { said->SetText("Row %d clicked", row + 1); });
+}
+
+void GalleryTablePanel::OnDraw() {
+	if (!IsActive())
+		return;
+	if (!filled) {
+		std::vector<TableColumn> columns;
+		columns.push_back(TableColumn("Name", kTableNameLeast).Sorting());
+		columns.push_back(TableColumn("Found on", kTableWordsLeast, 2).Sorting().Wrapping());
+		columns.push_back(TableColumn("Gives", kTableWordsLeast, 3).Wrapping());
+		columns.push_back(TableColumn("Cut short", kTableCutLeast, 0, Tokens::Text::Muted));
+		columns.push_back(TableColumn("Rare", 0).Aligned(Center).Sorting());
+		columns.push_back(TableColumn("Level", 0, 0, Tokens::Text::Value).Aligned(Right).Sorting());
+		table->SetColumns(columns);
+
+		static const char* const names[] = { "Sturdy", "Glowing", "Jagged", "Of the fox", "Lizard's",
+			"Of warding", "Bronze", "Of the mind" };
+		static const char* const places[] = { "Helm", "Any armor, shield, belt, boots and gloves",
+			"Sword, axe, mace, hammer, polearm, spear, dagger and every throwing weapon", "Ring, amulet" };
+		const unsigned int nameCount = sizeof(names) / sizeof(names[0]);
+		const unsigned int placeCount = sizeof(places) / sizeof(places[0]);
+
+		std::vector<TableRow> rows;
+		for (unsigned int each = 0; each < kTableRows; each++) {
+			const int level = (int)((each * 37) % 60) + 1;
+			std::vector<std::string> gives;
+			gives.push_back("+" + std::to_string(level) + "-" + std::to_string(level + 10) + " to life");
+			if (each % 3 == 1)
+				gives.push_back("Adds " + std::to_string(each) + "-" + std::to_string(2 * each + 4) +
+					" fire damage over a second line of its own");
+
+			TableRow row;
+			row.push_back(TableCell(names[each % nameCount]).Colored(each % 5 == 4 ? Tokens::Text::Value : Blue));
+			row.push_back(TableCell(places[each % placeCount]));
+			row.push_back(TableCell(gives));
+			row.push_back(TableCell("Longer than its column"));
+			row.push_back(each % 4 == 0 ? TableCell("Rare").Marked(Icons::Check).Numbered(0) :
+				TableCell().Numbered(1));
+			row.push_back(TableCell(std::to_string(level)).Numbered(level));
+			rows.push_back(row);
+		}
+		table->SetRows(rows);
+		filled = true;
+	}
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+}
+
+unsigned int GalleryTablePanel::GetMinWidth() {
+	return table->GetMinXSize() + 2 * UI_CONTENT_MARGIN;
+}
+
+unsigned int GalleryTablePanel::GetMinHeight() {
 	return root->GetMinYSize();
 }
 

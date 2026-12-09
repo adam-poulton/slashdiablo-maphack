@@ -13,9 +13,9 @@ class Table;
  * MagicSuffix.txt carry the same columns, so one reader answers for both and
  * the kind is decided by which table was handed to it.
  *
- * There is no panel for the affixes. This catalogue exists to be searched: the
- * stat index answers for a prefix and a suffix under the same criteria it
- * answers for a unique, knowing nothing of any of the three.
+ * The codex lists them in a table, and the stat index answers for a prefix and
+ * a suffix under the same criteria it answers for a unique, knowing nothing of
+ * any of the three.
  *
  * An affix name is not an identity: the tables spell "Serpent's" out on eight
  * rows, one per band of levels and kinds of base it rolls in, and each is its
@@ -44,6 +44,10 @@ namespace AffixCatalogue {
 	// Reads one affix table into sources, in table order. The catalogue reads
 	// the game's two; a test reads a fixture. Nothing in a row says whether it
 	// is a prefix or a suffix, so the caller is what decides that.
+	//
+	// Only the rows the game rolls are read: spawnable ones, of a frequency
+	// above zero, starting at a level an affix level can reach. A table without
+	// the spawnable or the frequency column is not held to that column.
 	std::vector<Catalogue::Source> Read(Table& table);
 
 	// One affix, by the row it sits on in its table, or false where the row

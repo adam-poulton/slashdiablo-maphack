@@ -33,17 +33,11 @@ void Combohook::SetOpen(bool open) {
 	dragging = false;
 	if (open) {
 		Overlays::Open(this);
-		// Opened with the option in force in view, moving the list no further
-		// than it takes.
-		unsigned int chosen = GetSelectedIndex();
-		if (chosen < scroll)
-			ScrollTo((int)chosen);
-		else if (chosen >= scroll + VisibleRows())
-			ScrollTo((int)chosen - (int)VisibleRows() + 1);
-		else
-			ScrollTo((int)scroll);
+		// Opened with the option in force in view.
+		Reveal(GetSelectedIndex());
 	} else {
 		Overlays::Close(this);
+		OnShut();
 	}
 	Unlock();
 }
@@ -84,6 +78,21 @@ void Combohook::ScrollTo(int first) {
 	scroll = (unsigned int)(first < 0 ? 0 : (first > most ? most : first));
 }
 
+void Combohook::Reveal(unsigned int index) {
+	if (index < scroll)
+		ScrollTo((int)index);
+	else if (index >= scroll + VisibleRows())
+		ScrollTo((int)index - (int)VisibleRows() + 1);
+	else
+		ScrollTo((int)scroll);
+}
+
+bool Combohook::Choose(unsigned int index) {
+	SetSelectedIndex(index);
+	OnSelected(index);
+	return true;
+}
+
 unsigned int Combohook::WidestOption() {
 	unsigned int widest = 0;
 	for (const std::string& option : options)
@@ -94,7 +103,7 @@ unsigned int Combohook::WidestOption() {
 unsigned int Combohook::GetListWidth() {
 	if (!arrow)
 		return GetXSize();
-	return (std::max)(GetXSize(), WidestOption() + 2 * COMBO_PADDING_X +
+	return (std::max)(GetXSize(), WidestOption() + OptionExtra() + 2 * COMBO_PADDING_X +
 		(Scrolls() ? COMBO_SCROLLBAR_INSET + Scrollbar::Width() : 0));
 }
 
@@ -177,11 +186,8 @@ bool Combohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	}
 	int option = OptionAt(x, y);
 	if (option >= 0) {
-		if (up) {
-			SetSelectedIndex((unsigned int)option);
+		if (up && Choose((unsigned int)option))
 			SetOpen(false);
-			OnSelected((unsigned int)option);
-		}
 		return true;
 	}
 	// The box itself shuts the list it opened.
@@ -213,6 +219,13 @@ void Combohook::DrawOption(unsigned int index, unsigned int x, unsigned int y,
 		color, "%s", Texthook::Fit(options.at(index), room, GetFont()).c_str());
 }
 
+void Combohook::DrawValue(unsigned int x, unsigned int y, unsigned int width,
+		unsigned int room, bool enabled) {
+	const unsigned int selected = GetSelectedIndex();
+	DrawOption(selected, x, y, width, room,
+		enabled ? OptionColor(selected, Tokens::Text::Value) : Tokens::Text::Disabled);
+}
+
 void Combohook::OnDraw() {
 	// Every other hook checks this for itself, and a box that ignored it was
 	// drawn wherever it had last been laid out however switched off it was.
@@ -228,12 +241,10 @@ void Combohook::OnDraw() {
 	Framehook::DrawEdge(GetX(), GetY(), GetXSize(), GetYSize(),
 		!enabled ? Tokens::Fill::Rule : (IsFocusMarked() ? Tokens::Fill::Accent :
 		(lit ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
-	const unsigned int selected = GetSelectedIndex();
 	// Cut to the room ahead of the arrow, in a box narrower than its options.
 	const int room = (int)GetXSize() -
 		(arrow ? 2 * COMBO_PADDING_X + COMBO_ARROW_SIZE + Tokens::Space::XXS : 0);
-	DrawOption(selected, GetX(), GetY(), GetXSize(), (unsigned int)(std::max)(room, 0),
-		enabled ? OptionColor(selected, Tokens::Text::Value) : Tokens::Text::Disabled);
+	DrawValue(GetX(), GetY(), GetXSize(), (unsigned int)(std::max)(room, 0), enabled);
 	if (arrow) {
 		// As far in from the right of the edge as the value is from the left,
 		// and in the middle of the box's height.
@@ -269,7 +280,7 @@ void Combohook::DrawOpenList() {
 		// A band behind the option the box is showing, in white, and a fainter
 		// one behind the option under the mouse, so what is picked now and what
 		// a click would pick can both be found without reading down the list.
-		const bool chosen = n == GetSelectedIndex();
+		const bool chosen = IsMarked(n);
 		if (hovered == (int)n || chosen) {
 			unsigned int bandRight = Scrolls() ? BarLeft() : left + width - 1;
 			Boxhook::Draw(left + 1, GetOptionY(n), bandRight - left - 1, GetRowHeight(),
@@ -294,16 +305,13 @@ bool Combohook::OnFocusKey(bool up, BYTE key) {
 	if (chosen < 0 || chosen >= (int)options.size())
 		return true;
 	SetSelectedIndex((unsigned int)chosen);
-	if ((unsigned int)chosen < scroll)
-		ScrollTo(chosen);
-	else if ((unsigned int)chosen >= scroll + VisibleRows())
-		ScrollTo(chosen - (int)VisibleRows() + 1);
+	Reveal((unsigned int)chosen);
 	OnSelected((unsigned int)chosen);
 	return true;
 }
 
 unsigned int Combohook::GetNaturalXSize() {
-	unsigned int width = WidestOption() + 2 * COMBO_PADDING_X;
+	unsigned int width = WidestOption() + OptionExtra() + 2 * COMBO_PADDING_X;
 	if (arrow)
 		width += COMBO_ARROW_ROOM + COMBO_ARROW_SIZE;
 	return width;

@@ -2,9 +2,9 @@ Codex
 =====
 
 An in-game reference window. It is a tabbed panel, so lookups that would
-otherwise mean alt-tabbing to a wiki can live in the game. It has seven tabs,
-**Runewords**, **Uniques**, **Sets**, **Recipes**, **Bases**, **Monsters** and
-**Areas**. Click a tab to switch to it, `Tab` / `Shift + Tab` to cycle or use the
+otherwise mean alt-tabbing to a wiki can live in the game. It has eight tabs,
+**Runewords**, **Uniques**, **Sets**, **Recipes**, **Bases**, **Affixes**,
+**Monsters** and **Areas**. Click a tab to switch to it, `Tab` / `Shift + Tab` to cycle or use the
 chat commands.
 
 ## Opening it
@@ -248,6 +248,60 @@ shows once an item has been made of it:
 * **Attack speed**, on weapons. `Weapons.txt` holds it as a modifier rather than
   as a rate, so it counts down - a weapon at `[-30]` swings faster than one at `[0]`.
 * **Sockets**, as the range an item made on the base can roll.
+
+## Affixes tab
+
+Every prefix and suffix the game can roll on a magic or a rare item, read from
+your `MagicPrefix.txt`, `MagicSuffix.txt` and `ItemTypes.txt` in the game MPQ
+archives when BH starts. Each row of those files is one affix: a name such as
+`Garnet` is spelled on several rows, one for each kind of base and band of
+levels it rolls in, and each has a range of its own.
+
+`.affix <search>` opens the tab with that search already applied; `.affixes` is
+a longer alias.
+
+The tab is a table, one row to an affix:
+
+| Column | What it says |
+| --- | --- |
+| **Name** | What the affix is called on the item. A suffix starts with `of`. |
+| **Rolls on** | The kinds of base it can roll on, down to the ones it cannot: `Any Armor, Ring, Amulet (not Gloves)`. An affix only one class can carry says so on a line under them. |
+| **Grants** | What it gives, worded as the game words it on an item, with the range it rolls in: `Fire Resist +21-30%`. An affix that grants more than one thing has a line for each. |
+| **Magic only** | Ticked where the affix rolls on magic items alone. The others roll on rare and crafted items as well. |
+| **Level** | The affix level an item needs for the game to roll it. `1-7` is an affix the game stops rolling above affix level 7, where a stronger one of the same kind takes over. |
+
+`All`, `Prefixes` and `Suffixes` over the table choose which are listed. Beside
+them, `Any base type` opens a list of the kinds of base the `Rolls on` column
+names.
+Tick one or more and the table keeps the affixes that can roll on any of them:
+`Boots` and `Gloves` together list what either can carry. The list stays open
+while you tick, and shuts at a click anywhere else. An affix of a broader kind
+counts for the kinds under it, so `Boots` keeps what rolls on `Any Armor` and
+drops `Any Armor (not Boots)`. The search then narrows what is left. The rows
+start in the order the game's tables hold them, which runs the prefixes and then
+the suffixes, each group of a kind stepping up through its levels. Click a
+heading in gold to sort by that column, again to sort it the other way, and a
+third time to put the rows back as they were.
+
+Searching matches an affix's name, what it grants, the kinds of base it rolls
+on, the class that alone can carry it, and `prefix` or `suffix`. Several words
+find the affixes that have all of them, in any order, so `gloves fire resist`
+lists the fire resistances a pair of gloves can roll. A kind of base finds the
+affixes that reach it and not only the ones that name it: `helm` finds what
+rolls on `Any Armor`, and `gloves` leaves out `Any Armor (not Gloves)`.
+
+The affix level is not the level of the item or of the monster that dropped it:
+the game works it out from the item's level and the level of its base, and it
+is never above 99.
+
+Charges of a skill, on the affixes that grant them, have no fixed level or
+count. The game works both out from the level of the item they land on, so the
+line gives the span of each: `Level 1-3 Teleport (22-27 Charges)`.
+
+Only what the game rolls is listed. The files also hold rows that are not
+spawnable, the affixes the expansion replaced, which it keeps at a frequency of
+zero, and one that asks for an affix level above 99, and none of those ever
+appears on an item.
 
 ## Monsters tab
 
