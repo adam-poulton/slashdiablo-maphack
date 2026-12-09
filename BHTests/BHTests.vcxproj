@@ -138,6 +138,7 @@
     <ClCompile Include="StatOrderTests.cpp" />
     <ClCompile Include="PortalDelayTests.cpp" />
     <ClCompile Include="MoveClickTests.cpp" />
+    <ClCompile Include="LavaTilesTests.cpp" />
     <ClCompile Include="HudLayoutTests.cpp" />
     <ClCompile Include="KillKindsTests.cpp" />
     <ClCompile Include="RouteEditTests.cpp" />
@@ -200,6 +201,7 @@
     <ClCompile Include="..\BH\Modules\Accounts\AccountRows.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\RoomFrontier.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\ChestKind.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\TownsfolkMarks.cpp" />

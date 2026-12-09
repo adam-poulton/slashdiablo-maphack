@@ -440,6 +440,27 @@ struct TileContext // *.dt1
 	DWORD **ptBlock;				//0x5C <not sure - maybe its a struct>
 };
 
+// A .dt1 as D2CMP holds it: the file's header and its tiles' headers, read when
+// a level type that lists the file is first loaded. A tile's blocks are read
+// when it is first drawn, into a cache that drops the ones longest undrawn.
+struct TileLibrary
+{
+	DWORD dwVersion;				//0x00
+	DWORD dwFlags;					//0x04
+	char szName[260];				//0x08 the path it was read from
+	DWORD dwTiles;					//0x10C
+	TileContext* pTiles;			//0x110
+};
+
+// One of the .dt1 files D2CMP has loaded, which it keeps until it shuts down.
+struct TileProject
+{
+	char szName[260];				//0x00 the path it was read from
+	TileLibrary* pLibrary;			//0x104
+	void* pTileHash;				//0x108
+	TileProject* pNext;				//0x10C
+};
+
 struct CellFile // *.dc6
 {
 	DWORD dwVersion;				//0x00

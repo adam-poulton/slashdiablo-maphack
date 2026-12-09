@@ -17,6 +17,7 @@
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Session/Session.h"
 #include "RoomFrontier.h"
+#include "DarkLava.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -408,6 +409,7 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Remove Weather", "None", true, Toggles["Remove Weather"]);
 	BH::config->ReadToggle("Infravision", "None", true, Toggles["Infravision"]);
 	BH::config->ReadToggle("Remove Shake", "None", false, Toggles["Remove Shake"]);
+	BH::config->ReadToggle("Dark Lava", "None", false, Toggles["Dark Lava"]);
 	BH::config->ReadToggle("Display Level Names", "None", true, Toggles["Display Level Names"]);
 	BH::config->ReadToggle("Monster Resistances", "None", true, Toggles["Monster Resistances"]);
 	BH::config->ReadToggle("Monster Enchantments", "None", true, Toggles["Monster Enchantments"]);
@@ -526,6 +528,9 @@ void Maphack::ResetPatches() {
 		shakePatch->Install();
 	else
 		shakePatch->Remove();
+
+	DarkLava::Apply(Toggles["Dark Lava"].state);
+
 	//Monster Health Bar Patch
 	if (Toggles["Monster Resistances"].state)
 		monsterNamePatch->Install();
@@ -664,6 +669,10 @@ void Maphack::OnLoad() {
 		&Toggles["Remove Weather"], "Stops rain and snow being drawn.");
 	Settings::AddToggle(GetName(), Settings::Category::Display, "Remove Shake", "Remove shake",
 		&Toggles["Remove Shake"], "Stops the screen shaking.");
+	Settings::AddToggle(GetName(), Settings::Category::Display, "Dark Lava", "Dark lava",
+		&Toggles["Dark Lava"],
+		"Draws the lava of the River of Flame and the Chaos Sanctuary black with a "
+		"few embers, which is easier on the eyes.");
 
 	Settings::AddToggle(GetName(), Settings::Category::Input, "Skip NPC Quest Messages", "Skip NPC quest messages",
 		&Toggles["Skip NPC Quest Messages"],
@@ -692,6 +701,7 @@ void Maphack::OnUnload() {
 	weatherPatch->Remove();
 	infraPatch->Remove();
 	shakePatch->Remove();
+	DarkLava::Unload();
 	skipNpcMessages1->Remove();
 	skipNpcMessages2->Remove();
 	skipNpcMessages3->Remove();
