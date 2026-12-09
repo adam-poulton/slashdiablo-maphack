@@ -139,6 +139,7 @@
     <ClCompile Include="PortalDelayTests.cpp" />
     <ClCompile Include="MoveClickTests.cpp" />
     <ClCompile Include="LavaTilesTests.cpp" />
+    <ClCompile Include="CastHoldTests.cpp" />
     <ClCompile Include="HudLayoutTests.cpp" />
     <ClCompile Include="KillKindsTests.cpp" />
     <ClCompile Include="RouteEditTests.cpp" />
@@ -215,6 +216,7 @@
     <ClCompile Include="..\BH\Modules\ChatLink\LinkFuzz.cpp" />
     <ClCompile Include="..\BH\Modules\TownPortal\PortalDelay.cpp" />
     <ClCompile Include="..\BH\Modules\MovementMode\MoveClick.cpp" />
+    <ClCompile Include="..\BH\Modules\QuickCast\CastHold.cpp" />
     <ClCompile Include="..\BH\Modules\Race\RaceHudLayout.cpp" />
     <ClCompile Include="..\BH\Modules\Race\RaceRows.cpp" />
     <ClCompile Include="..\BH\Modules\Race\RouteEdit.cpp" />

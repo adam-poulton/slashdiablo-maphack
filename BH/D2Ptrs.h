@@ -107,6 +107,13 @@ FUNCPTR(D2CLIENT, FindClientSideUnit, UnitAny* __fastcall, (DWORD dwId, DWORD dw
 FUNCPTR(D2CLIENT, FindServerSideUnit, UnitAny* __fastcall, (DWORD dwId, DWORD dwType), 0xA5B40, 0x620D0)
 FUNCPTR(D2CLIENT, GetCurrentInteractingNPC, UnitAny* __fastcall, (void), 0x46150, 0x790D0)
 FUNCPTR(D2CLIENT, GetSelectedUnit, UnitAny * __stdcall, (void), 0x51A80, 0x17280)
+// 1.13c only. Whether a unit can be selected now, which for a corpse is whether
+// a skill on either mouse button has a use for it. With hitTest, also whether
+// the point of the screen given is on the unit.
+FUNCPTR(D2CLIENT, UnitSelectable, BOOL __stdcall, (UnitAny* pUnit, DWORD x, DWORD y, DWORD hitTest), 0xA68E0, 0xA68E0)
+// 1.13c only. Selects the unit under the cursor, or none, unless the selection
+// is locked. The game's loop calls it once a pass (0x44E2A), after the clicks.
+FUNCPTR(D2CLIENT, SelectUnitUnderCursor, void __stdcall, (void), 0x51E80, 0x51E80)
 FUNCPTR(D2CLIENT, GetCursorItem, UnitAny* __fastcall, (void), 0x16020, 0x144A0)
 FUNCPTR(D2CLIENT, GetMercUnit, UnitAny* __fastcall, (void), 0x97CD0, 0x9C0A0)
 // FUNCPTR(D2CLIENT, UnitTestSelect, DWORD __stdcall, (UnitAny* pUnit, DWORD _1, DWORD _2, DWORD _3), 0x8D030) // unused but we need to use it
@@ -136,6 +143,9 @@ FUNCPTR(D2CLIENT, RevealAutomapRoom, void __stdcall, (Room1 *pRoom1, DWORD dwCli
 FUNCPTR(D2CLIENT, InitAutomapLayer_I, AutomapLayer* __fastcall, (DWORD nLayerNo), 0x62710, 0x733D0)
 
 FUNCPTR(D2CLIENT, ClickMap, void __stdcall, (DWORD MouseFlag, DWORD x, DWORD y, DWORD Type), 0x1BF20, 0x2B420)
+// 1.13c only. What ClickMap's Type is for a click made now: 8 to run, from the
+// run key or Always Run, and 4 to stand still.
+FUNCPTR(D2CLIENT, GetClickType, DWORD __fastcall, (void), 0x427C0, 0x427C0)
 FUNCPTR(D2CLIENT, LeftClickItem, void __stdcall, (UnitAny* pPlayer, Inventory* pInventory, int x, int y, DWORD dwClickType, InventoryLayout* pLayout, DWORD Location), 0x96AA0, 0x9AFF0) // 1.12
 
 FUNCPTR(D2CLIENT, GetMouseXOffset, DWORD __fastcall, (void), 0x3F6C0, 0x5BC20)
@@ -314,6 +324,37 @@ VARPTR(D2CLIENT, ExpCharFlag, DWORD, 0x119854, 0x1087B4)
 VARPTR(D2CLIENT, MapId, DWORD, 0x11C3BC, 0x11D204) // unused but I want to add it
 
 VARPTR(D2CLIENT, AlwaysRun, DWORD, 0x11C3EC, 0x11D234)
+
+// 1.13c only, clicks on the map. The game's loop (0x44BDF) calls ClickMap once a
+// pass for each mouse button that is down, and every handler that leads to
+// ClickMap gives up at once while MapInput is zero.
+VARPTR(D2CLIENT, MapInput, DWORD, 0x11C3A0, 0x11C3A0)
+VARPTR(D2CLIENT, LeftButtonDown, DWORD, 0x11C3DC, 0x11C3DC)
+VARPTR(D2CLIENT, RightButtonDown, DWORD, 0x11C3E0, 0x11C3E0)
+// Set by ClickMap as it takes a click and cleared by the loop once a pass
+// (0x44E24). ClickMap drops a click that finds it set.
+VARPTR(D2CLIENT, MapClickTaken, DWORD, 0x11C4D8, 0x11C4D8)
+// What the click in progress was pressed on: 1 for the ground, 2 for a unit, 0
+// once it is released (0x185E0). A held click does nothing while it is 0.
+VARPTR(D2CLIENT, MapClickPressed, DWORD, 0x1234C0, 0x1234C0)
+// 1.13c only. The unit a click on the map is made on (0x1BF94), which
+// GetSelectedUnit looks up from these and forgets once it cannot be selected.
+// A press on a unit locks it as the target of the click (0x51E30). A click made
+// on open ground empties the selection and locks it empty (in 0x1B7F0) until
+// the button comes up, which is why a held button takes no new target.
+VARPTR(D2CLIENT, HasSelectedUnit, DWORD, 0x11C2F4, 0x11C2F4)
+VARPTR(D2CLIENT, SelectionLocked, DWORD, 0x11C2F8, 0x11C2F8)
+VARPTR(D2CLIENT, SelectedUnitId, DWORD, 0x119638, 0x119638)
+VARPTR(D2CLIENT, SelectedUnitType, DWORD, 0x11964C, 0x11964C)
+
+// 1.13c only. The sixteen skill hotkeys, by slot: the skill, -1 for none, and
+// whether it goes on the left button rather than the right.
+VARPTR(D2CLIENT, HotkeySkill, DWORD, 0x119D30, 0x119D30)
+VARPTR(D2CLIENT, HotkeyLeft, DWORD, 0x119E20, 0x119E20)
+// 1.13c only. The game's key bindings, two for each thing a key can do. A key
+// going down is looked up here (0x38BB0) and the handler of its nHotkey called.
+VARPTR(D2CLIENT, KeyBindings, KeyBinding, 0x11A2E0, 0x11A2E0)
+#define KEY_BINDINGS 0x72
 VARPTR(D2CLIENT, NoPickUp, DWORD, 0x11C2F0, 0x11D574) // unused but I want to add it
 
 // VARPTR(D2CLIENT, ScreenCovered, DWORD, 0x1E8F9) // unused, appears to be an int specifying which screens (if any) are opened...
@@ -336,6 +377,13 @@ ASMPTR(D2CLIENT, ClickItemRight_I, 0x98B60, 0x9CF30)
 ASMPTR(D2CLIENT, MercItemAction_I, 0x14A10, 0xB6B00)
 
 ASMPTR(D2CLIENT, Interact_I, 0x1BDE0, 0x2B2E0)
+
+// 1.13c only. Puts a hotkey slot's skill on its button and tells the server,
+// with the slot in esi, which it keeps. Does nothing for an empty slot.
+ASMPTR(D2CLIENT, SelectHotkeySkill_I, 0x3D5B0, 0x3D5B0)
+// 1.13c only. What the game's loop calls just before it handles the mouse
+// buttons that are down (0x44BDA). Takes nothing.
+ASMPTR(D2CLIENT, LoopBeforeClicks_I, 0xAB7D0, 0xAB7D0)
 
 ASMPTR(D2CLIENT, ClickParty_I, 0x9E180, 0xA2250)
 ASMPTR(D2CLIENT, ClickParty_II, 0x773A0, 0x88A50)
@@ -372,6 +420,15 @@ ASMPTR(D2CLIENT, GameLeave_I, 0x5D110, 0xB4370)
 
 ASMPTR(D2CLIENT, ClickMap_I, 0xFADA4, 0x11C8B4)
 ASMPTR(D2CLIENT, ClickMap_II, 0x11C4D8, 0x11D2CC)
+// 1.13c only. Whether a skill on either mouse button can be used on a unit as
+// one of the player's own pets (TargetPet), with the player in eax and the unit
+// in edi, or as an ally (TargetAlly), with the player in esi and the unit in
+// edi: a player of the player's party, or a monster one of them owns. The
+// selectable test asks both (0xA6969, 0xA6974).
+ASMPTR(D2CLIENT, IsPetTarget_I, 0xA51F0, 0xA51F0)
+ASMPTR(D2CLIENT, IsAllyTarget_I, 0xA5B90, 0xA5B90)
+// Turns a point of the screen into the place on the map it is over, in place,
+// with the address of x in ebx and of y in edi (0x1BF61).
 ASMPTR(D2CLIENT, ClickMap_III, 0x3F5F0, 0x5BB50)
 ASMPTR(D2CLIENT, ClickMap_IV, 0x1BF99, 0x2B499)
 

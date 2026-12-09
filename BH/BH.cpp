@@ -142,6 +142,7 @@ void BH::Initialize()
 	new NpcTalk();
 	new TownPortal();
 	new MovementMode();
+	new QuickCast();
 	new Session();
 	new SessionWindow();
 	new Race();
