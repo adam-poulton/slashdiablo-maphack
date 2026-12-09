@@ -119,6 +119,10 @@ static std::vector<MapIcon::Icon> ChestIcons() {
 	return icons;
 }
 
+// The "shrines" section of the Forge's file, and the marks in it.
+static const char* const ShrineTab = "shrines";
+static const char* const ShrineMarksField = "marked";
+
 // Each marker a monster starts from, in MonsterMarks::Rank order: what it is kept
 // as in the "monsters" section of the Forge's file, and what it is called and said
 // to be on the Monsters tab, where it is styled.
@@ -154,7 +158,7 @@ static std::vector<std::pair<unsigned int, unsigned int>> NumberedEntries(
 	return numbered;
 }
 
-static void DrawChestMarker(const MapIconStyle& style, int x, int y, POINT player) {
+static void DrawMarker(const MapIconStyle& style, int x, int y, POINT player) {
 	if (style.line) {
 		POINT at;
 		Hook::ScreenToAutomap(&at, x, y);
@@ -294,6 +298,7 @@ Maphack::Maphack() : Module("Maphack") {
 	superChestScope = ChestKind::LowerKurastOnly;
 	forgetOpenedAnchors = false;
 	drawnMonsterRevision = monsterRules.Revision() - 1;
+	drawnShrineRevision = shrineMarks.Revision() - 1;
 	experienceRangeColor = DEFAULT_EXPERIENCE_RANGE_COLOR;
 	experienceRangeOpacity = Opacity::Full;
 	roomFrontierColor = DEFAULT_ROOM_FRONTIER_COLOR;
@@ -370,7 +375,15 @@ void Maphack::ReadConfig() {
 			DefaultChestStyle((ChestKind::Kind)kind, lkLinesColor));
 	forge.BindNamed(ChestTab, ChestMarkers[ChestKind::SuperChest].id, "scope",
 		&superChestScope, SuperChestScopeNames, ChestKind::LowerKurastOnly);
-
+	forge.BindValue(ShrineTab, ShrineMarksField,
+		[this]() { return shrineMarks.Json(); },
+		[this](const std::string* stored) {
+			if (!stored || !shrineMarks.SetJson(*stored))
+				shrineMarks.Set(std::vector<ShrineMarks::Mark>());
+		},
+		[this]() {
+			return shrineMarks.Json() == ShrineMarks::ToJson(std::vector<ShrineMarks::Mark>());
+		});
 
 	BH::config->ReadAssoc("Missile Color", missileColors);
 	// Read one by one rather than as a list, so each is written back when it
@@ -405,6 +418,8 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Show Monsters", "None", true, Toggles["Show Monsters"]);
 	BH::config->ReadToggle("Show Missiles", "None", true, Toggles["Show Missiles"]);
 	BH::config->ReadToggle("Show Chests", "None", true, Toggles["Show Chests"]);
+	BH::config->ReadToggle(ShrineMarks::CustomizeSetting, "None", true,
+		Toggles[ShrineMarks::CustomizeSetting]);
 	BH::config->ReadToggle("Force Light Radius", "None", true, Toggles["Force Light Radius"]);
 	BH::config->ReadToggle("Remove Weather", "None", true, Toggles["Remove Weather"]);
 	BH::config->ReadToggle("Infravision", "None", true, Toggles["Infravision"]);
@@ -616,6 +631,10 @@ void Maphack::OnLoad() {
 		&Toggles["Show Chests"],
 		"Marks chests and other containers. How each kind is marked is set in the "
 		"Forge.");
+	Settings::AddToggle(GetName(), Settings::Category::Map, ShrineMarks::CustomizeSetting,
+		"Customize shrines", &Toggles[ShrineMarks::CustomizeSetting],
+		"Marks the shrines you choose with your own markers. Pick which ones in the "
+		"Forge.");
 	Settings::AddToggle(GetName(), Settings::Category::Map, "Display Level Names", "Level names",
 		&Toggles["Display Level Names"], "Names each level on the automap.");
 	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Automap On Join", "Show automap on join",
@@ -630,6 +649,12 @@ void Maphack::OnLoad() {
 	Settings::AddEnum(GetName(), Settings::Category::Clickables,
 		ChestMarkerKey(ChestKind::SuperChest) + ".scope", "Marked in", &superChestScope,
 		SuperChestScopeLabels, "", ChestMarkerKey(ChestKind::SuperChest));
+
+	Settings::AddRecord(GetName(), Settings::Category::Clickables,
+		std::string(ShrineTab) + "." + ShrineMarksField, "Shrines",
+		[this]() { return shrineMarks.Json(); },
+		[this](const std::string& text) { shrineMarks.SetJson(text); },
+		"", ShrineMarks::CustomizeSetting);
 
 	Settings::AddSlider(GetName(), Settings::Category::Map, "Minimap Max Ghost",
 		"Minimap ghost frames", &automapDraw.maxGhost,
@@ -853,6 +878,11 @@ void Maphack::OnAutomapDraw() {
 			drawnMonsterAuras = MonsterMarks::AurasAsked(drawnMonsterRules);
 		}
 		bool showChests = Toggles["Show Chests"].state;
+		bool customShrines = Toggles[ShrineMarks::CustomizeSetting].state;
+		if (drawnShrineRevision != shrineMarks.Revision()) {
+			drawnShrineRevision = shrineMarks.Revision();
+			drawnShrineMarks = shrineMarks.Get();
+		}
 		std::vector<SuperChestAnchor> anchors;
 		if (showChests)
 			anchors = FindSuperChestAnchors(level);
@@ -994,7 +1024,7 @@ void Maphack::OnAutomapDraw() {
 							if (action->marker) {
 								MapIconStyle style = *action->marker;
 								automapBuffer.push_top_layer([style, xPos, yPos, MyPos]()->void{
-									DrawChestMarker(style, xPos, yPos, MyPos);
+									DrawMarker(style, xPos, yPos, MyPos);
 								});
 								continue;
 							}
@@ -1025,9 +1055,28 @@ void Maphack::OnAutomapDraw() {
 						HandleUnknownItemCode(uInfo.itemCode, "on map");
 					}
 				}
-				else if (unit->dwType == UNIT_OBJECT && showChests && unit->pObjectData &&
+				else if (unit->dwType == UNIT_OBJECT && unit->pObjectData &&
 						unit->pObjectData->pTxt) {
 					ObjectTxt* txt = unit->pObjectData->pTxt;
+					ShrineKind::Kind shrine = ShrineKind::Classify(txt->nOperateFn,
+						unit->pObjectData->Type);
+					if (shrine != ShrineKind::NotMarked) {
+						// Idle is a shrine that has not been used, or has
+						// recharged since it was.
+						const int marked = ShrineMarks::Find(drawnShrineMarks, shrine);
+						if (!customShrines || marked < 0 || unit->dwMode != OBJ_MODE_IDLE)
+							continue;
+						MapIconStyle style = drawnShrineMarks[marked].style;
+						if (!style.Draws())
+							continue;
+						int x = (int)unit->pObjectPath->dwPosX, y = (int)unit->pObjectPath->dwPosY;
+						automapBuffer.push([style, x, y, MyPos]()->void {
+							DrawMarker(style, x, y, MyPos);
+						});
+						continue;
+					}
+					if (!showChests)
+						continue;
 					ChestKind::ObjectFacts facts = { txt->nSelectable0 != 0, txt->nOperateFn,
 						txt->nInitFn, unit->pObjectData->Type };
 					if (!ChestKind::IsMarkable(facts))
@@ -1062,7 +1111,7 @@ void Maphack::OnAutomapDraw() {
 						continue;
 					int x = at.x, y = at.y;
 					automapBuffer.push([style, x, y, MyPos]()->void {
-						DrawChestMarker(style, x, y, MyPos);
+						DrawMarker(style, x, y, MyPos);
 					});
 				}
 			}
@@ -1081,7 +1130,7 @@ void Maphack::OnAutomapDraw() {
 				continue;
 			int x = anchor.position.x, y = anchor.position.y;
 			automapBuffer.push([superStyle, x, y, MyPos]()->void {
-				DrawChestMarker(superStyle, x, y, MyPos);
+				DrawMarker(superStyle, x, y, MyPos);
 			});
 		}
 		if (!Toggles["Display Level Names"].state)

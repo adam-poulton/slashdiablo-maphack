@@ -129,6 +129,8 @@
     <ClCompile Include="StringUtilTests.cpp" />
     <ClCompile Include="RoomFrontierTests.cpp" />
     <ClCompile Include="ChestKindTests.cpp" />
+    <ClCompile Include="ShrineKindTests.cpp" />
+    <ClCompile Include="ShrineMarksTests.cpp" />
     <ClCompile Include="MonsterMarksTests.cpp" />
     <ClCompile Include="TownsfolkMarksTests.cpp" />
     <ClCompile Include="ItemGridTests.cpp" />
@@ -202,6 +204,8 @@
     <ClCompile Include="..\BH\Modules\Accounts\AccountRows.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\RoomFrontier.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\ChestKind.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\ShrineKind.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\UnitMarks.cpp" />

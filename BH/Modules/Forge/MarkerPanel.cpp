@@ -36,6 +36,9 @@ using namespace Drawing;
 #define MM_SECTION_GAP		Tokens::Space::M
 #define MM_COVERS_LINES		2
 
+// Between what a menu was opened by and the menu under it.
+#define MM_MENU_DROP		2
+
 // Either side of the line between the list and the editor.
 #define MM_DIVIDER_GAP		Tokens::Space::M
 
@@ -118,6 +121,12 @@ void MarkerPanel::OpenRowMenu(unsigned int x, unsigned int y, const std::vector<
 void MarkerPanel::CloseRowMenu() {
 	if (menu->IsOpen())
 		menu->Close();
+}
+
+void MarkerPanel::OpenMenuBy(Hook* opener, const std::vector<MenuItem>& items,
+		std::function<void(unsigned int)> picked) {
+	HideTip();
+	menu->OpenBy(opener, MM_MENU_DROP, items, picked);
 }
 
 Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {
