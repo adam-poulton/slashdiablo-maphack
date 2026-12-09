@@ -96,6 +96,8 @@
     <ClCompile Include="Modules\ItemMover\ItemGrid.cpp" />
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
     <ClCompile Include="Modules\Maphack\ChestKind.cpp" />
+    <ClCompile Include="Modules\Maphack\DarkLava.cpp" />
+    <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
@@ -359,6 +361,8 @@
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />
     <ClInclude Include="Modules\Maphack\Maphack.h" />
     <ClInclude Include="Modules\Maphack\ChestKind.h" />
+    <ClInclude Include="Modules\Maphack\DarkLava.h" />
+    <ClInclude Include="Modules\Maphack\LavaTiles.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
     <ClInclude Include="Modules\Maphack\SharedList.h" />
     <ClInclude Include="Modules\Maphack\UnitMarks.h" />

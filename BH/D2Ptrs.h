@@ -560,6 +560,23 @@ FUNCPTR(D2CMP, InitCellFile, void __stdcall, (void *cellfile, CellFile **outptr,
 FUNCPTR(D2CMP, DeleteCellFile, void __stdcall, (CellFile *cellfile), -10065, -10020)
 // The 256 colors an item's pixels are drawn in, or NULL where the table is one the game has none for.
 FUNCPTR(D2CMP, GetItemColors, BYTE* __stdcall, (int table, int color), -10091, -10091)
+// Drops the blocks of every tile of a .dt1 from D2CMP's cache, telling the renderer of each, so
+// that they are read from the file again when next drawn.
+FUNCPTR(D2CMP, EvictLibraryTiles, void __stdcall, (TileLibrary* library), 0xBC00, 0xBC00)
+
+////////////////////////////////////////////////////////////////////////////////////////////////
+// D2Cmp Globals
+////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Every .dt1 loaded, newest first.
+VARPTR(D2CMP, TileProjects, TileProject*, 0x78328, 0x78328)
+
+////////////////////////////////////////////////////////////////////////////////////////////////
+// D2Cmp Stubs
+////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Turns the offset each block of a tile holds into a pointer to its pixels. The tile in ecx.
+ASMPTR(D2CMP, FixTileBlocks_I, 0x15C10, 0x15C10)
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
