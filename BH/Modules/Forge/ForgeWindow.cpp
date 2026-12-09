@@ -1,4 +1,5 @@
 #include "ForgeWindow.h"
+#include "ClickablesPanel.h"
 #include "ForgeFile.h"
 #include "ItemPanel.h"
 #include "MarkerPanel.h"
@@ -19,7 +20,7 @@ void ForgeWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Category::Input, "Forge window",
-		"Opens the Forge, where how chests, containers, monsters and townsfolk are "
+		"Opens the Forge, where how chests, shrines, monsters and townsfolk are "
 		"marked on the map is styled, and the rules items are shown by are made. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
 
@@ -28,11 +29,16 @@ void ForgeWindow::OnLoad() {
 	// only one of them.
 	GetUI()->SetLoneTabShown(true);
 
-	clickables = new MarkerPanel(GetUI(), "Clickables", Settings::Category::Clickables);
+	// The shrines' marks, the rules and the townsfolk are Maphack's, which marks
+	// the map by them.
+	Maphack* maphack = (Maphack*)BH::moduleManager->Get("maphack");
+	if (maphack)
+		clickables = new ClickablesPanel(GetUI(), "Clickables", Settings::Category::Clickables,
+			&maphack->ShrineMarkList());
+	else
+		clickables = new MarkerPanel(GetUI(), "Clickables", Settings::Category::Clickables);
 	AddPanel(clickables);
 
-	// The rules and the townsfolk are Maphack's, which marks the map by them.
-	Maphack* maphack = (Maphack*)BH::moduleManager->Get("maphack");
 	if (maphack) {
 		monsters = new MonsterPanel(GetUI(), "Monsters", Settings::Category::Monsters,
 			&maphack->MonsterRules());

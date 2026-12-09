@@ -227,6 +227,11 @@ class MarkerPanel : public UIPanel {
 			std::function<void(unsigned int)> picked);
 		void CloseRowMenu();
 
+		// Opens a menu of things to choose from under what was clicked for it. From
+		// the draw thread, as AskToDelete() is.
+		void OpenMenuBy(Drawing::Hook* opener, const std::vector<Drawing::MenuItem>& items,
+			std::function<void(unsigned int)> picked);
+
 		// A labelled row as tall as what is added to it, for a box that grows with
 		// its text.
 		Drawing::Flexhook* AddTallRow(Drawing::Flexhook* column, const char* label);

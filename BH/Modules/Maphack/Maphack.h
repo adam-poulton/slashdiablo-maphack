@@ -9,6 +9,7 @@
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 #include "ChestKind.h"
 #include "MonsterMarks.h"
+#include "ShrineMarks.h"
 #include "Townsfolk.h"
 
 enum MaphackReveal {
@@ -83,6 +84,14 @@ class Maphack : public Module {
 		MapIconStyle chestStyles[ChestKind::KindCount];
 		unsigned int superChestScope;
 
+		// The kinds of shrine given a marker, as the window edits them, and the
+		// automap's own copy, taken again when they move on. A shrine's kind is
+		// known only from the shrine itself, so one is marked while the server
+		// has sent it and not from the level's presets.
+		ShrineMarks::MarkList shrineMarks;
+		std::vector<ShrineMarks::Mark> drawnShrineMarks;
+		unsigned int drawnShrineRevision;
+
 		// Anchors whose chest has been seen opened this game, by level and
 		// position. A preset knows nothing of whether its chest was opened, so a
 		// chest opened and walked away from would otherwise be marked again.
@@ -116,8 +125,10 @@ class Maphack : public Module {
 
 	void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 
-	// The rules and the townsfolk, for the window that edits them.
+	// The rules, the townsfolk and the shrines' marks, for the window that edits
+	// them.
 	MonsterMarks::RuleList& MonsterRules() { return monsterRules; }
+	ShrineMarks::MarkList& ShrineMarkList() { return shrineMarks; }
 	Townsfolk& GetTownsfolk() { return townsfolk; }
 
 	void RevealGame();
