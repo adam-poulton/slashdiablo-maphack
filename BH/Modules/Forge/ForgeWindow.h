@@ -10,6 +10,10 @@ namespace ItemForge {
 	struct Rule;
 }
 
+namespace MonsterMarks {
+	struct Rule;
+}
+
 // The Forge: the window things on the map are styled in, a tab per kind of
 // thing, and with them the rules items are shown and hidden by. It owns the window and its hotkey; each tab is a MarkerPanel, built from
 // the registry, which knows nothing of which module's markers it shows.
@@ -33,7 +37,8 @@ class ForgeWindow : public WindowModule {
 
 		void OnLoad();
 
-		// Adds an item rule and opens the window in front with it picked, for a
-		// window that makes one out of what it shows.
+		// Adds a rule and opens the window in front with it picked, for a window
+		// that makes one out of what it shows.
 		void AddItemRule(const ItemForge::Rule& rule);
+		void AddMonsterRule(const MonsterMarks::Rule& rule);
 };

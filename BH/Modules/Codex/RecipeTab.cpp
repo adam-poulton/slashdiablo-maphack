@@ -120,7 +120,7 @@ void RecipeTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void RecipeTab::Search(const std::string& text) {

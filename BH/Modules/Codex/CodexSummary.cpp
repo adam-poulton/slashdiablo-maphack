@@ -80,7 +80,7 @@ void CodexSummary::SetImagesShown(bool shown) {
 	imagesShown = shown;
 }
 
-CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(false), docked(false),
+CodexSummary::CodexSummary(UITab* tab) : tab(tab), described(-1), image(NULL), imageWanted(false), docked(false),
 		shown(false), filledWidth(0), panePercent(SUMMARY_PANE_PERCENT), paneLeast(SUMMARY_PANE_MIN),
 		paneMost(SUMMARY_PANE_MAX) {
 	typedef Flexhook::Rule Rule;
@@ -125,7 +125,7 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), image(NULL), imageWanted(fals
 	Texthook* link = foot->Add(new Texthook(foot->GetContent(), 0, 0, SUMMARY_RULE_TEXT));
 	link->SetColor(Tokens::Text::Action);
 	link->SetHoverColor(Tokens::Text::ActionHover);
-	link->SetOnClick([this]() { MakeRule(list->GetSelectedRow()); });
+	link->SetOnClick([this]() { MakeRule(described); });
 	foot->AddSpace(0, 1);
 	foot->SetActive(false);
 
@@ -147,23 +147,32 @@ void CodexSummary::SetPaneShare(unsigned int percent, unsigned int least, unsign
 	paneMost = most;
 }
 
-void CodexSummary::OfferRules(std::function<const Catalogue::Source*(int)> sourceOfRow,
-		std::function<const std::vector<Catalogue::Source>&()> everyOne) {
-	sourceAt = sourceOfRow;
-	catalogue = everyOne;
+void CodexSummary::OfferRules(std::function<bool(int)> canStart, std::function<void(int)> start) {
+	offered = canStart;
+	make = start;
 	list->SetRowAction(Icons::Plus, [this](int row) { MakeRule(row); });
 }
 
+void CodexSummary::OfferItemRules(std::function<const Catalogue::Source*(int)> sourceAt,
+		std::function<const std::vector<Catalogue::Source>&()> catalogue) {
+	OfferRules([sourceAt](int row) { return sourceAt(row) != NULL; },
+		[sourceAt, catalogue](int row) {
+			ForgeWindow* forge = (ForgeWindow*)BH::moduleManager->Get("forge");
+			if (forge)
+				forge->AddItemRule(ItemForge::SeedRule(*sourceAt(row), catalogue()));
+		});
+}
+
 void CodexSummary::MakeRule(int row) {
-	const Catalogue::Source* source = sourceAt(row);
-	ForgeWindow* forge = (ForgeWindow*)BH::moduleManager->Get("forge");
-	if (source && forge)
-		forge->AddItemRule(ItemForge::SeedRule(*source, catalogue()));
+	if (offered && offered(row))
+		make(row);
+}
+
+void CodexSummary::ShowFoot() {
+	foot->SetActive(shown && offered && offered(described));
 }
 
 void CodexSummary::Fit() {
-	foot->SetActive(sourceAt && sourceAt(list->GetSelectedRow()));
-
 	const unsigned int width = tab->GetXSize();
 	root->Resize(width, tab->GetYSize());
 	const unsigned int content = width > 2 * UI_CONTENT_MARGIN ?
@@ -267,8 +276,10 @@ void CodexSummary::Refill() {
 		FillPane();
 }
 
-void CodexSummary::Show() {
+void CodexSummary::Show(int row) {
 	shown = true;
+	described = row;
+	ShowFoot();
 	if (docked) {
 		hint->SetActive(false);
 		return;
@@ -281,27 +292,12 @@ void CodexSummary::Show() {
 		floating->GetY(), floating->GetXSize(), floating->GetYSize()));
 }
 
-// Anywhere past the list's right edge, the gap before the line included, so the
-// pointer does not let go of the pane on its way across to it.
-bool CodexSummary::OverPane() {
-	unsigned int x = Hook::GetMouseX(), y = Hook::GetMouseY();
-	return x >= side->GetX() && x < side->GetX() + side->GetXSize() &&
-		y >= side->GetY() && y < side->GetY() + side->GetYSize();
-}
-
-bool CodexSummary::IsHeld() {
-	return shown && docked && tab->IsActive() && OverPane();
-}
-
-// A description in the pane stays while the pointer is on the pane, although
-// that takes it off the row that raised it: reaching the pane is how one too
-// long for it is scrolled.
 void CodexSummary::Hide() {
 	floating->SetActive(false);
-	if (IsHeld())
-		return;
 	if (shown && docked)
 		pane->ClearContents();
 	shown = false;
+	described = -1;
+	ShowFoot();
 	hint->SetActive(true);
 }

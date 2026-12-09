@@ -355,7 +355,9 @@ of the fourth act and the fifth do. Each is a row of its own.
 
 ### Summary panel
 
-Point at a monster and it is described beside the window:
+Point at a monster and it is described beside the window. Off the list, the
+monster selected is described, so click one to follow the links in its
+description. The description has:
 
 * The monster **standing**, as the game draws it and moving as it does. One the
   game has no standing animation for is shown walking.
@@ -395,6 +397,19 @@ under **Codex** on the Display tab of the settings window, or set it in
 Codex Monster Images: False
 ```
 
+### Starting a Forge rule
+
+The selected monster can be the start of a rule on the Forge's `Monsters` tab,
+which marks it on the map. Click the **+** at the end of its row, or
+**+ Forge rule** under its description. The Forge opens in front with the new
+rule picked, and the Codex stays open behind it.
+
+* The rule is for that monster alone: a super unique by name, so not the
+  monster it is a variant of, and any other monster in every area it is found
+  in. It matches every rank and difficulty, which you can narrow in the Forge.
+* It changes nothing until you give it a look, and goes last among the rules, so
+  what it sets wins over every rule above it.
+
 ### What is not listed
 
 Where the bosses and the super uniques stand is not in any table: the maps place
@@ -433,7 +448,9 @@ The left and right arrows fold and unfold acts, as they do sets on the Sets tab.
 
 ### Summary panel
 
-Point at an area and it is described beside the window: its act and its level,
+Point at an area and it is described beside the window. Off the list, the area
+selected is described, so click one to follow the links in its description,
+which gives its act and its level,
 the count of immune monsters again, and then every monster fought there, under
 `Bosses`, `Super uniques` and `Monsters`, each with its six resistances in the
 same columns. An immunity is in the colour of its element.

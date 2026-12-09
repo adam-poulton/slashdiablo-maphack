@@ -16,6 +16,9 @@
 // it is found in with its level and life in each. An area there is a link to
 // the Areas panel, and the monster a super unique is one of is a link to that
 // monster's row.
+//
+// A monster starts a rule in the Forge's Monsters tab that matches it and
+// nothing else, by its plus or the link under its description.
 class MonsterTab : public UIPanel {
 	private:
 		Drawing::Listhook* list;

@@ -87,6 +87,7 @@ class MonsterPanel : public MarkerPanel {
 		bool wantNameFocus = false;	// the rule in hand was just made, and is to be named
 		int menuDelete = -1;		// the id of the row Delete was picked for from its menu, or -1
 		int removeConfirmed;	// the rule the dialog was answered for, or -1
+		std::vector<MonsterMarks::Rule> handedRules;	// by another window, to be put in
 
 		unsigned int rankWidth, difficultyWidth, modifierWidth, levelWidth, conditionsWidth;
 
@@ -126,6 +127,10 @@ class MonsterPanel : public MarkerPanel {
 		// and edits the rules given.
 		MonsterPanel(Drawing::UI* ui, std::string name, std::string category,
 			MonsterMarks::RuleList* rules);
+
+		// Puts a rule made elsewhere last in the list and picks it, as the panel
+		// next draws. Last, so that what it sets wins over every rule before it.
+		void AddRule(const MonsterMarks::Rule& rule) { handedRules.push_back(rule); };
 
 		void OnClose();
 };

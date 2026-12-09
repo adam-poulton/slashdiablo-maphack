@@ -1,7 +1,10 @@
 #include "MonsterTab.h"
 #include <algorithm>
+#include "../../BH.h"
 #include "../../Common.h"
 #include "../../StringUtil.h"
+#include "../Forge/ForgeWindow.h"
+#include "../Maphack/MonsterMarks.h"
 #include "BestiaryText.h"
 #include "BestiaryView.h"
 
@@ -80,6 +83,14 @@ MonsterTab::MonsterTab(UI* ui, unsigned int* difficulty, const bool* pictured) :
 	summary->SetPaneShare(MT_PANE_PERCENT, MT_PANE_LEAST, MT_PANE_MOST);
 	list = summary->GetList();
 	list->SetGroupColor(Tokens::Text::Heading);
+	summary->OfferRules([this](int row) {
+		return row >= 0 && row < (int)rowMonsters.size() && rowMonsters[row] >= 0;
+	}, [this](int row) {
+		const Monster& monster = All().monsters[rowMonsters[row]];
+		ForgeWindow* forge = (ForgeWindow*)BH::moduleManager->Get("forge");
+		if (forge)
+			forge->AddMonsterRule(MonsterMarks::RuleFor(monster.rows, monster.superUnique));
+	});
 
 	Flexhook* bar = summary->GetToolbar();
 	BestiaryView::AddDifficulty(bar, difficulty);
@@ -360,18 +371,15 @@ void MonsterTab::FillPane(Scrollhook* pane, unsigned int width, int place) {
 	}
 }
 
-// Follows the mouse, falling back to the selection, and stays as it is while
-// the pointer is on the pane: the pane is clicked, and what is under the
-// pointer must not change on its way there. A row a link has just chosen is
-// described whatever the pointer is over, until the pointer moves.
+// Follows the mouse while it is on a row and otherwise the selection, so the
+// pane the pointer reaches is always the selected row's. A row a link has just
+// chosen is described whatever the pointer is over, until the pointer moves.
 void MonsterTab::UpdateSummary() {
 	int row = list->GetSelectedRow();
 	if (!pointer.IsResting()) {
 		const int hovered = list->GetHoveredRow();
 		if (hovered >= 0)
 			row = hovered;
-		else if (summary->IsHeld() && shownSummary >= 0)
-			row = shownSummary;
 	}
 
 	bool describable = IsActive() && row >= 0 && row < (int)rowMonsters.size() &&
@@ -390,7 +398,7 @@ void MonsterTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void MonsterTab::Search(const std::string& text) {

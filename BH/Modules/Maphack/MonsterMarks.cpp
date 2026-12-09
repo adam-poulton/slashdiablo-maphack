@@ -316,6 +316,16 @@ namespace MonsterMarks {
 		Change::Normalize();
 	}
 
+	Rule RuleFor(const std::vector<unsigned int>& rows, int superUnique) {
+		Rule rule;
+		if (superUnique >= 0)
+			rule.superUniques.push_back((unsigned int)superUnique);
+		else
+			rule.monsters = rows;
+		rule.Normalize();
+		return rule;
+	}
+
 	bool Matches(const Rule& rule, const Facts& facts) {
 		if (!(rule.ranks & (1u << RankOf(facts))))
 			return false;
