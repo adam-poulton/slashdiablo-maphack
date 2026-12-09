@@ -63,6 +63,15 @@ void ForgeWindow::AddItemRule(const ItemForge::Rule& rule) {
 	items->AddRule(rule);
 }
 
+void ForgeWindow::AddMonsterRule(const MonsterMarks::Rule& rule) {
+	if (!monsters)
+		return;
+	ShowPanel(monsters);
+	ShowWindow(true);
+	CheckOpenState();
+	monsters->AddRule(rule);
+}
+
 // A file that cannot be saved is said across the top of every tab while the
 // window is open, and here, as the window goes, where that can no longer be read.
 void ForgeWindow::OnOpenStateChanged(bool open) {

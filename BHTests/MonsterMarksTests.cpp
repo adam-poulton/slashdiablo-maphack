@@ -134,6 +134,37 @@ TEST_CASE("A rule that names monsters matches those, and a super unique it names
 	CHECK_FALSE(Matches(rule, plain));
 }
 
+TEST_CASE("A rule made for a monster from the codex matches its rows at any rank and difficulty") {
+	Rule rule = RuleFor({ 120, 118 }, -1);
+	CHECK(rule.monsters == std::vector<unsigned int>{ 118, 120 });
+	CHECK(rule.superUniques.empty());
+	CHECK(rule.ranks == AllRanks);
+	CHECK(rule.difficulties == AllDifficulties);
+	CHECK(rule.name.empty());
+
+	Facts champion = Monster(120);
+	champion.champion = true;
+	champion.difficulty = Hell;
+	CHECK(Matches(rule, champion));
+	CHECK_FALSE(Matches(rule, Monster(119)));
+
+	// It is only a start: the marker is left as it was until its look is set.
+	const MapIconStyle base = CrossStyle(0x9B);
+	CHECK(Resolve(base, { rule }, Monster(118)) == base);
+}
+
+TEST_CASE("A rule made for a super unique from the codex matches it, and not its base monster") {
+	Rule rule = RuleFor({ HellBovine }, (int)CowKing);
+	CHECK(rule.monsters.empty());
+	CHECK(rule.superUniques == std::vector<unsigned int>{ CowKing });
+
+	Facts king = BossOf(HellBovine);
+	king.superUnique = true;
+	king.superUniqueId = CowKing;
+	CHECK(Matches(rule, king));
+	CHECK_FALSE(Matches(rule, Monster(HellBovine)));
+}
+
 TEST_CASE("A rule matches a level inside its bounds, and any level without them") {
 	Rule rule;
 	rule.minLevel = 85;

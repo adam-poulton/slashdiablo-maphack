@@ -21,9 +21,9 @@
 // each frame whether there is a row to describe; where the list is put, and
 // which of the two ways the description is shown, are not the panel's business.
 //
-// A panel whose rows are items can offer the one selected as the start of a rule
-// in the Forge: by a plus at the end of its row, and by a link at the foot of
-// the pane where that is docked.
+// A panel can offer a row as the start of a rule in the Forge: the selected row
+// by a plus at the end of it, and the row described by a link at the foot of the
+// pane where that is docked.
 //
 // A panel whose rows are not items says more of one than lines under a picture:
 // it fills the docked pane itself, with whatever it has to show and to be
@@ -48,10 +48,12 @@ class CodexSummary {
 		Drawing::Emptyhook* hint;
 		Drawing::Flexhook* foot;		// holds the link, while there is a row to make a rule of
 
-		// What a row stands for, or NULL for a heading, and everything of its kind.
-		// Neither is set where the panel offers no rules.
-		std::function<const Catalogue::Source*(int)> sourceAt;
-		std::function<const std::vector<Catalogue::Source>&()> catalogue;
+		// Whether a row can start a rule, and what makes it. Neither is set where
+		// the panel offers no rules.
+		std::function<bool(int)> offered;
+		std::function<void(int)> make;
+
+		int described;		// the row the description is of, -1 for none
 
 		std::vector<Drawing::TooltipLine> lines;
 		Filler filler;							// in place of the lines, in the docked pane
@@ -76,9 +78,7 @@ class CodexSummary {
 		void FillPane();
 
 		void MakeRule(int row);
-
-		// Whether the pointer is on the docked pane.
-		bool OverPane();
+		void ShowFoot();
 
 	public:
 		CodexSummary(Drawing::UITab* tab);
@@ -101,9 +101,15 @@ class CodexSummary {
 		// needs more of it than a list of items does.
 		void SetPaneShare(unsigned int percent, unsigned int least, unsigned int most);
 
-		// Offers the selected row as the start of a rule in the Forge. sourceAt is
-		// asked of any row number, -1 and ones past the last among them.
-		void OfferRules(std::function<const Catalogue::Source*(int)> sourceAt,
+		// Offers rows as the start of a rule in the Forge. canStart is asked of any
+		// row number, -1 and ones past the last among them, and start is called
+		// only for a row it says yes to.
+		void OfferRules(std::function<bool(int)> canStart, std::function<void(int)> start);
+
+		// The same for a panel whose rows are items, where sourceAt says what a
+		// row stands for, NULL for a heading, and catalogue gives everything of
+		// its kind.
+		void OfferItemRules(std::function<const Catalogue::Source*(int)> sourceAt,
 			std::function<const std::vector<Catalogue::Source>&()> catalogue);
 
 		// Fits the list and the pane to the tab as it now is. Called every
@@ -125,13 +131,9 @@ class CodexSummary {
 		// changed what it has to say.
 		void Refill();
 
-		// Called every frame: Show() while there is a row to describe, after
-		// SetLines() where the row has changed, and Hide() while there is none.
-		void Show();
+		// Called every frame: Show() with the row described while there is one,
+		// after SetLines() where the row has changed, and Hide() while there is
+		// none.
+		void Show(int row);
 		void Hide();
-
-		// Whether the pointer is on the docked pane while it describes a row, which
-		// keeps the description there. A panel whose pane is clicked asks, so as
-		// not to change what the pointer has gone over to.
-		bool IsHeld();
 };

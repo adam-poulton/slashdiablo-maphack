@@ -107,6 +107,12 @@ namespace MonsterMarks {
 		void Normalize();
 	};
 
+	// A rule for one monster as the codex lists it: a super unique by its
+	// superuniques.txt row, -1 for any other monster, which is matched by its
+	// monstats.txt rows instead. It matches the monster at every rank and
+	// difficulty, and changes nothing until its look is set.
+	Rule RuleFor(const std::vector<unsigned int>& rows, int superUnique);
+
 	bool Matches(const Rule& rule, const Facts& facts);
 
 	// The base with every rule the monster matches applied, in order.

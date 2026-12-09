@@ -35,7 +35,7 @@ SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
 
-	summary->OfferRules([this](int row) {
+	summary->OfferItemRules([this](int row) {
 		return row >= 0 && row < (int)rowPieces.size() ? rowPieces[row] : NULL;
 	}, SetCatalogue::Pieces);
 }
@@ -142,7 +142,7 @@ void SetTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void SetTab::Search(const std::string& text) {

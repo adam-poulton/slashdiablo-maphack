@@ -32,7 +32,7 @@ BaseTab::BaseTab(UI* ui) : UIPanel("Bases", ui),
 	list->SetColumns(columns);
 	list->SetGroupColor(Tokens::Text::Heading);
 
-	summary->OfferRules([this](int row) {
+	summary->OfferItemRules([this](int row) {
 		return row >= 0 && row < (int)rowBases.size() ? rowBases[row] : NULL;
 	}, BaseItemCatalogue::Sources);
 }
@@ -115,7 +115,7 @@ void BaseTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void BaseTab::Search(const std::string& text) {

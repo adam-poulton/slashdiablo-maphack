@@ -102,7 +102,7 @@ void RunewordTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void RunewordTab::Search(const std::string& text) {

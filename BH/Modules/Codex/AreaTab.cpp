@@ -264,18 +264,15 @@ void AreaTab::FillPane(Scrollhook* pane, unsigned int width, int place) {
 	}
 }
 
-// Follows the mouse, falling back to the selection, and stays as it is while
-// the pointer is on the pane: the pane is clicked, and what is under the
-// pointer must not change on its way there. A row a link has just chosen is
-// described whatever the pointer is over, until the pointer moves.
+// Follows the mouse while it is on a row and otherwise the selection, so the
+// pane the pointer reaches is always the selected row's. A row a link has just
+// chosen is described whatever the pointer is over, until the pointer moves.
 void AreaTab::UpdateSummary() {
 	int row = list->GetSelectedRow();
 	if (!pointer.IsResting()) {
 		const int hovered = list->GetHoveredRow();
 		if (hovered >= 0)
 			row = hovered;
-		else if (summary->IsHeld() && shownSummary >= 0)
-			row = shownSummary;
 	}
 
 	bool describable = IsActive() && row >= 0 && row < (int)rowAreas.size() && rowAreas[row] >= 0;
@@ -293,7 +290,7 @@ void AreaTab::UpdateSummary() {
 		shownSummary = row;
 	}
 
-	summary->Show();
+	summary->Show(row);
 }
 
 void AreaTab::Search(const std::string& text) {

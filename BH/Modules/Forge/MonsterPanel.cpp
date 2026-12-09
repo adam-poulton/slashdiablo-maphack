@@ -384,6 +384,14 @@ void MonsterPanel::DoRequests() {
 		wantNameFocus = true;
 	}
 
+	if (!handedRules.empty()) {
+		model.insert(model.end(), handedRules.begin(), handedRules.end());
+		handedRules.clear();
+		Commit();
+		list->SetSelected(ExtraIdBase + (int)model.size() - 1);
+		LoadEditing((int)model.size() - 1);
+	}
+
 	int id = menuDelete;
 	menuDelete = -1;
 	if ((id >= 0 || list->TakeRemove(id)) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
