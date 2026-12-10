@@ -599,6 +599,7 @@ if defined D2Path (
     <ClInclude Include="WholeFile.h" />
     <ClInclude Include="ConfigText.h" />
     <ClInclude Include="DataFiles.h" />
+    <ClInclude Include="Modules\Codex\CodexCells.h" />
     <ClInclude Include="Modules\Codex\CodexSummary.h" />
     <ClInclude Include="Modules\Codex\QueryBuilder.h" />
     <ClInclude Include="Modules\Codex\StatVocabulary.h" />

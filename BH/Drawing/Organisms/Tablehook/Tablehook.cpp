@@ -6,6 +6,8 @@
 #include "../../Atoms/Scrollbar/Scrollbar.h"
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
+#include "../../GroupStyle.h"
+#include "../../RowAction.h"
 
 using namespace Drawing;
 
@@ -33,19 +35,26 @@ using namespace Drawing;
 #define TABLE_ARROW_GAP		Tokens::Space::XS
 #define TABLE_MARK_SIZE		7
 
+// The accent down the near edge of the row picked.
+#define TABLE_SELECTED_MARK	2
+
 // How many widths are remembered before they are forgotten and measured again.
 #define TABLE_MEASURED_MOST	8192
 
 Tablehook::Tablehook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize,
 		unsigned int ySize) :
-	Hook(visibility, x, y), xSize(xSize), ySize(ySize), scrollTop(0), draggingThumb(false),
-	thumbGrabOffset(0), pressedHeader(-1), pressedRow(-1) {
+	Hook(visibility, x, y), foldingSuspended(false), xSize(xSize), ySize(ySize), scrollTop(0),
+	selects(false), hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close),
+	draggingThumb(false), thumbGrabOffset(0), pressedHeader(-1), pressedBody(false),
+	pressedAction(false) {
 }
 
 Tablehook::Tablehook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize,
 		unsigned int ySize) :
-	Hook(group, x, y), xSize(xSize), ySize(ySize), scrollTop(0), draggingThumb(false),
-	thumbGrabOffset(0), pressedHeader(-1), pressedRow(-1) {
+	Hook(group, x, y), foldingSuspended(false), xSize(xSize), ySize(ySize), scrollTop(0),
+	selects(false), hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close),
+	draggingThumb(false), thumbGrabOffset(0), pressedHeader(-1), pressedBody(false),
+	pressedAction(false) {
 }
 
 unsigned int Tablehook::Measure(const std::string& text) {
@@ -72,6 +81,16 @@ unsigned int Tablehook::ContentWidth() {
 	return xSize > gutter ? xSize - gutter : 0;
 }
 
+// Under a section's heading the columns start in from its label, as the rows of
+// a list do under theirs, so a heading is never taken for a cell.
+unsigned int Tablehook::SectionIndent() {
+	return sections.empty() ? 0 : GroupLabelOffset() + UI_GROUP_INDENT;
+}
+
+unsigned int Tablehook::TrailingWidth() {
+	return hasRowAction ? RowAction::Width : 0;
+}
+
 unsigned int Tablehook::WidthOf(const std::string& text) {
 	return (unsigned int)Texthook::GetTextSize(text, TABLE_FONT).x;
 }
@@ -89,7 +108,7 @@ unsigned int Tablehook::Least(const TableColumn& column) {
 
 unsigned int Tablehook::GetMinXSize() {
 	Lock();
-	unsigned int width = 2 * TABLE_INSET + Scrollbar::GutterWidth();
+	unsigned int width = 2 * TABLE_INSET + SectionIndent() + TrailingWidth() + Scrollbar::GutterWidth();
 	for (const TableColumn& column : columns)
 		width += Least(column);
 	if (!columns.empty())
@@ -104,10 +123,11 @@ void Tablehook::LayColumns() {
 		const int least = (int)Least(column);
 		items.push_back(Flex::Item(least, (int)column.weight, 0, least));
 	}
-	const int room = (int)ContentWidth() - 2 * TABLE_INSET;
+	const int indent = TABLE_INSET + (int)SectionIndent();
+	const int room = (int)ContentWidth() - indent - TABLE_INSET - (int)TrailingWidth();
 	spans = Flex::Distribute(items, room > 0 ? room : 0, TABLE_COLUMN_GAP, Flex::JustifyStart);
 	for (Flex::Span& span : spans)
-		span.at += TABLE_INSET;
+		span.at += indent;
 }
 
 void Tablehook::LayRow(unsigned int row) {
@@ -157,22 +177,66 @@ static TableRows::Key KeyOf(const TableRow& row, unsigned int column) {
 	return cell.numbered ? TableRows::Key(text, cell.number) : TableRows::Key(text);
 }
 
+bool Tablehook::IsFolded(unsigned int section) {
+	return !foldingSuspended && folded.find(sections[section].label) != folded.end();
+}
+
+// A row picked and then folded away is let go of, not handed to a neighbour
+// nobody chose.
 void Tablehook::Order() {
+	std::vector<unsigned int> sorted;
 	if (sort.column >= 0 && sort.column < (int)columns.size()) {
 		std::vector<TableRows::Key> keys;
 		keys.reserve(rows.size());
 		for (const TableRow& row : rows)
 			keys.push_back(KeyOf(row, (unsigned int)sort.column));
-		order = TableRows::Ordered(keys, sort.descending);
+		sorted = TableRows::Ordered(keys, sort.descending);
 	} else {
-		order.resize(rows.size());
-		for (unsigned int i = 0; i < order.size(); i++)
-			order[i] = i;
+		sorted.resize(rows.size());
+		for (unsigned int i = 0; i < sorted.size(); i++)
+			sorted[i] = i;
 	}
-	heights.resize(order.size());
-	for (unsigned int place = 0; place < order.size(); place++)
-		heights[place] = rowHeights[order[place]];
+
+	std::vector<bool> shut(sections.size());
+	for (unsigned int section = 0; section < sections.size(); section++)
+		shut[section] = IsFolded(section);
+	lines = TableRows::Lines(sections, shut, sorted);
+
+	heights.resize(lines.size());
+	for (unsigned int place = 0; place < lines.size(); place++)
+		heights[place] = lines[place].IsRow() ? rowHeights[lines[place].row] : HeaderHeight();
+	if (TableRows::PlaceOf(lines, selected) < 0)
+		selected = TableRows::Line();
 	ClampScroll();
+}
+
+void Tablehook::SetFolded(unsigned int section, bool fold) {
+	if (foldingSuspended || section >= sections.size())
+		return;
+	if (fold)
+		folded.insert(sections[section].label);
+	else
+		folded.erase(sections[section].label);
+	Order();
+	RevealSelected();
+}
+
+void Tablehook::FoldAll() {
+	Lock();
+	for (const TableSection& section : sections)
+		folded.insert(section.label);
+	Order();
+	Unlock();
+}
+
+void Tablehook::SetFoldingSuspended(bool suspend) {
+	if (suspend == foldingSuspended)
+		return;
+	Lock();
+	foldingSuspended = suspend;
+	Order();
+	RevealSelected();
+	Unlock();
 }
 
 void Tablehook::SetSize(unsigned int newXSize, unsigned int newYSize) {
@@ -198,10 +262,28 @@ void Tablehook::SetColumns(const std::vector<TableColumn>& newColumns) {
 	Unlock();
 }
 
-void Tablehook::SetRows(const std::vector<TableRow>& newRows) {
+// Whether there are sections decides how far in the columns start.
+void Tablehook::SetRows(const std::vector<TableRow>& newRows,
+		const std::vector<TableSection>& newSections) {
 	Lock();
+	const bool wasSectioned = !sections.empty();
 	rows = newRows;
-	pressedRow = -1;
+	sections = newSections;
+	selected = TableRows::Line();
+	pressedLine = TableRows::Line();
+	pressedAction = false;
+	if (wasSectioned != !sections.empty())
+		LayColumns();
+	LayRows();
+	Unlock();
+}
+
+void Tablehook::SetRowAction(Icons::Kind icon, std::function<void(int)> handler) {
+	Lock();
+	hasRowAction = true;
+	rowActionIcon = icon;
+	onRowAction = handler;
+	LayColumns();
 	LayRows();
 	Unlock();
 }
@@ -243,6 +325,134 @@ void Tablehook::Scroll(int rowDelta) {
 	const int target = (int)scrollTop + rowDelta;
 	scrollTop = (std::min)((unsigned int)(std::max)(target, 0), GetMaxScrollTop());
 	Unlock();
+}
+
+void Tablehook::RevealSelected() {
+	const int place = TableRows::PlaceOf(lines, selected);
+	if (place >= 0)
+		scrollTop = TableRows::Reveal(heights, scrollTop, BodyHeight(), (unsigned int)place);
+}
+
+void Tablehook::SetSelectedRow(int row) {
+	Lock();
+	selected = TableRows::Line();
+	if (row >= 0 && row < (int)rows.size()) {
+		int section = -1;
+		for (unsigned int each = 0; each < sections.size() && (int)sections[each].first <= row; each++)
+			section = (int)each;
+		selected = TableRows::Line(section, row);
+		if (TableRows::PlaceOf(lines, selected) < 0)
+			selected = TableRows::Line(section, -1);
+	}
+	RevealSelected();
+	Unlock();
+}
+
+void Tablehook::SelectFirstRow() {
+	Lock();
+	selected = lines.empty() ? TableRows::Line() : lines.front();
+	for (const TableRows::Line& line : lines) {
+		if (line.IsRow()) {
+			selected = line;
+			break;
+		}
+	}
+	RevealSelected();
+	Unlock();
+}
+
+// Counted in lines on screen, so a folded section costs one line of travel.
+// With nothing picked it starts from the edge of the view being left, which is
+// a line the user can see.
+void Tablehook::MoveSelection(int delta) {
+	if (lines.empty() || delta == 0)
+		return;
+	const int place = TableRows::PlaceOf(lines, selected);
+	int target = place + delta;
+	if (place < 0) {
+		const unsigned int visible = VisibleRows();
+		target = (int)scrollTop + (delta > 0 || visible == 0 ? 0 : (int)visible - 1);
+	}
+	target = (std::max)(0, (std::min)(target, (int)lines.size() - 1));
+	selected = lines[target];
+	RevealSelected();
+}
+
+int Tablehook::GetHoveredRow() {
+	const unsigned int x = (unsigned int)Hook::GetMouseX(), y = (unsigned int)Hook::GetMouseY();
+	if (!IsActive() || draggingThumb || IsCoveredAt(x, y))
+		return -1;
+	Lock();
+	const int place = PlaceAt(x, y);
+	const int row = place >= 0 ? lines[place].row : -1;
+	Unlock();
+	return row;
+}
+
+bool Tablehook::SelectKey(bool up, BYTE key) {
+	if (!selects)
+		return ScrollKey(up, key);
+	const bool moves = key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT ||
+		key == VK_HOME || key == VK_END;
+	const bool folds = !sections.empty() && (key == VK_LEFT || key == VK_RIGHT);
+	if (!moves && !folds)
+		return false;
+	if (up)
+		return true;
+
+	Lock();
+	// The keyboard ends on the heading and is not let go of, so folding and
+	// opening are both in reach from wherever the last press left it.
+	if (folds) {
+		const int section = selected.section;
+		if (section >= 0 && key == VK_LEFT) {
+			selected = TableRows::Line(section, -1);
+			SetFolded((unsigned int)section, true);
+			RevealSelected();
+		} else if (section >= 0 && selected.IsHeading()) {
+			if (IsFolded((unsigned int)section))
+				SetFolded((unsigned int)section, false);
+			else
+				MoveSelection(1);
+		}
+		Unlock();
+		return true;
+	}
+
+	// A screenful less one line, so the line being read stays on screen.
+	const int visible = (int)VisibleRows();
+	const int page = visible > 1 ? visible - 1 : 1;
+	switch (key) {
+		case VK_UP:		MoveSelection(-1); break;
+		case VK_DOWN:	MoveSelection(1); break;
+		case VK_PRIOR:	MoveSelection(-page); break;
+		case VK_NEXT:	MoveSelection(page); break;
+		case VK_HOME:	selected = lines.empty() ? TableRows::Line() : lines.front(); RevealSelected(); break;
+		case VK_END:	selected = lines.empty() ? TableRows::Line() : lines.back(); RevealSelected(); break;
+	}
+	Unlock();
+	return true;
+}
+
+bool Tablehook::OnFocusKey(bool up, BYTE key) {
+	if (!selects || (key != VK_RETURN && key != VK_SPACE))
+		return SelectKey(up, key);
+	if (up)
+		return true;
+
+	Lock();
+	const TableRows::Line line = selected;
+	if (line.IsHeading()) {
+		SetFolded((unsigned int)line.section, !IsFolded((unsigned int)line.section));
+	} else if (line.IsRow()) {
+		std::function<void(int)> told = onRowClicked ? onRowClicked :
+			(hasRowAction && rowActionOffered ? onRowAction : nullptr);
+		const int row = line.row;
+		if (told)
+			Post([told, row]() { told(row); });
+	}
+	Unlock();
+	return true;
 }
 
 bool Tablehook::ScrollKey(bool up, BYTE key) {
@@ -287,6 +497,18 @@ int Tablehook::PlaceAt(unsigned int x, unsigned int y) {
 	return TableRows::At(heights, scrollTop, VisibleRows(), (int)(y - top));
 }
 
+// The whole height of the row answers, at its far end, so that the mark is
+// easier to hit than it is large.
+bool Tablehook::InRowAction(unsigned int x, unsigned int y) {
+	if (!hasRowAction || !rowActionOffered || !selected.IsRow())
+		return false;
+	const unsigned int right = GetX() + ContentWidth();
+	if (x + RowAction::Width < right || x >= right)
+		return false;
+	const int place = PlaceAt(x, y);
+	return place >= 0 && lines[place] == selected;
+}
+
 unsigned int Tablehook::ThumbHeight() {
 	return Scrollbar::ThumbHeight(BodyHeight(), VisibleRows(), (unsigned int)heights.size(),
 		HeaderHeight());
@@ -315,10 +537,14 @@ void Tablehook::DragThumbTo(unsigned int mouseY) {
 
 bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	// Nothing is held once the button is up, wherever it came up.
-	const int header = pressedHeader, row = pressedRow;
+	const int header = pressedHeader;
+	const TableRows::Line line = pressedLine;
+	const bool body = pressedBody, onAction = pressedAction;
 	if (up) {
 		pressedHeader = -1;
-		pressedRow = -1;
+		pressedLine = TableRows::Line();
+		pressedBody = false;
+		pressedAction = false;
 	}
 	if (up && draggingThumb) {
 		Lock();
@@ -347,9 +573,13 @@ bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		return false;
 
 	if (!up) {
+		Lock();
 		pressedHeader = HeaderAt(x, y);
-		const int place = onRowClicked ? PlaceAt(x, y) : -1;
-		pressedRow = place >= 0 ? (int)order[place] : -1;
+		pressedBody = y >= GetY() + HeaderHeight();
+		pressedAction = InRowAction(x, y);
+		const int place = pressedAction ? -1 : PlaceAt(x, y);
+		pressedLine = place >= 0 ? lines[place] : TableRows::Line();
+		Unlock();
 		return true;
 	}
 
@@ -357,11 +587,36 @@ bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		SetSort(TableRows::Next(sort, header));
 		return true;
 	}
+	if (!body)
+		return true;
+
+	Lock();
 	const int place = PlaceAt(x, y);
-	if (row >= 0 && place >= 0 && (int)order[place] == row && onRowClicked) {
-		std::function<void(int)> told = onRowClicked;
-		Post([told, row]() { told(row); });
+	if (onAction) {
+		if (InRowAction(x, y) && onRowAction) {
+			std::function<void(int)> told = onRowAction;
+			const int row = selected.row;
+			Post([told, row]() { told(row); });
+		}
+	} else if (place < 0) {
+		// The room under the last row is still the table's, and a click there
+		// lets go of what is picked, as a click on the row picked does.
+		if (line == TableRows::Line())
+			selected = TableRows::Line();
+	} else if (lines[place] == line && line.IsHeading()) {
+		SetFolded((unsigned int)line.section, !IsFolded((unsigned int)line.section));
+	} else if (lines[place] == line) {
+		if (selects) {
+			selected = selected == line ? TableRows::Line() : line;
+			RevealSelected();
+		}
+		if (onRowClicked) {
+			std::function<void(int)> told = onRowClicked;
+			const int row = line.row;
+			Post([told, row]() { told(row); });
+		}
 	}
+	Unlock();
 	return true;
 }
 
@@ -430,7 +685,7 @@ void Tablehook::DrawEmpty() {
 	}
 }
 
-void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, bool lit) {
+void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, bool lit, bool chosen) {
 	const TableCell& cell = rows[row][column];
 	const Flex::Span& span = spans[column];
 	const int align = columns[column].align;
@@ -449,7 +704,11 @@ void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, 
 		return;
 	}
 
-	const TextColor color = cell.color != Disabled ? cell.color : columns[column].color;
+	// A colour that only ranks a cell under its neighbours is too near the band
+	// to be read on it. One that says something, as a rarity does, is kept.
+	TextColor color = cell.color != Disabled ? cell.color : columns[column].color;
+	if (chosen && (color == Tokens::Text::Muted || color == Tokens::Text::Value))
+		color = Tokens::Text::Selected;
 	const std::vector<std::string>& lines = laid[row][column];
 	for (unsigned int line = 0; line < lines.size(); line++) {
 		unsigned int x = GetX() + span.at;
@@ -462,11 +721,44 @@ void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, 
 	}
 }
 
+// Drawn as GroupStyle says a heading that folds is: the marker, the label, and
+// while it is folded how many rows it hides.
+void Tablehook::DrawHeading(unsigned int section, unsigned int y, bool lit) {
+	const unsigned int top = y + TABLE_ROW_PADDING;
+	const unsigned int textY = top + TextInset(TABLE_FONT, TABLE_LINE_HEIGHT);
+	const unsigned int x = GetX() + TABLE_INSET;
+	const bool shut = IsFolded(section);
+
+	// A table that cannot be folded does not offer to be. The label still
+	// starts past the marker's column, so nothing moves.
+	if (!foldingSuspended)
+		Icons::Draw(GroupMarkerIcon(shut), x, top + (TABLE_LINE_HEIGHT - UI_GROUP_MARKER_SIZE + 1) / 2,
+			UI_GROUP_MARKER_SIZE, Tokens::Fill::Mark);
+
+	// The count is never cut, so the label has what it leaves.
+	const std::string count = shut ?
+		GroupCountText(TableRows::CountIn(sections, section, (unsigned int)rows.size())) : "";
+	const unsigned int labelX = x + GroupLabelOffset();
+	const unsigned int end = GetX() + ContentWidth() - TABLE_INSET;
+	const unsigned int taken = count.empty() ? 0 : UI_GROUP_COUNT_GAP + Measure(count);
+	const unsigned int room = end > labelX + taken ? end - labelX - taken : 0;
+	const std::string& whole = sections[section].label;
+	const std::string label = Measure(whole) <= room ? whole : Texthook::Fit(whole, room, TABLE_FONT);
+
+	Texthook::Draw(labelX, textY, None, TABLE_FONT, lit ? Tokens::Text::HeadingHover : Tokens::Text::Heading,
+		"%s", label.c_str());
+	if (!count.empty())
+		Texthook::Draw(labelX + Measure(label) + UI_GROUP_COUNT_GAP, textY, None, TABLE_FONT,
+			Tokens::Text::Muted, "%s", count.c_str());
+}
+
 void Tablehook::OnDraw() {
 	if (!IsActive()) {
 		draggingThumb = false;
 		pressedHeader = -1;
-		pressedRow = -1;
+		pressedLine = TableRows::Line();
+		pressedBody = false;
+		pressedAction = false;
 		return;
 	}
 
@@ -483,17 +775,38 @@ void Tablehook::OnDraw() {
 	if (rows.empty() && !emptyText.empty())
 		DrawEmpty();
 
-	const int hovered = pointed && onRowClicked ? PlaceAt(mouseX, mouseY) : -1;
+	// A band behind the line picked, with the accent down the near edge of a
+	// row, and a fainter one behind the row under the mouse where a click on it
+	// does something, so the two are never taken for each other.
+	const int hovered = pointed ? PlaceAt(mouseX, mouseY) : -1;
+	const int picked = TableRows::PlaceOf(lines, selected);
 	const unsigned int width = ContentWidth();
 	unsigned int y = GetY() + HeaderHeight();
 	const unsigned int last = GetLastVisibleRow();
-	for (unsigned int place = scrollTop; place < last && place < order.size(); place++) {
-		const unsigned int row = order[place];
-		const bool lit = (int)place == hovered;
-		if (lit)
-			Boxhook::Draw(GetX(), y, width, heights[place] - TABLE_RULE, Tokens::Fill::Hover, BTNormal);
-		for (unsigned int c = 0; c < columns.size() && c < rows[row].size(); c++)
-			DrawCell(row, c, y, lit);
+	for (unsigned int place = scrollTop; place < last && place < lines.size(); place++) {
+		const TableRows::Line& line = lines[place];
+		const unsigned int tall = heights[place] - TABLE_RULE;
+		const bool chosen = (int)place == picked;
+		if (chosen)
+			Boxhook::Draw(GetX(), y, width, tall, Tokens::Fill::Band, BTNormal);
+
+		if (line.IsHeading()) {
+			DrawHeading((unsigned int)line.section, y, chosen || (int)place == hovered);
+		} else {
+			const unsigned int row = (unsigned int)line.row;
+			const bool lit = (int)place == hovered && LiftsRows();
+			if (chosen)
+				Boxhook::Draw(GetX(), y, TABLE_SELECTED_MARK, tall, Tokens::Fill::Accent, BTNormal);
+			else if (lit)
+				Boxhook::Draw(GetX(), y, width, tall, Tokens::Fill::Hover, BTNormal);
+			for (unsigned int c = 0; c < columns.size() && c < rows[row].size(); c++)
+				DrawCell(row, c, y, lit || chosen, chosen);
+			// On the row's first line, where its cells start, however many
+			// lines the row goes on for.
+			if (chosen && hasRowAction && rowActionOffered)
+				RowAction::Draw(rowActionIcon, GetX() + width, y, HeaderHeight() - TABLE_RULE,
+					InRowAction(mouseX, mouseY));
+		}
 		y += heights[place];
 		Linehook::DrawRows((int)GetX(), (int)(y - TABLE_RULE), width, TABLE_RULE, Tokens::Fill::Rule,
 			TABLE_ROW_RULE_OPACITY);

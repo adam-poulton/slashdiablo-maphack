@@ -6,38 +6,48 @@
 #include "../../ItemDescription.h"
 #include "../../ItemRarity.h"
 #include "../../StringUtil.h"
+#include "CodexCells.h"
 #include "QueryBuilder.h"
 
 using namespace Drawing;
 
 // The piece takes the larger share: its name carries its set's name as well
-// ("Tal Rasha's Fine-Spun Cloth" against "Mesh Belt").
-#define ST_COL_ITEM_WEIGHT	3
-#define ST_COL_BASE_WEIGHT	2
-#define ST_COL_GAP			Tokens::Space::XS
+// ("Tal Rasha's Fine-Spun Cloth" against "Mesh Belt"). A name too long for what
+// it is left goes on to a second line.
+#define ST_ITEM_LEAST		110
+#define ST_ITEM_WEIGHT		3
+#define ST_BASE_LEAST		80
+#define ST_BASE_WEIGHT		2
+
+enum { ColumnItem, ColumnBase, ColumnLevel, ColumnCount };
 
 SetTab::SetTab(UI* ui, QueryBuilder* conditions) : UIPanel("Sets", ui),
-	shownSets(0),
-	foldOnPush(true),
 	conditions(conditions),
 	conditionsRevision(0),
+	shownSets(0),
+	foldOnPush(true),
 	shownSummary(-1),
 	catalogueLoaded(false),
+	columnsSet(false),
 	needsRefresh(true) {
 
-	summary = new CodexSummary(tab);
-	list = summary->GetList();
-	// Both columns name the same piece, so they share its colour.
-	TextColor set = RarityColor(RaritySet);
-	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, ST_COL_ITEM_WEIGHT, 0, set, Tokens::Text::Selected));
-	columns.push_back(ListColumn("", 0, ST_COL_BASE_WEIGHT, ST_COL_GAP, set, Tokens::Text::Selected));
-	list->SetColumns(columns);
-	list->SetGroupColor(Tokens::Text::Heading);
+	summary = new CodexSummary(tab, CodexSummary::InTable);
+	table = summary->GetTable();
 
 	summary->OfferItemRules([this](int row) {
-		return row >= 0 && row < (int)rowPieces.size() ? rowPieces[row] : NULL;
+		return row >= 0 && row < (int)results.size() ? results[row].entry->source : NULL;
 	}, SetCatalogue::Pieces);
+}
+
+// Measures text, so on the first draw rather than as the panel is built.
+void SetTab::SetColumns() {
+	std::vector<TableColumn> columns(ColumnCount, TableColumn("", 0));
+	columns[ColumnItem] = TableColumn("Item", ST_ITEM_LEAST, ST_ITEM_WEIGHT,
+		RarityColor(RaritySet)).Sorting().Wrapping();
+	columns[ColumnBase] = TableColumn("Base", ST_BASE_LEAST, ST_BASE_WEIGHT).Sorting().Wrapping();
+	columns[ColumnLevel] = CodexCells::FigureColumn("Level");
+	table->SetColumns(columns);
+	columnsSet = true;
 }
 
 std::vector<ChatCommand> SetTab::GetCommands() {
@@ -60,34 +70,30 @@ void SetTab::RunQuery() {
 	results = StatIndex::Find(query);
 }
 
-// Headings are driven off the rows rather than the data, so a filter that cuts a
-// set's first piece still names the set above whichever is now first.
+// The sections are read off the rows rather than the data, so a filter that
+// cuts a set's first piece still names the set over whichever is now first.
 void SetTab::PushRows() {
-	unsigned int mostRows = (unsigned int)(2 * results.size());
-	std::vector<ListRow> rows;
-	rows.reserve(mostRows);
-	rowPieces.clear();
-	rowPieces.reserve(mostRows);
-	shownSets = 0;
-
-	for (unsigned int i = 0; i < results.size(); i++) {
-		const Catalogue::Source& piece = *results[i].entry->source;
-		if (i == 0 || piece.setName != results[i - 1].entry->source->setName) {
-			rows.push_back(ListRow({ piece.setName }, true));
-			rowPieces.push_back(NULL);
-			shownSets++;
-		}
-
-		rows.push_back(ListRow({ piece.name, piece.baseName }));
-		rowPieces.push_back(&piece);
+	std::vector<TableRow> rows;
+	std::vector<std::string> sets;
+	rows.reserve(results.size());
+	for (const StatIndex::Result& result : results) {
+		const Catalogue::Source& piece = *result.entry->source;
+		TableRow row(ColumnCount);
+		row[ColumnItem] = TableCell(piece.name);
+		row[ColumnBase] = TableCell(piece.baseName);
+		row[ColumnLevel] = CodexCells::Figure(CodexCells::RequiredLevel(piece));
+		rows.push_back(row);
+		sets.push_back(piece.setName);
 	}
 
-	list->SetRows(rows);	// also clears the selection
+	const std::vector<TableSection> sections = TableRows::Runs(sets);
+	shownSets = (unsigned int)sections.size();
+	table->SetRows(rows, sections);	// also lets go of the row picked
 
 	// Not on open, which is usually before the game data has loaded, and not on a
-	// filtered list, which would leave every set it did not match unfolded.
+	// filtered table, which would leave every set it did not match unfolded.
 	if (foldOnPush && search.empty() && !rows.empty()) {
-		list->FoldAllGroups();
+		table->FoldAll();
 		foldOnPush = false;
 	}
 	shownSummary = -1;
@@ -124,21 +130,20 @@ std::vector<TooltipLine> SetTab::BuildSummaryLines(const Catalogue::Source& piec
 // Follows the mouse, falling back to the selection. Rebuilt only when the row
 // changes, since the mouse sits on one row for many frames.
 void SetTab::UpdateSummary() {
-	int row = list->GetHoveredRow();
+	int row = table->GetHoveredRow();
 	if (row < 0)
-		row = list->GetSelectedRow();
+		row = table->GetSelectedRow();
 
 	// A heading describes nothing: its bonuses are on every one of its pieces.
-	bool describable = IsActive() && row >= 0 && row < (int)rowPieces.size() &&
-		rowPieces[row] != NULL;
-	if (!describable) {
+	if (!IsActive() || row < 0 || row >= (int)results.size()) {
 		summary->Hide();
 		shownSummary = -1;
 		return;
 	}
 
 	if (row != shownSummary) {
-		summary->SetLines(BuildSummaryLines(*rowPieces[row]), rowPieces[row]->picture);
+		const Catalogue::Source& piece = *results[row].entry->source;
+		summary->SetLines(BuildSummaryLines(piece), piece.picture);
 		shownSummary = row;
 	}
 
@@ -147,14 +152,17 @@ void SetTab::UpdateSummary() {
 
 void SetTab::Search(const std::string& text) {
 	search = ToLower(Trim(text));
-	list->SetScrollTop(0);
+	table->SetScrollTop(0);
 	needsRefresh = true;
 }
 
+// The table is next opened as it was first: unsearched, with every set folded
+// and its pieces in the game's own order.
 void SetTab::OnClose() {
 	summary->Hide();
 	shownSummary = -1;
 	foldOnPush = true;
+	table->SetSort(TableRows::Sort());
 	Search("");
 }
 
@@ -163,8 +171,8 @@ std::string SetTab::GetSearchPlaceholder() {
 	return "Search by set, item name, base item or item type";
 }
 
-// Counted in pieces and sets rather than rows: the list interleaves headings with
-// pieces, so "3 - 12 of 127" would be a range the user cannot check.
+// Counted in pieces and sets rather than lines: the table has headings among
+// its pieces, so "3 - 12 of 127" would be a range the user cannot check.
 std::string SetTab::GetStatus() {
 	if (!catalogueLoaded)
 		return "Waiting for game data to finish loading...";
@@ -190,23 +198,26 @@ std::string SetTab::GetStatus() {
 	return (named.length() > 0) ? (std::string(line) + " matching " + named) : line;
 }
 
-// Row 0 is a heading, so enter takes the first row holding a piece.
+// Enter picks the first match rather than typing a newline.
 void SetTab::OnSearchSubmitted() {
-	for (unsigned int i = 0; i < rowPieces.size(); i++) {
-		if (rowPieces[i]) {
-			list->SetSelectedRow((int)i);
-			break;
-		}
-	}
+	table->SelectFirstRow();
+}
+
+unsigned int SetTab::GetMinWidth() {
+	return table->GetMinXSize() + 2 * UI_CONTENT_MARGIN;
 }
 
 void SetTab::OnDraw() {
+	if (!columnsSet)
+		SetColumns();
 	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.
 	if (!catalogueLoaded && Catalogue::Loaded()) {
 		catalogueLoaded = true;
+		// Said from here on, and not while the catalogue is still to load.
+		table->SetEmptyText("No set items match");
 		needsRefresh = true;
 	}
 
@@ -214,16 +225,16 @@ void SetTab::OnDraw() {
 	// in front, the conditions belonging to the window rather than to a panel.
 	if (conditionsRevision != conditions->GetRevision()) {
 		conditionsRevision = conditions->GetRevision();
-		list->SetScrollTop(0);
+		table->SetScrollTop(0);
 		needsRefresh = true;
 	}
 
 	if (needsRefresh) {
 		// Suspended rather than cleared, so clearing the search restores the
-		// user's folds. A condition narrows the list the same way a search does,
+		// user's folds. A condition narrows the table the same way a search does,
 		// and a set whose only matching piece is folded away is a match the
 		// player cannot see.
-		list->SetFoldingSuspended(!search.empty() ||
+		table->SetFoldingSuspended(!search.empty() ||
 			conditions->GetActiveCount() > 0);
 		RunQuery();
 		PushRows();
@@ -235,55 +246,5 @@ void SetTab::OnDraw() {
 }
 
 bool SetTab::OnKey(bool up, BYTE key) {
-	switch (key) {
-		// The selection ends on the set rather than being let go of, so folding and
-		// unfolding are both reachable from wherever the last press left it.
-		case VK_LEFT:
-		case VK_RIGHT: {
-			if (up)
-				return true;
-
-			int row = list->GetSelectedRow();
-			int group = list->GetGroupRowFor(row);
-			if (group < 0)
-				return true;
-
-			if (key == VK_LEFT) {
-				list->SetSelectedRow(group);
-				list->SetGroupFolded(group, true);
-			} else if (row != group) {
-				// Already inside the set, so there is nowhere further in to go.
-			} else if (list->IsGroupFolded(group)) {
-				list->SetGroupFolded(group, false);
-			} else {
-				list->MoveSelection(1);		// open already, so step into it
-			}
-			return true;
-		}
-
-		case VK_UP:
-		case VK_DOWN:
-		case VK_PRIOR:
-		case VK_NEXT:
-		case VK_HOME:
-		case VK_END: {
-			if (up)
-				return true;
-
-			// A screenful less one row, so the row being read stays on screen.
-			int visible = (int)list->GetVisibleRows();
-			int step = (visible > 1) ? (visible - 1) : 1;
-			int count = (int)list->GetRowCount();
-			switch (key) {
-				case VK_UP:		list->MoveSelection(-1); break;
-				case VK_DOWN:	list->MoveSelection(1); break;
-				case VK_PRIOR:	list->MoveSelection(-step); break;
-				case VK_NEXT:	list->MoveSelection(step); break;
-				case VK_HOME:	list->SetSelectedRow(0); break;
-				case VK_END:	list->SetSelectedRow(count - 1); break;
-			}
-			return true;
-		}
-	}
-	return false;
+	return table->SelectKey(up, key);
 }

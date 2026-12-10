@@ -1,44 +1,68 @@
 #include "UniqueTab.h"
 #include "../../BH.h"
+#include "../../Catalogue/BaseItemCatalogue.h"
 #include "../../Catalogue/Catalogues.h"
 #include "../../Catalogue/UniqueCatalogue.h"
 #include "../../Common.h"
 #include "../../ItemDescription.h"
 #include "../../ItemRarity.h"
 #include "../../StringUtil.h"
+#include "CodexCells.h"
 #include "QueryBuilder.h"
 
 using namespace Drawing;
 
 // The unique's own name takes the larger share, being the longer of the two
-// ("Bul-Kathos' Tribal Guardian" against "Ceremonial Javelin").
-#define UQ_COL_NAME_WEIGHT	3
-#define UQ_COL_BASE_WEIGHT	2
-#define UQ_COL_GAP			Tokens::Space::XS
+// ("Bul-Kathos' Tribal Guardian" against "Ceremonial Javelin"). A name too long
+// for what it is left goes on to a second line.
+#define UQ_NAME_LEAST		110
+#define UQ_NAME_WEIGHT		3
+#define UQ_BASE_LEAST		80
+#define UQ_BASE_WEIGHT		2
+
+#define UQ_GROUP_LABEL		"Group by base type"
+
+// What a unique whose base the tables do not carry is listed under.
+#define UQ_NO_TYPE			"Other"
+
+enum { ColumnName, ColumnBase, ColumnLevel, ColumnCount };
 
 UniqueTab::UniqueTab(UI* ui, QueryBuilder* conditions) : UIPanel("Uniques", ui),
 	conditions(conditions),
 	conditionsRevision(0),
+	grouped(false),
+	shownGrouped(false),
+	shownTypes(0),
+	foldOnPush(true),
 	shownSummary(-1),
 	catalogueLoaded(false),
+	columnsSet(false),
 	needsRefresh(true) {
 
-	summary = new CodexSummary(tab);
-	list = summary->GetList();
-	// Both columns name the same item, so they share its colour.
-	TextColor unique = RarityColor(RarityUnique);
-	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, UQ_COL_NAME_WEIGHT, 0, unique, Tokens::Text::Selected));
-	columns.push_back(ListColumn("", 0, UQ_COL_BASE_WEIGHT, UQ_COL_GAP, unique, Tokens::Text::Selected));
-	list->SetColumns(columns);
+	summary = new CodexSummary(tab, CodexSummary::InTable);
+	table = summary->GetTable();
+
+	Flexhook* bar = summary->GetToolbar();
+	bar->Add(new Checkhook(bar->GetContent(), 0, 0, &grouped, UQ_GROUP_LABEL));
 
 	summary->OfferItemRules([this](int row) {
-		return row >= 0 && row < (int)results.size() ? results[row].entry->source : NULL;
+		return row >= 0 && row < (int)rowSources.size() ? rowSources[row] : NULL;
 	}, UniqueCatalogue::Sources);
 }
 
 std::vector<ChatCommand> UniqueTab::GetCommands() {
 	return { { "uni", { "uniques" }, "<search>", "Opens the Uniques tab" } };
+}
+
+// Measures text, so on the first draw rather than as the panel is built.
+void UniqueTab::SetColumns() {
+	std::vector<TableColumn> columns(ColumnCount, TableColumn("", 0));
+	columns[ColumnName] = TableColumn("Name", UQ_NAME_LEAST, UQ_NAME_WEIGHT,
+		RarityColor(RarityUnique)).Sorting().Wrapping();
+	columns[ColumnBase] = TableColumn("Base", UQ_BASE_LEAST, UQ_BASE_WEIGHT).Sorting().Wrapping();
+	columns[ColumnLevel] = CodexCells::FigureColumn("Level");
+	table->SetColumns(columns);
+	columnsSet = true;
 }
 
 // What was typed and what the conditions ask, scoped to the uniques. An empty
@@ -57,17 +81,57 @@ void UniqueTab::RunQuery() {
 	results = StatIndex::Find(query);
 }
 
+bool UniqueTab::IsNarrowed() {
+	return !search.empty() || conditions->GetActiveCount() > 0;
+}
+
+// The index answers by name. Gathered, the kinds of base are in the order the
+// Bases panel has them, which walks the weapons, then the armour, then the
+// rest, and the uniques of a kind stay in order of name.
 void UniqueTab::PushRows() {
-	std::vector<std::vector<std::string>> rows;
-	rows.reserve(results.size());
-	for (unsigned int i = 0; i < results.size(); i++) {
-		const Catalogue::Source& source = *results[i].entry->source;
-		std::vector<std::string> row;
-		row.push_back(source.name);
-		row.push_back(source.baseName);
+	rowSources.clear();
+	rowSources.reserve(results.size());
+	for (const StatIndex::Result& result : results)
+		rowSources.push_back(result.entry->source);
+
+	std::vector<TableSection> sections;
+	if (shownGrouped) {
+		std::vector<std::string> types, ranked;
+		for (const Catalogue::Source* source : rowSources)
+			types.push_back(source->itemType.empty() ? UQ_NO_TYPE : source->itemType);
+		for (const Catalogue::Source& base : BaseItemCatalogue::Sources()) {
+			if (ranked.empty() || ranked.back() != base.itemType)
+				ranked.push_back(base.itemType);
+		}
+
+		std::vector<const Catalogue::Source*> gathered;
+		std::vector<std::string> labels;
+		for (unsigned int place : TableRows::Gathered(types, ranked)) {
+			gathered.push_back(rowSources[place]);
+			labels.push_back(types[place]);
+		}
+		rowSources = gathered;
+		sections = TableRows::Runs(labels);
+	}
+	shownTypes = (unsigned int)sections.size();
+
+	std::vector<TableRow> rows;
+	rows.reserve(rowSources.size());
+	for (const Catalogue::Source* source : rowSources) {
+		TableRow row(ColumnCount);
+		row[ColumnName] = TableCell(source->name);
+		row[ColumnBase] = TableCell(source->baseName);
+		row[ColumnLevel] = CodexCells::Figure(CodexCells::RequiredLevel(*source));
 		rows.push_back(row);
 	}
-	list->SetRows(rows);	// also clears the selection
+	table->SetRows(rows, sections);	// also lets go of the row picked
+
+	// Not on open, which is usually before the game data has loaded, and not
+	// on a narrowed table, which would leave every kind it did not match open.
+	if (foldOnPush && shownGrouped && !IsNarrowed() && !rows.empty()) {
+		table->FoldAll();
+		foldOnPush = false;
+	}
 	shownSummary = -1;
 }
 
@@ -91,18 +155,18 @@ std::vector<TooltipLine> UniqueTab::BuildSummaryLines(const Catalogue::Source& s
 // Follows the mouse, falling back to the selection. Rebuilt only when the row
 // changes, since the mouse sits on one row for many frames.
 void UniqueTab::UpdateSummary() {
-	int row = list->GetHoveredRow();
+	int row = table->GetHoveredRow();
 	if (row < 0)
-		row = list->GetSelectedRow();
+		row = table->GetSelectedRow();
 
-	if (!IsActive() || row < 0 || row >= (int)results.size()) {
+	if (!IsActive() || row < 0 || row >= (int)rowSources.size()) {
 		summary->Hide();
 		shownSummary = -1;
 		return;
 	}
 
 	if (row != shownSummary) {
-		const Catalogue::Source& source = *results[row].entry->source;
+		const Catalogue::Source& source = *rowSources[row];
 		summary->SetLines(BuildSummaryLines(source), source.picture);
 		shownSummary = row;
 	}
@@ -112,13 +176,17 @@ void UniqueTab::UpdateSummary() {
 
 void UniqueTab::Search(const std::string& text) {
 	search = ToLower(Trim(text));
-	list->SetScrollTop(0);
+	table->SetScrollTop(0);
 	needsRefresh = true;
 }
 
+// The table is next opened as it was first: unsearched, in order of name, and
+// with the kinds of base folded where it is gathered under them.
 void UniqueTab::OnClose() {
 	summary->Hide();
 	shownSummary = -1;
+	foldOnPush = true;
+	table->SetSort(TableRows::Sort());
 	Search("");
 }
 
@@ -141,10 +209,16 @@ std::string UniqueTab::GetStatus() {
 		return asked.empty() ? "No uniques" : ("No uniques match " + asked);
 	}
 
+	// Gathered, the table's lines are headings as well as uniques, so a range of
+	// them would be one the user cannot check.
 	char line[64];
-	if (list->GetMaxScrollTop() > 0) {
+	if (shownGrouped) {
+		sprintf_s(line, sizeof(line), "%u unique%s in %u base type%s",
+			(unsigned int)results.size(), (results.size() == 1) ? "" : "s",
+			shownTypes, (shownTypes == 1) ? "" : "s");
+	} else if (table->GetMaxScrollTop() > 0) {
 		sprintf_s(line, sizeof(line), "%u - %u of %u uniques",
-			list->GetFirstVisibleRow() + 1, list->GetLastVisibleRow(),
+			table->GetFirstVisibleRow() + 1, table->GetLastVisibleRow(),
 			(unsigned int)results.size());
 	} else {
 		sprintf_s(line, sizeof(line), "%u unique%s", (unsigned int)results.size(),
@@ -160,17 +234,24 @@ std::string UniqueTab::GetStatus() {
 
 // Enter picks the first match rather than typing a newline.
 void UniqueTab::OnSearchSubmitted() {
-	if (!results.empty())
-		list->SetSelectedRow(0);
+	table->SelectFirstRow();
+}
+
+unsigned int UniqueTab::GetMinWidth() {
+	return table->GetMinXSize() + 2 * UI_CONTENT_MARGIN;
 }
 
 void UniqueTab::OnDraw() {
+	if (!columnsSet)
+		SetColumns();
 	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.
 	if (!catalogueLoaded && Catalogue::Loaded()) {
 		catalogueLoaded = true;
+		// Said from here on, and not while the catalogue is still to load.
+		table->SetEmptyText("No uniques match");
 		needsRefresh = true;
 	}
 
@@ -178,11 +259,23 @@ void UniqueTab::OnDraw() {
 	// in front, the conditions belonging to the window rather than to a panel.
 	if (conditionsRevision != conditions->GetRevision()) {
 		conditionsRevision = conditions->GetRevision();
-		list->SetScrollTop(0);
+		table->SetScrollTop(0);
+		needsRefresh = true;
+	}
+
+	if (shownGrouped != grouped) {
+		shownGrouped = grouped;
+		foldOnPush = true;
+		table->SetScrollTop(0);
 		needsRefresh = true;
 	}
 
 	if (needsRefresh) {
+		// Suspended rather than cleared, so clearing the search restores the
+		// user's folds. A condition narrows the table the same way a search
+		// does, and a kind whose only match is folded away is a match the
+		// player cannot see.
+		table->SetFoldingSuspended(IsNarrowed());
 		RunQuery();
 		PushRows();
 		needsRefresh = false;
@@ -193,30 +286,5 @@ void UniqueTab::OnDraw() {
 }
 
 bool UniqueTab::OnKey(bool up, BYTE key) {
-	switch (key) {
-		case VK_UP:
-		case VK_DOWN:
-		case VK_PRIOR:
-		case VK_NEXT:
-		case VK_HOME:
-		case VK_END: {
-			if (up)
-				return true;
-
-			// A screenful less one row, so the row being read stays on screen.
-			int visible = (int)list->GetVisibleRows();
-			int step = (visible > 1) ? (visible - 1) : 1;
-			int count = (int)list->GetRowCount();
-			switch (key) {
-				case VK_UP:		list->MoveSelection(-1); break;
-				case VK_DOWN:	list->MoveSelection(1); break;
-				case VK_PRIOR:	list->MoveSelection(-step); break;
-				case VK_NEXT:	list->MoveSelection(step); break;
-				case VK_HOME:	list->SetSelectedRow(0); break;
-				case VK_END:	list->SetSelectedRow(count - 1); break;
-			}
-			return true;
-		}
-	}
-	return false;
+	return table->SelectKey(up, key);
 }

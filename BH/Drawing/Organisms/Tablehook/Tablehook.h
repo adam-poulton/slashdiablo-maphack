@@ -1,10 +1,12 @@
 #pragma once
 
 #include <functional>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include "../../Hook.h"
+#include "../../Atoms/Icons/Icons.h"
 #include "../../Layout/FlexSolver.h"
 #include "TableRows.h"
 
@@ -74,6 +76,7 @@ namespace Drawing {
 	};
 
 	typedef std::vector<TableCell> TableRow;
+	typedef TableRows::Section TableSection;
 
 	// Rows of cells under headings, for what is read across as well as down:
 	// several things said of each of many, to be compared with one another.
@@ -86,12 +89,23 @@ namespace Drawing {
 	// sorts the rows by that column, upwards, then downwards, then as they were
 	// given.
 	//
-	// A row is the unit of scrolling, as in a Scrollhook: nothing can be clipped,
-	// so only the rows that are whole are drawn. The scrollbar's gutter is kept
-	// clear whether or not there is anything to scroll.
+	// The rows can be in sections, each under a heading of its own across the
+	// table, drawn as GroupStyle draws a heading that folds. A click on one
+	// folds its rows away and opens them again. A fold is remembered against
+	// what the heading says, so it outlives the rows being given again. Sorting
+	// orders the rows of each section and leaves the sections where they are.
+	//
+	// A table whose rows are picked as well as read, with what is picked
+	// described beside it, says so with SetSelects().
+	//
+	// A line, which is a row or a section's heading, is the unit of scrolling,
+	// as a row is in a Scrollhook: nothing can be clipped, so only the lines
+	// that are whole are drawn. The scrollbar's gutter is kept clear whether or
+	// not there is anything to scroll.
 	//
 	// Rows are numbered as they were given to SetRows() wherever one is reported,
-	// however the table is sorted.
+	// however the table is sorted or folded. A heading is not a row and has no
+	// number.
 	//
 	// SetColumns(), SetRows() and SetSize() measure text, so they are called from
 	// the draw thread.
@@ -100,25 +114,40 @@ namespace Drawing {
 			std::vector<TableColumn> columns;
 			std::vector<Flex::Span> spans;		// where each column went, from the table's left
 			std::vector<TableRow> rows;			// as given
+			std::vector<TableSection> sections;	// as given, none for a table without
 
 			// Each row's cells as they are drawn: their lines wrapped or cut to the
 			// column, and how tall that makes the row. Parallel to rows.
 			std::vector<std::vector<std::vector<std::string>>> laid;
 			std::vector<unsigned int> rowHeights;
 
-			// The rows in the order they are read in, and how tall each of those
+			// The lines in the order they are read in, and how tall each of those
 			// is: what is scrolled through.
-			std::vector<unsigned int> order;
+			std::vector<TableRows::Line> lines;
 			std::vector<unsigned int> heights;
+
+			// The sections folded, by what their headings say.
+			std::set<std::string> folded;
+			bool foldingSuspended;		// drawn open, without the folds being forgotten
 
 			TableRows::Sort sort;
 			unsigned int xSize, ySize;
-			unsigned int scrollTop;		// the first row shown, as a place in the order
+			unsigned int scrollTop;		// the first line shown, as a place among the lines
+
+			bool selects;
+			TableRows::Line selected;	// the row picked, or the heading the keyboard is on
+
+			bool hasRowAction;
+			bool rowActionOffered;
+			Icons::Kind rowActionIcon;
+			std::function<void(int)> onRowAction;
 
 			bool draggingThumb;
 			int thumbGrabOffset;
 			int pressedHeader;			// the column whose heading the button went down on, or -1
-			int pressedRow;				// the row it went down on, where rows are clicked, or -1
+			bool pressedBody;			// whether it went down among the lines
+			TableRows::Line pressedLine;	// the line it went down on, or none
+			bool pressedAction;			// whether it went down on the row's action
 			std::function<void(int)> onRowClicked;
 			std::string emptyText;
 
@@ -134,13 +163,28 @@ namespace Drawing {
 			void Order();
 			void ClampScroll();
 
+			// How far in the columns start, past a section's marker, and what
+			// they leave at the far end for the row's action.
+			unsigned int SectionIndent();
+			unsigned int TrailingWidth();
+
+			bool IsFolded(unsigned int section);
+			void SetFolded(unsigned int section, bool fold);
+			bool LiftsRows() { return selects || onRowClicked; };
+
+			// Puts the line picked where it is whole on screen.
+			void RevealSelected();
+			void MoveSelection(int delta);
+			bool InRowAction(unsigned int x, unsigned int y);
+
 			unsigned int HeaderHeight();
 			unsigned int BodyHeight();
 			unsigned int ContentWidth();
 			unsigned int VisibleRows();
 
 			// The column whose heading a point is on, where that column sorts,
-			// and the place in the order of the row a point is on. -1 for neither.
+			// and the place among the lines of the one a point is on. -1 for
+			// neither.
 			int HeaderAt(unsigned int x, unsigned int y);
 			int PlaceAt(unsigned int x, unsigned int y);
 
@@ -151,7 +195,8 @@ namespace Drawing {
 
 			void DrawEmpty();
 			void DrawHeader(int hovered);
-			void DrawCell(unsigned int row, unsigned int column, unsigned int y, bool lit);
+			void DrawCell(unsigned int row, unsigned int column, unsigned int y, bool lit, bool chosen);
+			void DrawHeading(unsigned int section, unsigned int y, bool lit);
 
 		public:
 			Tablehook(HookVisibility visibility, unsigned int x, unsigned int y, unsigned int xSize,
@@ -181,9 +226,52 @@ namespace Drawing {
 			void SetColumns(const std::vector<TableColumn>& newColumns);
 
 			// The view stays where it is, as near as the new rows allow, and the
-			// column the table is sorted by sorts them.
-			void SetRows(const std::vector<TableRow>& newRows);
+			// column the table is sorted by sorts them. Nothing is picked
+			// afterwards, the rows no longer being what they were. With sections,
+			// each heads the rows from its first to the next section's.
+			void SetRows(const std::vector<TableRow>& newRows,
+				const std::vector<TableSection>& newSections = std::vector<TableSection>());
 			unsigned int GetRowCount() { return (unsigned int)rows.size(); };
+			unsigned int GetSectionCount() { return (unsigned int)sections.size(); };
+
+			// Folds every section there is. A click on a heading folds and opens
+			// the one section.
+			void FoldAll();
+
+			// Draws every section open, without forgetting which are folded: for a
+			// search, which has to show what it found whatever was folded. The
+			// headings then have no marker and do not fold.
+			bool IsFoldingSuspended() { return foldingSuspended; };
+			void SetFoldingSuspended(bool suspend);
+
+			// Lets a row be picked: by a click, which lets go of it again on the
+			// row picked, or on the room under the last row, and by the arrows,
+			// Page Up and Down, Home and End. The row picked has a band behind it
+			// and the accent down its near edge. The keyboard can rest on a
+			// heading as well, where the left arrow folds it and the right arrow
+			// opens it, or steps into one that is open. The left arrow on a row
+			// goes to its heading.
+			void SetSelects(bool picks) { Lock(); selects = picks; Unlock(); };
+
+			// The row picked, -1 for none and while the keyboard is on a heading.
+			// Naming a row that is folded away picks its heading.
+			int GetSelectedRow() { return selected.row; };
+			void SetSelectedRow(int row);
+			void ClearSelection() { SetSelectedRow(-1); };
+
+			// Picks the first row down the table as it is sorted and folded, or
+			// its first heading where every section is folded.
+			void SelectFirstRow();
+
+			// The row under the mouse, or -1 where it is over none, or over
+			// something drawn in front of the table.
+			int GetHoveredRow();
+
+			// A mark at the end of the row picked that does one thing to it. Not
+			// offered while there is a reason it cannot be done. Enter does it
+			// too, in a table that does nothing else on a click.
+			void SetRowAction(Icons::Kind icon, std::function<void(int)> handler);
+			void SetRowActionOffered(bool offered) { Lock(); rowActionOffered = offered; Unlock(); };
 
 			// What is said in the middle of the table while it has no rows, so
 			// that a search leaving nothing does not leave headings over a blank.
@@ -194,8 +282,9 @@ namespace Drawing {
 			TableRows::Sort GetSort() { return sort; };
 			void SetSort(const TableRows::Sort& by);
 
-			// Scrolling, counted in rows as they are read. One past the last
-			// shown is what GetLastVisibleRow() answers, so the two say "3 - 9".
+			// Scrolling, counted in lines as they are read, which are the rows of
+			// a table without sections. One past the last shown is what
+			// GetLastVisibleRow() answers, so the two say "3 - 9".
 			unsigned int GetFirstVisibleRow() { return scrollTop; };
 			unsigned int GetLastVisibleRow();
 			unsigned int GetMaxScrollTop();
@@ -208,11 +297,15 @@ namespace Drawing {
 			void SetOnRowClicked(std::function<void(int)> handler) { Lock(); onRowClicked = handler; Unlock(); };
 
 			// A stop for the Tab key. With the keyboard on it the arrows, Page Up
-			// and Down, Home and End scroll it. ScrollKey() is the same for a panel
-			// that scrolls its table from wherever the keyboard is.
+			// and Down, Home and End scroll it, or move what is picked in a table
+			// that selects, where Enter and Space do what a click on the line
+			// would. ScrollKey() and SelectKey() are the same, without Enter and
+			// Space, for a panel that drives its table from wherever the keyboard
+			// is.
 			bool IsFocusable() { return true; };
-			bool OnFocusKey(bool up, BYTE key) { return ScrollKey(up, key); };
+			bool OnFocusKey(bool up, BYTE key);
 			bool ScrollKey(bool up, BYTE key);
+			bool SelectKey(bool up, BYTE key);
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);

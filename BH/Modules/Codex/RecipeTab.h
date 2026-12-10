@@ -6,8 +6,9 @@
 #include "../Window/UIPanel.h"
 #include "CodexSummary.h"
 
-// The Horadric Cube panel, laid out and driven the same way as the runewords
-// panel.
+// The Horadric Cube panel, laid out and driven the same way as the sets panel:
+// a table of what each recipe makes and what it takes, under the heading the
+// catalogue put it in, and beside it the description of the one in hand.
 //
 // A view onto the stat index, scoped to the recipes. What the player types
 // becomes a query with one text criterion, so the panel holds no recipes of its
@@ -15,24 +16,23 @@
 // gathered under the headings the catalogue put its recipes in.
 class RecipeTab : public UIPanel {
 	private:
-		Drawing::Listhook* list;
+		Drawing::Tablehook* table;
 
 		// What the row under the mouse, or the one picked, says about itself.
 		CodexSummary* summary;
 
+		// A row of the table to each, in the order the index answers in.
 		std::vector<StatIndex::Result> results;
-
-		// The recipe on each list row, and NULL on the heading rows, so a row
-		// number means the same thing however the list is folded.
-		std::vector<const Catalogue::Source*> rowRecipes;
 		unsigned int shownHeadings;	// headings pushed, for the status line
 		bool foldOnPush;			// fold the headings on the next rows pushed
 
 		std::string search;			// what the player typed, always lowercase
 		int shownSummary;			// row the summary was built for, or -1
 		bool catalogueLoaded;
+		bool columnsSet;
 		bool needsRefresh;
 
+		void SetColumns();
 		void RunQuery();
 		void PushRows();
 
@@ -51,4 +51,5 @@ class RecipeTab : public UIPanel {
 		void OnSearchSubmitted();
 		std::string GetSearchPlaceholder();
 		std::string GetStatus();
+		unsigned int GetMinWidth();
 };

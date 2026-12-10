@@ -25,6 +25,25 @@ Closing the window clears where you had got to, so it opens on a clean list
 rather than on the last thing you searched for. That includes any conditions you
 had set.
 
+## Reading the tables
+
+The Runewords, Uniques, Sets, Recipes and Bases tabs are tables, with the
+description of the row in hand beside them.
+
+* Click a heading in gold to sort by that column, again to sort it the other
+  way, and a third time to put the rows back as they were. `Level` is the
+  character level the item asks for.
+* Click a row to select it, and again to let go of it. The up and down arrows,
+  `Page Up`, `Page Down`, `Home` and `End` move the selection.
+* On the Sets, Recipes and Bases tabs, and on the Uniques tab once they are
+  grouped, the rows are under headings that start folded, each with a count of
+  what is under it. Click anywhere along a heading to open or shut it. Sorting
+  orders the rows under each heading and leaves the headings where they are.
+* Searching holds every heading open, and what you had folded is folded again
+  once the search is emptied.
+* A name too long for its column goes on to a second line. Widen the window to
+  give the columns more room.
+
 ## Pictures
 
 On the Uniques, Sets and Bases tabs the description has a picture of the item
@@ -155,6 +174,12 @@ longer alias.
 Searching matches the unique's name, its base item and the base's item type, so
 `amulet` finds every unique amulet and `diadem` only Griffon's Eye.
 
+The columns are the unique's name, its base and the level it requires. **Group
+by base type**, over the table, gathers the uniques under the kind of item each
+is - `Polearm`, `Armor`, `Ring` - in the order the Bases tab has them, with
+the uniques of a kind in order of name. It stays as you leave it until the game
+is closed, and starts unticked.
+
 ### Summary panel
 
 Point at a unique and it is described beside the window: its base item, the
@@ -176,7 +201,8 @@ longer alias.
 Searching matches the piece's name, its base item, the base's item type and its
 set's name, so `amulet` finds every set amulet and `tal ra` finds all five pieces of
 Tal Rasha's Wrappings. Within a set the pieces are in the game's own order rather
-than alphabetical, so a set reads head to toe.
+than alphabetical, so a set reads head to toe. The columns are the piece's name,
+its base and the level it requires.
 
 The left and right arrows fold and unfold sets, from a set or from anything
 inside it. They reach the search box instead once there is something typed in
@@ -198,7 +224,8 @@ The file carries unfinished and placeholder recipes alongside the real ones;
 `.recipes` are longer aliases for it.
 
 Recipes are grouped, and appear in the order `CubeMain.txt` first reaches them,
-recipes keep the file's order inside their group.
+recipes keep the file's order inside their group. `Makes` is what a recipe gives,
+in the colour of an item of that quality, and `Takes` what goes in the cube.
 
 Searching matches what a recipe makes, what it takes, what it does and the group
 it is in, so `perfect ruby` finds both the recipe that makes one and every recipe
@@ -233,6 +260,17 @@ Bases are grouped by item type, and groups appear in the order the tables first 
 which walks the weapons, then the armour, then the jewellery, gems and runes.
 Inside a group the bases run normal, then exceptional, then elite, and each tier in the
 order it starts dropping.
+
+After the name are the base's tier, the level, strength and dexterity it
+requires, and the most sockets an item made on it can have. A base that asks for
+none of something has nothing in that column. Sort by `Str` to find the lightest
+elite armor, or by `Sockets` for the bases a runeword fits.
+
+`All`, `Normal`, `Exceptional` and `Elite` over the table choose which tiers are
+listed. A type with no base of the tier chosen is left out, and each heading
+counts the bases of that tier alone. A base that is never upgraded, as a ring or
+a rune is, counts as normal. The choice stays as you leave it until the game is
+closed.
 
 Searching matches the base's name, its item type, its tier and its three letter
 code, so `elite` finds every elite base, `circlet` all four circlets, and `uap`

@@ -865,16 +865,60 @@ unsigned int GalleryMorePanel::GetMinHeight() {
 	return root->GetMinYSize();
 }
 
-GalleryTablePanel::GalleryTablePanel(UI* ui) : UIPanel("Table", ui), filled(false) {
+GalleryTablePanel::GalleryTablePanel(UI* ui) : UIPanel("Table", ui),
+	sectioned(false), shownSectioned(false), filled(false) {
 	typedef Flexhook::Rule Rule;
 
 	root = new Flexhook(tab, Flexhook::Column);
 	root->SetPadding(UI_CONTENT_MARGIN, Tokens::Space::XS, UI_CONTENT_MARGIN, Tokens::Space::XS);
 	root->SetGap(Tokens::Space::S);
 	root->SetAlign(Flex::AlignStretch);
+	Flexhook* bar = root->Add(new Flexhook(root->GetContent(), Flexhook::Row),
+		Rule::Fixed(Tokens::Size::Control));
+	bar->SetAlign(Flex::AlignCenter);
+	bar->Add(new Checkhook(bar->GetContent(), 0, 0, &sectioned, "Sections"));
 	table = root->Add(new Tablehook(root->GetContent(), 0, 0, 0, 0), Rule::Grow(1, kTableMinHeight));
-	said = root->Add(Line(root->GetContent(), 0, 0, Tokens::Text::Muted, "No row clicked"));
-	table->SetOnRowClicked([this](int row) { said->SetText("Row %d clicked", row + 1); });
+	said = root->Add(Line(root->GetContent(), 0, 0, Tokens::Text::Muted, "No row picked"));
+	table->SetSelects(true);
+	table->SetOnRowClicked([this](int row) { said->SetText("Row %d picked", row + 1); });
+	table->SetRowAction(Icons::Plus, [this](int row) { said->SetText("Row %d added", row + 1); });
+}
+
+// A third of the rows to each heading, in the order they are made, so the rows
+// of one heading are already together.
+void GalleryTablePanel::PushRows() {
+	static const char* const names[] = { "Sturdy", "Glowing", "Jagged", "Of the fox", "Lizard's",
+		"Of warding", "Bronze", "Of the mind" };
+	static const char* const places[] = { "Helm", "Any armor, shield, belt, boots and gloves",
+		"Sword, axe, mace, hammer, polearm, spear, dagger and every throwing weapon", "Ring, amulet" };
+	static const char* const headings[] = { "Prefixes", "Suffixes", "Staff mods" };
+	const unsigned int nameCount = sizeof(names) / sizeof(names[0]);
+	const unsigned int placeCount = sizeof(places) / sizeof(places[0]);
+	const unsigned int headingCount = sizeof(headings) / sizeof(headings[0]);
+
+	std::vector<TableRow> rows;
+	std::vector<std::string> labels;
+	for (unsigned int each = 0; each < kTableRows; each++) {
+		const int level = (int)((each * 37) % 60) + 1;
+		std::vector<std::string> gives;
+		gives.push_back("+" + std::to_string(level) + "-" + std::to_string(level + 10) + " to life");
+		if (each % 3 == 1)
+			gives.push_back("Adds " + std::to_string(each) + "-" + std::to_string(2 * each + 4) +
+				" fire damage over a second line of its own");
+
+		TableRow row;
+		row.push_back(TableCell(names[each % nameCount]).Colored(each % 5 == 4 ? Tokens::Text::Value : Blue));
+		row.push_back(TableCell(places[each % placeCount]));
+		row.push_back(TableCell(gives));
+		row.push_back(TableCell("Longer than its column"));
+		row.push_back(each % 4 == 0 ? TableCell("Rare").Marked(Icons::Check).Numbered(0) :
+			TableCell().Numbered(1));
+		row.push_back(TableCell(std::to_string(level)).Numbered(level));
+		rows.push_back(row);
+		labels.push_back(headings[each * headingCount / kTableRows]);
+	}
+	table->SetRows(rows, sectioned ? TableRows::Runs(labels) : std::vector<TableSection>());
+	shownSectioned = sectioned;
 }
 
 void GalleryTablePanel::OnDraw() {
@@ -889,37 +933,15 @@ void GalleryTablePanel::OnDraw() {
 		columns.push_back(TableColumn("Rare", 0).Aligned(Center).Sorting());
 		columns.push_back(TableColumn("Level", 0, 0, Tokens::Text::Value).Aligned(Right).Sorting());
 		table->SetColumns(columns);
-
-		static const char* const names[] = { "Sturdy", "Glowing", "Jagged", "Of the fox", "Lizard's",
-			"Of warding", "Bronze", "Of the mind" };
-		static const char* const places[] = { "Helm", "Any armor, shield, belt, boots and gloves",
-			"Sword, axe, mace, hammer, polearm, spear, dagger and every throwing weapon", "Ring, amulet" };
-		const unsigned int nameCount = sizeof(names) / sizeof(names[0]);
-		const unsigned int placeCount = sizeof(places) / sizeof(places[0]);
-
-		std::vector<TableRow> rows;
-		for (unsigned int each = 0; each < kTableRows; each++) {
-			const int level = (int)((each * 37) % 60) + 1;
-			std::vector<std::string> gives;
-			gives.push_back("+" + std::to_string(level) + "-" + std::to_string(level + 10) + " to life");
-			if (each % 3 == 1)
-				gives.push_back("Adds " + std::to_string(each) + "-" + std::to_string(2 * each + 4) +
-					" fire damage over a second line of its own");
-
-			TableRow row;
-			row.push_back(TableCell(names[each % nameCount]).Colored(each % 5 == 4 ? Tokens::Text::Value : Blue));
-			row.push_back(TableCell(places[each % placeCount]));
-			row.push_back(TableCell(gives));
-			row.push_back(TableCell("Longer than its column"));
-			row.push_back(each % 4 == 0 ? TableCell("Rare").Marked(Icons::Check).Numbered(0) :
-				TableCell().Numbered(1));
-			row.push_back(TableCell(std::to_string(level)).Numbered(level));
-			rows.push_back(row);
-		}
-		table->SetRows(rows);
-		filled = true;
 	}
+	if (!filled || shownSectioned != sectioned)
+		PushRows();
+	filled = true;
 	root->Resize(tab->GetXSize(), tab->GetYSize());
+}
+
+bool GalleryTablePanel::OnKey(bool up, BYTE key) {
+	return table->SelectKey(up, key);
 }
 
 unsigned int GalleryTablePanel::GetMinWidth() {

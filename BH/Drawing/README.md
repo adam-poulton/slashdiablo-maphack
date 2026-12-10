@@ -227,8 +227,11 @@ until it is cleared. It is pure, and tested.
 
 A `Tablehook` is for rows that are read across and compared with one another:
 several things said of each of many. A `Listhook` is for rows that are picked,
-with what is picked described somewhere else. The Codex's Affixes tab is the
-worked example of a table, and its other tabs of a list.
+with what is picked described somewhere else. Where both are wanted, several
+things said of each row and one of them described beside it, it is a table whose
+rows are picked. The Codex's Affixes tab is the worked example of a table that
+is only read, its Uniques, Sets, Recipes and Bases tabs of one whose rows are
+picked under headings that fold, and its Monsters and Areas tabs of a list.
 
 ```cpp
 std::vector<TableColumn> columns;
@@ -256,8 +259,24 @@ table->SetColumns(columns);
 - A cell that is `Marked()` draws an icon in place of its words: a tick down a
   column that is yes or no. Number such cells so that the column sorts both
   ways.
-- Rows lift under the mouse only once `SetOnRowClicked` is given a handler. A
-  table that is only read does not offer to be clicked.
+- Rows lift under the mouse only once `SetOnRowClicked` is given a handler or
+  the table is `SetSelects(true)`. A table that is only read does not offer to
+  be clicked.
+- `SetSelects(true)` has a click pick a row, which keeps a band and an accent at
+  its near edge until another is picked or it is clicked again. `GetSelectedRow`
+  and `GetHoveredRow` say which, as the place the row was given in whatever
+  order it is shown, and the panel's `OnKey` hands the arrows, the page keys,
+  Home and End to `SelectKey`. `SetRowAction` puts one icon at the end of the
+  row picked, on its first line, as a list has it.
+- `SetRows(rows, sections)` puts the rows under headings. A `TableSection` is a
+  label and the first row under it, so the rows of a section are given together,
+  and `TableRows::Runs` makes the sections from a label for each row. A heading
+  looks and folds as a list's group heading does: a click anywhere along it, or
+  the left and right arrows with it or one of its rows picked. Sorting orders
+  the rows inside each section and leaves the sections where they are. What is
+  folded is kept by label, so it outlasts the rows being given again, and
+  `SetFoldingSuspended` holds every section open, with no markers, while a
+  search narrows the rows.
 - `SetEmptyText` is what the table says in place of its rows while it has none.
 - The table measures text, so its columns and rows are set on the draw thread.
 
@@ -270,8 +289,9 @@ means, as in `Any base type`. The panel reads `GetChosen()` as it draws and
 fills the table again when that has changed.
 
 `TableRows.h` is the arithmetic under it: the order a column puts the rows in,
-and which rows are whole on screen where each has its own height. It is pure,
-and tested.
+the sections a label for each row makes, the lines a table is left with once
+some are folded, and which lines are whole on screen where each has its own
+height. It is pure, and tested.
 
 ## Lists whose rows are carried
 

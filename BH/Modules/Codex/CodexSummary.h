@@ -4,10 +4,14 @@
 #include "../../Catalogue/Source.h"
 #include "../../Drawing.h"
 
-// The frame every panel of the codex is built in: its list, and what the row in
+// The frame every panel of the codex is built in: its rows, and what the row in
 // hand says about itself, which is the description the game would give the
 // item, as lines of text, under a picture of it where it has one and pictures
 // are shown.
+//
+// The rows are a table where several things are read of each of them, under
+// headings that sort them, and a list otherwise. Either way a row is picked,
+// and what the panel says of it is beside it.
 //
 // Where the panel is wide enough the description is docked in a pane of its own
 // down the panel's right side, and the list gives up that much width to it. The
@@ -30,6 +34,9 @@
 // clicked, and gives lines for the tooltip, which only reads.
 class CodexSummary {
 	public:
+		// What the panel's rows are held in.
+		enum Rows { InList, InTable };
+
 		// Fills the docked pane, which is empty, with rows as wide as given.
 		typedef std::function<void(Drawing::Scrollhook* pane, unsigned int width)> Filler;
 
@@ -41,8 +48,9 @@ class CodexSummary {
 		// near side, and the description in a box that scrolls, over what the
 		// pane says while there is no row in hand.
 		Drawing::Flexhook* root;
-		Drawing::Flexhook* toolbar;		// over the list, and out of the way until asked for
-		Drawing::Listhook* list;
+		Drawing::Flexhook* toolbar;		// over the rows, and out of the way until asked for
+		Drawing::Listhook* list;		// one of the two, and NULL for the other
+		Drawing::Tablehook* table;
 		Drawing::Flexhook* side;
 		Drawing::Scrollhook* pane;
 		Drawing::Emptyhook* hint;
@@ -79,16 +87,19 @@ class CodexSummary {
 
 		void MakeRule(int row);
 		void ShowFoot();
+		int HoveredRow();
 
 	public:
-		CodexSummary(Drawing::UITab* tab);
+		CodexSummary(Drawing::UITab* tab, Rows rows = InList);
 
 		// Whether any panel pictures its items. A description on screen follows it
 		// from the next frame.
 		static void SetImagesShown(bool shown);
 
-		// The panel's list, which is given whatever the pane leaves it.
+		// The panel's list or its table, whichever it was built with, which is
+		// given whatever the pane leaves it.
 		Drawing::Listhook* GetList() { return list; };
+		Drawing::Tablehook* GetTable() { return table; };
 
 		// A row over the list, as wide as it, for the controls that say what the
 		// list holds. There is none until a panel asks for it.

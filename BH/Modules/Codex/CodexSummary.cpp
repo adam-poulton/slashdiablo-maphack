@@ -7,7 +7,8 @@
 using namespace Drawing;
 
 // The least a list is left with before the pane is docked beside it, which is a
-// runeword's name and the longest run of runes; and the pane's share of the
+// runeword's name and the longest run of runes, and for a table never less than
+// its columns need; and the pane's share of the
 // panel past that, between the narrowest a stat line reads at without wrapping
 // most of them and the widest the game's own description of an item gets.
 #define SUMMARY_LIST_MIN		372
@@ -80,9 +81,9 @@ void CodexSummary::SetImagesShown(bool shown) {
 	imagesShown = shown;
 }
 
-CodexSummary::CodexSummary(UITab* tab) : tab(tab), described(-1), image(NULL), imageWanted(false), docked(false),
-		shown(false), filledWidth(0), panePercent(SUMMARY_PANE_PERCENT), paneLeast(SUMMARY_PANE_MIN),
-		paneMost(SUMMARY_PANE_MAX) {
+CodexSummary::CodexSummary(UITab* tab, Rows rows) : tab(tab), list(NULL), table(NULL), described(-1),
+		image(NULL), imageWanted(false), docked(false), shown(false), filledWidth(0),
+		panePercent(SUMMARY_PANE_PERCENT), paneLeast(SUMMARY_PANE_MIN), paneMost(SUMMARY_PANE_MAX) {
 	typedef Flexhook::Rule Rule;
 
 	// Placed and switched on by Show().
@@ -100,7 +101,15 @@ CodexSummary::CodexSummary(UITab* tab) : tab(tab), described(-1), image(NULL), i
 	toolbar->SetPadding(0, 0, 0, SUMMARY_TOOLBAR_GAP);
 	toolbar->SetAlign(Flex::AlignCenter);
 	toolbar->SetActive(false);
-	list = main->Add(new Listhook(main->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	if (rows == InTable) {
+		// A table's scrollbar is as tall as the table, so it stops short of the
+		// footer's rule as the pane's does. A list's stops at its last whole row.
+		main->SetPadding(0, 0, 0, FOOTER_RULE_CLEARANCE);
+		table = main->Add(new Tablehook(main->GetContent(), 0, 0, 0, 0), Rule::Grow());
+		table->SetSelects(true);
+	} else {
+		list = main->Add(new Listhook(main->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	}
 
 	// The line and the pane's scrollbar stop short of the footer's rule, as far
 	// as the search band leaves them below the search box. How wide the pane is
@@ -150,7 +159,10 @@ void CodexSummary::SetPaneShare(unsigned int percent, unsigned int least, unsign
 void CodexSummary::OfferRules(std::function<bool(int)> canStart, std::function<void(int)> start) {
 	offered = canStart;
 	make = start;
-	list->SetRowAction(Icons::Plus, [this](int row) { MakeRule(row); });
+	if (table)
+		table->SetRowAction(Icons::Plus, [this](int row) { MakeRule(row); });
+	else
+		list->SetRowAction(Icons::Plus, [this](int row) { MakeRule(row); });
 }
 
 void CodexSummary::OfferItemRules(std::function<const Catalogue::Source*(int)> sourceAt,
@@ -168,6 +180,10 @@ void CodexSummary::MakeRule(int row) {
 		make(row);
 }
 
+int CodexSummary::HoveredRow() {
+	return table ? table->GetHoveredRow() : list->GetHoveredRow();
+}
+
 void CodexSummary::ShowFoot() {
 	foot->SetActive(shown && offered && offered(described));
 }
@@ -179,7 +195,9 @@ void CodexSummary::Fit() {
 		width - 2 * UI_CONTENT_MARGIN : 0;
 
 	const bool wasDocked = docked;
-	docked = content >= SUMMARY_LIST_MIN + SUMMARY_GAP + paneLeast;
+	const unsigned int rowsLeast = table ? (std::max)((unsigned int)SUMMARY_LIST_MIN, table->GetMinXSize()) :
+		SUMMARY_LIST_MIN;
+	docked = content >= rowsLeast + SUMMARY_GAP + paneLeast;
 	side->SetActive(docked);
 
 	const bool imageStale = shown && imageWanted != imagesShown;
@@ -288,7 +306,7 @@ void CodexSummary::Show(int row) {
 	floating->PlaceBeside(tab->GetX(), tab->GetY(), tab->GetXSize(), tab->GetYSize());
 	// The row selected is described for as long as it is, which is not to be over a
 	// window since brought in front, as the Forge is to make a rule of the row.
-	floating->SetActive(list->GetHoveredRow() >= 0 || !tab->IsCoveredIn(floating->GetX(),
+	floating->SetActive(HoveredRow() >= 0 || !tab->IsCoveredIn(floating->GetX(),
 		floating->GetY(), floating->GetXSize(), floating->GetYSize()));
 }
 
