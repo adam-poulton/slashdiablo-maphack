@@ -7,17 +7,19 @@
 #include "../Window/UIPanel.h"
 #include "SettingsRegistry.h"
 
+class HudSamplehook;
 class SettingsPanel;
 
-// The bar across a heading, and the whole of what a click on the heading lands
-// on. The full width of the panel, so the target is one predictable line rather
-// than however wide the label happened to be. It draws nothing.
-class SettingsHeadingBar : public Drawing::Boxhook {
+// The bar across a row that opens and shuts what is under it, a heading or a
+// HUD's appearance, and the whole of what a click on that row lands on. The
+// full width of the row, so the target is one predictable line rather than
+// however wide the label happened to be. It draws nothing.
+class SettingsRowBar : public Drawing::Boxhook {
 	private:
 		SettingsPanel* panel;
 		unsigned int row;
 	public:
-		SettingsHeadingBar(Drawing::HookGroup* group, SettingsPanel* panel,
+		SettingsRowBar(Drawing::HookGroup* group, SettingsPanel* panel,
 			unsigned int row);
 
 		void OnDraw() {};
@@ -48,6 +50,11 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 // The last page is every binding again, under the name of the page each is set
 // on: a second row for the same setting, which sets the same key. A key that
 // two settings are bound to is marked on every row that shows it.
+//
+// How a HUD is written is one row, which shows the style as the HUD draws it
+// and opens the settings that make it up under itself. They start put away,
+// and a search finds them as it finds any setting. A link is a row whose
+// button opens the window the rest of a feature is set in.
 //
 // A row is a container: what is on it says how it shares the row's width and
 // the container puts each thing there, every hook's text on one line. The panel
@@ -100,10 +107,17 @@ class SettingsPanel : public UIPanel {
 			Drawing::Keyhook* hotkey;	// the binding beside it, or NULL
 
 			// A heading's own three parts: what takes the click, the fold marker,
-			// and how many settings are hidden. All NULL on every other row.
-			SettingsHeadingBar* bar;
+			// and how many settings are hidden. A HUD's appearance has the first
+			// two, and they are NULL on every other row.
+			SettingsRowBar* bar;
 			Drawing::Iconhook* marker;
 			Drawing::Texthook* count;
+
+			// On a HUD's appearance, the style as the HUD draws it, which is also
+			// the row's control. On a setting that is part of one, the row of the
+			// appearance it is under, by its place in rows, and -1 on any other.
+			HudSamplehook* sample;
+			int under;
 
 			// A note is wrapped to the width of the window, and a Texthook is one
 			// line, so a note is drawn as several of them.
@@ -142,7 +156,7 @@ class SettingsPanel : public UIPanel {
 
 			Row() : setting(NULL), master(NULL), mirrorOf(-1), line(NULL), label(NULL), control(NULL),
 				hotkey(NULL), nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
-				section(Settings::Section::Count), heading(false), indent(0),
+				sample(NULL), under(-1), section(Settings::Section::Count), heading(false), indent(0),
 				height(0), boxRow(0), boxRows(1), enabled(true), headingRow(-1) {};
 		};
 
@@ -190,6 +204,11 @@ class SettingsPanel : public UIPanel {
 		// in the panel, and a fold held on a row would be lost with it.
 		std::set<std::string> folded;
 		std::string foldsUnder;		// the section of UI.ini they are kept in
+
+		// The appearances that are open, by key for the reason folds are by name.
+		// Not kept: one is opened to be used, and is shut when the window next
+		// opens.
+		std::set<std::string> opened;
 
 		// Row to bring into view after the next layout, or -1. A fold is laid out
 		// again from the top, so without this the heading that was clicked would
@@ -275,6 +294,13 @@ class SettingsPanel : public UIPanel {
 		bool FoldingActive() { return query.empty(); };
 		bool IsFolded(const Row& row);
 		bool IsHeadingFolded(const Row& row);
+		void ToggleHeading(unsigned int row);
+
+		// Whether a row opens and shuts what is under it, whether it is shut, and
+		// whether a row is under an appearance that is.
+		bool Opens(const Row& row);
+		bool IsShut(const Row& row);
+		bool IsPutAway(const Row& row);
 		unsigned int SettingsUnder(int headingRow);
 		void KeepFolds();
 
@@ -303,7 +329,8 @@ class SettingsPanel : public UIPanel {
 
 		// A setting is something someone came looking for; a heading is something
 		// the keyboard has to be able to reach, since a folded section would
-		// otherwise be out of its reach entirely.
+		// otherwise be out of its reach entirely, and so are an appearance, for
+		// what it opens, and a link.
 		bool IsSetting(const Row& row);
 		bool IsFocusable(const Row& row);
 
@@ -348,8 +375,10 @@ class SettingsPanel : public UIPanel {
 		// rail does: the box is the window's, so the window is who is asked.
 		void SetOnEndSearch(std::function<void()> handler) { onEndSearch = handler; };
 
-		// Called by the bar across a heading, which is the hook the click lands on.
-		void ToggleHeading(unsigned int row);
+		// Called by the bar across a row, which is the hook the click lands on:
+		// folds a heading's section or opens it, and likewise what an appearance
+		// is made up of.
+		void ToggleRow(unsigned int row);
 
 		std::string GetSearchPlaceholder();
 		std::string GetStatus();

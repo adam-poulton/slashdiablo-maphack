@@ -7,6 +7,10 @@
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 #include "SettingsLayout.h"
 
+namespace HudStyle {
+	struct Style;
+}
+
 // Where modules say what their settings are, rather than drawing them.
 //
 // A module registers from OnLoad; the settings window reads the registry the
@@ -32,6 +36,8 @@ namespace Settings {
 		KindNote,		// no value at all: something the panel has to say
 		KindMapIcon,	// how a marker is drawn on the map: icon, size, colours, border, line
 		KindRecord,		// a value in a shape of the module's own, kept as text
+		KindHudStyle,	// no value of its own: how a HUD is written, which the settings under it set
+		KindLink,		// no value at all: opens the window the rest of a feature is set in
 	};
 
 	// Which value pointer means anything follows from the kind. The hotkey, enum,
@@ -68,12 +74,16 @@ namespace Settings {
 		MapIconOptions styleOptions;		// KindMapIcon, what can be changed about it
 		std::function<std::string()> writeRecord;				// KindRecord
 		std::function<void(const std::string&)> readRecord;	// KindRecord
+		const HudStyle::Style* hudStyle;	// KindHudStyle, the style its row shows
+		bool hudFigures;					// KindHudStyle, names with figures and not whole lines
+		std::string action;					// KindLink, what its button says
+		std::function<void()> open;			// KindLink
 
 		Descriptor() : section(Section::Count), kind(KindBool), boolValue(NULL), toggleValue(NULL),
 			intValue(NULL), textValue(NULL), numberMax(0), numberMin(0),
 			numberStep(1), textMax(0), swatch(MapIcon::Square),
 			opacityValue(NULL), opacitySteps(Drawing::Opacity::Smooth),
-			styleValue(NULL) {};
+			styleValue(NULL), hudStyle(NULL), hudFigures(true) {};
 	};
 
 	// A colour's opacity, in percent, and the steps it is chosen in: Smooth for a
@@ -214,6 +224,23 @@ namespace Settings {
 	// still a descriptor so that it wraps to the window and can be found by a
 	// search, neither of which loose text drawn into a tab can do.
 	void AddNote(std::string owner, Section section, std::string text);
+
+	// How a HUD is written, as one row: it shows the style as the HUD draws it,
+	// and opens the settings registered after it that name its key as their
+	// parent, which are the parts of the style. The key is only that name:
+	// nothing is kept under it. `figures` says the HUD writes names with figures,
+	// each in a colour, and not whole lines in one.
+	void AddHudStyle(std::string owner, Section section, std::string key,
+		std::string label, const HudStyle::Style* style, bool figures,
+		std::string help = "", std::string parent = "");
+
+	// A way to the window the rest of a feature is set in: a name for what is
+	// set there, and a button that opens the window, named as the Tools menu
+	// names it. The button is no wider than a dropdown, so the row fits where
+	// any other does. `open` is run with the handlers of other clicks, on the
+	// game's own thread.
+	void AddLink(std::string owner, Section section, std::string label,
+		std::string action, std::function<void()> open, std::string help = "");
 
 	const std::vector<Descriptor>& All();
 

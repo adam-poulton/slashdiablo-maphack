@@ -7,6 +7,7 @@
 #include "../../D2Intercepts.h"
 #include "Maphack.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Window/WindowModule.h"
 #include "../Forge/ForgeFile.h"
 #include "../../BH.h"
 #include "../../Drawing.h"
@@ -609,6 +610,10 @@ void Maphack::OnLoad() {
 		&Toggles["Show Normal Monsters"],
 		"Marks ordinary monsters as well as the ones worth stopping for.",
 		"Show Monsters");
+	Settings::AddLink(GetName(), Settings::Section::AutomapMonsters, "Monster markers",
+		"Open Forge", [] { WindowModule::OpenTool("Forge", "Monsters"); },
+		"How each rank of monster is marked, and the rules for particular monsters, "
+		"are set on the Monsters tab of the Forge.");
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapRanges, "Show Experience Range", "Experience range",
 		&Toggles["Show Experience Range"],
@@ -635,6 +640,10 @@ void Maphack::OnLoad() {
 		"Customize shrines", &Toggles[ShrineMarks::CustomizeSetting],
 		"Marks the shrines you choose with your own markers. Pick which ones in the "
 		"Forge.");
+	Settings::AddLink(GetName(), Settings::Section::AutomapObjects, "Chest and shrine markers",
+		"Open Forge", [] { WindowModule::OpenTool("Forge", "Clickables"); },
+		"How each kind of chest is marked, and which shrines have markers of their "
+		"own, are set on the Clickables tab of the Forge.");
 	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Display Level Names", "Level names",
 		&Toggles["Display Level Names"], "Names each level on the automap.");
 	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Show Automap On Join", "Show automap on join",

@@ -4,7 +4,8 @@
 #include "../Settings/SettingsLayout.h"
 
 // A HUD's style as something the player sets: the config keys it is kept under
-// and the rows it has in the settings window, the same for every HUD.
+// and the rows it has in the settings window, the same for every HUD. One row
+// shows the style and opens the rest, which are its parts.
 namespace HudStyle {
 	// What a HUD writes: names with figures beside them, each in a colour, or
 	// whole lines in one colour, which is its style's valueColor.

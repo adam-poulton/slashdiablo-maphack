@@ -32,6 +32,10 @@ Automap Info Minimap Font: True
   file) - whether the settings below are used. Off, as it is to start with, the lines are plain gold text, as they were in BH 1.10.1 and before,
   and D2GL's minimap draws them in its own font, size and place, the first of them
   beside its clock.
+* **Appearance** - the row the next five are under, which shows the text and its
+  panel as they will be drawn and follows each change. Click it, or press Enter
+  or the right arrow on it, to open them under it. They start put away whenever
+  the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The lines are spaced to suit.
 * **Text color** - `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`,
   `Tan`, `Orange`, `Yellow`, `Dark green` or `Purple`.

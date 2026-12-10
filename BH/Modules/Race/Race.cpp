@@ -8,6 +8,7 @@
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
+#include "../Window/WindowModule.h"
 
 using namespace PlayEvents;
 
@@ -109,6 +110,9 @@ void Race::OnLoad() {
 		"Compare runs on", &compareClock, { "Real time", "Time in game" },
 		"The clock a run is shown on and compared with its best by: all the time "
 		"since it began, or only the time spent in a game.", "Race Timer");
+	Settings::AddLink(GetName(), Settings::Section::RaceTimer, "Routes and splits",
+		"Open Race", [] { WindowModule::OpenTool("Race"); },
+		"Routes are made in the Race window, and the splits of each picked there.");
 
 	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Start",
 		"Start run", &startKey,

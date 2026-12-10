@@ -159,6 +159,11 @@ class WindowModule : public Module {
 		// Every window made as a tool, in the order of their titles.
 		static const std::vector<WindowModule*>& GetTools();
 
+		// Opens the tool of a title, in front, on the panel of a name where one
+		// is given. Nothing where the config has switched that tool off, as the
+		// Tools menu leaves it out.
+		static void OpenTool(const std::string& title, const std::string& panel = "");
+
 		std::string GetTitle() { return ui ? ui->GetName() : std::string(); };
 
 		// Whether the window is switched on, which its line in the config says.

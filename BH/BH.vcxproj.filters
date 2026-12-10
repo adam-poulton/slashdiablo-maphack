@@ -195,6 +195,7 @@
     <ClCompile Include="Modules\Tracking\GameProbe.cpp" />
     <ClCompile Include="Modules\Tracking\HudBlock.cpp" />
     <ClCompile Include="Modules\Tracking\HudStyle.cpp" />
+    <ClCompile Include="Modules\Tracking\HudSamplehook.cpp" />
     <ClCompile Include="Modules\Tracking\HudStyleSettings.cpp" />
     <ClCompile Include="Modules\Tracking\KillKinds.cpp" />
     <ClCompile Include="Modules\Tracking\ListRows.cpp" />
@@ -473,6 +474,7 @@
     <ClInclude Include="Modules\Tracking\GameProbe.h" />
     <ClInclude Include="Modules\Tracking\HudBlock.h" />
     <ClInclude Include="Modules\Tracking\HudStyle.h" />
+    <ClInclude Include="Modules\Tracking\HudSamplehook.h" />
     <ClInclude Include="Modules\Tracking\HudStyleSettings.h" />
     <ClInclude Include="Modules\Tracking\KillKinds.h" />
     <ClInclude Include="Modules\Tracking\ListRows.h" />

@@ -171,6 +171,23 @@ namespace Settings {
 		Add(Common(KindNote, owner, section, "", text, "", ""));
 	}
 
+	void AddHudStyle(std::string owner, Section section, std::string key,
+			std::string label, const HudStyle::Style* style, bool figures,
+			std::string help, std::string parent) {
+		Descriptor descriptor = Common(KindHudStyle, owner, section, key, label, help, parent);
+		descriptor.hudStyle = style;
+		descriptor.hudFigures = figures;
+		Add(descriptor);
+	}
+
+	void AddLink(std::string owner, Section section, std::string label,
+			std::string action, std::function<void()> open, std::string help) {
+		Descriptor descriptor = Common(KindLink, owner, section, "", label, help, "");
+		descriptor.action = action;
+		descriptor.open = open;
+		Add(descriptor);
+	}
+
 	const std::vector<Descriptor>& All() {
 		return Store();
 	}
@@ -206,7 +223,8 @@ namespace Settings {
 	};
 
 	static bool HasValue(const Descriptor& descriptor) {
-		return descriptor.kind != KindNote;
+		return descriptor.kind != KindNote && descriptor.kind != KindHudStyle &&
+			descriptor.kind != KindLink;
 	}
 
 	static Snapshot Read(const Descriptor& descriptor) {

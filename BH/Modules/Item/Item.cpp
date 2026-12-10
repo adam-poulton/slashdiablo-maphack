@@ -45,6 +45,7 @@
 
 #include "Item.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Window/WindowModule.h"
 #include "../../D2Ptrs.h"
 #include "../../D2Strings.h"
 #include "../../BH.h"
@@ -266,6 +267,9 @@ void Item::RegisterSettings() {
 		"Plays the sound a Forge rule or its tier gives an item as the item drops. "
 		"When several drop at once only the best tier's is played.",
 		"Use Forge Item Rules");
+	Settings::AddLink(GetName(), Settings::Section::ItemsFilter, "Forge item rules",
+		"Open Forge", [] { WindowModule::OpenTool("Forge", "Items"); },
+		"The rules, tiers and names are made on the Items tab of the Forge.");
 	// Not shown in the settings window, which does not list the Forge's tabs:
 	// registered so that an edit in the Forge is unsaved work and can be put back.
 	Settings::AddRecord(GetName(), Settings::Section::ForgeItems,

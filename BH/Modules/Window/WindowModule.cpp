@@ -71,6 +71,21 @@ const std::vector<WindowModule*>& WindowModule::GetTools() {
 	return tools;
 }
 
+void WindowModule::OpenTool(const std::string& title, const std::string& panel) {
+	for (WindowModule* tool : tools) {
+		if (tool->GetTitle().compare(title) != 0 || !tool->IsOffered())
+			continue;
+		tool->Lock();
+		for (UIPanel* each : tool->panels) {
+			if (!panel.empty() && each->GetTab()->GetName().compare(panel) == 0)
+				tool->ShowPanel(each);
+		}
+		tool->Unlock();
+		tool->ShowWindow(true);
+		return;
+	}
+}
+
 void WindowModule::AddPanel(UIPanel* panel) {
 	if (!panel)
 		return;

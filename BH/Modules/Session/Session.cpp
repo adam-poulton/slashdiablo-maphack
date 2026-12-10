@@ -11,6 +11,7 @@
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
+#include "../Window/WindowModule.h"
 
 using namespace PlayEvents;
 
@@ -132,6 +133,9 @@ void Session::OnLoad() {
 		"with its name in full. What each shows is picked on the HUD tab of the session "
 		"window.", "Session HUD");
 	HudStyle::Register(kHudStyle, GetName(), Settings::Section::SessionHud, "Session HUD", hudStyle);
+	Settings::AddLink(GetName(), Settings::Section::SessionHud, "HUD figures",
+		"Open Session", [] { WindowModule::OpenTool("Session", "HUD"); },
+		"What each view of the HUD shows is picked on the HUD tab of the Session window.");
 
 	for (int view = 0; view < HudLayout::ViewCount; view++) {
 		Settings::AddRecord(GetName(), Settings::Section::SessionHudFigures, FiguresKey(view),
