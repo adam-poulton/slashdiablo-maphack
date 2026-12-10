@@ -132,18 +132,25 @@ class GalleryMorePanel : public UIPanel {
 
 // A table: headings that sort, words that wrap in their column, a cell of two
 // lines, a column of ticks and one of figures, and more rows than fit so that
-// it scrolls. Its rows answer a click, and which was clicked is said under it.
+// it scrolls. Its rows are picked, the one picked has an action at its end, and
+// what was last done is said under it. The tick box puts the rows under headings
+// that fold.
 class GalleryTablePanel : public UIPanel {
 	private:
 		Drawing::Flexhook* root;
 		Drawing::Tablehook* table;
 		Drawing::Texthook* said;
+		bool sectioned;
+		bool shownSectioned;	// what the rows were last pushed as
 		bool filled;
+
+		void PushRows();
 
 	public:
 		GalleryTablePanel(Drawing::UI* ui);
 
 		void OnDraw();
+		bool OnKey(bool up, BYTE key);
 		unsigned int GetMinWidth();
 		unsigned int GetMinHeight();
 };

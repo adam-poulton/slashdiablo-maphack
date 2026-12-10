@@ -8,7 +8,9 @@
 class QueryBuilder;
 
 // The set items panel, laid out and driven the same way as the runewords and
-// uniques panels.
+// uniques panels: a table of every piece under its set, with the base it is
+// made on and the level it asks for, and beside it the description of the one
+// in hand.
 //
 // A view onto the stat index, scoped to the pieces of a set. What the player
 // types becomes a text criterion, and the conditions the window shares
@@ -17,32 +19,30 @@ class QueryBuilder;
 // the catalogue for when it describes one of that set's pieces.
 class SetTab : public UIPanel {
 	private:
-		Drawing::Listhook* list;
+		Drawing::Tablehook* table;
 
 		// What the row under the mouse, or the one picked, says about itself.
 		CodexSummary* summary;
 
 		// The stat conditions the window shares between its panels, and the
-		// revision the list was last built against, so a condition changed
+		// revision the table was last filled against, so a condition changed
 		// while another panel was in front is noticed on coming back to this
 		// one.
 		QueryBuilder* conditions;
 		unsigned int conditionsRevision;
 
+		// A row of the table to each, in the order the index answers in.
 		std::vector<StatIndex::Result> results;
-
-		// The piece each list row stands for, NULL for the set headings. The list
-		// interleaves headings with pieces, so a row number is not an index into
-		// the results.
-		std::vector<const Catalogue::Source*> rowPieces;
 		unsigned int shownSets;		// headings pushed, for the status line
 		bool foldOnPush;			// fold the sets on the next rows pushed
 
 		std::string search;			// what the player typed, always lowercase
 		int shownSummary;			// row the summary was built for, or -1
 		bool catalogueLoaded;
+		bool columnsSet;
 		bool needsRefresh;
 
+		void SetColumns();
 		void RunQuery();
 		void PushRows();
 
@@ -61,4 +61,5 @@ class SetTab : public UIPanel {
 		void OnSearchSubmitted();
 		std::string GetSearchPlaceholder();
 		std::string GetStatus();
+		unsigned int GetMinWidth();
 };

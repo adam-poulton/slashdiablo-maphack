@@ -9,31 +9,42 @@
 
 using namespace Drawing;
 
-// Separate what a recipe makes and what it is made from
-#define RC_SEPARATOR		": "
-#define RC_COL_GAP			1
+// What a recipe takes is the longer of the two, and both go on to further
+// lines where they are too long for what the table gives them.
+#define RC_MAKES_LEAST		110
+#define RC_MAKES_WEIGHT		2
+#define RC_TAKES_LEAST		140
+#define RC_TAKES_WEIGHT		3
+
+// A recipe's description is a few short lines, and what it takes is long, so
+// the pane has less of the panel than it has beside the items.
+#define RC_PANE_PERCENT		36
+#define RC_PANE_LEAST		240
+#define RC_PANE_MOST		320
+
+enum { ColumnMakes, ColumnTakes, ColumnCount };
 
 RecipeTab::RecipeTab(UI* ui) : UIPanel("Recipes", ui),
 	shownHeadings(0),
 	foldOnPush(true),
 	shownSummary(-1),
 	catalogueLoaded(false),
+	columnsSet(false),
 	needsRefresh(true) {
 
-	summary = new CodexSummary(tab);
-	list = summary->GetList();
-	// One line in two colours: what the recipe makes, in the colour of the item
-	// it makes, and then what it is made from flowing straight on from it.
-	//
-	// A recipe makes whatever quality of item it makes, so the result's colour
-	// comes from the row rather than from the column. Items that would render
-	// white are made silver to allow for white on hover.
-	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Value, Tokens::Text::Selected));
-	columns.push_back(ListColumn("", 0, 0, RC_COL_GAP, Tokens::Text::Muted,
-		Tokens::Text::Selected, true));
-	list->SetColumns(columns);
-	list->SetGroupColor(Tokens::Text::Heading);
+	summary = new CodexSummary(tab, CodexSummary::InTable);
+	summary->SetPaneShare(RC_PANE_PERCENT, RC_PANE_LEAST, RC_PANE_MOST);
+	table = summary->GetTable();
+}
+
+// Measures text, so on the first draw rather than as the panel is built.
+void RecipeTab::SetColumns() {
+	std::vector<TableColumn> columns(ColumnCount, TableColumn("", 0));
+	columns[ColumnMakes] = TableColumn("Makes", RC_MAKES_LEAST, RC_MAKES_WEIGHT).Sorting().Wrapping();
+	columns[ColumnTakes] = TableColumn("Takes", RC_TAKES_LEAST, RC_TAKES_WEIGHT,
+		Tokens::Text::Value).Wrapping();
+	table->SetColumns(columns);
+	columnsSet = true;
 }
 
 std::vector<ChatCommand> RecipeTab::GetCommands() {
@@ -51,36 +62,31 @@ void RecipeTab::RunQuery() {
 }
 
 // The index answers in the order the catalogue lists its recipes, which already
-// has the ones sharing a heading next to each other, so a heading is pushed
+// has the ones sharing a heading next to each other, so a section starts
 // wherever the answer moves on to the next one.
 void RecipeTab::PushRows() {
-	std::vector<ListRow> rows;
-	rows.reserve(results.size() * 2);
-	rowRecipes.clear();
-	rowRecipes.reserve(results.size() * 2);
-	shownHeadings = 0;
-
-	for (unsigned int i = 0; i < results.size(); i++) {
-		const Catalogue::Source& recipe = *results[i].entry->source;
-		if (i == 0 || recipe.heading != results[i - 1].entry->source->heading) {
-			rows.push_back(ListRow({ recipe.heading }, true));
-			rowRecipes.push_back(NULL);
-			shownHeadings++;
-		}
-
-		// The result carries its own colour; the ingredients keep the column's.
-		ListRow row({ recipe.name, RC_SEPARATOR + recipe.ingredients });
-		row.colors.push_back(NameColor(recipe.rarity));
+	std::vector<TableRow> rows;
+	std::vector<std::string> headings;
+	rows.reserve(results.size());
+	for (const StatIndex::Result& result : results) {
+		const Catalogue::Source& recipe = *result.entry->source;
+		TableRow row(ColumnCount);
+		// A recipe makes whatever quality of item it makes, so what it makes is in
+		// that item's colour, which is the row's to say and not the column's.
+		row[ColumnMakes] = TableCell(recipe.name).Colored(RarityColor(recipe.rarity));
+		row[ColumnTakes] = TableCell(recipe.ingredients);
 		rows.push_back(row);
-		rowRecipes.push_back(&recipe);
+		headings.push_back(recipe.heading);
 	}
 
-	list->SetRows(rows);	// also clears the selection
+	const std::vector<TableSection> sections = TableRows::Runs(headings);
+	shownHeadings = (unsigned int)sections.size();
+	table->SetRows(rows, sections);	// also lets go of the row picked
 
 	// Not on open, which is usually before the game data has loaded, and not on
-	// a filtered list, which would leave every heading it did not match unfolded.
+	// a filtered table, which would leave every heading it did not match unfolded.
 	if (foldOnPush && search.empty() && !rows.empty()) {
-		list->FoldAllGroups();
+		table->FoldAll();
 		foldOnPush = false;
 	}
 	shownSummary = -1;
@@ -102,21 +108,19 @@ std::vector<TooltipLine> RecipeTab::BuildSummaryLines(
 // Follows the mouse, falling back to the selection. Rebuilt only when the row
 // changes, since the mouse sits on one row for many frames.
 void RecipeTab::UpdateSummary() {
-	int row = list->GetHoveredRow();
+	int row = table->GetHoveredRow();
 	if (row < 0)
-		row = list->GetSelectedRow();
+		row = table->GetSelectedRow();
 
 	// A heading describes nothing of its own; it only gathers its recipes up.
-	bool describable = IsActive() && row >= 0 && row < (int)rowRecipes.size() &&
-		rowRecipes[row] != NULL;
-	if (!describable) {
+	if (!IsActive() || row < 0 || row >= (int)results.size()) {
 		summary->Hide();
 		shownSummary = -1;
 		return;
 	}
 
 	if (row != shownSummary) {
-		summary->SetLines(BuildSummaryLines(*rowRecipes[row]));
+		summary->SetLines(BuildSummaryLines(*results[row].entry->source));
 		shownSummary = row;
 	}
 
@@ -125,14 +129,17 @@ void RecipeTab::UpdateSummary() {
 
 void RecipeTab::Search(const std::string& text) {
 	search = ToLower(Trim(text));
-	list->SetScrollTop(0);
+	table->SetScrollTop(0);
 	needsRefresh = true;
 }
 
+// The table is next opened as it was first: unsearched, with every heading
+// folded and its recipes in the order the cube's table has them.
 void RecipeTab::OnClose() {
 	summary->Hide();
 	shownSummary = -1;
 	foldOnPush = true;
+	table->SetSort(TableRows::Sort());
 	Search("");
 }
 
@@ -154,23 +161,26 @@ std::string RecipeTab::GetStatus() {
 	return line;
 }
 
-// Row 0 is a heading, so enter takes the first row holding a recipe.
+// Enter picks the first match rather than typing a newline.
 void RecipeTab::OnSearchSubmitted() {
-	for (unsigned int i = 0; i < rowRecipes.size(); i++) {
-		if (rowRecipes[i]) {
-			list->SetSelectedRow((int)i);
-			break;
-		}
-	}
+	table->SelectFirstRow();
+}
+
+unsigned int RecipeTab::GetMinWidth() {
+	return table->GetMinXSize() + 2 * UI_CONTENT_MARGIN;
 }
 
 void RecipeTab::OnDraw() {
+	if (!columnsSet)
+		SetColumns();
 	summary->Fit();
 
 	// The catalogues are read on the thread that read the tables, which can
 	// finish either before this tab exists or after it has drawn a frame.
 	if (!catalogueLoaded && Catalogue::Loaded()) {
 		catalogueLoaded = true;
+		// Said from here on, and not while the catalogue is still to load.
+		table->SetEmptyText("No recipes match");
 		needsRefresh = true;
 	}
 
@@ -178,7 +188,7 @@ void RecipeTab::OnDraw() {
 		RunQuery();
 		// Suspended rather than cleared, so clearing the search restores the
 		// user's folds.
-		list->SetFoldingSuspended(!search.empty());
+		table->SetFoldingSuspended(!search.empty());
 		PushRows();
 		needsRefresh = false;
 	}
@@ -188,56 +198,5 @@ void RecipeTab::OnDraw() {
 }
 
 bool RecipeTab::OnKey(bool up, BYTE key) {
-	switch (key) {
-		// The selection ends on the heading rather than being let go of, so
-		// folding and unfolding are both reachable from wherever the last press
-		// left it.
-		case VK_LEFT:
-		case VK_RIGHT: {
-			if (up)
-				return true;
-
-			int row = list->GetSelectedRow();
-			int group = list->GetGroupRowFor(row);
-			if (group < 0)
-				return true;
-
-			if (key == VK_LEFT) {
-				list->SetSelectedRow(group);
-				list->SetGroupFolded(group, true);
-			} else if (row != group) {
-				// Already inside the group, so there is nowhere further in to go.
-			} else if (list->IsGroupFolded(group)) {
-				list->SetGroupFolded(group, false);
-			} else {
-				list->MoveSelection(1);		// open already, so step into it
-			}
-			return true;
-		}
-
-		case VK_UP:
-		case VK_DOWN:
-		case VK_PRIOR:
-		case VK_NEXT:
-		case VK_HOME:
-		case VK_END: {
-			if (up)
-				return true;
-
-			// A screenful less one row, so the row being read stays on screen.
-			int visible = (int)list->GetVisibleRows();
-			int step = (visible > 1) ? (visible - 1) : 1;
-			int count = (int)list->GetRowCount();
-			switch (key) {
-				case VK_UP:		list->MoveSelection(-1); break;
-				case VK_DOWN:	list->MoveSelection(1); break;
-				case VK_PRIOR:	list->MoveSelection(-step); break;
-				case VK_NEXT:	list->MoveSelection(step); break;
-				case VK_HOME:	list->SetSelectedRow(0); break;
-				case VK_END:	list->SetSelectedRow(count - 1); break;
-			}
-			return true;
-		}
-	}
-	return false;
+	return table->SelectKey(up, key);
 }
