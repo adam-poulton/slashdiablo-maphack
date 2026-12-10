@@ -134,7 +134,9 @@ rows that are made once and given again, in order, whenever what is shown
 changes, each as tall as it comes to in the page's width. A hook taller than a
 row that is not made of rows, as `MapIconhook` is, is `Banded`: it says how
 tall each band of it is and shows the bands it is told to, and goes in with
-`AddBanded`. A scrolling box that is one part of a tab is given its room by an
+`AddBanded`. Two columns whose lines differ in height scroll in one box where its
+rows are cut at every line's edge and each line goes in with `AddAcross`, as the
+Settings panel lays a wide page. A scrolling box that is one part of a tab is given its room by an
 empty container: the tab is laid out with `LayOut()`, and the box is told where
 that container came to.
 

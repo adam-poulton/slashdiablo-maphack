@@ -39,14 +39,12 @@ void ToolsMenu::LoadConfig() {
 void ToolsMenu::OnLoad() {
 	LoadConfig();
 
-	Settings::AddBool(GetName(), Settings::Category::Display, TOOLS_BUTTON_KEY,
+	Settings::AddBool(GetName(), Settings::Section::InterfaceWindows, TOOLS_BUTTON_KEY,
 		"Show Tools button", &showButton,
 		"Keeps a button on screen that opens the menu of BH's tools when ctrl+clicked. "
-		"Off, the menu is still opened by its hotkey, under Panel hotkeys on the Input "
-		"tab, and each tool by its own.");
+		"Off, the menu is still opened by its hotkey, below, and each tool by its own.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, Settings::Heading::PanelHotkeys);
-	Settings::AddKey(GetName(), Settings::Category::Input, TOOLS_MENU_KEY, "Tools menu",
+	Settings::AddKey(GetName(), Settings::Section::InterfaceWindows, TOOLS_MENU_KEY, "Tools menu",
 		&menuKey,
 		"Opens the menu of BH's tools, as ctrl+clicking the Tools button does. The "
 		"arrows move through it and Enter opens the tool they are on.");

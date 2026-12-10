@@ -55,15 +55,17 @@ TEST_CASE("A preview stops at its most and the form takes the rest") {
 	CHECK(wide.second == 371);
 }
 
-TEST_CASE("A run of rows is broken where its columns end level") {
-	CHECK(Columns::Break({ 16, 16, 16, 16 }, { true, true, true, true }) == 2);
-	CHECK(Columns::Break({ 16, 16, 16 }, { true, true, true }) == 2);
-	CHECK(Columns::Break({ 16, 16 }, { true, true }) == 1);
-	CHECK(Columns::Break({ 16 }, { true }) == 1);
-	CHECK(Columns::Break({}, {}) == 0);
+TEST_CASE("Blocks are broken into two columns where the taller is shortest") {
+	CHECK(Columns::Balance({}) == 0);
+	CHECK(Columns::Balance({ 40 }) == 1);
+	CHECK(Columns::Balance({ 40, 40 }) == 1);
+	CHECK(Columns::Balance({ 84, 84, 52, 84, 116, 84, 116, 36 }) == 4);
+	CHECK(Columns::Balance({ 20, 20, 200 }) == 2);
+	CHECK(Columns::Balance({ 200, 20, 20 }) == 1);
 }
 
-TEST_CASE("A row that belongs under another is never parted from it") {
-	CHECK(Columns::Break({ 16, 16, 16, 16, 16 }, { true, true, false, false, true }) == 4);
-	CHECK(Columns::Break({ 16, 16, 16 }, { true, false, false }) == 3);
+TEST_CASE("Of two breaks as good the first column is given more") {
+	// 30 beside 50, or 50 beside 30.
+	CHECK(Columns::Balance({ 30, 20, 30 }) == 2);
+	CHECK(Columns::Balance({ 0, 0 }) == 1);
 }

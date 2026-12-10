@@ -58,9 +58,10 @@ BH puts two buttons on the screen in a game, near the bottom left: `Tools` and
   Session window, and click the one you want. A tool's hotkey is shown beside it.
 * Shift-drag either button to move it. The position is remembered in `UI.ini`.
 
-The hotkeys for the menu and for each window are under **Panel hotkeys** on the
-Input tab of the settings. Untick `Show Tools button` on the Display tab to take
-the `Tools` button off the screen: the hotkeys still open the menu and the tools.
+The hotkey for the menu is on the Interface page of the settings, and each
+window's is on the page of what the window is for. Untick `Show Tools button` on
+the Interface page to take the `Tools` button off the screen: the hotkeys still
+open the menu and the tools.
 
 ### Reference tables
 

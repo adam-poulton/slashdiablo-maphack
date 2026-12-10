@@ -45,14 +45,13 @@ void NpcTalk::OnLoad() {
 	pickIdentify = Patch::GetDllOffset(D2CLIENT, PICK_IDENTIFY);
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "NPC menu");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Cain Auto Identify",
+	Settings::AddBool(GetName(), Settings::Section::VendorsNpcs, "Cain Auto Identify",
 		"Identify items at Cain automatically", &autoIdentify,
 		"Picks Cain's identify items for you as soon as you talk to him, whenever he "
 		"offers it. Where he charges for it, his fee is paid as if you had picked it.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Npc Trade", "Trade with NPC",
+	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Trade", "Trade with NPC",
 		&tradeKey, "With an NPC's menu up, picks trade or trade/repair.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Npc Gamble", "Gamble with NPC",
+	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Gamble", "Gamble with NPC",
 		&gambleKey, "With an NPC's menu up, picks gamble.");
 }
 

@@ -57,6 +57,10 @@ namespace Drawing {
 	// A hook taller than a row would be is given to the box in bands (Banded),
 	// each of which is a row, and shows whichever of them are in view.
 	//
+	// Columns whose lines are of different heights share the rows of the box
+	// where the rows are cut at every line's edge: a line then lies across the
+	// rows between its own edges (AddAcross), and is shown while all of them are.
+	//
 	// Whoever builds the contents decides what goes in which row; the box only
 	// needs telling, so that it knows what to show and what to switch off. Note
 	// that the box drives the active flag of everything in it, so a caller cannot
@@ -79,9 +83,17 @@ namespace Drawing {
 				unsigned int first, count;
 			};
 
+			// A hook that lies across several rows and is shown whole or not at
+			// all.
+			struct Across {
+				Hook* hook;
+				unsigned int first, count;
+			};
+
 			unsigned int xSize, ySize;
 			std::vector<Row> rows;
 			std::vector<Spanning> spanning;
+			std::vector<Across> across;
 
 			// Everything ever added to a row. Rows are forgotten and rebuilt as
 			// the contents are laid out again, so this is what the box has to
@@ -147,6 +159,10 @@ namespace Drawing {
 			// The box shows the bands whose rows are in view. Given a most, the
 			// bands past so many have no row and are not shown.
 			unsigned int AddBanded(Hook* hook, Banded* bands, unsigned int most = ~0u);
+
+			// Puts a hook across so many rows from the one given. It is shown
+			// only while every one of them is in view.
+			void AddAcross(unsigned int first, unsigned int count, Hook* hook);
 
 			// Destroys one hook built into the box, and takes it out of whatever
 			// row it is in: for contents that come and go a row at a time.

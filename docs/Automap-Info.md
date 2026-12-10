@@ -16,7 +16,7 @@ each frame.
 
 ## Text size, color and background
 
-Under `Automap text` on the Map tab of the settings window:
+Under `Automap text` on the Automap page of the settings window:
 
 ```
 Automap Info Customize: False
@@ -28,8 +28,8 @@ Automap Info Border Color: 0xC6
 Automap Info Minimap Font: True
 ```
 
-* **Customize automap text** - whether the settings below are used. Off, as it is to
-  start with, the lines are plain gold text, as they were in BH 1.10.1 and before,
+* **The switch on the `Automap text` heading** (`Automap Info Customize` in the
+  file) - whether the settings below are used. Off, as it is to start with, the lines are plain gold text, as they were in BH 1.10.1 and before,
   and D2GL's minimap draws them in its own font, size and place, the first of them
   beside its clock.
 * **Text size** - `Small`, `Medium` or `Large`. The lines are spaced to suit.

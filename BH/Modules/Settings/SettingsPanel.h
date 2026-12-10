@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -23,7 +24,8 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 		bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 };
 
-// One tab of the settings window, laid out from the registry.
+// The settings window's one panel, laid out from the registry: the pages down
+// the left, and beside them the page in hand, a section after another.
 //
 // The only place a setting is positioned or sized. A module says what its
 // settings are; how they are drawn is decided here, once, for all of them - label
@@ -32,9 +34,16 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 // greyed out while it is off, help on hover, and what happens when the window is
 // resized or the settings are filtered.
 //
-// A window wide enough for two columns lays the settings under each heading in
-// two, read down the first and then the second, so a control is never far from its
-// name. Headings and notes run the whole width.
+// A window wide enough for two columns lays the page's sections in two, read
+// down the first and then the second, so a control is never far from its name.
+// A section is whole in its column. Where the second column starts is settled
+// with every section open, so folding one never moves another across.
+//
+// A section whose first setting switches the rest of it on and off is switched
+// from its heading, and that setting has no row of its own.
+//
+// A window too narrow for the rail beside a page lists the pages in a dropdown
+// above it.
 //
 // A row is a container: what is on it says how it shares the row's width and
 // the container puts each thing there, every hook's text on one line. The panel
@@ -44,25 +53,29 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 // only lay out again, so neither destroys a control the user might be part way
 // through using.
 //
-// A heading folds the settings under it away, and starts folded: a heading is
-// therefore a decision to hide things, and a setting registered without one is
-// always on screen.
+// Every setting is under the heading of its section, which folds the section
+// away and starts open: a page is short enough to be read whole, and a fold is
+// the player's to make, and is kept in UI.ini with the window's place.
 //
-// The panel holds a row for every setting in the window rather than only for its
-// own category, and shows its own until a search widens it to all of them. That
-// is what makes a search cross the tabs: somebody searching does not know which
-// tab the setting is on - that being the reason to search rather than browse -
-// and a result therefore has to be able to come from anywhere and to say where it
-// came from.
+// The panel holds a row for every setting in the window rather than only for
+// the page in hand, and shows that page until a search widens it to all of
+// them. That is what makes a search cross the pages: somebody searching does
+// not know which page the setting is on - that being the reason to search
+// rather than browse - and a result therefore has to be able to come from
+// anywhere and to say where it came from.
 class SettingsPanel : public UIPanel {
 	private:
 		// One row, as built. Which hooks exist depends on the kind: a checkbox
 		// draws its own label, so those rows have no separate label, and a note is
 		// nothing but lines of text.
 		struct Row {
-			// What the row stands for, or NULL for the heading a category's
-			// unheaded settings are gathered under, which nothing registered.
+			// What the row stands for, or NULL for a section's heading, which
+			// the layout names and nothing registers.
 			const Settings::Descriptor* setting;
+
+			// On a heading, the setting that switches its section on and off,
+			// which the heading carries the switch and the binding of.
+			const Settings::Descriptor* master;
 
 			// The container everything on the row is built into, which is what
 			// the scrolling box is given: a row across, or for a note its lines
@@ -79,7 +92,7 @@ class SettingsPanel : public UIPanel {
 			Drawing::Keyhook* hotkey;	// the binding beside it, or NULL
 
 			// A heading's own three parts: what takes the click, the fold marker,
-			// and how many settings are hidden. All NULL on every other kind.
+			// and how many settings are hidden. All NULL on every other row.
 			SettingsHeadingBar* bar;
 			Drawing::Iconhook* marker;
 			Drawing::Texthook* count;
@@ -88,44 +101,62 @@ class SettingsPanel : public UIPanel {
 			// line, so a note is drawn as several of them.
 			std::vector<Drawing::Texthook*> noteLines;
 
-			// The tab the row belongs to. Held on the row rather than read off the
-			// descriptor because the heading over an unheaded run has no descriptor
-			// to read it off, and because it is what a search is grouped by.
-			std::string category;
+			// Where the row is. Held on the row rather than read off the
+			// descriptor because a heading has no descriptor to read it off.
+			std::string page;
+			Settings::Section section;
 
-			bool heading;				// registered as one, or standing in for one
+			bool heading;
 
 			unsigned int indent;
 			unsigned int height;		// as laid out; a note grows with its text
-			unsigned int boxRow;		// the row of the box it is on, which two can share
+
+			// The rows of the box it lies across, from the first. One, except
+			// beside a column whose rows are cut elsewhere.
+			unsigned int boxRow, boxRows;
 			bool enabled;				// its parent is on, or it has no parent
 
-			// Lowercased label and config key. Not the category: every row in a tab
-			// carries the same one, so searching for it used to match all of them
+			// Lowercased label and config key, a heading's being those of the
+			// setting it switches by. Not the page: every row on a page
+			// carries the same one, so searching for it would match all of them
 			// and filter nothing. Where a result lives is drawn above it instead.
 			std::string searchKey;
 
-			// The heading this row is under. Positional - the last heading built
-			// before it - which is also what makes it independent of the
-			// parent/child indent: a child is hidden because its heading is folded,
-			// whatever its parent is doing.
-			//
-			// Never -1 on a row that is not itself a heading: a category that
-			// registered settings without one is given a heading to gather them
-			// under, so that a search has something to name them by.
+			// The heading of the section this row is in, which is never -1 on a
+			// row that is not itself a heading. It is what hides the row, whatever
+			// the setting it depends on is doing.
 			int headingRow;
 
-			Row() : setting(NULL), line(NULL), label(NULL), control(NULL), hotkey(NULL),
-				nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
-				heading(false), indent(0),
-				height(0), boxRow(0), enabled(true), headingRow(-1) {};
+			Row() : setting(NULL), master(NULL), line(NULL), label(NULL), control(NULL),
+				hotkey(NULL), nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
+				section(Settings::Section::Count), heading(false), indent(0),
+				height(0), boxRow(0), boxRows(1), enabled(true), headingRow(-1) {};
 		};
 
-		std::string category;
+		// The pages that have a setting on them, in the order they are listed in,
+		// which is the order a search puts its results in. A page nothing has
+		// registered on is not listed.
+		std::vector<Settings::Layout::Page> pages;
+		std::string page;			// the one in hand
 
-		// Every tab in the window, in the order the window shows them, which is the
-		// order a search puts its results in.
-		std::vector<std::string> categories;
+		// The whole panel: the rail and the rule after it, or the dropdown that
+		// stands in for them, and the box the page scrolls in.
+		Drawing::Flexhook* root;
+
+		// The pages, under the captions of their groups. Its selection is the
+		// page in hand, and nothing while a search is showing every page's.
+		Drawing::Flexhook* side;	// the rail and what stands between it and the page
+		Drawing::Flexhook* railPane;
+		Drawing::Listhook* rail;
+		std::vector<int> railPages;	// each row's place in pages, -1 for a caption
+		unsigned int railWidth;
+
+		// The pages again as a dropdown, shown in place of the rail where the
+		// window has no room for it.
+		Drawing::Flexhook* top;
+		Drawing::Combohook* chooser;
+		unsigned int chosen;		// the page the dropdown says, by its place in pages
+		bool narrow;
 
 		Drawing::Scrollhook* box;
 		std::vector<Row> rows;
@@ -141,20 +172,18 @@ class SettingsPanel : public UIPanel {
 		std::string query;			// active filter, always lowercase
 		int focusRow;				// index into rows, or -1
 
-		// Folds, by heading label rather than by row, so they outlive the rows
-		// they were made against: any module registering a setting rebuilds every
-		// row in the panel, and a fold held on a row would be lost with it.
-		//
-		// seenHeadings is what makes folded-by-default work without a flag: a
-		// heading nobody has seen before is folded as it is built, and one the user
-		// has since opened is known and left alone.
-		std::set<std::string> folded;
-		std::set<std::string> seenHeadings;
+		// Folds, by section rather than by row, so they outlive the rows they
+		// were made against: any module registering a setting rebuilds every row
+		// in the panel, and a fold held on a row would be lost with it.
+		std::set<Settings::Section> folded;
+		std::string foldsUnder;		// the section of UI.ini they are kept in
 
 		// Row to bring into view after the next layout, or -1. A fold is laid out
 		// again from the top, so without this the heading that was clicked would
 		// walk off the screen as the rows under it appeared.
 		int scrollToRow;
+
+		std::function<void()> onEndSearch;
 
 		unsigned int builtVersion;	// registry version the rows were built for
 		unsigned int laidOutWidth, laidOutHeight;
@@ -164,19 +193,37 @@ class SettingsPanel : public UIPanel {
 		// draw thread.
 		void Build();
 
-		// One tab's worth of rows, appended to whatever is already there. The
-		// heading a row is under is the last one built before it, so a category is
-		// built in one run rather than a row at a time.
-		void BuildCategory(Drawing::HookGroup* content, const std::string& category);
+		// One section's rows, its heading first, appended to whatever is
+		// already there. A section nothing has registered in has none.
+		void BuildSection(Drawing::HookGroup* content, const std::string& page,
+			Settings::Section section);
 
-		// The row a heading is drawn as. A heading with no descriptor behind it
-		// stands for the settings a category registered without one: it names them
-		// in a search and is left out of the tab they are already under.
-		void AddHeadingRow(Drawing::HookGroup* content, const std::string& category,
-			const Settings::Descriptor* setting);
+		void AddHeadingRow(Drawing::HookGroup* content, const std::string& page,
+			Settings::Section section, const Settings::Descriptor* master);
+
+		// The rail's rows, and how wide it has to be to say them.
+		void BuildRail();
+
+		// Turns to a page, from its top.
+		void ShowPage(const std::string& name);
+		int PageIndex(const std::string& name);
+		int RailRow(const std::string& name);	// the page's row on the rail, or -1
+
+		// Picks a page on the rail, by its place in pages. The page follows.
+		void TurnTo(int index);
+
+		// Follows the rail: a row picked there is the page to show, and ends a
+		// search, which the window is asked to do since the box is its own.
+		void FollowRail();
+
+		// Whether the window has the room for the rail beside a page.
+		bool RailFits();
+
+		// A page picked from the dropdown is picked on the rail.
+		void FollowChooser();
 
 		// What a heading reads as, which is where the rows under it live: the
-		// section alone within its own tab, and the tab as well while a search is
+		// section alone on its own page, and the page as well while a search is
 		// crossing them.
 		std::string HeadingText(const Row& row);
 
@@ -184,6 +231,10 @@ class SettingsPanel : public UIPanel {
 		// switches off the ones that do not, since a hook nothing draws is still a
 		// hook that would take a click where it used to be.
 		void Relayout();
+
+		// Sets a row up, by its place in rows, for the width it is laid in and for
+		// the column bindings are drawn in, and works out how tall it is.
+		void SizeRow(unsigned int at, unsigned int width, unsigned int hotkeyColumn);
 
 		void ApplyFilter();
 
@@ -194,6 +245,7 @@ class SettingsPanel : public UIPanel {
 		bool IsFolded(const Row& row);
 		bool IsHeadingFolded(const Row& row);
 		unsigned int SettingsUnder(int headingRow);
+		void KeepFolds();
 
 		// How wide the column bindings are drawn in has to be, or zero where
 		// nothing the panel could show binds a key and the column is given back to
@@ -202,9 +254,9 @@ class SettingsPanel : public UIPanel {
 		// Measured over every row the panel could show rather than the ones it is
 		// showing: a column that came and went as a search narrowed its results
 		// would slide every control on screen sideways on each keystroke. With no
-		// query that is the panel's own tab, so a tab that binds nothing gets the
+		// query that is the page in hand, so a page that binds nothing gets the
 		// width back; with one it is every row in the panel, since a search crosses
-		// the tabs and its results have to line up with each other whichever tab
+		// the pages and its results have to line up with each other whichever page
 		// they came from.
 		unsigned int MeasureHotkeyColumn();
 
@@ -215,9 +267,12 @@ class SettingsPanel : public UIPanel {
 		void SetRowEnabled(Row& row, bool enabled);
 		bool SettingIsOn(const Row& row);
 
+		// The setting a row is for: its own, or the one a heading switches by.
+		const Settings::Descriptor* About(const Row& row);
+
 		// A setting is something someone came looking for; a heading is something
-		// the keyboard has to be able to reach, since folded by default would
-		// otherwise put most of the window out of its reach entirely.
+		// the keyboard has to be able to reach, since a folded section would
+		// otherwise be out of its reach entirely.
 		bool IsSetting(const Row& row);
 		bool IsFocusable(const Row& row);
 
@@ -250,25 +305,24 @@ class SettingsPanel : public UIPanel {
 		int FocusPosition();
 		int FirstPositionInView();
 		void SetFocusPosition(int position);
+		void BringIntoView(const Row& row);
 		void MoveFocus(int delta);
-		void ActuateFocused();
+		void ActuateFocused(BYTE key);
 
 	public:
-		SettingsPanel(std::string category, const std::vector<std::string>& categories,
-			Drawing::UI* ui);
+		SettingsPanel(Drawing::UI* ui);
 		~SettingsPanel();
 
-		// The tabs the window ended up with, which a panel cannot know for itself:
-		// a category with nothing registered in it is not a tab, and modules go on
-		// registering after the first panel is built. A change of them is a
-		// rebuild, since the rows are the panel's whole view of the registry.
-		void SetCategories(const std::vector<std::string>& all);
+		// Asked to empty the window's search box, which a page picked from the
+		// rail does: the box is the window's, so the window is who is asked.
+		void SetOnEndSearch(std::function<void()> handler) { onEndSearch = handler; };
 
 		// Called by the bar across a heading, which is the hook the click lands on.
 		void ToggleHeading(unsigned int row);
 
 		std::string GetSearchPlaceholder();
 		std::string GetStatus();
+		unsigned int GetMinWidth();
 		void Search(const std::string& text);
 		void OnDraw();
 		bool OnKey(bool up, BYTE key);

@@ -56,22 +56,25 @@ inline Previewed WithPreview(int width, int gap, int needs, int previewLeast, in
 	return shared;
 }
 
-// Where a run of rows is broken to go in two columns that end as level as they
-// can, the first no shorter than the second: the row the second starts with, or
-// the number of rows where they all go in one. Only a row that stands by itself
-// can start the second; the others belong under the row before them.
-inline int Break(const std::vector<int>& heights, const std::vector<bool>& stands) {
+// Where a run of blocks is broken to go in two columns, each block whole in
+// one: the block the second column starts with, or the number of blocks where
+// they all go in the first. The break that leaves the taller column shortest,
+// and of two as good the one that gives the first column more.
+inline int Balance(const std::vector<int>& heights) {
 	const int count = (int)heights.size();
 	int whole = 0;
 	for (int height : heights)
 		whole += height;
-	int before = 0;
-	for (int i = 0; i < count; i++) {
-		if (i > 0 && stands[i] && 2 * before >= whole)
-			return i;
-		before += heights[i];
+	int best = count, least = whole, before = 0;
+	for (int i = 1; i < count; i++) {
+		before += heights[i - 1];
+		const int taller = (std::max)(before, whole - before);
+		if (taller <= least) {
+			least = taller;
+			best = i;
+		}
 	}
-	return count;
+	return best;
 }
 
 }

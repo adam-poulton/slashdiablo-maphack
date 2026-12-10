@@ -21,7 +21,7 @@ using namespace Drawing;
 void ForgeWindow::OnLoad() {
 	LoadConfig();
 
-	RegisterToggleKey(Settings::Category::Input, "Forge window",
+	RegisterToggleKey(Settings::Section::ToolsForge, "Forge window",
 		"Opens the Forge, where how chests, shrines, monsters and townsfolk are "
 		"marked on the map is styled, and the rules items are shown by are made. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
@@ -40,18 +40,18 @@ void ForgeWindow::OnLoad() {
 	// the map by them.
 	Maphack* maphack = (Maphack*)BH::moduleManager->Get("maphack");
 	if (maphack)
-		clickables = new ClickablesPanel(GetUI(), "Clickables", Settings::Category::Clickables,
+		clickables = new ClickablesPanel(GetUI(), "Clickables", Settings::Section::ForgeClickables,
 			&maphack->ShrineMarkList());
 	else
-		clickables = new MarkerPanel(GetUI(), "Clickables", Settings::Category::Clickables);
+		clickables = new MarkerPanel(GetUI(), "Clickables", Settings::Section::ForgeClickables);
 	AddPanel(clickables);
 
 	if (maphack) {
-		monsters = new MonsterPanel(GetUI(), "Monsters", Settings::Category::Monsters,
+		monsters = new MonsterPanel(GetUI(), "Monsters", Settings::Section::ForgeMonsters,
 			&maphack->MonsterRules());
 		AddPanel(monsters);
 
-		townsfolk = new TownsfolkPanel(GetUI(), "Townsfolk", Settings::Category::Townsfolk,
+		townsfolk = new TownsfolkPanel(GetUI(), "Townsfolk", Settings::Section::ForgeTownsfolk,
 			&maphack->GetTownsfolk());
 		AddPanel(townsfolk);
 	}

@@ -71,7 +71,7 @@ class TownsfolkPanel : public MarkerPanel {
 	public:
 		// The tab is called name, shows the marker registered under category, and
 		// edits the townsfolk given.
-		TownsfolkPanel(Drawing::UI* ui, std::string name, std::string category,
+		TownsfolkPanel(Drawing::UI* ui, std::string name, Settings::Section section,
 			Townsfolk* townsfolk);
 
 		std::string GetStatus();

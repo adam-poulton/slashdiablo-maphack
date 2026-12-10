@@ -56,7 +56,7 @@ AccountsWindow::~AccountsWindow() {
 }
 
 void AccountsWindow::OnLoad() {
-	Settings::AddBool(GetName(), Settings::Category::Lobby, ACCOUNTS_SETTING_KEY,
+	Settings::AddBool(GetName(), Settings::Section::LobbyAccounts, ACCOUNTS_SETTING_KEY,
 		"Account manager", &showPanel,
 		"Lists the accounts you have kept, on the login screen: click one to sign "
 		"in, right click one to label it, favourite it or forget it. Switched "

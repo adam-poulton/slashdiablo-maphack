@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <stdlib.h>
 #include <utility>
+#include "../../BH.h"
 #include "../../Common.h"
 #include "../../D2Ptrs.h"
 #include "../../Drawing/GroupStyle.h"
@@ -18,8 +19,8 @@ using namespace Drawing;
 #define SETTINGS_HEADING_HEIGHT	(Tokens::Space::XL + Tokens::Space::XS)
 #define SETTINGS_HEADING_LEAD	Tokens::Space::S
 
-// Between the tab and the section on a heading, while a search is crossing the
-// tabs. A result says where it lives by what is written above it, which is also
+// Between the page and the section on a heading, while a search is crossing
+// the pages. A result says where it lives by what is written above it, which is also
 // where the room for it is: the right of a row belongs to the control.
 #define SETTINGS_HEADING_SEPARATOR	" / "
 
@@ -31,6 +32,10 @@ using namespace Drawing;
 // How far a setting that depends on another sits in from it, so one under a
 // setting that is itself under another is in by twice this.
 #define SETTINGS_INDENT			Tokens::Space::L
+
+// A name with no box before it starts where a ticked row's does, past the room
+// a box and its gap take, so the names of a section read down one column.
+#define SETTINGS_NAME_INSET		(CHECK_BOX_SIZE + CHECK_LABEL_GAP)
 
 // A label beside a control is drawn as a checkbox draws its own: the reading
 // order down the panel is the labels, and half of them being a different colour
@@ -72,7 +77,7 @@ using namespace Drawing;
 // which setting it belongs to.
 #define SETTINGS_SLIDER_MIN		60
 
-// The least a column of settings is laid out at once there are two of them, which
+// The least a column of sections is laid out at once there are two of them, which
 // holds the longest name beside the widest control and its binding, and the gap
 // between the two.
 #define SETTINGS_COLUMN_LEAST	360
@@ -100,112 +105,27 @@ using namespace Drawing;
 #define SETTINGS_NOTE_GAP		Tokens::Space::XXS	// between a note's lines
 #define SETTINGS_NOTE_MAX_LINES	8
 
-// The sections of a tab, in the order they are shown. A section is a heading and
-// the settings registered under it, so this says for the inside of a tab what the
-// window's category list says for the tab strip, and for the same reason:
-// registration order is module load order, so left to itself a tab reads in the
-// order its modules happen to be created in rather than one anybody chose.
-//
-// Settings a module registers without a heading are the tab's own, and come
-// before every section of it whichever module they came from. A heading not named
-// here follows the ones that are, in the order it was registered in.
-static const struct {
-	const char* category;
-	const char* heading;
-} SectionOrder[] = {
-	{ Settings::Category::Map, "Path colors" },
-	{ Settings::Category::Map, "Monster colors" },
-	{ Settings::Category::Map, "Missile colors" },
-	{ Settings::Category::Display, "Experience" },
-	{ Settings::Category::Display, "Buffs" },
-	{ Settings::Category::Display, "Codex" },
-	{ Settings::Category::Display, "Session" },
-	{ Settings::Category::Display, "Race" },
-	{ Settings::Category::Input, Settings::Heading::PanelHotkeys },
-	{ Settings::Category::Input, "QOL hotkeys" },
-	{ Settings::Category::Input, "Skills" },
-	{ Settings::Category::Input, "Stash export" },
-	{ Settings::Category::Input, "NPC menu" },
-	{ Settings::Category::Input, "Shopping" },
-	{ Settings::Category::Input, Settings::Heading::Gambling },
-};
+// The rail of pages. Its rows stand as far apart as a list's that is picked
+// from does, and a name ends short of the end of the band behind its row.
+#define SETTINGS_RAIL_ROW_PADDING	Tokens::Space::XS
+#define SETTINGS_RAIL_ROW_END		Tokens::Space::S
 
-static unsigned int SectionOrderCount() {
-	return sizeof(SectionOrder) / sizeof(SectionOrder[0]);
-}
+// A list keeps a gutter for its scrollbar on its right, which already stands
+// between its rows and the rule after it.
+#define SETTINGS_RULE_GAP_BEFORE	Tokens::Space::XXS
+#define SETTINGS_RULE_GAP_AFTER		Tokens::Space::M
+#define SETTINGS_RULE_SPAN			(SETTINGS_RULE_GAP_BEFORE + 1 + SETTINGS_RULE_GAP_AFTER)
 
-static int SectionRank(const std::string& category, const std::string& heading) {
-	for (unsigned int i = 0; i < SectionOrderCount(); i++) {
-		if (category.compare(SectionOrder[i].category) == 0 &&
-				heading.compare(SectionOrder[i].heading) == 0)
-			return (int)i;
-	}
-	return (int)SectionOrderCount();
-}
+// The least a page is laid out in, which holds a name, the widest control that
+// gives no width up, and a binding.
+#define SETTINGS_PAGE_LEAST			320
 
-// The tab's settings, cut into sections at its headings and put in the order
-// above. Stable, so anything the table does not name keeps the order it was
-// registered in, and whole sections move rather than single settings: a colour
-// belongs under the heading it was registered under wherever that heading lands.
-static std::vector<const Settings::Descriptor*> InSectionOrder(
-		const std::string& category) {
-	std::vector<const Settings::Descriptor*> settings =
-		Settings::InCategory(category);
+// Between the dropdown that stands in for the rail and the page under it.
+#define SETTINGS_CHOOSER_GAP		Tokens::Space::S
 
-	// A section runs from a heading to the next one, and every module that names
-	// that heading adds to the same one.
-	typedef std::pair<int, std::vector<const Settings::Descriptor*> > Section;
-	std::vector<Section> sections;
-
-	// Which section each heading started, so a heading registered twice is one
-	// section with one heading row.
-	std::map<std::string, unsigned int> headed;
-
-	std::string owner;
-	unsigned int current = 0;
-	for (unsigned int i = 0; i < settings.size(); i++) {
-		bool heading = (settings[i]->kind == Settings::KindHeading);
-		if (heading) {
-			std::map<std::string, unsigned int>::iterator existing =
-				headed.find(settings[i]->label);
-			if (existing != headed.end()) {
-				// The heading itself is dropped: the section already has one.
-				current = existing->second;
-				owner = settings[i]->owner;
-				continue;
-			}
-			sections.push_back(Section(SectionRank(category, settings[i]->label),
-				std::vector<const Settings::Descriptor*>()));
-			current = (unsigned int)sections.size() - 1;
-			headed[settings[i]->label] = current;
-		} else if (sections.empty() || settings[i]->owner.compare(owner) != 0) {
-			// A module that registers into a tab another module has already put a
-			// heading in starts a section of its own rather than landing under that
-			// heading, which is why the owner changing breaks the run: a module's
-			// settings say nothing about a heading it never saw.
-			//
-			// Ranked below every heading, so an unheaded run stays above the
-			// sections however those are ordered.
-			sections.push_back(Section(-1,
-				std::vector<const Settings::Descriptor*>()));
-			current = (unsigned int)sections.size() - 1;
-		}
-		owner = settings[i]->owner;
-		sections[current].second.push_back(settings[i]);
-	}
-
-	std::stable_sort(sections.begin(), sections.end(),
-		[](const Section& a, const Section& b) -> bool {
-			return a.first < b.first;
-		});
-
-	std::vector<const Settings::Descriptor*> ordered;
-	for (unsigned int s = 0; s < sections.size(); s++) {
-		ordered.insert(ordered.end(), sections[s].second.begin(),
-			sections[s].second.end());
-	}
-	return ordered;
-}
+// Where the folded sections are kept, in the window's part of UI.ini.
+#define SETTINGS_FOLDS_KEY			"Folded"
+#define SETTINGS_FOLDS_MOST			2048
 
 SettingsHeadingBar::SettingsHeadingBar(HookGroup* group, SettingsPanel* panel,
 		unsigned int row) :
@@ -237,20 +157,57 @@ static unsigned int NumberBoxWidth(unsigned int max) {
 	return (width > SETTINGS_NUMBER_WIDTH) ? width : SETTINGS_NUMBER_WIDTH;
 }
 
-SettingsPanel::SettingsPanel(std::string category,
-		const std::vector<std::string>& categories, UI* ui) :
-	UIPanel(category, ui),
-	category(category),
-	categories(categories),
+SettingsPanel::SettingsPanel(UI* ui) :
+	UIPanel("Settings", ui),
+	railWidth(0),
+	chosen(0),
+	narrow(false),
 	shownHelp(-1),
 	focusRow(-1),
+	foldsUnder(ui->GetConfigKey()),
 	scrollToRow(-1),
 	builtVersion(0),
 	laidOutWidth(0),
 	laidOutHeight(0),
 	needsLayout(true) {
 
-	box = new Scrollhook(tab, UI_CONTENT_MARGIN, 0, 0, 0);
+	typedef Flexhook::Rule Rule;
+
+	char kept[SETTINGS_FOLDS_MOST];
+	GetPrivateProfileString(foldsUnder.c_str(), SETTINGS_FOLDS_KEY, "", kept, sizeof(kept),
+		std::string(BH::path + "UI.ini").c_str());
+	folded = Settings::Layout::FoldsFromText(kept);
+
+	// Nothing is measured here: the rail's width and the dropdown's wait for the
+	// first draw, which is on the thread allowed to ask the game how wide text is.
+	root = new Flexhook(tab, Flexhook::Column);
+	root->SetPadding(UI_CONTENT_MARGIN, 0, UI_CONTENT_MARGIN, FOOTER_RULE_CLEARANCE);
+
+	top = root->Add(new Flexhook(root->GetContent(), Flexhook::Row));
+	top->SetPadding(0, 0, 0, SETTINGS_CHOOSER_GAP);
+	chooser = top->Add(new Combohook(top->GetContent(), 0, 0, 0, &chosen,
+		std::vector<std::string>()), Rule::Kept());
+
+	Flexhook* body = root->Add(new Flexhook(root->GetContent(), Flexhook::Row), Rule::Grow());
+	body->SetAlign(Flex::AlignStretch);
+
+	side = body->Add(new Flexhook(body->GetContent(), Flexhook::Row));
+	side->SetAlign(Flex::AlignStretch);
+	railPane = side->Add(new Flexhook(side->GetContent(), Flexhook::Column), Rule::Fixed(0));
+	rail = railPane->Add(new Listhook(railPane->GetContent(), 0, 0, 0, 0), Rule::Grow());
+	rail->SetRowPadding(SETTINGS_RAIL_ROW_PADDING);
+	// Gold is what can be clicked, and white on a band is the page in hand, as
+	// the session window's list of sessions has it.
+	std::vector<ListColumn> columns;
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
+	rail->SetColumns(columns);
+
+	side->AddSpace(SETTINGS_RULE_GAP_BEFORE);
+	side->AddDivider();
+	side->AddSpace(SETTINGS_RULE_GAP_AFTER);
+
+	box = body->Add(new Scrollhook(body->GetContent(), 0, 0, 0, 0),
+		Rule::Grow(1, SETTINGS_PAGE_LEAST));
 
 	// Placed and switched on by UpdateHelp().
 	helpTip = new Tooltiphook(InGame, 0, 0);
@@ -258,19 +215,21 @@ SettingsPanel::SettingsPanel(std::string category,
 }
 
 SettingsPanel::~SettingsPanel() {
-	// The box owns every control that was put in a row, so there is nothing else
-	// to take down here.
-	delete box;
+	// The root owns the rail and the box, and the box every control that was put
+	// in a row, so there is nothing else to take down here.
+	delete root;
 	delete helpTip;
 }
 
-void SettingsPanel::SetCategories(const std::vector<std::string>& all) {
-	if (all == categories)
-		return;
-	categories = all;
-	// Below any version the registry can be at, so the next draw builds again
-	// against the tabs the window now has.
-	builtVersion = 0;
+// The margins and the least a page is laid out in: the rail is given up before
+// the page is.
+unsigned int SettingsPanel::GetMinWidth() {
+	return 2 * UI_CONTENT_MARGIN + SETTINGS_PAGE_LEAST;
+}
+
+bool SettingsPanel::RailFits() {
+	return tab->GetXSize() >= 2 * UI_CONTENT_MARGIN + railWidth + SETTINGS_RULE_SPAN +
+		SETTINGS_PAGE_LEAST;
 }
 
 std::string SettingsPanel::GetSearchPlaceholder() {
@@ -280,23 +239,19 @@ std::string SettingsPanel::GetSearchPlaceholder() {
 // Counted in settings rather than rows: the headings and notes between them are
 // not things anyone came looking for.
 //
-// Against every tab while a search is running and against this one otherwise,
-// which is the same list either way: what the panel would show if nothing were
-// filtered or folded.
+// Against every page while a search is running and against the one in hand
+// otherwise. A match is a setting the search itself found: a heading shown for
+// what is under it is not one, though it carries a switch.
 std::string SettingsPanel::GetStatus() {
 	unsigned int total = 0, matching = 0;
 	for (unsigned int i = 0; i < rows.size(); i++) {
 		if (!IsSetting(rows[i]))
 			continue;
-		if (query.empty() && rows[i].category.compare(category) != 0)
+		if (query.empty() && rows[i].page.compare(page) != 0)
 			continue;
 		total++;
-		for (unsigned int p = 0; p < shown.size(); p++) {
-			if (shown[p] == i) {
-				matching++;
-				break;
-			}
-		}
+		if (!query.empty() && rows[i].searchKey.find(query) != std::string::npos)
+			matching++;
 	}
 
 	char line[64];
@@ -307,56 +262,69 @@ std::string SettingsPanel::GetStatus() {
 	return line;
 }
 
+// A heading that switches its section is that switch's setting.
 bool SettingsPanel::IsSetting(const Row& row) {
-	if (!row.setting)
-		return false;
-	return row.setting->kind != Settings::KindNote &&
-		row.setting->kind != Settings::KindHeading;
+	return row.master || (row.setting && row.setting->kind != Settings::KindNote);
 }
 
-// A heading is reachable only while it folds. During a search it is a label and
-// nothing more, and focus steps over it the way it steps over a note.
+const Settings::Descriptor* SettingsPanel::About(const Row& row) {
+	return row.setting ? row.setting : row.master;
+}
+
+// A heading is reachable while it folds, and one with a switch always. Any other
+// is a label and nothing more during a search, and focus steps over it the way it
+// steps over a note.
 bool SettingsPanel::IsFocusable(const Row& row) {
 	if (IsSetting(row))
 		return true;
-	return row.setting && row.setting->kind == Settings::KindHeading &&
-		FoldingActive();
+	return row.heading && FoldingActive();
 }
 
-void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& category,
-		const Settings::Descriptor* setting) {
+void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
+		Settings::Section section, const Settings::Descriptor* master) {
 	Row row;
-	row.setting = setting;
-	row.category = category;
+	row.page = page;
+	row.section = section;
 	row.heading = true;
+	row.master = master;
 	row.line = new Flexhook(content, Flexhook::Row);
 	row.line->SetAlign(Flex::AlignCenter);
 	HookGroup* on = row.line->GetContent();
 
-	// The bar is what a click lands on and the marker is what says which way the
-	// heading is folded. Neither is built for the heading a category's unheaded
-	// settings are gathered under: that one is never on screen except during a
-	// search, where every heading is a label and nothing more.
-	//
-	// The bar is placed by hand, across the whole of the row, and built first so
-	// that it lies under the rest. The marker is given the column the label
-	// starts past.
-	if (setting) {
-		row.bar = new SettingsHeadingBar(on, this, (unsigned int)rows.size());
-		row.marker = row.line->Add(new Iconhook(on, GroupMarkerIcon(true), UI_GROUP_MARKER_SIZE),
-			Flexhook::Rule::Fixed((int)GroupLabelOffset()));
-	}
+	// The marker says which way the heading is folded, and is given the column
+	// the label starts past.
+	row.marker = row.line->Add(new Iconhook(on, GroupMarkerIcon(false), UI_GROUP_MARKER_SIZE),
+		Flexhook::Rule::Fixed((int)GroupLabelOffset()));
 
 	// Set as it is laid out, since what a heading reads as depends on whether a
 	// search is running.
 	row.label = row.line->Add(new Texthook(on, 0, 0, ""));
 	row.label->SetColor(Tokens::Text::Heading);
 
-	if (setting) {
-		row.line->AddSpace(UI_GROUP_COUNT_GAP);
-		row.count = row.line->Add(new Texthook(on, 0, 0, ""));
-		row.count->SetColor(Tokens::Text::Muted);
+	row.line->AddSpace(UI_GROUP_COUNT_GAP);
+	row.count = row.line->Add(new Texthook(on, 0, 0, ""));
+	row.count->SetColor(Tokens::Text::Muted);
+
+	// What switches the section, against the far end where the controls of the
+	// rows under it are, and its binding in the column theirs are in. A switch and
+	// not a tick: it is the section as a whole that is on or off.
+	if (master) {
+		row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
+		const bool toggle = (master->kind == Settings::KindToggle);
+		row.control = row.line->Add(new Togglehook(on, 0, 0,
+			toggle ? &master->toggleValue->state : master->boolValue));
+		if (toggle) {
+			row.line->AddSpace(SETTINGS_HOTKEY_GAP);
+			row.hotkey = row.line->Add(new Keyhook(on, 0, 0, &master->toggleValue->toggle, ""));
+		}
+		row.searchKey = ToLower(master->label + " " + master->key);
+		byKey[master->key] = (unsigned int)rows.size();
 	}
+
+	// The bar is what a click on the heading lands on. It is placed by hand,
+	// across the whole of the row, and built last: hooks are offered a click in
+	// the order they were built, so the switch and the binding get theirs.
+	row.bar = new SettingsHeadingBar(on, this, (unsigned int)rows.size());
 
 	rows.push_back(row);
 }
@@ -365,9 +333,9 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& categor
 // game already used for it, so a setting looks the way it always did even though
 // nothing places it by hand any more.
 //
-// Every tab's settings, not only this one's: a search crosses the tabs, and a
-// result has to be a control the user can reach for rather than a line of text
-// saying where one is. Which of them are on screen is the filter's business.
+// Every page's settings, not only the one in hand: a search crosses the pages,
+// and a result has to be a control the user can reach for rather than a line of
+// text saying where one is. Which of them are on screen is the filter's business.
 void SettingsPanel::Build() {
 	builtVersion = Settings::Version();
 	// Not just the rows: the controls themselves go, or the previous set would
@@ -379,14 +347,18 @@ void SettingsPanel::Build() {
 
 	HookGroup* content = box->GetContent();
 
-	// Before the window has said what its tabs are, which is only ever the case if
-	// a panel draws before the window has built them all.
-	std::vector<std::string> tabs = categories;
-	if (tabs.empty())
-		tabs.push_back(category);
+	pages.clear();
+	for (const Settings::Layout::Page& listed : Settings::Layout::Pages()) {
+		unsigned int before = (unsigned int)rows.size();
+		for (Settings::Section section : listed.sections)
+			BuildSection(content, listed.name, section);
+		if (rows.size() > before)
+			pages.push_back(listed);
+	}
 
-	for (unsigned int c = 0; c < tabs.size(); c++)
-		BuildCategory(content, tabs[c]);
+	BuildRail();
+	if (PageIndex(page) < 0)
+		page = pages.empty() ? std::string() : pages[0].name;
 
 	// Every kind's name is coloured in one place, so a row starts out the colour
 	// it will go on being drawn in.
@@ -396,43 +368,166 @@ void SettingsPanel::Build() {
 	needsLayout = true;
 }
 
-void SettingsPanel::BuildCategory(HookGroup* content, const std::string& category) {
-	std::vector<const Settings::Descriptor*> settings = InSectionOrder(category);
+// Under the captions of their groups, which fold as a list's headings do. As
+// wide as the longest name it has to say, so the rule after it stays put as the
+// pages are turned.
+void SettingsPanel::BuildRail() {
+	std::vector<ListRow> listed;
+	std::vector<std::string> names;
+	railPages.clear();
+	unsigned int widest = 0;
+	std::string group;
+	for (unsigned int i = 0; i < pages.size(); i++) {
+		names.push_back(pages[i].name);
+		if (pages[i].group.compare(group) != 0) {
+			group = pages[i].group;
+			listed.push_back(ListRow({ group }, true));
+			railPages.push_back(-1);
+		}
+		listed.push_back(ListRow({ pages[i].name }));
+		railPages.push_back((int)i);
+		widest = (std::max)(widest,
+			(unsigned int)Texthook::GetTextSize(pages[i].name, Tokens::Type::Body).x);
+	}
+	rail->SetRows(listed);
 
-	// The settings a module registered without a heading come first, so the
-	// heading that stands in for them is built before any of them. It says which
-	// tab they are on and nothing else, which is all a search needs of it and more
-	// than the tab itself needs.
+	railWidth = GroupLabelOffset() + rail->GetGroupIndent() + widest +
+		SETTINGS_RAIL_ROW_END + rail->GetGutterWidth();
+	side->SetRule(railPane, Flexhook::Rule::Fixed((int)railWidth));
+
+	chooser->SetOptions(names);
+	chooser->SetXSize(chooser->GetNaturalXSize());
+
+	// A page opens with a heading, which is taller than a row of the rail, and
+	// both write in the middle of their height: the rail starts lower by half the
+	// difference, so its first caption is level with the heading beside it.
+	const unsigned int row = rail->GetRowHeight();
+	railPane->SetPadding(0, SETTINGS_HEADING_HEIGHT > row ?
+		(int)(SETTINGS_HEADING_HEIGHT - row) / 2 : 0, 0, 0);
+}
+
+int SettingsPanel::PageIndex(const std::string& name) {
+	for (unsigned int i = 0; i < pages.size(); i++) {
+		if (pages[i].name.compare(name) == 0)
+			return (int)i;
+	}
+	return -1;
+}
+
+void SettingsPanel::ShowPage(const std::string& name) {
+	if (PageIndex(name) < 0 || name.compare(page) == 0)
+		return;
+	page = name;
+	focusRow = -1;
+	box->SetScrollRow(0);
+	ApplyFilter();
+}
+
+int SettingsPanel::RailRow(const std::string& name) {
+	for (unsigned int row = 0; row < railPages.size(); row++) {
+		if (railPages[row] >= 0 && pages[railPages[row]].name.compare(name) == 0)
+			return (int)row;
+	}
+	return -1;
+}
+
+// Unfolds the caption the page is under, since a row that is folded away cannot
+// be the one selected.
+void SettingsPanel::TurnTo(int index) {
+	if (index < 0 || index >= (int)pages.size())
+		return;
+	const int row = RailRow(pages[index].name);
+	rail->SetGroupFolded(rail->GetGroupRowFor(row), false);
+	rail->SetSelectedRow(row);
+}
+
+// The dropdown is set to the page in hand once the rail has been followed, so
+// where it says another, another was picked from it.
+void SettingsPanel::FollowChooser() {
+	if (narrow && (int)chosen != PageIndex(page))
+		TurnTo((int)chosen);
+}
+
+// The rail's selection is the page in hand, so the page follows it wherever it
+// is moved from: a click, the arrows with the keyboard on the rail, or the
+// dropdown that stands in for it. A caption
+// can be selected too, by the arrows on their way past it, and changes nothing.
+//
+// While a search is showing every page's settings none of them is the one in
+// hand: Search() lets go of the selection, and a page picked after that is asked
+// for in place of the search.
+void SettingsPanel::FollowRail() {
+	const int wanted = RailRow(page);
+	const int selected = rail->GetSelectedRow();
+	const bool picked = selected >= 0 && selected < (int)railPages.size();
+	if (picked && railPages[selected] < 0)
+		return;
+
+	if (!query.empty()) {
+		if (picked) {
+			ShowPage(pages[railPages[selected]].name);
+			if (onEndSearch)
+				onEndSearch();
+		}
+		return;
+	}
+
+	if (picked && selected != wanted) {
+		ShowPage(pages[railPages[selected]].name);
+		return;
+	}
+
+	// Nothing selected is a row clicked a second time, which lets go of a list's
+	// selection, or a search just ended. A page whose caption is folded has no
+	// row to select, and stays the page in hand all the same.
+	if (!picked && wanted >= 0 && !rail->IsGroupFolded(rail->GetGroupRowFor(wanted)))
+		rail->SetSelectedRow(wanted);
+}
+
+void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
+		Settings::Section section) {
+	std::vector<const Settings::Descriptor*> settings = Settings::In(section);
+	if (settings.empty())
+		return;
+
+	std::vector<Settings::Layout::Member> members;
+	for (const Settings::Descriptor* setting : settings) {
+		Settings::Layout::Member member = { setting->key, setting->parent,
+			setting->kind == Settings::KindBool || setting->kind == Settings::KindToggle,
+			setting->kind == Settings::KindNote };
+		members.push_back(member);
+	}
+	const int master = Settings::Layout::MasterOf(members);
+
 	int heading = (int)rows.size();
-	AddHeadingRow(content, category, NULL);
+	AddHeadingRow(content, page, section, master < 0 ? NULL : settings[master]);
 
 	for (unsigned int i = 0; i < settings.size(); i++) {
-		const Settings::Descriptor* setting = settings[i];
-
-		if (setting->kind == Settings::KindHeading) {
-			// Folded on the way past, the first time it is ever seen. A heading
-			// registered later starts folded like the rest rather than opening
-			// itself, and one the user has since opened stays open through however
-			// many rebuilds follow.
-			if (seenHeadings.insert(setting->label).second)
-				folded.insert(setting->label);
-			heading = (int)rows.size();
-			AddHeadingRow(content, category, setting);
+		// The heading is the row of the setting that switches the section.
+		if ((int)i == master)
 			continue;
-		}
+		const Settings::Descriptor* setting = settings[i];
 
 		typedef Flexhook::Rule Rule;
 		const bool note = (setting->kind == Settings::KindNote);
 
 		Row row;
 		row.setting = setting;
-		row.category = category;
+		row.page = page;
+		row.section = section;
 		row.headingRow = heading;
 		row.searchKey = ToLower(setting->label + " " + setting->key);
+		// Set in under what it depends on only where that is in the same section:
+		// a setting can hang off a switch that is on another page, which still
+		// greys it out, and an indent under nothing would say it hung off the row
+		// that happened to be above it. What hangs off the heading's own switch
+		// is under the heading already.
 		if (setting->parent.length() > 0) {
 			const std::map<std::string, unsigned int>::iterator above =
 				byKey.find(setting->parent);
-			row.indent = SETTINGS_INDENT + (above != byKey.end() ? rows[above->second].indent : 0);
+			if (above != byKey.end() && rows[above->second].section == section &&
+					!rows[above->second].heading)
+				row.indent = SETTINGS_INDENT + rows[above->second].indent;
 		}
 		row.line = new Flexhook(content, note ? Flexhook::Column : Flexhook::Row);
 		HookGroup* on = row.line->GetContent();
@@ -523,9 +618,6 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 				controlRule = Rule::Fixed(SETTINGS_TEXT_WIDTH);
 				break;
 
-			case Settings::KindHeading:
-				break;		// a row of its own, built before the switch is reached
-
 			case Settings::KindNote:
 				// A line at a time, up to the cap. Which of them carry text is
 				// decided as it is laid out, since that depends on the width.
@@ -543,6 +635,8 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 		// somebody once measured. A binding is last, in the column kept for them.
 		if (!note) {
 			Hook* named = NamedHook(row);
+			if (row.label)
+				row.line->AddSpace(SETTINGS_NAME_INSET);
 			if (named)
 				row.line->AddChild(named, Rule());
 			row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
@@ -558,17 +652,14 @@ void SettingsPanel::BuildCategory(HookGroup* content, const std::string& categor
 	}
 }
 
-// The section alone within its own tab, since the tab strip is already saying
-// which tab that is. While a search is running the results come from every tab,
-// so each heading says which one its rows are on - the heading standing in for a
-// category's unheaded settings having nothing else to say at all.
+// The section alone on its own page, since the rail is already saying which
+// page that is. While a search is running the results come from every page, so
+// each heading says which one its rows are on.
 std::string SettingsPanel::HeadingText(const Row& row) {
-	std::string section = row.setting ? row.setting->label : std::string();
+	std::string section = Settings::Layout::Of(row.section).section;
 	if (query.empty())
 		return section;
-	if (section.empty())
-		return row.category;
-	return row.category + SETTINGS_HEADING_SEPARATOR + section;
+	return row.page + SETTINGS_HEADING_SEPARATOR + section;
 }
 
 // Whether the row is folded away under its heading. A heading is never folded by
@@ -576,14 +667,13 @@ std::string SettingsPanel::HeadingText(const Row& row) {
 bool SettingsPanel::IsFolded(const Row& row) {
 	if (!FoldingActive() || row.headingRow < 0)
 		return false;
-	const Settings::Descriptor* heading = rows[row.headingRow].setting;
-	return heading && folded.count(heading->label) > 0;
+	return folded.count(row.section) > 0;
 }
 
 // Whether the heading itself is shut, which is a different question from whether
 // a row is hidden by one.
 bool SettingsPanel::IsHeadingFolded(const Row& row) {
-	return row.setting && folded.count(row.setting->label) > 0;
+	return row.heading && folded.count(row.section) > 0;
 }
 
 // What a folded heading says it is hiding. Settings rather than rows: the notes
@@ -599,14 +689,14 @@ unsigned int SettingsPanel::SettingsUnder(int headingRow) {
 }
 
 void SettingsPanel::ToggleHeading(unsigned int row) {
-	if (row >= rows.size() || !rows[row].setting || !FoldingActive())
+	if (row >= rows.size() || !rows[row].heading || !FoldingActive())
 		return;
 
-	const std::string& label = rows[row].setting->label;
-	if (folded.count(label) > 0)
-		folded.erase(label);
+	Settings::Section section = rows[row].section;
+	if (folded.count(section) > 0)
+		folded.erase(section);
 	else
-		folded.insert(label);
+		folded.insert(section);
 
 	// The heading that was clicked stays where it was clicked, so the section
 	// opens under the cursor rather than the panel jumping. Not a reset to the
@@ -616,37 +706,41 @@ void SettingsPanel::ToggleHeading(unsigned int row) {
 	// the heading afterwards, while a mouse that has folded one leaves nothing
 	// behind it, the way a list leaves a heading it was clicked on unselected.
 	scrollToRow = (int)row;
+	KeepFolds();
 	ApplyFilter();
 }
 
-// What is on screen: this tab, or - while a search is running - whatever matched
-// it, from every tab.
+void SettingsPanel::KeepFolds() {
+	WritePrivateProfileString(foldsUnder.c_str(), SETTINGS_FOLDS_KEY,
+		Settings::Layout::FoldsToText(folded).c_str(),
+		std::string(BH::path + "UI.ini").c_str());
+}
+
+// What is on screen: the page in hand, or - while a search is running - whatever
+// matched it, from every page.
 //
-// A heading is never matched against the query and never shown for its own sake.
-// It is shown when something under it survived, so that a result keeps the name
-// of the section it lives in however few of that section's settings matched, and
-// so that matching a heading's own words cannot bring back a section none of
-// whose settings were asked for.
+// A heading's own words are never matched against the query. It is shown when
+// something under it survived, so that a result keeps the name of the section it
+// lives in however few of that section's settings matched, and so that matching
+// a heading's words cannot bring back a section none of whose settings were
+// asked for. One that switches its section is found as that setting is, by the
+// setting's name, and is then shown with nothing under it.
 void SettingsPanel::ApplyFilter() {
 	std::vector<bool> wanted(rows.size(), false);
 	for (unsigned int i = 0; i < rows.size(); i++) {
 		const Row& row = rows[i];
 
 		if (query.empty()) {
-			if (row.category.compare(category) != 0)
+			if (row.page.compare(page) != 0)
 				continue;
 			// A heading is the only way back to what it is folding, so it stays on
-			// screen whether or not anything under it does. The one standing in for
-			// the settings registered without a heading does not: it names the tab,
-			// which the tab strip is already doing.
-			if (row.heading)
-				wanted[i] = (row.setting != NULL);
-			else
-				wanted[i] = !IsFolded(row);
+			// screen whether or not anything under it does.
+			wanted[i] = row.heading || !IsFolded(row);
 			continue;
 		}
 
-		if (row.heading || row.searchKey.find(query) == std::string::npos)
+		// A heading with no switch has nothing to be found by.
+		if (row.searchKey.find(query) == std::string::npos)
 			continue;
 		wanted[i] = true;
 		if (row.headingRow >= 0)
@@ -672,9 +766,9 @@ unsigned int SettingsPanel::MeasureHotkeyColumn() {
 		const Row& row = rows[i];
 		if (!row.hotkey)
 			continue;
-		// Only what this tab could show, until a search widens the panel to all of
-		// them.
-		if (query.empty() && row.category.compare(category) != 0)
+		// Only what this page could show, until a search widens the panel to all
+		// of them.
+		if (query.empty() && row.page.compare(page) != 0)
 			continue;
 		unsigned int needed = row.hotkey->GetContentWidth();
 		if (needed > column)
@@ -683,15 +777,81 @@ unsigned int SettingsPanel::MeasureHotkeyColumn() {
 	return (column > SETTINGS_HOTKEY_MAX) ? SETTINGS_HOTKEY_MAX : column;
 }
 
-void SettingsPanel::Relayout() {
-	laidOutWidth = tab->GetXSize();
-	laidOutHeight = tab->GetYSize();
-	needsLayout = false;
+// What a row says and how far in it starts, for the width it is laid in.
+void SettingsPanel::SizeRow(unsigned int at, unsigned int width, unsigned int hotkeyColumn) {
+	Row& row = rows[at];
+	// What is under a heading sits in from the heading's own text, as the rows
+	// under a list's heading do.
+	const unsigned int left = row.indent +
+		(row.heading ? 0 : GroupLabelOffset() + UI_GROUP_INDENT);
 
-	unsigned int width = (laidOutWidth > 2 * UI_CONTENT_MARGIN) ?
-		(laidOutWidth - (2 * UI_CONTENT_MARGIN)) : 0;
-	box->SetSize(width, laidOutHeight > FOOTER_RULE_CLEARANCE ?
-		laidOutHeight - FOOTER_RULE_CLEARANCE : 0);
+	// A binding is drawn at the column's full width rather than at its own, so a
+	// page of them reads as one column of keys rather than as a ragged edge.
+	// Every other row keeps that column clear.
+	if (row.hotkey)
+		row.line->SetRule(row.hotkey, Flexhook::Rule::Fixed((int)hotkeyColumn));
+	const unsigned int right = (row.hotkey || !hotkeyColumn) ? 0 :
+		(hotkeyColumn + SETTINGS_HOTKEY_GAP);
+
+	if (row.heading) {
+		// A heading carries its own furniture, and only while it folds: during
+		// a search it is a plain label, since a marker beside a heading that
+		// will not answer a click would be saying something untrue. The label
+		// still starts past the empty column, so nothing moves as a search
+		// comes and goes.
+		const bool folds = FoldingActive();
+		const bool shut = folds && IsHeadingFolded(row);
+		row.label->SetText("%s", HeadingText(row).c_str());
+		row.bar->SetActive(folds);
+		row.bar->SetXSize(width);
+		row.bar->SetYSize(SETTINGS_HEADING_HEIGHT);
+		row.marker->SetActive(folds);
+		row.marker->SetIcon(GroupMarkerIcon(shut));
+
+		// Only where it is folded, and only where there is something to
+		// count: a heading over nothing but notes would otherwise read [0].
+		const unsigned int under = shut ? SettingsUnder((int)at) : 0;
+		const std::string hidden = under ? GroupCountText(under) : std::string();
+		row.count->SetText("%s", hidden.c_str());
+		row.count->SetActive(!hidden.empty());
+		row.height = SETTINGS_HEADING_HEIGHT;
+		row.line->SetPadding(left + (folds ? 0 : GroupLabelOffset()),
+			SETTINGS_HEADING_LEAD, row.master ? right : 0, 0);
+		return;
+	}
+
+	if (row.setting->kind == Settings::KindNote) {
+		// A note is as tall as its text needs, which depends on the width, so
+		// its lines are worked out here rather than when it was built. A line
+		// with nothing to say is put away, so a shorter note leaves nothing
+		// of the longer one it replaced behind.
+		const unsigned int room = (width > left) ? (width - left) : 0;
+		const std::vector<std::string> lines =
+			Texthook::Wrap(row.setting->label, room, Tokens::Type::Body);
+		for (unsigned int line = 0; line < row.noteLines.size(); line++) {
+			const bool said = line < lines.size();
+			row.noteLines[line]->SetText("%s", said ? lines[line].c_str() : "");
+			row.noteLines[line]->SetActive(said);
+		}
+		row.line->SetPadding(left, 0, 0, 0);
+		row.height = row.line->GetNaturalYSize() + SETTINGS_NOTE_GAP;
+		return;
+	}
+
+	// Never less than the standard line, and more where what is on the row
+	// needs it: a control that reached past the row would be drawn over its
+	// neighbour below and take the clicks meant for it. What a row has past
+	// what it needs is shared above and below what is on it.
+	row.line->SetPadding(left, 0, right, 0);
+	const unsigned int needed = row.line->GetNaturalYSize();
+	row.height = (needed > SETTINGS_ROW_HEIGHT) ? needed : SETTINGS_ROW_HEIGHT;
+	row.line->SetPadding(left, (row.height - needed) / 2, right, 0);
+}
+
+void SettingsPanel::Relayout() {
+	laidOutWidth = box->GetXSize();
+	laidOutHeight = box->GetYSize();
+	needsLayout = false;
 
 	// A row that the filter has dropped is not drawn, but it would still be
 	// clicked where it used to be, so it is switched off rather than just left out
@@ -700,140 +860,86 @@ void SettingsPanel::Relayout() {
 		rows[i].line->SetActive(false);
 
 	box->ClearRows();
-	unsigned int contentWidth = box->GetContentWidth();
-	bool two = contentWidth >= 2 * SETTINGS_COLUMN_LEAST + SETTINGS_COLUMN_GAP;
-	unsigned int columnWidth = two ? (contentWidth - SETTINGS_COLUMN_GAP) / 2 : contentWidth;
+	const unsigned int contentWidth = box->GetContentWidth();
+	const bool two = contentWidth >= 2 * SETTINGS_COLUMN_LEAST + SETTINGS_COLUMN_GAP;
+	const unsigned int columnWidth = two ?
+		(contentWidth - SETTINGS_COLUMN_GAP) / 2 : contentWidth;
 
-	// The column bindings are drawn in, and how far in from the right edge
-	// everything else therefore sits. Nothing where no binding is on offer, so a
-	// tab of settings alone is laid out as it was before there were bindings.
-	unsigned int hotkeyColumn = MeasureHotkeyColumn();
-	unsigned int controlInset = hotkeyColumn ?
-		(hotkeyColumn + SETTINGS_HOTKEY_GAP) : 0;
+	// The column bindings are drawn in. Nothing where no binding is on offer, so
+	// a page that binds nothing gives the column to its settings.
+	const unsigned int hotkeyColumn = MeasureHotkeyColumn();
 
-	// What is under a heading sits in from the heading's own text, as the rows
-	// under a list's heading do.
-	unsigned int under = GroupLabelOffset() + UI_GROUP_INDENT;
-	int openHeading = -1;	// the heading the rows now being laid out are under
-
-	// Puts a row on one of the box's, as tall as that is and in the column that
-	// starts at x.
-	auto place = [this](Row& row, unsigned int index, unsigned int x, unsigned int wide) {
-		row.boxRow = index;
-		row.line->SetBaseX(x);
-		row.line->SetBaseY(box->GetRowY(index));
-		row.line->Resize(wide, box->GetRowHeight(index));
-		box->AddToRow(index, row.line);
+	// The sections on screen, each the rows of it that are shown with its heading
+	// first, and how tall it is with nothing folded. A search shows what it
+	// found and nothing else, so there a section is as tall as what is shown of
+	// it.
+	struct Block {
+		std::vector<unsigned int> lines;
+		int open;
+		Block() : open(0) {};
 	};
-
-	// The settings since the last heading or note, which go in two columns where
-	// there is the room. What a setting depends on can be under another heading,
-	// or not be among a search's results, so one is held to the column of the rows
-	// above it only where it is set in from one of them.
-	std::vector<unsigned int> run;
-	auto placeRun = [&]() {
-		std::vector<int> heights;
-		std::vector<bool> stands;
-		unsigned int least = run.empty() ? 0 : rows[run[0]].indent;
-		for (unsigned int at : run) {
-			least = (std::min)(least, rows[at].indent);
-			heights.push_back((int)rows[at].height);
-			stands.push_back(rows[at].indent == least);
-		}
-		size_t first = two ? (size_t)Columns::Break(heights, stands) : run.size();
-		size_t lines = (std::max)(first, run.size() - first);
-		for (size_t i = 0; i < lines; i++) {
-			Row* left = i < first ? &rows[run[i]] : NULL;
-			Row* right = first + i < run.size() ? &rows[run[first + i]] : NULL;
-			unsigned int index = box->AddRow((std::max)(left ? left->height : 0,
-				right ? right->height : 0));
-			if (left)
-				place(*left, index, 0, columnWidth);
-			if (right)
-				place(*right, index, columnWidth + SETTINGS_COLUMN_GAP, columnWidth);
-		}
-		run.clear();
-	};
-
-	for (unsigned int position = 0; position < shown.size(); position++) {
-		Row& row = rows[shown[position]];
-		bool heading = row.heading;
-		bool note = (row.setting && row.setting->kind == Settings::KindNote);
-		if (heading)
-			openHeading = (int)shown[position];
-
-		// A row whose heading is not on screen starts at the edge: a tab's own
-		// settings are under a heading that only names them in a search, and
-		// indenting them under a heading nobody can see would read as an indent
-		// for nothing.
-		unsigned int left = row.indent +
-			((!heading && row.headingRow == openHeading) ? under : 0);
-
-		if (heading) {
-			// A heading carries its own furniture, and only while it folds: during
-			// a search it is a plain label, since a marker beside a heading that
-			// will not answer a click would be saying something untrue. The label
-			// still starts past the empty column, so nothing moves as a search
-			// comes and goes.
-			bool folds = row.bar && FoldingActive();
-			bool shut = folds && IsHeadingFolded(row);
-			row.label->SetText("%s", HeadingText(row).c_str());
-			if (row.bar) {
-				row.bar->SetActive(folds);
-				row.bar->SetXSize(contentWidth);
-				row.bar->SetYSize(SETTINGS_HEADING_HEIGHT);
-				row.marker->SetActive(folds);
-				row.marker->SetIcon(GroupMarkerIcon(shut));
-
-				// Only where it is folded, and only where there is something to
-				// count: a heading over nothing but notes would otherwise read [0].
-				std::string hidden = shut ?
-					GroupCountText(SettingsUnder((int)shown[position])) : std::string();
-				row.count->SetText("%s", hidden.c_str());
-				row.count->SetActive(!hidden.empty());
-			}
-			row.height = SETTINGS_HEADING_HEIGHT;
-			row.line->SetPadding(left + (folds ? 0 : GroupLabelOffset()),
-				SETTINGS_HEADING_LEAD, 0, 0);
-		} else if (note) {
-			// A note is as tall as its text needs, which depends on the width, so
-			// its lines are worked out here rather than when it was built. A line
-			// with nothing to say is put away, so a shorter note leaves nothing
-			// of the longer one it replaced behind.
-			unsigned int room = (contentWidth > left) ? (contentWidth - left) : 0;
-			std::vector<std::string> lines =
-				Texthook::Wrap(row.setting->label, room, Tokens::Type::Body);
-			for (unsigned int line = 0; line < row.noteLines.size(); line++) {
-				bool said = line < lines.size();
-				row.noteLines[line]->SetText("%s", said ? lines[line].c_str() : "");
-				row.noteLines[line]->SetActive(said);
-			}
-			row.line->SetPadding(left, 0, 0, 0);
-			row.height = row.line->GetNaturalYSize() + SETTINGS_NOTE_GAP;
-		} else {
-			// A binding is drawn at the column's full width rather than at its
-			// own, so a tab of them reads as one column of keys rather than as a
-			// ragged edge. Every other row keeps that column clear.
-			if (row.hotkey)
-				row.line->SetRule(row.hotkey, Flexhook::Rule::Fixed((int)hotkeyColumn));
-			unsigned int right = row.hotkey ? 0 : controlInset;
-
-			// Never less than the standard line, and more where what is on the row
-			// needs it: a control that reached past the row would be drawn over its
-			// neighbour below and take the clicks meant for it. What a row has
-			// past what it needs is shared above and below what is on it.
-			row.line->SetPadding(left, 0, right, 0);
-			unsigned int needed = row.line->GetNaturalYSize();
-			row.height = (needed > SETTINGS_ROW_HEIGHT) ? needed : SETTINGS_ROW_HEIGHT;
-			row.line->SetPadding(left, (row.height - needed) / 2, right, 0);
-			run.push_back(shown[position]);
+	std::vector<Block> blocks;
+	std::vector<bool> isShown(rows.size(), false);
+	for (unsigned int at : shown)
+		isShown[at] = true;
+	for (unsigned int at = 0; at < rows.size(); at++) {
+		const bool here = query.empty() ? rows[at].page.compare(page) == 0 : isShown[at];
+		if (!here)
 			continue;
-		}
-
-		placeRun();
-		place(row, box->AddRow(row.height), 0, contentWidth);
+		if (rows[at].heading)
+			blocks.push_back(Block());
+		if (blocks.empty())
+			continue;
+		SizeRow(at, columnWidth, hotkeyColumn);
+		blocks.back().open += (int)rows[at].height;
+		if (isShown[at])
+			blocks.back().lines.push_back(at);
 	}
-	placeRun();
+
+	// Which column each section is in. Broken on the heights the sections have
+	// open, so a fold shortens its column and leaves every heading in its own.
+	std::vector<int> heights;
+	for (const Block& block : blocks)
+		heights.push_back(block.open);
+	const size_t second = two ? (size_t)Columns::Balance(heights) : blocks.size();
+
+	// Where each row starts down its column, and every height at which a row of
+	// either column starts or ends. The box's rows are cut at all of them, so a
+	// row of one column lies across whole rows of the box whatever the heights
+	// in the other, and both scroll as one.
+	std::vector<unsigned int> tops(rows.size(), 0);
+	std::map<unsigned int, unsigned int> edges;
+	unsigned int down[2] = { 0, 0 };
+	edges[0] = 0;
+	for (size_t at = 0; at < blocks.size(); at++) {
+		unsigned int& reached = down[at < second ? 0 : 1];
+		for (unsigned int row : blocks[at].lines) {
+			tops[row] = reached;
+			reached += rows[row].height;
+			edges[reached] = 0;
+		}
+	}
+	unsigned int above = 0;
+	for (std::map<unsigned int, unsigned int>::iterator edge = edges.begin();
+			edge != edges.end(); ++edge) {
+		if (edge->first > above)
+			box->AddRow(edge->first - above);
+		edge->second = box->GetRowCount();
+		above = edge->first;
+	}
+
+	for (size_t at = 0; at < blocks.size(); at++) {
+		const unsigned int x = at < second ? 0 : columnWidth + SETTINGS_COLUMN_GAP;
+		for (unsigned int index : blocks[at].lines) {
+			Row& row = rows[index];
+			row.boxRow = edges[tops[index]];
+			row.boxRows = edges[tops[index] + row.height] - row.boxRow;
+			row.line->SetBaseX(x);
+			row.line->SetBaseY(tops[index]);
+			row.line->Resize(columnWidth, row.height);
+			box->AddAcross(row.boxRow, row.boxRows, row.line);
+		}
+	}
 
 	// A heading that was just folded or unfolded holds its place, so the section
 	// opens beneath the bar rather than the panel moving out from under it.
@@ -850,31 +956,41 @@ void SettingsPanel::Relayout() {
 	if (position < 0)
 		position = FocusPosition();
 	if (position >= 0)
-		box->ScrollRowIntoView(rows[shown[position]].boxRow);
+		BringIntoView(rows[shown[position]]);
+}
+
+// The whole of a row, which beside another column can lie across several rows
+// of the box.
+void SettingsPanel::BringIntoView(const Row& row) {
+	box->ScrollRowIntoView(row.boxRow + row.boxRows - 1);
+	box->ScrollRowIntoView(row.boxRow);
 }
 
 // Whether the setting a row stands for is switched on, for the benefit of the
 // settings that depend on it. Anything that is not a switch counts as on: a
 // colour is not the kind of thing that gates other settings.
 bool SettingsPanel::SettingIsOn(const Row& row) {
-	if (!row.setting)
+	const Settings::Descriptor* setting = About(row);
+	if (!setting)
 		return true;
-	switch (row.setting->kind) {
+	switch (setting->kind) {
 		case Settings::KindBool:
-			return row.setting->boolValue ? *row.setting->boolValue : true;
+			return setting->boolValue ? *setting->boolValue : true;
 		case Settings::KindToggle:
-			return row.setting->toggleValue ? row.setting->toggleValue->state : true;
+			return setting->toggleValue ? setting->toggleValue->state : true;
 		// A slider is a switch too where it carries one, so a setting can hang off
 		// a rail being in force the same way it hangs off a checkbox.
 		case Settings::KindSlider:
-			return row.setting->boolValue ? *row.setting->boolValue : true;
+			return setting->boolValue ? *setting->boolValue : true;
 		default:
 			return true;
 	}
 }
 
+// A heading goes on naming its section, and folding it, whatever has switched
+// off the switch it carries.
 void SettingsPanel::SetRowEnabled(Row& row, bool enabled) {
-	if (row.label) row.label->SetEnabled(enabled);
+	if (row.label && !row.heading) row.label->SetEnabled(enabled);
 	if (row.nameSwitch) row.nameSwitch->SetEnabled(enabled);
 	if (row.control) row.control->SetEnabled(enabled);
 	if (row.hotkey) row.hotkey->SetEnabled(enabled);
@@ -890,9 +1006,10 @@ void SettingsPanel::ApplyDependencies() {
 		Row& row = rows[i];
 		row.enabled = true;
 
-		if (row.setting && row.setting->parent.length() > 0) {
+		const Settings::Descriptor* setting = About(row);
+		if (setting && setting->parent.length() > 0) {
 			std::map<std::string, unsigned int>::iterator found =
-				byKey.find(row.setting->parent);
+				byKey.find(setting->parent);
 			if (found != byKey.end() && found->second < i) {
 				Row& above = rows[found->second];
 				row.enabled = above.enabled && SettingIsOn(above);
@@ -963,7 +1080,7 @@ void SettingsPanel::ApplyFocusColors() {
 		// The band behind the row the keyboard is on, a heading included: the
 		// same band a list draws behind its selected row.
 		row.line->SetSurface(((int)i == focusRow && HasFocus()) ? Tokens::Fill::Band : -1);
-		if (!row.setting || row.setting->kind == Settings::KindNote)
+		if (!row.heading && (!row.setting || row.setting->kind == Settings::KindNote))
 			continue;
 		Hook* named = NamedHook(row);
 		if (!named)
@@ -974,7 +1091,7 @@ void SettingsPanel::ApplyFocusColors() {
 		// than only over its text, which is as far as a Texthook would know to
 		// look. Its own hover colour is therefore settled here rather than left to
 		// the hook.
-		bool heading = (row.setting->kind == Settings::KindHeading);
+		bool heading = row.heading;
 		TextColor resting = SETTINGS_LABEL_COLOR;
 		TextColor hover = SETTINGS_LABEL_HOVER;
 		if (heading) {
@@ -991,23 +1108,27 @@ void SettingsPanel::ApplyFocusColors() {
 
 		// A row named by its switch is named by a Checkhook, whatever kind of
 		// setting it is, so it is coloured the way an on/off row is.
-		Settings::Kind namedAs = row.nameSwitch ?
-			Settings::KindBool : row.setting->kind;
+		// A heading is named by a label, as a setting with a control beside
+		// its name is.
+		Settings::Kind namedAs = row.nameSwitch ? Settings::KindBool :
+			(heading ? Settings::KindKey : row.setting->kind);
 		ColorName(named, namedAs, resting, hover, off);
 	}
 }
 
 // Follows the mouse over the setting's name, which is the target the cursor is
-// already on. Rebuilt only when the row changes, as the cursor rests on one row
-// for many frames.
+// already on, or anywhere along a heading that switches its section, which is
+// one target from end to end. Rebuilt only when the row changes, as the cursor
+// rests on one row for many frames.
 void SettingsPanel::UpdateHelp() {
 	int over = -1;
 	if (IsActive()) {
 		for (unsigned int position = 0; position < shown.size() && over < 0; position++) {
 			Row& row = rows[shown[position]];
-			if (!row.setting || row.setting->help.empty())
+			const Settings::Descriptor* setting = About(row);
+			if (!setting || setting->help.empty())
 				continue;
-			if (Over(NamedHook(row)))
+			if (Over(row.heading ? (Hook*)row.line : NamedHook(row)))
 				over = (int)shown[position];
 		}
 	}
@@ -1022,7 +1143,7 @@ void SettingsPanel::UpdateHelp() {
 		// The help alone: the row it is under names the setting already, and
 		// repeating that name in the panel made a two line tip of a one line one.
 		std::vector<TooltipLine> lines;
-		lines.push_back(TooltipLine(rows[over].setting->help, Tokens::Text::Muted));
+		lines.push_back(TooltipLine(About(rows[over])->help, Tokens::Text::Muted));
 		helpTip->SetLines(lines);
 		shownHelp = over;
 	}
@@ -1136,7 +1257,10 @@ bool SettingsPanel::InputFocused() {
 }
 
 void SettingsPanel::Search(const std::string& text) {
+	const bool searching = !query.empty();
 	query = ToLower(Trim(text));
+	if (!searching && !query.empty())
+		rail->ClearSelection();
 	box->SetScrollRow(0);
 	ApplyFilter();
 }
@@ -1144,9 +1268,19 @@ void SettingsPanel::Search(const std::string& text) {
 void SettingsPanel::OnDraw() {
 	if (builtVersion != Settings::Version())
 		Build();
+	FollowChooser();
+	FollowRail();
+	chosen = (unsigned int)(std::max)(0, PageIndex(page));
 
-	if (needsLayout || tab->GetXSize() != laidOutWidth ||
-			tab->GetYSize() != laidOutHeight)
+	narrow = !RailFits();
+	side->SetActive(!narrow);
+	top->SetActive(narrow);
+
+	// The box is told how big it is before its rows are laid in it.
+	root->Resize(tab->GetXSize(), tab->GetYSize());
+	root->LayOut();
+	if (needsLayout || box->GetXSize() != laidOutWidth ||
+			box->GetYSize() != laidOutHeight)
 		Relayout();
 
 	ApplyDependencies();
@@ -1195,7 +1329,7 @@ void SettingsPanel::SetFocusPosition(int position) {
 		return;
 
 	focusRow = (int)shown[at];
-	box->ScrollRowIntoView(rows[focusRow].boxRow);
+	BringIntoView(rows[focusRow]);
 }
 
 int SettingsPanel::FirstPositionInView() {
@@ -1235,23 +1369,26 @@ void SettingsPanel::MoveFocus(int delta) {
 // Space and enter do whatever the focused row's control does, for the kinds where
 // that means anything. A colour or a hotkey opens a picker of its own, which is a
 // gesture rather than a value to step through.
-void SettingsPanel::ActuateFocused() {
-	// Only a setting actually on screen, and only one whose parent is on: a greyed
-	// out setting does nothing when clicked, so it should do nothing here either.
+//
+// A heading folds. One that switches its section does both: the space bar is the
+// switch, as it is on a tick, and enter still folds.
+void SettingsPanel::ActuateFocused(BYTE key) {
 	if (focusRow < 0 || focusRow >= (int)rows.size() || FocusPosition() < 0)
 		return;
-	if (!rows[focusRow].enabled)
-		return;
 
-	const Settings::Descriptor* setting = rows[focusRow].setting;
-	if (!setting)
-		return;
-
-	// A heading has no value to step through: what it does is fold.
-	if (setting->kind == Settings::KindHeading) {
+	if (rows[focusRow].heading && !(rows[focusRow].master && key == VK_SPACE)) {
 		ToggleHeading((unsigned int)focusRow);
 		return;
 	}
+
+	// Only a setting whose parent is on: a greyed out setting does nothing when
+	// clicked, so it should do nothing here either.
+	if (!rows[focusRow].enabled)
+		return;
+
+	const Settings::Descriptor* setting = About(rows[focusRow]);
+	if (!setting)
+		return;
 
 	switch (setting->kind) {
 		case Settings::KindBool:
@@ -1286,6 +1423,17 @@ bool SettingsPanel::OnKey(bool up, BYTE key) {
 	// while someone was part way through editing a name.
 	if (InputFocused())
 		return false;
+
+	// Ctrl with Tab turns to the next page, and with Shift as well to the one
+	// before, as it walks the tabs of a window that has them.
+	if (key == VK_TAB && ((GetKeyState(VK_LCONTROL) & 0x80) || (GetKeyState(VK_RCONTROL) & 0x80))) {
+		if (!up && !pages.empty()) {
+			bool back = (GetKeyState(VK_LSHIFT) & 0x80) || (GetKeyState(VK_RSHIFT) & 0x80);
+			int count = (int)pages.size();
+			TurnTo(((PageIndex(page) + (back ? -1 : 1)) % count + count) % count);
+		}
+		return true;
+	}
 
 	switch (key) {
 		case VK_UP:
@@ -1343,8 +1491,7 @@ bool SettingsPanel::OnKey(bool up, BYTE key) {
 				return true;
 
 			Row& row = rows[focusRow];
-			bool heading = row.setting &&
-				row.setting->kind == Settings::KindHeading;
+			bool heading = row.heading;
 
 			if (key == VK_LEFT) {
 				if (heading) {
@@ -1372,7 +1519,7 @@ bool SettingsPanel::OnKey(bool up, BYTE key) {
 			if (focusRow < 0)
 				return false;
 			if (!up)
-				ActuateFocused();
+				ActuateFocused(key);
 			return true;
 	}
 	return false;

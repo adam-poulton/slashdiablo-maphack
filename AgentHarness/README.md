@@ -189,9 +189,9 @@ exits with the worst result.
   "steps": [
     {"do": ["key:f10"]},
     {"check": "the window opens", "drawn": {"window": "Settings"}},
-    {"do": [{"click": {"text": "Map"}}, "wait:0.5", "move:900,560"]},
+    {"do": [{"click": {"text": "Items"}}, "wait:0.5", "move:900,560"]},
     {"check": "a setting is named at the left of its row, its binding at the right",
-     "drawn": {"text": "Not Set", "row_of": {"text": "Draw paths"}, "right_of": {"text": "Draw paths"}}}
+     "drawn": {"text": "Not Set", "row_of": {"text": "Hide redundant scrolls"}, "right_of": {"text": "Hide redundant scrolls"}}}
   ]
 }
 ```

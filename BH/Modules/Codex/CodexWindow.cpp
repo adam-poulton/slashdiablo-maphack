@@ -43,17 +43,16 @@ void CodexWindow::OnSettingsChanged(const std::vector<std::string>& keys) {
 void CodexWindow::OnLoad() {
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Display, "Codex");
-	Settings::AddBool(GetName(), Settings::Category::Display, CODEX_IMAGES_KEY,
+	Settings::AddBool(GetName(), Settings::Section::ToolsCodex, CODEX_IMAGES_KEY,
 		"Show item images", &showItemImages,
 		"Shows a picture of the item over its description in the Codex, for uniques, "
 		"set items and bases.");
-	Settings::AddBool(GetName(), Settings::Category::Display, CODEX_MONSTERS_KEY,
+	Settings::AddBool(GetName(), Settings::Section::ToolsCodex, CODEX_MONSTERS_KEY,
 		"Show monster images", &showMonsterImages,
 		"Shows a monster standing, as the game draws it, over its description in the "
 		"Codex.");
 
-	RegisterToggleKey(Settings::Category::Input, "Codex",
+	RegisterToggleKey(Settings::Section::ToolsCodex, "Codex",
 		"Opens the codex of runewords, uniques, sets, recipes, bases, affixes, monsters and areas.");
 
 	CreateTool("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);

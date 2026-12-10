@@ -231,7 +231,7 @@ AutomapInfo[19]:        XP: %SESSIONXPPERSEC% (now %RECENTXPPERSEC%)
 
 ## Settings
 
-Under `Session` on the Display tab of the settings window:
+On the Session page of the settings window:
 
 ```
 Session Tracker: True
@@ -277,8 +277,8 @@ Session HUD Compact Figures: session, played, game, gametime, xp, recentxp
 Session HUD Full Figures: session, game, gametime, xp, gamexp, progress, tolevel, kills, killsmin, champions, uniques, deaths, lastdrop
 ```
 
-And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of
-them bound until you bind them:
+And the hotkeys, under `Keys` on the same page, none of them bound until you
+bind them:
 
 ```
 Show Session: True, None

@@ -34,18 +34,17 @@ void AutoTele::OnLoad() {
 	LoadConfig();
 
 
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Draw Destination", "Draw paths",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapPaths, "Draw Destination", "Draw paths",
 		&Toggles["Draw Destination"],
 		"Draws paths from your character to destinations on the map.");
-	Settings::AddHeading(GetName(), Settings::Category::Map, "Path colors");
 	for (int line = 0; line < (int)_countof(PathLines); line++)
-		Settings::AddColor(GetName(), Settings::Category::Map, PathLines[line].colorKey,
+		Settings::AddColor(GetName(), Settings::Section::AutomapPaths, PathLines[line].colorKey,
 			PathLines[line].label, &Colors[line], "", "Draw Destination", MapIcon::Cross,
 			Settings::ColorOpacity(&Opacities[line], Opacity::Smooth));
 
 	// Written across the screen by ScreenInfo, not weighed against an item filter,
-	// which is why it is Display rather than Filter.
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Quest Drop Warning", "Quest drop warning",
+	// which is why it is among the overlays and not the item settings.
+	Settings::AddToggle(GetName(), Settings::Section::ScreenOverlays, "Quest Drop Warning", "Quest drop warning",
 		&Toggles["Quest Drop Warning"],
 		"Warns you when the current act boss quest drop is active.");
 }

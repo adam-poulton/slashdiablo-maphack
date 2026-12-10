@@ -586,77 +586,77 @@ void Maphack::OnLoad() {
 	// Said rather than drawn. Where these land, how wide they are and what happens
 	// when the window is resized is the settings window's business; this only says
 	// what the settings are and which of them depend on which.
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Reveal Map", "Auto reveal map",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Reveal Map", "Auto reveal map",
 		&Toggles["Auto Reveal"],
 		"Reveals each area as you enter it, as far as the reveal mode allows.");
-	Settings::AddEnum(GetName(), Settings::Category::Map, "Reveal Mode", "Auto reveal mode", &revealType,
+	Settings::AddEnum(GetName(), Settings::Section::AutomapReveal, "Reveal Mode", "Auto reveal mode", &revealType,
 		{ "Game", "Act", "Level" },
 		"How much of the game is revealed at once.");
 
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Monsters", "Show monsters",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Monsters", "Show monsters",
 		&Toggles["Show Monsters"],
 		"Marks monsters on the automap. How each is marked is set in the Forge.");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Monster Enchantments", "Enchantments",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Enchantments", "Enchantments",
 		&Toggles["Monster Enchantments"],
 		"Names the enchantments a champion or boss is carrying.", "Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Monster Curses", "Cursed",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Curses", "Cursed",
 		&Toggles["Monster Curses"], "Shows monsters that are cursed, and may replace your shrine buff.",
 		"Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Monster Resistances", "Resistances",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Resistances", "Resistances",
 		&Toggles["Monster Resistances"],
 		"Shows what a monster resists or is immune to.", "Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Normal Monsters", "Normal monsters",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Normal Monsters", "Normal monsters",
 		&Toggles["Show Normal Monsters"],
 		"Marks ordinary monsters as well as the ones worth stopping for.",
 		"Show Monsters");
 
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Experience Range", "Experience range",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapRanges, "Show Experience Range", "Experience range",
 		&Toggles["Show Experience Range"],
 		"Rings your icon at the distance a monster's death has to be within for "
 		"the party to share its experience.");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Experience Range Color", "Range color",
+	Settings::AddColor(GetName(), Settings::Section::AutomapRanges, "Experience Range Color", "Range color",
 		&experienceRangeColor, "", "Show Experience Range", MapIcon::Square,
 		Settings::ColorOpacity(&experienceRangeOpacity, Opacity::Smooth));
 
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Active Area Range", "Active area range",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapRanges, "Show Active Area Range", "Active area range",
 		&Toggles["Show Active Area Range"],
 		"Marks the active area on the map where monsters and items are known.");
-	Settings::AddColor(GetName(), Settings::Category::Map, "Active Area Range Color", "Range color",
+	Settings::AddColor(GetName(), Settings::Section::AutomapRanges, "Active Area Range Color", "Range color",
 		&roomFrontierColor, "", "Show Active Area Range", MapIcon::Square,
 		Settings::ColorOpacity(&roomFrontierOpacity, Opacity::Smooth));
 
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Missiles", "Show missiles",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMissiles, "Show Missiles", "Show missiles",
 		&Toggles["Show Missiles"], "Marks missiles in flight on the automap.");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Chests", "Show chests",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapObjects, "Show Chests", "Show chests",
 		&Toggles["Show Chests"],
 		"Marks chests and other containers. How each kind is marked is set in the "
 		"Forge.");
-	Settings::AddToggle(GetName(), Settings::Category::Map, ShrineMarks::CustomizeSetting,
+	Settings::AddToggle(GetName(), Settings::Section::AutomapObjects, ShrineMarks::CustomizeSetting,
 		"Customize shrines", &Toggles[ShrineMarks::CustomizeSetting],
 		"Marks the shrines you choose with your own markers. Pick which ones in the "
 		"Forge.");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Display Level Names", "Level names",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Display Level Names", "Level names",
 		&Toggles["Display Level Names"], "Names each level on the automap.");
-	Settings::AddToggle(GetName(), Settings::Category::Map, "Show Automap On Join", "Show automap on join",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Show Automap On Join", "Show automap on join",
 		&Toggles["Show Automap On Join"],
 		"Opens the automap as you enter a game rather than waiting to be asked.");
 
 	for (int kind = 0; kind < ChestKind::KindCount; kind++)
-		Settings::AddMapIcon(GetName(), Settings::Category::Clickables,
+		Settings::AddMapIcon(GetName(), Settings::Section::ForgeClickables,
 			ChestMarkerKey((ChestKind::Kind)kind), ChestMarkers[kind].label,
 			&chestStyles[kind], MapIconOptions(ChestIcons(), true, true),
 			ChestMarkers[kind].help, "Show Chests");
-	Settings::AddEnum(GetName(), Settings::Category::Clickables,
+	Settings::AddEnum(GetName(), Settings::Section::ForgeClickables,
 		ChestMarkerKey(ChestKind::SuperChest) + ".scope", "Marked in", &superChestScope,
 		SuperChestScopeLabels, "", ChestMarkerKey(ChestKind::SuperChest));
 
-	Settings::AddRecord(GetName(), Settings::Category::Clickables,
+	Settings::AddRecord(GetName(), Settings::Section::ForgeClickables,
 		std::string(ShrineTab) + "." + ShrineMarksField, "Shrines",
 		[this]() { return shrineMarks.Json(); },
 		[this](const std::string& text) { shrineMarks.SetJson(text); },
 		"", ShrineMarks::CustomizeSetting);
 
-	Settings::AddSlider(GetName(), Settings::Category::Map, "Minimap Max Ghost",
+	Settings::AddSlider(GetName(), Settings::Section::AutomapPerformance, "Minimap Max Ghost",
 		"Minimap ghost frames", &automapDraw.maxGhost,
 		MIN_MINIMAP_GHOST, MAX_MINIMAP_GHOST, STEP_MINIMAP_GHOST, "",
 		"How many frames the automap drawing is reused before it is worked out "
@@ -664,11 +664,11 @@ void Maphack::OnLoad() {
 		"further behind where it actually is.");
 
 	for (int rank = 0; rank < MonsterMarks::RankCount; rank++)
-		Settings::AddMapIcon(GetName(), Settings::Category::Monsters,
+		Settings::AddMapIcon(GetName(), Settings::Section::ForgeMonsters,
 			MonsterMarkerKey((MonsterMarks::Rank)rank), MonsterMarkers[rank].label,
 			&monsterStyles[rank], MapIconOptions(UnitMarks::Icons(), true, true),
 			MonsterMarkers[rank].help, "Show Monsters");
-	Settings::AddRecord(GetName(), Settings::Category::Monsters,
+	Settings::AddRecord(GetName(), Settings::Section::ForgeMonsters,
 		std::string(MonsterTab) + ".rules", "Rules",
 		[this]() { return monsterRules.Json(); },
 		[this](const std::string& text) { monsterRules.SetJson(text); },
@@ -676,30 +676,29 @@ void Maphack::OnLoad() {
 
 	townsfolk.Register(GetName());
 
-	Settings::AddHeading(GetName(), Settings::Category::Map, "Missile colors");
 	for (const char* relation : MissileRelations)
-		Settings::AddColor(GetName(), Settings::Category::Map,
+		Settings::AddColor(GetName(), Settings::Section::AutomapMissiles,
 			std::string("Missile Color: ") + relation, relation, &missileColors[relation], "",
 			"Show Missiles", MapIcon::Square,
 			Settings::ColorOpacity(&missileOpacities[relation], Opacity::Quarters));
 
 	// The scene rather than the automap over it: these change what the game draws
 	// whether the automap is open or not.
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Force Light Radius", "Light radius",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Force Light Radius", "Light radius",
 		&Toggles["Force Light Radius"],
 		"Lights the whole screen instead of only what your character can see.");
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Infravision", "Infravision",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Infravision", "Infravision",
 		&Toggles["Infravision"], "Lights monsters up as infravision does.");
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Remove Weather", "Remove weather",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Remove Weather", "Remove weather",
 		&Toggles["Remove Weather"], "Stops rain and snow being drawn.");
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Remove Shake", "Remove shake",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Remove Shake", "Remove shake",
 		&Toggles["Remove Shake"], "Stops the screen shaking.");
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Dark Lava", "Dark lava",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Dark Lava", "Dark lava",
 		&Toggles["Dark Lava"],
 		"Draws the lava of the River of Flame and the Chaos Sanctuary black with a "
 		"few embers, which is easier on the eyes.");
 
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Skip NPC Quest Messages", "Skip NPC quest messages",
+	Settings::AddToggle(GetName(), Settings::Section::VendorsNpcs, "Skip NPC Quest Messages", "Skip NPC quest messages",
 		&Toggles["Skip NPC Quest Messages"],
 		"Skips the speeches an NPC gives when a quest turns over.");
 

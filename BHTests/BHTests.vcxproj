@@ -109,6 +109,7 @@
     <ClCompile Include="ColumnsTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />
     <ClCompile Include="TableRowsTests.cpp" />
+    <ClCompile Include="SettingsLayoutTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="WholeRowsTests.cpp" />

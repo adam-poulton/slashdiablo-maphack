@@ -280,7 +280,7 @@ class ItemNamePreview : public Hook {
 };
 
 ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
-		MarkerPanel(ui, name, Settings::Category::Items), shared(shared), seenRevision(0),
+		MarkerPanel(ui, name, Settings::Section::ForgeItems), shared(shared), seenRevision(0),
 		modelStamp(1), built(false), view(RulesView), importing(false), importPicked(-1),
 		editingKind(NoKind), editingIndex(-1), editingGroup(-1),
 		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),

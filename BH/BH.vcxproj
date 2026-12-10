@@ -571,6 +571,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Maphack\RoomFrontier.h" />
     <ClInclude Include="Modules\Module.h" />
     <ClInclude Include="Modules\Window\WindowModule.h" />
+    <ClInclude Include="Modules\Settings\SettingsLayout.h" />
     <ClInclude Include="Modules\Settings\SettingsRegistry.h" />
     <ClInclude Include="Modules\Settings\SettingsPanel.h" />
     <ClInclude Include="Modules\Settings\SettingsWindow.h" />

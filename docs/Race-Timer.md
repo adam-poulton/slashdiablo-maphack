@@ -218,7 +218,7 @@ no run is being timed:
 
 ## Settings
 
-Under `Race` on the Display tab of the settings window:
+On the Race page of the settings window:
 
 ```
 Race Timer: True
@@ -257,8 +257,8 @@ Race Compare Clock: 1
   window. Where it names no route, the first one is picked.
 * **Compare runs on** - `Real time` (0) or `Time in game` (1).
 
-And the hotkeys, under `Race` and `Panel hotkeys` on the Input tab, none of
-them bound until you bind them:
+And the hotkeys, under `Keys` on the same page, none of them bound until you
+bind them:
 
 ```
 Show Race: True, None

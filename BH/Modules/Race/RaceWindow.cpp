@@ -13,7 +13,7 @@
 void RaceWindow::OnLoad() {
 	LoadConfig();
 
-	RegisterToggleKey(Settings::Category::Input, "Race window",
+	RegisterToggleKey(Settings::Section::RaceKeys, "Race window",
 		"Opens the race window: the routes there are to time a run on, and the "
 		"run being timed. "
 		"Bound to nothing, it is still reached by typing .race in chat.");

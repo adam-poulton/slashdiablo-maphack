@@ -54,8 +54,8 @@ using namespace Drawing;
 static_assert(SECTION_TEXT_TOP == MAP_ICON_ROW_TEXT_TOP,
 	"a heading's text is as far down its row as the rows' under it");
 
-MarkerPanel::MarkerPanel(UI* ui, std::string name, std::string category) :
-		UIPanel(name, ui), category(category), builtVersion(0), frame(NULL), bannerRow(NULL),
+MarkerPanel::MarkerPanel(UI* ui, std::string name, Settings::Section section) :
+		UIPanel(name, ui), section(section), builtVersion(0), frame(NULL), bannerRow(NULL),
 		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
 		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
 		tip(NULL), shownTip(-1), confirm(NULL), menu(NULL),
@@ -218,7 +218,7 @@ void MarkerPanel::EnsureMarkers() {
 	}
 
 	std::vector<const Settings::Descriptor*> settings =
-		Settings::InCategory(category);
+		Settings::In(section);
 
 	for (const Settings::Descriptor* setting : settings) {
 		if (setting->kind != Settings::KindMapIcon || !setting->styleValue)

@@ -501,6 +501,7 @@
     <ClInclude Include="Modules\ChatLink\LinkText.h" />
     <ClInclude Include="Modules\ChatLink\StatOrder.h" />
     <ClInclude Include="Modules\ChatLink\LinkFuzz.h" />
+    <ClInclude Include="Modules\Settings\SettingsLayout.h" />
     <ClInclude Include="Modules\Shop\GambleMarks.h" />
     <ClInclude Include="Modules\Shop\GambleRefresh.h" />
     <ClInclude Include="Modules\Shop\Shop.h" />

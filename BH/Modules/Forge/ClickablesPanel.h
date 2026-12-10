@@ -66,7 +66,7 @@ class ClickablesPanel : public MarkerPanel {
 	public:
 		// The tab is called name, shows the markers registered under category,
 		// and edits the shrines' marks given.
-		ClickablesPanel(Drawing::UI* ui, std::string name, std::string category,
+		ClickablesPanel(Drawing::UI* ui, std::string name, Settings::Section section,
 			ShrineMarks::MarkList* shrines);
 
 		std::string GetStatus();
