@@ -123,29 +123,31 @@ TEST_CASE("a section with a setting its first does not govern has no switch") {
 	CHECK(Layout::MasterOf({ Switch("Show"), Value("Count", "Keep"), Switch("Keep", "Show") }) == -1);
 }
 
-TEST_CASE("folds are kept as the names of their sections") {
-	std::set<Section> folded;
+TEST_CASE("folds are kept as the names of their headings") {
+	std::set<std::string> folded;
 	CHECK(Layout::FoldsToText(folded).empty());
 	CHECK(Layout::FoldsFromText("").empty());
 
-	folded.insert(Section::ItemsFilter);
-	folded.insert(Section::AutomapReveal);
+	folded.insert(Layout::FoldName(Section::ItemsFilter));
+	folded.insert(Layout::FoldName(Section::AutomapReveal));
+	folded.insert(Layout::HotkeysFoldName("Race"));
 	const std::string text = Layout::FoldsToText(folded);
-	CHECK(text == "Automap/Reveal|Items/Filter");
+	CHECK(text == "Automap/Reveal|Hotkeys/Race|Items/Filter");
 	CHECK(Layout::FoldsFromText(text) == folded);
 }
 
-TEST_CASE("a fold that names no section of the window is passed over") {
-	std::set<Section> one;
-	one.insert(Section::RaceKeys);
-	CHECK(Layout::FoldsFromText("Gone/Away|Race/Keys||Automap") == one);
+TEST_CASE("a fold that names no heading of the window is passed over") {
+	std::set<std::string> one;
+	one.insert("Race/Keys");
+	CHECK(Layout::FoldsFromText("Gone/Away|Race/Keys||Automap|Hotkeys/Gone") == one);
 
-	std::set<Section> forge;
-	forge.insert(Section::ForgeItems);
+	std::set<std::string> forge;
+	forge.insert(Layout::FoldName(Section::ForgeItems));
+	forge.insert("Gone/Away");
 	CHECK(Layout::FoldsToText(forge).empty());
 }
 
-TEST_CASE("every section of the window has a fold name of its own") {
+TEST_CASE("every heading of the window has a fold name of its own") {
 	std::set<std::string> names;
 	for (unsigned int i = 0; i < Layout::Count(); i++) {
 		const Section section = Layout::Table()[i].id;
@@ -153,6 +155,17 @@ TEST_CASE("every section of the window has a fold name of its own") {
 			continue;
 		const std::string name = Layout::FoldName(section);
 		CHECK(name.find(Layout::FoldSeparator) == std::string::npos);
+		CHECK(Layout::IsFoldName(name));
 		CHECK(names.insert(name).second);
 	}
+	for (const Layout::Page& page : Layout::Pages()) {
+		const std::string name = Layout::HotkeysFoldName(page.name);
+		CHECK(Layout::IsFoldName(name));
+		CHECK(names.insert(name).second);
+	}
+}
+
+TEST_CASE("no page of the table has the Hotkeys page's name") {
+	for (const Layout::Page& page : Layout::Pages())
+		CHECK(page.name != Layout::HotkeysPage());
 }

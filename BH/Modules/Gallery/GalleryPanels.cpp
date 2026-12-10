@@ -27,7 +27,7 @@ namespace {
 	const unsigned int kFirstRowY = 22;
 	const unsigned int kRowHeight = Tokens::Size::RowForm;
 	const unsigned int kRowTextTop = 6;		// a row's top to its line of text
-	const unsigned int kRowCount = 16;
+	const unsigned int kRowCount = 17;
 
 	// The last row carries an icon, and is as much taller than the rest as a
 	// box carrying one is, with a pixel clear above and below it.
@@ -256,6 +256,12 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 		Put(bound, enabled ? kOnX : kOffX, row);
 	}
 	Put(new Keyhook(tab, 0, 0, Number(0), ""), kOnX2, row);
+
+	// Bound to a key something else has too.
+	Caption(++row, "Shared key");
+	Keyhook* also = new Keyhook(tab, 0, 0, Number('K'), "");
+	also->SetShared(true);
+	Put(also, kOnX, row);
 
 	// On, then with the switch a row gives it turned off, then disabled.
 	Caption(++row, "Slider");

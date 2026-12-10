@@ -45,6 +45,10 @@ class SettingsHeadingBar : public Drawing::Boxhook {
 // A window too narrow for the rail beside a page lists the pages in a dropdown
 // above it.
 //
+// The last page is every binding again, under the name of the page each is set
+// on: a second row for the same setting, which sets the same key. A key that
+// two settings are bound to is marked on every row that shows it.
+//
 // A row is a container: what is on it says how it shares the row's width and
 // the container puts each thing there, every hook's text on one line. The panel
 // only says how far in a row starts, how tall it is and which rows are shown.
@@ -77,6 +81,10 @@ class SettingsPanel : public UIPanel {
 			// which the heading carries the switch and the binding of.
 			const Settings::Descriptor* master;
 
+			// On the Hotkeys page, the row the setting has on its own page, by
+			// its place in rows. -1 on every other row.
+			int mirrorOf;
+
 			// The container everything on the row is built into, which is what
 			// the scrolling box is given: a row across, or for a note its lines
 			// one under another.
@@ -104,7 +112,12 @@ class SettingsPanel : public UIPanel {
 			// Where the row is. Held on the row rather than read off the
 			// descriptor because a heading has no descriptor to read it off.
 			std::string page;
-			Settings::Section section;
+			Settings::Section section;	// Count on the Hotkeys page
+
+			// The fold the row is under, or is the heading of, by the name it is
+			// remembered under. What a heading says is its title.
+			std::string fold;
+			std::string title;
 
 			bool heading;
 
@@ -127,7 +140,7 @@ class SettingsPanel : public UIPanel {
 			// the setting it depends on is doing.
 			int headingRow;
 
-			Row() : setting(NULL), master(NULL), line(NULL), label(NULL), control(NULL),
+			Row() : setting(NULL), master(NULL), mirrorOf(-1), line(NULL), label(NULL), control(NULL),
 				hotkey(NULL), nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
 				section(Settings::Section::Count), heading(false), indent(0),
 				height(0), boxRow(0), boxRows(1), enabled(true), headingRow(-1) {};
@@ -172,10 +185,10 @@ class SettingsPanel : public UIPanel {
 		std::string query;			// active filter, always lowercase
 		int focusRow;				// index into rows, or -1
 
-		// Folds, by section rather than by row, so they outlive the rows they
+		// Folds, by name rather than by row, so they outlive the rows they
 		// were made against: any module registering a setting rebuilds every row
 		// in the panel, and a fold held on a row would be lost with it.
-		std::set<Settings::Section> folded;
+		std::set<std::string> folded;
 		std::string foldsUnder;		// the section of UI.ini they are kept in
 
 		// Row to bring into view after the next layout, or -1. A fold is laid out
@@ -199,7 +212,25 @@ class SettingsPanel : public UIPanel {
 			Settings::Section section);
 
 		void AddHeadingRow(Drawing::HookGroup* content, const std::string& page,
-			Settings::Section section, const Settings::Descriptor* master);
+			Settings::Section section, const std::string& title, const std::string& fold,
+			const Settings::Descriptor* master);
+
+		// The Hotkeys page's rows: a heading for each page that binds a key and
+		// under it a row for each binding, appended to the rows of the pages.
+		void BuildHotkeys(Drawing::HookGroup* content);
+
+		// The rows on their own pages that bind a key, by their places in rows,
+		// the keys they were last seen bound to, and for each that shares its
+		// key the others it shares with.
+		std::vector<unsigned int> bound;
+		std::vector<unsigned int> boundKeys;
+		std::map<unsigned int, std::vector<unsigned int>> shared;
+
+		// Marks the bindings that share a key, where the keys have changed.
+		void MarkSharedKeys();
+
+		// What a row's help says of the others on its key, or nothing.
+		std::string SharedText(unsigned int row);
 
 		// The rail's rows, and how wide it has to be to say them.
 		void BuildRail();

@@ -7,6 +7,7 @@
 #include "../../D2Ptrs.h"
 #include "../../Drawing/GroupStyle.h"
 #include "../../Drawing/Layout/Columns.h"
+#include "SettingsBindings.h"
 
 using namespace Drawing;
 
@@ -249,6 +250,9 @@ std::string SettingsPanel::GetStatus() {
 			continue;
 		if (query.empty() && rows[i].page.compare(page) != 0)
 			continue;
+		// A search counts a setting once, by its own row.
+		if (!query.empty() && rows[i].mirrorOf >= 0)
+			continue;
 		total++;
 		if (!query.empty() && rows[i].searchKey.find(query) != std::string::npos)
 			matching++;
@@ -258,7 +262,9 @@ std::string SettingsPanel::GetStatus() {
 	if (query.length() > 0)
 		sprintf_s(line, sizeof(line), "%u of %u settings", matching, total);
 	else
-		sprintf_s(line, sizeof(line), "%u setting%s", total, (total == 1) ? "" : "s");
+		sprintf_s(line, sizeof(line), "%u %s%s", total,
+			page.compare(Settings::Layout::HotkeysPage()) == 0 ? "hotkey" : "setting",
+			(total == 1) ? "" : "s");
 	return line;
 }
 
@@ -281,10 +287,13 @@ bool SettingsPanel::IsFocusable(const Row& row) {
 }
 
 void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
-		Settings::Section section, const Settings::Descriptor* master) {
+		Settings::Section section, const std::string& title, const std::string& fold,
+		const Settings::Descriptor* master) {
 	Row row;
 	row.page = page;
 	row.section = section;
+	row.title = title;
+	row.fold = fold;
 	row.heading = true;
 	row.master = master;
 	row.line = new Flexhook(content, Flexhook::Row);
@@ -343,6 +352,9 @@ void SettingsPanel::Build() {
 	box->ClearContents();
 	rows.clear();
 	byKey.clear();
+	bound.clear();
+	boundKeys.clear();
+	shared.clear();
 	focusRow = -1;
 
 	HookGroup* content = box->GetContent();
@@ -355,6 +367,7 @@ void SettingsPanel::Build() {
 		if (rows.size() > before)
 			pages.push_back(listed);
 	}
+	BuildHotkeys(content);
 
 	BuildRail();
 	if (PageIndex(page) < 0)
@@ -366,6 +379,92 @@ void SettingsPanel::Build() {
 
 	ApplyFilter();
 	needsLayout = true;
+}
+
+// A second row for every binding, which sets the same key as the first. Under
+// the name of the page the binding is set on, and by the setting's own name,
+// which a section's switch has though its heading does not say it.
+void SettingsPanel::BuildHotkeys(HookGroup* content) {
+	const std::string hotkeys = Settings::Layout::HotkeysPage();
+	const unsigned int own = (unsigned int)rows.size();
+	int heading = -1;
+	std::string from;
+	for (unsigned int at = 0; at < own; at++) {
+		if (!rows[at].hotkey)
+			continue;
+		bound.push_back(at);
+		if (heading < 0 || rows[at].page.compare(from) != 0) {
+			from = rows[at].page;
+			heading = (int)rows.size();
+			AddHeadingRow(content, hotkeys, Settings::Section::Count, from,
+				Settings::Layout::HotkeysFoldName(from), NULL);
+		}
+
+		const Settings::Descriptor* setting = About(rows[at]);
+		Row row;
+		row.setting = setting;
+		row.mirrorOf = (int)at;
+		row.page = hotkeys;
+		row.fold = rows[heading].fold;
+		row.headingRow = heading;
+		row.line = new Flexhook(content, Flexhook::Row);
+		HookGroup* on = row.line->GetContent();
+		row.line->AddSpace(SETTINGS_NAME_INSET);
+		row.label = row.line->Add(new Texthook(on, 0, 0, "%s", setting->label.c_str()));
+		row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
+		row.hotkey = row.line->Add(new Keyhook(on, 0, 0,
+			setting->kind == Settings::KindToggle ? &setting->toggleValue->toggle : setting->intValue,
+			""));
+		rows.push_back(row);
+	}
+
+	if (rows.size() > own) {
+		Settings::Layout::Page page;
+		page.group = pages.back().group;
+		page.name = hotkeys;
+		pages.push_back(page);
+	}
+}
+
+// Which bindings are on a key another has too. Worked out again only where a
+// key has changed, which also makes the column the keys are drawn in as wide as
+// they now read.
+void SettingsPanel::MarkSharedKeys() {
+	std::vector<unsigned int> keys;
+	for (unsigned int row : bound)
+		keys.push_back(rows[row].hotkey->GetKey());
+	if (keys == boundKeys)
+		return;
+	boundKeys = keys;
+
+	const std::vector<std::vector<size_t>> sharing = Settings::Bindings::Sharing(keys);
+	shared.clear();
+	for (size_t i = 0; i < bound.size(); i++) {
+		rows[bound[i]].hotkey->SetShared(!sharing[i].empty());
+		for (size_t other : sharing[i])
+			shared[bound[i]].push_back(bound[other]);
+	}
+	for (Row& row : rows) {
+		if (row.mirrorOf >= 0)
+			row.hotkey->SetShared(shared.count((unsigned int)row.mirrorOf) > 0);
+	}
+	shownHelp = -1;
+	needsLayout = true;
+}
+
+// The others by name and by the page each is set on, since two of them can be
+// pages apart.
+std::string SettingsPanel::SharedText(unsigned int row) {
+	const unsigned int own = rows[row].mirrorOf >= 0 ? (unsigned int)rows[row].mirrorOf : row;
+	const std::map<unsigned int, std::vector<unsigned int>>::iterator found = shared.find(own);
+	if (found == shared.end())
+		return std::string();
+	std::string text = "Also on this key: ";
+	for (size_t i = 0; i < found->second.size(); i++) {
+		const Row& other = rows[found->second[i]];
+		text += (i ? ", " : "") + About(other)->label + " (" + other.page + ")";
+	}
+	return text;
 }
 
 // Under the captions of their groups, which fold as a list's headings do. As
@@ -499,8 +598,10 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 	}
 	const int master = Settings::Layout::MasterOf(members);
 
+	const std::string fold = Settings::Layout::FoldName(section);
 	int heading = (int)rows.size();
-	AddHeadingRow(content, page, section, master < 0 ? NULL : settings[master]);
+	AddHeadingRow(content, page, section, Settings::Layout::Of(section).section, fold,
+		master < 0 ? NULL : settings[master]);
 
 	for (unsigned int i = 0; i < settings.size(); i++) {
 		// The heading is the row of the setting that switches the section.
@@ -515,6 +616,7 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 		row.setting = setting;
 		row.page = page;
 		row.section = section;
+		row.fold = fold;
 		row.headingRow = heading;
 		row.searchKey = ToLower(setting->label + " " + setting->key);
 		// Set in under what it depends on only where that is in the same section:
@@ -656,10 +758,9 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 // page that is. While a search is running the results come from every page, so
 // each heading says which one its rows are on.
 std::string SettingsPanel::HeadingText(const Row& row) {
-	std::string section = Settings::Layout::Of(row.section).section;
 	if (query.empty())
-		return section;
-	return row.page + SETTINGS_HEADING_SEPARATOR + section;
+		return row.title;
+	return row.page + SETTINGS_HEADING_SEPARATOR + row.title;
 }
 
 // Whether the row is folded away under its heading. A heading is never folded by
@@ -667,13 +768,13 @@ std::string SettingsPanel::HeadingText(const Row& row) {
 bool SettingsPanel::IsFolded(const Row& row) {
 	if (!FoldingActive() || row.headingRow < 0)
 		return false;
-	return folded.count(row.section) > 0;
+	return folded.count(row.fold) > 0;
 }
 
 // Whether the heading itself is shut, which is a different question from whether
 // a row is hidden by one.
 bool SettingsPanel::IsHeadingFolded(const Row& row) {
-	return row.heading && folded.count(row.section) > 0;
+	return row.heading && folded.count(row.fold) > 0;
 }
 
 // What a folded heading says it is hiding. Settings rather than rows: the notes
@@ -692,11 +793,11 @@ void SettingsPanel::ToggleHeading(unsigned int row) {
 	if (row >= rows.size() || !rows[row].heading || !FoldingActive())
 		return;
 
-	Settings::Section section = rows[row].section;
-	if (folded.count(section) > 0)
-		folded.erase(section);
+	const std::string& fold = rows[row].fold;
+	if (folded.count(fold) > 0)
+		folded.erase(fold);
 	else
-		folded.insert(section);
+		folded.insert(fold);
 
 	// The heading that was clicked stays where it was clicked, so the section
 	// opens under the cursor rather than the panel jumping. Not a reset to the
@@ -1107,28 +1208,33 @@ void SettingsPanel::ApplyFocusColors() {
 		}
 
 		// A row named by its switch is named by a Checkhook, whatever kind of
-		// setting it is, so it is coloured the way an on/off row is.
-		// A heading is named by a label, as a setting with a control beside
-		// its name is.
+		// setting it is, so it is coloured the way an on/off row is. One with a
+		// label is named by that, as a heading is and a setting with a control
+		// beside its name, whatever names the setting on its own page.
 		Settings::Kind namedAs = row.nameSwitch ? Settings::KindBool :
-			(heading ? Settings::KindKey : row.setting->kind);
+			(row.label ? Settings::KindKey : row.setting->kind);
 		ColorName(named, namedAs, resting, hover, off);
 	}
 }
 
 // Follows the mouse over the setting's name, which is the target the cursor is
 // already on, or anywhere along a heading that switches its section, which is
-// one target from end to end. Rebuilt only when the row changes, as the cursor
-// rests on one row for many frames.
+// one target from end to end. A binding that shares its key says so under the
+// mouse as well, where the mark is. Rebuilt only when the row changes, as the
+// cursor rests on one row for many frames.
 void SettingsPanel::UpdateHelp() {
 	int over = -1;
 	if (IsActive()) {
 		for (unsigned int position = 0; position < shown.size() && over < 0; position++) {
 			Row& row = rows[shown[position]];
 			const Settings::Descriptor* setting = About(row);
-			if (!setting || setting->help.empty())
+			if (!setting)
 				continue;
-			if (Over(row.heading ? (Hook*)row.line : NamedHook(row)))
+			const bool also = !SharedText(shown[position]).empty();
+			if (setting->help.empty() && !also)
+				continue;
+			if (Over(row.heading ? (Hook*)row.line : NamedHook(row)) ||
+					(also && Over(row.hotkey)))
 				over = (int)shown[position];
 		}
 	}
@@ -1142,8 +1248,13 @@ void SettingsPanel::UpdateHelp() {
 	if (over != shownHelp) {
 		// The help alone: the row it is under names the setting already, and
 		// repeating that name in the panel made a two line tip of a one line one.
+		// Then what else is on its key, as something to read first.
 		std::vector<TooltipLine> lines;
-		lines.push_back(TooltipLine(About(rows[over])->help, Tokens::Text::Muted));
+		const std::string also = SharedText((unsigned int)over);
+		if (!About(rows[over])->help.empty())
+			lines.push_back(TooltipLine(About(rows[over])->help, Tokens::Text::Muted));
+		if (!also.empty())
+			lines.push_back(TooltipLine(also, Tokens::Text::Body));
 		helpTip->SetLines(lines);
 		shownHelp = over;
 	}
@@ -1268,6 +1379,7 @@ void SettingsPanel::Search(const std::string& text) {
 void SettingsPanel::OnDraw() {
 	if (builtVersion != Settings::Version())
 		Build();
+	MarkSharedKeys();
 	FollowChooser();
 	FollowRail();
 	chosen = (unsigned int)(std::max)(0, PageIndex(page));
@@ -1382,8 +1494,9 @@ void SettingsPanel::ActuateFocused(BYTE key) {
 	}
 
 	// Only a setting whose parent is on: a greyed out setting does nothing when
-	// clicked, so it should do nothing here either.
-	if (!rows[focusRow].enabled)
+	// clicked, so it should do nothing here either. Nor does a row of the
+	// Hotkeys page, which shows the setting's key and not its value.
+	if (!rows[focusRow].enabled || rows[focusRow].mirrorOf >= 0)
 		return;
 
 	const Settings::Descriptor* setting = About(rows[focusRow]);

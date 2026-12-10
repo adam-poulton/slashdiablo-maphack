@@ -21,12 +21,17 @@ namespace Drawing {
 	// The border is what says the binding can be changed: a binding drawn as bare
 	// text is a click target with nothing to say so, and on a settings row it
 	// reads as the value beside it rather than as something to press.
+	//
+	// A binding nobody has set is the border alone, and faint, until the mouse or
+	// the keyboard is on it: a column of them is then a column of places a key
+	// could go, with the keys that are set standing out of it.
 	class Keyhook : public Hook {
 		private:
 			unsigned int* key;//Pointer to the current key
 			std::string name;//Name of the hotkey
 			unsigned int timeout;//Timeout to change hotkey if clicked
 			unsigned int xSize;//Column the chip is drawn in, 0 to fit its text
+			bool shared;//Something else is bound to the same key
 
 			// What the chip says: the countdown while it is waiting for a key, and
 			// the binding otherwise.
@@ -46,6 +51,10 @@ namespace Drawing {
 
 			unsigned int GetKey() { return *key; };
 			void SetKey(unsigned int* newKey) { Lock(); key = newKey; Unlock(); };
+
+			// Edges the chip in the colour of a warning, for a key that something
+			// else is bound to as well. Whoever owns the bindings knows that.
+			void SetShared(bool also) { Lock(); shared = also; Unlock(); };
 
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool IsFocusable() { return true; };

@@ -223,43 +223,62 @@ inline int MasterOf(const std::vector<Member>& members) {
 	return any ? 0 : -1;
 }
 
-// The name a section's fold is remembered under, which is where it is read:
-// its page and its heading.
+// The page that lists every binding a second time, under the name of the page
+// each is set on. No section is on it, so the table has no row for it: it is
+// the last page of the table's last group.
+inline const char* HotkeysPage() {
+	return "Hotkeys";
+}
+
+// The name a fold is remembered under, which is where its heading is read: a
+// section's is its page and its heading, and the Hotkeys page's are that page
+// and the page whose bindings the heading is over.
 inline std::string FoldName(Section section) {
 	const Place& place = Of(section);
 	return std::string(place.page) + "/" + place.section;
 }
 
-// The folded sections as one line of text, and back. A name that is no section
-// of the settings window, as one from a build that had other sections, is
-// passed over.
+inline std::string HotkeysFoldName(const std::string& page) {
+	return std::string(HotkeysPage()) + "/" + page;
+}
+
+inline bool IsFoldName(const std::string& name) {
+	for (unsigned int i = 0; i < Count(); i++) {
+		const Place& place = Table()[i];
+		if (!place.group)
+			continue;
+		if (FoldName(place.id).compare(name) == 0 || HotkeysFoldName(place.page).compare(name) == 0)
+			return true;
+	}
+	return false;
+}
+
+// The folds as one line of text, and back. A name that is no fold of the
+// settings window, as one from a build that had other sections, is passed over.
 const char FoldSeparator = '|';
 
-inline std::string FoldsToText(const std::set<Section>& folded) {
+inline std::string FoldsToText(const std::set<std::string>& folded) {
 	std::string text;
-	for (Section section : folded) {
-		if (!InSettingsWindow(section))
+	for (const std::string& name : folded) {
+		if (!IsFoldName(name))
 			continue;
 		if (!text.empty())
 			text += FoldSeparator;
-		text += FoldName(section);
+		text += name;
 	}
 	return text;
 }
 
-inline std::set<Section> FoldsFromText(const std::string& text) {
-	std::set<Section> folded;
+inline std::set<std::string> FoldsFromText(const std::string& text) {
+	std::set<std::string> folded;
 	size_t from = 0;
 	while (from <= text.length()) {
 		size_t to = text.find(FoldSeparator, from);
 		if (to == std::string::npos)
 			to = text.length();
 		const std::string name = text.substr(from, to - from);
-		for (unsigned int i = 0; i < Count(); i++) {
-			const Section section = Table()[i].id;
-			if (InSettingsWindow(section) && FoldName(section).compare(name) == 0)
-				folded.insert(section);
-		}
+		if (IsFoldName(name))
+			folded.insert(name);
 		from = to + 1;
 	}
 	return folded;

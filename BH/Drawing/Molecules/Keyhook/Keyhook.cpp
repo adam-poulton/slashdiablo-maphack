@@ -22,6 +22,7 @@ Hook(visibility, x, y) {
 	//Correctly format the string from the given arguments.
 	timeout = 0;
 	xSize = 0;
+	shared = false;
 	SetKey(key);
 	SetName(hotkeyName);
 }
@@ -34,6 +35,7 @@ Hook(group, x, y) {
 	//Correctly format the string from the given arguments.
 	timeout = 0;
 	xSize = 0;
+	shared = false;
 	SetKey(key);
 	SetName(hotkeyName);
 }
@@ -94,18 +96,33 @@ void Keyhook::OnDraw() {
 	bool listening = (timeout != 0);
 	bool hovered = IsHovered();
 
+	// A binding nobody has set says nothing at rest, and says so once something
+	// is on it.
+	const bool marked = IsFocusMarked();
+	const bool quiet = GetKey() == 0 && !listening && !hovered && !marked;
+
 	// A chip waiting for a key is edged in the accent, as a box being typed into
 	// is: both are saying that the next thing pressed goes here.
 	unsigned int width = GetXSize();
 	unsigned int height = GetYSize();
+	int edge = Tokens::Fill::Edge;
+	if (!enabled || quiet)
+		edge = Tokens::Fill::Rule;
+	else if (listening || marked)
+		edge = Tokens::Fill::Accent;
+	else if (shared)
+		edge = Tokens::Fill::Warning;
+	else if (hovered)
+		edge = Tokens::Fill::Mark;
 	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height,
 		hovered && !listening ? Tokens::Fill::Hover : Tokens::Fill::Base, BTNormal);
-	Framehook::DrawEdge(GetX(), GetY(), width, height,
-		!enabled ? Tokens::Fill::Rule : ((listening || IsFocusMarked()) ? Tokens::Fill::Accent :
-		(hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge)));
+	Framehook::DrawEdge(GetX(), GetY(), width, height, edge);
+	if (quiet) {
+		Unlock();
+		return;
+	}
 
-	// A binding nobody has set is dimmed rather than drawn as a value, so an empty
-	// chip reads as one waiting to be bound rather than as one bound to a key
+	// Dimmed where nothing is set, so the words read as a hint and not as a key
 	// called "Not Set".
 	TextColor color;
 	if (!enabled)
