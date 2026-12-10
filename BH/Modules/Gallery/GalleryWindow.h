@@ -1,6 +1,7 @@
 #pragma once
 #ifdef BH_AGENT
 
+#include <atomic>
 #include "../Accounts/AccountPanel.h"
 #include "../Window/WindowModule.h"
 
@@ -9,14 +10,21 @@
 // where a scenario photographs it to see the whole of the design system at once
 // rather than hunting each control down in the window that happens to use it.
 class GalleryWindow : public WindowModule {
+	private:
+		// Whether the footer is showing something in hand, in place of what was
+		// changed.
+		std::atomic<bool> inHand;
+
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
 		std::string GetUpdated();
+		void RevertUpdates();
 
 	public:
-		GalleryWindow() : WindowModule("Gallery", "Show Gallery", "None") {};
+		GalleryWindow() : WindowModule("Gallery", "Show Gallery", "None"), inHand(false) {};
 
 		void OnLoad();
+		void OnDraw();
 };
 
 // The accounts panel as the login screen draws it, in a game, over accounts that

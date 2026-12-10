@@ -23,6 +23,10 @@ namespace Drawing {
 // icon or the line as it finds it. What it matches is the monsters it is for,
 // their rank, the difficulty, a modifier and a level.
 //
+// A rule just made, here or handed over by another window, is one the window's
+// footer offers to discard, which takes it back out, or to confirm. It is a rule
+// like any other once it is confirmed, saved or left for another row.
+//
 // The controls edit a copy of the rule in hand, which is put back into the
 // list whenever it differs. Nothing holds a pointer into the list itself, so the
 // list can be reordered, reverted or reloaded under the panel.
@@ -69,6 +73,11 @@ class MonsterPanel : public MarkerPanel {
 		Drawing::MapIconhook* editor;
 		Drawing::Texthook* addAction;
 
+		// Whether the rule in hand was just made and has not been kept, and the
+		// row picked as it was made, or -1 where that is no longer the row it was.
+		bool creating = false;
+		int createdFrom = -1;
+
 		// The monsters to pick from, hanging under their box while it is typed in.
 		Drawing::Listhook* picker;
 		bool pickerOpen;
@@ -84,6 +93,7 @@ class MonsterPanel : public MarkerPanel {
 		// Asked for by a click, which is not on the thread the list is changed
 		// on, and done as the panel next draws.
 		bool wantAdd;
+		bool createCancelled = false, createKept = false;
 		bool wantNameFocus = false;	// the rule in hand was just made, and is to be named
 		int menuDelete = -1;		// the id of the row Delete was picked for from its menu, or -1
 		int removeConfirmed;	// the rule the dialog was answered for, or -1
@@ -95,6 +105,8 @@ class MonsterPanel : public MarkerPanel {
 		void TakeRules();
 		void Commit();
 		void LoadEditing(int index);
+		void BeginCreating(int from);
+		void RemoveEditing(int pick);
 		void ShowName(const std::string& name);
 		void CollectEditing();
 		void DoRequests();
@@ -131,6 +143,10 @@ class MonsterPanel : public MarkerPanel {
 		// Puts a rule made elsewhere last in the list and picks it, as the panel
 		// next draws. Last, so that what it sets wins over every rule before it.
 		void AddRule(const MonsterMarks::Rule& rule) { handedRules.push_back(rule); };
+
+		std::string InHand() { return creating && editingIndex >= 0 ? "New rule" : ""; };
+		void DiscardInHand() { createCancelled = true; };
+		void ConfirmInHand() { createKept = true; };
 
 		void OnClose();
 };

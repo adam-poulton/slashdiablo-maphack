@@ -12,6 +12,7 @@ namespace Drawing {
 	class UI;
 	class UITab;
 	class Flexhook;
+	class Iconhook;
 	class Inputhook;
 	class Texthook;
 	class Tooltiphook;
@@ -162,12 +163,27 @@ namespace Drawing {
 
 			// The footer's row: what the window says of itself, what the panel in
 			// front says, and at the far end that something was changed, with the
-			// button that puts it back.
+			// button that puts it back. What is in hand takes that end while there
+			// is such a thing.
 			Flexhook* footer;
 			Texthook* footerNote;
 			Texthook* footerStatus;
 			Flexhook* footerUpdated;
+			Iconhook* footerMark;
 			Texthook* footerUpdatedText;
+			Buttonhook* footerRevert;
+			Buttonhook* footerSave;
+			Flexhook* footerInHand;
+			Texthook* footerInHandText;
+			Buttonhook* footerInHandBack;
+			Buttonhook* footerInHandKeep;
+			bool footerUpdatedSaid, footerInHandSaid;
+			void ShowFooterEnd();
+
+			// Asked before the window's own button or a right click on its bar
+			// puts it away, which it does only where this answers true.
+			std::function<bool()> mayClose;
+			void CloseAsked();
 
 			// A square button on the end of the search row, and what to do when
 			// it is clicked. The search box gives up its width to it, so a
@@ -306,14 +322,38 @@ namespace Drawing {
 			void EnableFooter(std::function<void()> onRevert);
 			bool HasFooter() { return footer != NULL; };
 
+			// For a window whose changes wait to be saved: what its footer says
+			// was changed is beside a mark that warns in place of the tick, and
+			// its buttons are Discard, which is what putting back is called there,
+			// and Save changes. After EnableFooter().
+			void EnableFooterSave(std::function<void()> onSave);
+
+			// For a window where something just made is backed out of or kept
+			// before anything else is done with it, as a new rule in the Forge is:
+			// the button that backs out, named by back, and then the one that keeps
+			// it, named by keep. After EnableFooter().
+			void EnableFooterInHand(std::string back, std::string keep,
+				std::function<void()> onBack, std::function<void()> onKeep);
+
+			// What is asked before the player puts the window away from the window
+			// itself. One that answers false keeps the window, and closes it later
+			// if it means to.
+			void SetCloseGuard(std::function<bool()> guard) { Lock(); mayClose = guard; Unlock(); };
+
 			// What the window has to say about itself, and after it what the panel
 			// in front does, which is cut short where there is no room for it.
 			void SetFooterNote(std::string text);
 			void SetFooterStatus(std::string text);
 
-			// Says that something was changed, beside a green tick and the button
-			// that puts it back. Nothing said takes all three away.
+			// Says that something was changed, beside its mark and the buttons
+			// that act on it. Nothing said takes them all away.
 			void SetFooterUpdated(std::string text);
+
+			// Names what is in hand, beside its buttons, in place of what the
+			// footer says was changed for as long as it is named. Nothing said
+			// gives the end of the footer back. One that cannot be kept as it
+			// stands, or cannot be backed out of, has that button greyed.
+			void SetFooterInHand(std::string text, bool canKeep = true, bool canBack = true);
 
 			unsigned int GetFooterBandHeight();
 

@@ -62,7 +62,12 @@ class ForgeStore {
 			std::function<bool()> isDefault);
 
 		// Whether any bound value differs from what it was read or last saved as.
+		// Cheap enough to ask every frame: a tab's own value is compared again
+		// only once the text it is written as has changed.
 		bool HasChanges() const;
+
+		// Puts every bound value back to what it was read or last saved as.
+		void Revert();
 
 		// What to write: the file's text as it is now, with each marker that
 		// changed put in, or taken out where it is back to its defaults. Answers

@@ -20,7 +20,6 @@ namespace {
 	const unsigned int kPartGap = Tokens::Space::XS;	// a part's top line to its list
 	const unsigned int kTopPad = Tokens::Space::M;		// the title bar to each part's top line
 	const unsigned int kBottomPad = Tokens::Space::S;	// the last line to the foot of the window
-	const unsigned int kButtonGap = Tokens::Space::S;
 	const unsigned int kMarkGap = Tokens::Space::M;		// a split to add, and what marks it
 
 	// Rows are taken hold of, so there is more of them than of rows only read.
@@ -91,8 +90,7 @@ EditPage::EditPage(HookGroup* group) : split(-1), choice(-1), splitPick(-1), cho
 	root->AddDivider();
 	root->AddSpace(kRuleGapAfter);
 
-	// The splits there are to add, under the box that narrows them, over the ways
-	// back, which stand where the run page has its buttons.
+	// The splits there are to add, under the box that narrows them.
 	Flexhook* add = root->Add(new Flexhook(root->GetContent(), Flexhook::Column), Rule::Grow());
 	add->SetGap(kPartGap);
 	Flexhook* addLine = add->Add(new Flexhook(add->GetContent(), Flexhook::Row), Rule::Fixed(kButtonHeight));
@@ -107,15 +105,6 @@ EditPage::EditPage(HookGroup* group) : split(-1), choice(-1), splitPick(-1), cho
 	choiceList->SetRowAction(Icons::Plus, [this](int row) {
 		AddChoice(row, (unsigned int)route.splits.size());
 	});
-	Flexhook* foot = add->Add(new Flexhook(add->GetContent(), Flexhook::Row), Rule::Fixed(kButtonHeight));
-	foot->SetTextLine(TextInset(Tokens::Type::Body, kButtonHeight));
-	foot->SetGap(kButtonGap);
-	foot->AddSpace(0, 1);
-	cancelButton = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Cancel"));
-	cancelButton->SetOnClick([this]() { cancelClicked = true; });
-	doneButton = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Done"));
-	doneButton->SetVariant(Buttonhook::Primary);
-	doneButton->SetOnClick([this]() { doneClicked = true; });
 }
 
 void EditPage::SetShown(bool show) {
@@ -123,14 +112,14 @@ void EditPage::SetShown(bool show) {
 	refreshedAt = 0;
 }
 
-void EditPage::Begin(const std::string& id, bool made) {
+void EditPage::Begin(const std::string& id, bool isMade) {
 	editing = id;
-	hasBegan = hasEdits = false;
+	made = isMade;
+	hasBegan = false;
 	split = choice = -1;
 	done = false;
 	doneClicked = false;
 	cancelled = cancelClicked = false;
-	cancelButton->SetActive(made);
 	notice.clear();
 	nameWanted = made;
 	nameWasFocused = false;
@@ -262,9 +251,14 @@ void EditPage::TakePicks() {
 void EditPage::TakeButtons() {
 	if (cancelClicked) {
 		cancelClicked = false;
-		// The name being typed goes with the route.
+		if (!editable)
+			return;
+		// The name being typed goes with the route, or with what was changed.
 		DropName();
-		done = cancelled = true;
+		if (!made)
+			Revert();
+		done = true;
+		cancelled = made;
 		return;
 	}
 	if (!doneClicked)
@@ -374,7 +368,6 @@ void EditPage::Refresh() {
 		began = route;
 		hasBegan = true;
 	}
-	hasEdits = hasRoute && Splits::Write({ route }) != Splits::Write({ began });
 	if (!hasRoute) {
 		// The route has gone from under the page, which has nothing left to change.
 		route = Splits::Route();
@@ -383,8 +376,6 @@ void EditPage::Refresh() {
 	}
 	if (split >= (int)route.splits.size())
 		split = -1;
-
-	cancelButton->SetEnabled(editable);
 
 	const bool canCarry = hasRoute && editable;
 	if (canCarry != carries) {

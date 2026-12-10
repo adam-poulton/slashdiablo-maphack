@@ -1,5 +1,6 @@
 #include "ItemPanel.h"
 #include "ForgeControls.h"
+#include "ForgeFile.h"
 #include "TokenCompletions.h"
 #include <algorithm>
 #include <cctype>
@@ -389,16 +390,6 @@ void ItemPanel::BuildControls() {
 	importProblemRow->SetPadding(0, Tokens::Space::XS, 0, 0);
 	importProblemBanner = importProblemRow->Add(new Bannerhook(importProblemRow->GetContent(), 0, 0, "",
 		Bannerhook::Danger));
-	line = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Row));
-	line->SetPadding(0, Tokens::Space::M, 0, 0);
-	line->SetJustify(Flex::JustifyEnd);
-	line->SetGap(Tokens::Space::S);
-	line->Add(new Buttonhook(line->GetContent(), 0, 0, Tokens::Size::ControlTall, std::string("Cancel")))
-		->SetOnClick([this]() { importCancelled = true; });
-	importSubmit = line->Add(new Buttonhook(line->GetContent(), 0, 0, Tokens::Size::ControlTall,
-		std::string("Submit")));
-	importSubmit->SetVariant(Buttonhook::Primary);
-	importSubmit->SetOnClick([this]() { importSubmitted = true; });
 
 	// What edits the one picked. Its name and whether it is used stay where
 	// they are, over the page, which scrolls in the room the column has left.
@@ -840,6 +831,66 @@ void ItemPanel::InsertRule(const ItemForge::Rule& added, int group, int index) {
 	LoadRule(group, index);
 }
 
+// Puts a rule first or last in the group in hand, as one that can still be
+// taken back out.
+void ItemPanel::CreateRule(const ItemForge::Rule& added, bool first) {
+	const int from = list->GetSelected();
+	const size_t groups = model.groups.size();
+	const int into = TargetGroup();
+	InsertRule(added, into, first ? 0 : (int)model.groups[into].rules.size());
+	creating = true;
+	createdFrom = from;
+	createdGroup = model.groups.size() > groups;
+}
+
+// What is in hand is one just made, with the row from picked before it.
+void ItemPanel::BeginCreating(int from) {
+	creating = true;
+	createdFrom = from;
+	createdGroup = false;
+}
+
+// Takes what is in hand back out, a rule with the group that was made to hold it,
+// and picks what was picked before it was made, or with that gone what deleting
+// it would leave picked.
+void ItemPanel::CancelCreating() {
+	const int inGroup = editingGroup, index = editingIndex, from = createdFrom;
+	if (editingKind == TierKind || editingKind == PartKind) {
+		int left;
+		if (editingKind == TierKind) {
+			model.tiers.erase(model.tiers.begin() + index);
+			left = (int)model.tiers.size();
+		} else {
+			model.nameParts.erase(model.nameParts.begin() + index);
+			left = (int)model.nameParts.size();
+		}
+		Commit();
+		LoadNothing();
+		const int next = (std::min)(index, left - 1);
+		Pick(Find(from).kind != NoKind ? from : next >= 0 ? PlaceId(next) : -1);
+		return;
+	}
+	const bool withGroup = createdGroup && model.groups[inGroup].rules.size() == 1;
+	std::vector<ItemForge::Rule>& rules = model.groups[inGroup].rules;
+	rules.erase(rules.begin() + index);
+	if (withGroup) {
+		model.groups.erase(model.groups.begin() + inGroup);
+		Commit();
+		CloseFoldGap(inGroup);
+	} else {
+		Commit();
+	}
+	LoadNothing();
+	if (Find(from).kind != NoKind) {
+		Pick(from);
+	} else if (withGroup) {
+		Pick(-1);
+	} else {
+		int next = (std::min)(index, (int)model.groups[inGroup].rules.size() - 1);
+		Pick(next >= 0 ? RuleId(FlatIndex(inGroup, next)) : PlaceId(inGroup));
+	}
+}
+
 // Brings another part of the filter into the list, with whatever was last
 // picked there picked again.
 void ItemPanel::ShowView(unsigned int next) {
@@ -893,6 +944,7 @@ void ItemPanel::DropFocus() {
 // Whatever is taken up next is read from the top of its page.
 void ItemPanel::LoadNothing() {
 	DropFocus();
+	creating = false;
 	editingKind = NoKind;
 	editingIndex = editingGroup = -1;
 	previewStamp = 0;
@@ -1245,8 +1297,11 @@ void ItemPanel::CollectRule() {
 		Commit();
 	}
 	if (retiered) {
-		// The controls are filled again from what the rule now is.
+		// The controls are filled again from what the rule now is, which is no
+		// less one just made.
+		const bool made = creating;
 		LoadRule(editingGroup, editingIndex);
+		creating = made;
 	} else {
 		rule = model.groups[editingGroup].rules[editingIndex];
 		if (asked)
@@ -1305,7 +1360,7 @@ void ItemPanel::DoImport() {
 		return;
 	}
 	const std::string line = Trim(importBox->GetText());
-	importSubmit->SetEnabled(!line.empty());
+	importReady = !line.empty();
 	const bool submitted = importSubmitted && !line.empty();
 	importSubmitted = false;
 	if (line.empty())
@@ -1469,6 +1524,8 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 		return;
 
 	Commit();
+	// The rows are no longer the ones there were as what is in hand was made.
+	createdFrom = -1;
 	if (kind == editingKind && index == editingIndex && inGroup == editingGroup) {
 		editingIndex = at;
 		editingGroup = toGroup;
@@ -1501,6 +1558,13 @@ void ItemPanel::DoRequests() {
 		importing = false;
 		AskToDeleteEditing();
 	}
+
+	const bool cancelled = createCancelled && creating, kept = createKept && creating;
+	createCancelled = createKept = false;
+	if (kept)
+		creating = false;
+	else if (cancelled)
+		CancelCreating();
 
 	MarkerListMove move;
 	if (list->TakeMove(move))
@@ -1541,6 +1605,7 @@ void ItemPanel::DoRequests() {
 		wantImport = false;
 		DropFocus();
 		importing = true;
+		importReady = importSubmitted = importCancelled = false;
 		importPicked = list->GetSelected();
 		wantNameFocus = true;
 	}
@@ -1564,6 +1629,7 @@ void ItemPanel::DoRequests() {
 
 	if (wantAddTier) {
 		wantAddTier = false;
+		const int from = list->GetSelected();
 		Tier added;
 		added.name = IP_NEW_TIER_NAME;
 		model.tiers.push_back(added);
@@ -1571,6 +1637,7 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.tiers.size() - 1;
 		Pick(PlaceId(index));
 		LoadTier(index);
+		BeginCreating(from);
 		wantNameFocus = true;
 	}
 
@@ -1578,6 +1645,7 @@ void ItemPanel::DoRequests() {
 		wantAddPart = false;
 		// Off until it is switched on: with no condition yet it would be done to
 		// every name there is.
+		const int from = list->GetSelected();
 		NamePart added;
 		added.enabled = false;
 		model.nameParts.push_back(added);
@@ -1585,6 +1653,7 @@ void ItemPanel::DoRequests() {
 		int index = (int)model.nameParts.size() - 1;
 		Pick(PlaceId(index));
 		LoadPart(index);
+		BeginCreating(from);
 		wantNameFocus = true;
 	}
 
@@ -1605,12 +1674,11 @@ void ItemPanel::DoRequests() {
 	if (wantAddRule) {
 		wantAddRule = false;
 		importing = false;
-		int into = TargetGroup();
 		// Off until it is switched on: a rule with no condition yet matches every
 		// item there is.
 		ItemForge::Rule added;
 		added.enabled = false;
-		InsertRule(added, into, (int)model.groups[into].rules.size());
+		CreateRule(added, false);
 		wantNameFocus = true;
 	}
 
@@ -1618,7 +1686,7 @@ void ItemPanel::DoRequests() {
 		importing = false;
 		ShowView(RulesView);
 		for (const ItemForge::Rule& handed : handedRules)
-			InsertRule(handed, TargetGroup(), 0);
+			CreateRule(handed, true);
 		handedRules.clear();
 	}
 
@@ -1670,6 +1738,11 @@ void ItemPanel::DoRequests() {
 // What goes with the one in hand is said in the question: a group's rules, and
 // the rules that take their look from a tier, which keep it as their own.
 void ItemPanel::AskToDeleteEditing() {
+	// One not yet kept is taken out as Discard takes it out, without asking.
+	if (creating) {
+		CancelCreating();
+		return;
+	}
 	std::string title, question;
 	switch (editingKind) {
 	case TierKind: {
@@ -1960,6 +2033,9 @@ void ItemPanel::Sync() {
 
 	if (shared->Revision() != seenRevision)
 		TakeModel();
+	// Saved, it is there like any other.
+	if (creating && !BH::itemForge->HasChanges())
+		creating = false;
 	RefreshRules();
 	unsigned int viewBefore = view;
 	DoRequests();

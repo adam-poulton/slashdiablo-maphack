@@ -13,7 +13,7 @@ under a line naming what owns it:
 BH:
   .help (.commands) - Lists every command BH answers
   .reload - Rereads BH.cfg and BH_settings.cfg from disk
-  .save - Writes the current settings back to BH_settings.cfg
+  .save - Writes the current settings to BH_settings.cfg, and what is unsaved in the Forge
 Codex:
   .codex <search> - Opens the codex on the tab last in front
   .rw (.runewords) <search> - Opens the Runewords tab
@@ -62,7 +62,7 @@ without an answer.
 | --- | --- | --- |
 | `.help` | `.commands` | Lists every command BH answers. |
 | `.reload` | | Rereads `BH.cfg` and `BH_settings.cfg` from disk. |
-| `.save` | | Writes the current settings back to `BH_settings.cfg`. |
+| `.save` | | Writes the current settings to `BH_settings.cfg`, and what is unsaved in the Forge to its files. |
 
 ## Codex
 

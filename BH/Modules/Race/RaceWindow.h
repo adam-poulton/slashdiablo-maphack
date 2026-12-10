@@ -14,8 +14,6 @@ class RaceWindow : public HudWindow {
 	protected:
 		std::vector<ChatCommand> GetOwnCommands();
 		void OnOpenStateChanged(bool open);
-		std::string GetUpdated();
-		void RevertUpdates();
 		bool IsHudBeingPlaced() { return Race::IsHudBeingPlaced(); }
 		void RequestHudPlacing(bool placing) { Race::RequestHudPlacing(placing); }
 
@@ -23,5 +21,6 @@ class RaceWindow : public HudWindow {
 		RaceWindow() : HudWindow("Race", "Show Race", "None") {};
 
 		void OnLoad();
+		void OnDraw();
 		void OnUserInput(const wchar_t* msg, bool fromGame, bool* block);
 };

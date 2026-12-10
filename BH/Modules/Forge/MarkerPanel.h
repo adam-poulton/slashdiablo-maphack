@@ -280,4 +280,13 @@ class MarkerPanel : public UIPanel {
 
 		unsigned int GetMinWidth() { return minWidth; };
 		unsigned int GetMinHeight();
+
+		// What the window's footer calls something just made on the tab and still
+		// in hand, which it offers to discard or to confirm, or nothing where there
+		// is no such thing, and whether it can be confirmed as it stands. Told from
+		// a click, so what is told is done as the tab next draws.
+		virtual std::string InHand() { return std::string(); };
+		virtual bool CanConfirmInHand() { return true; };
+		virtual void DiscardInHand() {};
+		virtual void ConfirmInHand() {};
 };

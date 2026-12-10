@@ -110,8 +110,8 @@ class GalleryLayoutPanel : public UIPanel {
 
 // The rest of what a panel is built from: badges, a choice laid out two ways,
 // a bar of progress, a form's fields with a hint and with an error, banners,
-// what an empty panel says, and buttons of each kind, three of which open a
-// menu, a dialog and a toast.
+// what an empty panel says, and buttons of each kind, four of which open a
+// menu, a dialog, a dialog with two ways to go ahead, and a toast.
 class GalleryMorePanel : public UIPanel {
 	private:
 		Drawing::Flexhook* root;
@@ -120,6 +120,7 @@ class GalleryMorePanel : public UIPanel {
 		Drawing::Buttonhook* menuButton;
 		unsigned int view, clock;
 		bool wantMenu, wantDialog, wantToast;
+		bool wantChoice = false;
 
 	public:
 		GalleryMorePanel(Drawing::UI* ui);

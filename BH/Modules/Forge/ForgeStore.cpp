@@ -65,6 +65,30 @@ namespace {
 		std::function<void(const Json*)> decode;
 		std::function<bool()> isDefault;
 		Json saved;		// what the value was read or last saved as
+
+		// For a value given as text: the text, and what Changed() last made of
+		// it, so that text which has not moved is not parsed again.
+		std::function<std::string()> text;
+		mutable std::string judgedText;
+		mutable bool judged = false, judgedChanged = false;
+
+		bool Changed() const {
+			if (!text)
+				return encode() != saved;
+			std::string now = text();
+			if (!judged || now != judgedText) {
+				judgedChanged = encode() != saved;
+				judgedText = now;
+				judged = true;
+			}
+			return judgedChanged;
+		}
+
+		// Takes the value as it is now as the one saved.
+		void Keep() {
+			saved = encode();
+			judged = false;
+		}
 	};
 
 	// A marker with no id holds the tab's own values, which are written beside
@@ -76,7 +100,7 @@ namespace {
 
 		bool Changed() const {
 			for (const Field& field : fields)
-				if (field.encode() != field.saved)
+				if (field.Changed())
 					return true;
 			return false;
 		}
@@ -227,7 +251,7 @@ struct ForgeStore::Impl {
 	// every field again.
 	void Bind(const std::string& tab, const std::string& id, Field field) {
 		field.decode(Stored(document, tab, id, field.name));
-		field.saved = field.encode();
+		field.Keep();
 
 		Marker* marker = NULL;
 		for (Marker& existing : markers)
@@ -311,6 +335,7 @@ void ForgeStore::BindValue(const std::string& tab, const std::string& field,
 		read(&text);
 	};
 	bound.isDefault = isDefault;
+	bound.text = write;
 	impl->Bind(tab, std::string(), bound);
 }
 
@@ -358,5 +383,18 @@ void ForgeStore::MarkSaved(const std::string& text) {
 	Parse(text, impl->document, NULL);
 	for (Marker& marker : impl->markers)
 		for (Field& field : marker.fields)
-			field.saved = field.encode();
+			field.Keep();
+}
+
+// From the document, which is the file as it was read or last written, so what
+// comes back is what a save would find nothing to change in.
+void ForgeStore::Revert() {
+	for (Marker& marker : impl->markers) {
+		for (Field& field : marker.fields) {
+			if (!field.Changed())
+				continue;
+			field.decode(Stored(impl->document, marker.tab, marker.id, field.name));
+			field.Keep();
+		}
+	}
 }

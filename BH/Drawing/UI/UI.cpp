@@ -91,6 +91,12 @@ UI::UI(std::string name, std::string configKey, unsigned int xSize, unsigned int
 	currentTab = markedTab = NULL;
 	footer = footerUpdated = NULL;
 	footerNote = footerStatus = footerUpdatedText = NULL;
+	footerMark = NULL;
+	footerRevert = footerSave = NULL;
+	footerInHand = NULL;
+	footerInHandText = NULL;
+	footerInHandBack = footerInHandKeep = NULL;
+	footerUpdatedSaid = footerInHandSaid = false;
 	chromeWidth = chromeHeight = 0;
 	chrome = new UIChrome(this);
 	SetName(name);
@@ -158,6 +164,12 @@ UI::~UI() {
 	searchButton = NULL;
 	footer = footerUpdated = NULL;
 	footerNote = footerStatus = footerUpdatedText = NULL;
+	footerMark = NULL;
+	footerRevert = footerSave = NULL;
+	footerInHand = NULL;
+	footerInHandText = NULL;
+	footerInHandBack = footerInHandKeep = NULL;
+	footerUpdatedSaid = footerInHandSaid = false;
 	delete chrome;
 	chrome = NULL;
 		
@@ -398,15 +410,32 @@ void UI::EnableFooter(std::function<void()> onRevert) {
 	footerUpdated->SetAlign(Flex::AlignCenter);
 	footerUpdated->SetActive(false);
 	HookGroup* updated = footerUpdated->GetContent();
-	footerUpdated->Add(new Iconhook(updated, Icons::Check, FOOTER_TICK_SIZE, Tokens::Fill::Success));
+	footerMark = footerUpdated->Add(new Iconhook(updated, Icons::Check, FOOTER_TICK_SIZE,
+		Tokens::Fill::Success));
 	footerUpdated->AddSpace(Tokens::Space::S);
 	footerUpdatedText = footerUpdated->Add(new Texthook(updated, 0, 0, ""));
 	footerUpdatedText->SetColor(Tokens::Text::Body);
 	footerUpdated->AddSpace(FOOTER_GAP);
-	footerUpdated->Add(new Buttonhook(updated, 0, 0, FOOTER_ROW_HEIGHT,
-		std::string("Revert changes")))->SetOnClick(onRevert);
+	footerRevert = footerUpdated->Add(new Buttonhook(updated, 0, 0, FOOTER_ROW_HEIGHT,
+		std::string("Revert changes")));
+	footerRevert->SetOnClick(onRevert);
 
 	chromeWidth = 0;	// so the next draw places it
+	Unlock();
+}
+
+void UI::EnableFooterSave(std::function<void()> onSave) {
+	if (!footer || footerSave)
+		return;
+	Lock();
+	footerMark->SetIcon(Icons::Warning);
+	footerMark->SetColor(Tokens::Fill::Warning);
+	footerRevert->SetLabel("Discard");
+	footerUpdated->AddSpace(Tokens::Space::S);
+	footerSave = footerUpdated->Add(new Buttonhook(footerUpdated->GetContent(), 0, 0,
+		FOOTER_ROW_HEIGHT, std::string("Save changes")));
+	footerSave->SetOnClick(onSave);
+	chromeWidth = 0;
 	Unlock();
 }
 
@@ -424,11 +453,51 @@ void UI::SetFooterStatus(std::string text) {
 		footerStatus->SetText("%s", text.c_str());
 }
 
+void UI::EnableFooterInHand(std::string back, std::string keep,
+		std::function<void()> onBack, std::function<void()> onKeep) {
+	if (!footer || footerInHand)
+		return;
+	Lock();
+	footerInHand = footer->Add(new Flexhook(footer->GetContent(), Flexhook::Row));
+	footerInHand->SetAlign(Flex::AlignCenter);
+	footerInHand->SetActive(false);
+	HookGroup* inHand = footerInHand->GetContent();
+	footerInHandText = footerInHand->Add(new Texthook(inHand, 0, 0, ""));
+	footerInHandText->SetColor(Tokens::Text::Body);
+	footerInHand->AddSpace(FOOTER_GAP);
+	footerInHandBack = footerInHand->Add(new Buttonhook(inHand, 0, 0, FOOTER_ROW_HEIGHT, back));
+	footerInHandBack->SetOnClick(onBack);
+	footerInHand->AddSpace(Tokens::Space::S);
+	footerInHandKeep = footerInHand->Add(new Buttonhook(inHand, 0, 0, FOOTER_ROW_HEIGHT, keep));
+	footerInHandKeep->SetVariant(Buttonhook::Primary);
+	footerInHandKeep->SetOnClick(onKeep);
+	chromeWidth = 0;
+	Unlock();
+}
+
 void UI::SetFooterUpdated(std::string text) {
 	if (!footer)
 		return;
 	footerUpdatedText->SetText("%s", text.c_str());
-	footerUpdated->SetActive(!text.empty());
+	footerUpdatedSaid = !text.empty();
+	ShowFooterEnd();
+}
+
+void UI::SetFooterInHand(std::string text, bool canKeep, bool canBack) {
+	if (!footerInHand)
+		return;
+	footerInHandText->SetText("%s", text.c_str());
+	footerInHandKeep->SetEnabled(canKeep);
+	footerInHandBack->SetEnabled(canBack);
+	footerInHandSaid = !text.empty();
+	ShowFooterEnd();
+}
+
+// One or the other, so there is one row of buttons to answer.
+void UI::ShowFooterEnd() {
+	if (footerInHand)
+		footerInHand->SetActive(footerInHandSaid);
+	footerUpdated->SetActive(footerUpdatedSaid && !footerInHandSaid);
 }
 
 // Only when the window has changed size, since placing the bands measures text.
@@ -829,7 +898,7 @@ bool UI::OnLeftClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		SetActive(true);
 		Sort(this);
 		if (close)
-			SetMinimized(true);
+			CloseAsked();
 		return true;
 	}
 
@@ -877,9 +946,14 @@ bool UI::OnRightClick(bool up, unsigned int mouseX, unsigned int mouseY) {
 		if (!up)
 			titleRightPressed = true;
 		else if (pressed)
-			SetMinimized(true);
+			CloseAsked();
 	}
 	return true;
+}
+
+void UI::CloseAsked() {
+	if (!mayClose || mayClose())
+		SetMinimized(true);
 }
 
 bool UI::IsCoveredAt(unsigned int x, unsigned int y) {

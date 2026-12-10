@@ -486,3 +486,78 @@ TEST_CASE("A tab's own value this client left alone is another client's to chang
 	CHECK(text.find("3") != std::string::npos);
 	CHECK(text.find("\"size\": 6") != std::string::npos);
 }
+
+TEST_CASE("A revert puts every value back to what the file held") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "chests": { "locked": { "size": 3, "scope": "every area" } },
+		"monsters": { "rules": [1, 2] } })"));
+	MapIconStyle locked, plain;
+	unsigned int scope = 0;
+	bool named = false;
+	Numbers numbers;
+	store.BindStyle("chests", "locked", &locked, Defaults());
+	store.BindStyle("chests", "chest", &plain, Defaults());
+	store.BindNamed("chests", "locked", "scope", &scope, Scopes, 0);
+	store.BindFlag("townsfolk", "everyone", "name", &named, false);
+	numbers.Bind(store);
+
+	locked.size = 5;
+	plain.fillColor = 0x20;
+	scope = 0;
+	named = true;
+	numbers.text = "[7]";
+	CHECK(store.HasChanges());
+
+	store.Revert();
+	CHECK_FALSE(store.HasChanges());
+	CHECK(locked.size == 3);
+	CHECK(plain == Defaults());
+	CHECK(scope == 1);
+	CHECK_FALSE(named);
+	CHECK(numbers.text == "[1,2]");
+
+	// Nothing is left for a save to write.
+	const std::string onDisk = R"({ "chests": { "locked": { "size": 9 } } })";
+	CHECK(Saved(store, onDisk).find("\"size\": 9") != std::string::npos);
+}
+
+TEST_CASE("A revert goes back to the last save, not to what was first read") {
+	ForgeStore store;
+	REQUIRE(store.Load(""));
+	MapIconStyle style;
+	Numbers numbers;
+	store.BindStyle("monsters", "boss", &style, Defaults());
+	numbers.Bind(store);
+
+	style.size = 4;
+	numbers.text = "[1]";
+	store.MarkSaved(Saved(store));
+
+	style.size = 6;
+	numbers.text = "[]";
+	store.Revert();
+	CHECK(style.size == 4);
+	CHECK(numbers.text == "[1]");
+	CHECK_FALSE(store.HasChanges());
+}
+
+TEST_CASE("A tab's own value is noticed changing, back and forth, however often it is asked") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "monsters": { "rules": [1] } })"));
+	Numbers numbers;
+	numbers.Bind(store);
+
+	CHECK_FALSE(store.HasChanges());
+	CHECK_FALSE(store.HasChanges());
+	numbers.text = "[2]";
+	CHECK(store.HasChanges());
+	CHECK(store.HasChanges());
+	// The same value written another way is no change.
+	numbers.text = "[ 1 ]";
+	CHECK_FALSE(store.HasChanges());
+	numbers.text = "[2]";
+	store.MarkSaved(Saved(store));
+	CHECK_FALSE(store.HasChanges());
+	numbers.text = "[1]";
+	CHECK(store.HasChanges());
+}

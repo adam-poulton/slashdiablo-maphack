@@ -59,6 +59,11 @@ class ItemNamePreview;
 // A rule can also be made from a line of a BH.cfg filter, pasted in, or handed
 // over from another window, as the Codex does.
 //
+// A rule, a tier or a name part just made here, or a rule handed over, is one
+// the window's footer offers to discard, which takes it back out along with a
+// group made to hold it, or to confirm. It is there like any other once it is
+// confirmed, saved or left for another row.
+//
 // A row is renamed where it is with a double click, and a right click on it has a
 // menu that switches it, moves a rule to another group and deletes it.
 //
@@ -159,6 +164,13 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* nameRow;
 		Drawing::Flexhook* pageRegion;
 		Drawing::Flexhook* previewForm;
+
+		// Whether the rule, tier or name part in hand was just made and has not
+		// been kept, the row picked as it was made, or -1 where that is no longer
+		// the row it was, and whether a group was made to hold a rule.
+		bool creating = false;
+		int createdFrom = -1;
+		bool createdGroup = false;
 
 		Drawing::Inputhook* nameBox;
 		Drawing::Flexhook* enabledSlot;
@@ -261,7 +273,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Inputhook* importBox;
 		Drawing::Flexhook* importProblemRow;
 		Drawing::Bannerhook* importProblemBanner;
-		Drawing::Buttonhook* importSubmit;
+		bool importReady = false;		// there is a line to make a rule from
 		bool importEnabled;
 		std::string importProblem;		// what was wrong with the line, as last looked at,
 		std::string importRead;			// and the line it was wrong with
@@ -295,6 +307,7 @@ class ItemPanel : public MarkerPanel {
 		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;
 		bool importCancelled = false;
+		bool createCancelled = false, createKept = false;
 		bool wantNameFocus = false;			// what is in hand was just made, and is to be named
 		std::vector<ItemForge::Rule> handedRules;	// by another window, to be put in
 
@@ -332,6 +345,9 @@ class ItemPanel : public MarkerPanel {
 		int FlatIndex(int group, int index) const;
 		int TargetGroup();
 		void InsertRule(const ItemForge::Rule& added, int group, int index);
+		void CreateRule(const ItemForge::Rule& added, bool first);
+		void BeginCreating(int from);
+		void CancelCreating();
 		void ShowView(unsigned int next);
 		void Pick(int id);
 		void ClearSearch();
@@ -412,6 +428,17 @@ class ItemPanel : public MarkerPanel {
 		// panel next draws. First, so that no wider rule of the group claims its
 		// items ahead of it.
 		void AddRule(const ItemForge::Rule& rule) { handedRules.push_back(rule); };
+
+		// A rule, a tier or a name part just made, or the line a rule is being
+		// made from.
+		std::string InHand() {
+			return importing ? "BH.cfg line" : !creating ? "" :
+				editingKind == RuleKind ? "New rule" : editingKind == TierKind ? "New tier" :
+				editingKind == PartKind ? "New name part" : "";
+		};
+		bool CanConfirmInHand() { return !importing || importReady; };
+		void DiscardInHand() { (importing ? importCancelled : createCancelled) = true; };
+		void ConfirmInHand() { (importing ? importSubmitted : createKept) = true; };
 
 		void OnClose();
 		std::string GetStatus();

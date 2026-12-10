@@ -70,13 +70,22 @@ std::string RacePanel::GetStatus() {
 	return editing ? edit->GetStatus() : run->GetStatus();
 }
 
-bool RacePanel::HasEdits() {
-	return editing && edit->HasEdits();
+std::string RacePanel::InHand() {
+	return !editing ? "" : edit->IsMade() ? "New route" : "Editing route";
 }
 
-void RacePanel::RevertEdits() {
+bool RacePanel::CanDiscardInHand() {
+	return editing && edit->CanDiscard();
+}
+
+void RacePanel::DiscardInHand() {
 	if (editing)
-		edit->Revert();
+		edit->Discard();
+}
+
+void RacePanel::ConfirmInHand() {
+	if (editing)
+		edit->Confirm();
 }
 
 unsigned int RacePanel::GetMinWidth() {

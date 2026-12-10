@@ -2,7 +2,6 @@
 #include <map>
 #include "../../BH.h"
 #include "../Module.h"
-#include "../Forge/ForgeFile.h"
 
 namespace Settings {
 	// Function local rather than at file scope: modules register while they are
@@ -432,12 +431,10 @@ namespace Settings {
 	}
 
 	void Persist() {
-		// Asked of every file, changed or not: each does nothing when nothing
-		// differs from it, and the config also covers the settings that are read
+		// Asked whether or not anything changed: the config does nothing when
+		// nothing differs from it, and it also covers the settings that are read
 		// from it but never registered here, which the shadows know nothing about.
 		BH::config->Write();
-		BH::forge->Save();
-		BH::itemForge->Save();
 	}
 
 	void MarkAllChanged() {

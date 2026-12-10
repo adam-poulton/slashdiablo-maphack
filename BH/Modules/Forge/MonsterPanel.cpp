@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include "ForgeFile.h"
 #include "../Maphack/MonsterNames.h"
+#include "../../BH.h"
 #include "../../StringUtil.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
@@ -262,6 +264,7 @@ void MonsterPanel::Commit() {
 void MonsterPanel::LoadEditing(int index) {
 	ClosePicker();
 	editingIndex = index;
+	creating = false;
 	nameBox->SetFocused(false);
 	monstersBox->SetFocused(false);
 	minBox->SetFocused(false);
@@ -300,6 +303,31 @@ void MonsterPanel::LoadEditing(int index) {
 	WriteLevel(minBox, editing.minLevel);
 	WriteLevel(maxBox, editing.maxLevel);
 	UpdateSummary(true);
+}
+
+// The rule in hand is one just made, with the row from picked before it.
+void MonsterPanel::BeginCreating(int from) {
+	creating = true;
+	createdFrom = from;
+}
+
+// Takes the rule in hand out, and picks the row given, or with none the rule
+// that took its place, or with none after it the one before, or with none left
+// the last of the ranks.
+void MonsterPanel::RemoveEditing(int pick) {
+	model.erase(model.begin() + editingIndex);
+	Commit();
+	if (pick >= 0 && pick < ExtraIdBase + (int)model.size()) {
+		list->SetSelected(pick);
+		LoadEditing(pick >= ExtraIdBase ? pick - ExtraIdBase : -1);
+		return;
+	}
+	int next = (std::min)(editingIndex, (int)model.size() - 1);
+	if (next >= 0)
+		list->SetSelected(ExtraIdBase + next);
+	else
+		list->SelectLast();
+	LoadEditing(next);
 }
 
 void MonsterPanel::ShowName(const std::string& name) {
@@ -373,51 +401,57 @@ void MonsterPanel::DoRequests() {
 			editingIndex = (int)move.at;
 		else
 			LoadEditing((int)move.at);
+		// The rows are no longer the ones there were as a rule was made.
+		createdFrom = -1;
 	}
+
+	const bool cancelled = createCancelled && creating, kept = createKept && creating;
+	createCancelled = createKept = false;
+	if (kept)
+		creating = false;
+	else if (cancelled)
+		RemoveEditing(createdFrom);
 
 	if (wantAdd) {
 		wantAdd = false;
+		const int from = list->GetSelected();
 		model.push_back(Rule());
 		Commit();
 		list->SetSelected(ExtraIdBase + (int)model.size() - 1);
 		LoadEditing((int)model.size() - 1);
+		BeginCreating(from);
 		wantNameFocus = true;
 	}
 
 	if (!handedRules.empty()) {
+		const int from = list->GetSelected();
 		model.insert(model.end(), handedRules.begin(), handedRules.end());
 		handedRules.clear();
 		Commit();
 		list->SetSelected(ExtraIdBase + (int)model.size() - 1);
 		LoadEditing((int)model.size() - 1);
+		BeginCreating(from);
 	}
 
+	// A rule not yet kept is taken out as Discard takes it out, without asking.
 	int id = menuDelete;
 	menuDelete = -1;
 	if ((id >= 0 || list->TakeRemove(id)) && editingIndex >= 0 && id == ExtraIdBase + editingIndex &&
 			editingIndex < (int)rowLabels.size()) {
 		const int asked = editingIndex;
-		AskToDelete("Delete rule", "Delete " + rowLabels[asked] + "?",
-			[this, asked]() { removeConfirmed = asked; });
+		if (creating)
+			RemoveEditing(createdFrom);
+		else
+			AskToDelete("Delete rule", "Delete " + rowLabels[asked] + "?",
+				[this, asked]() { removeConfirmed = asked; });
 	}
 
 	// Only while the rule asked about is still the one in hand, which a reload
 	// from another client could have changed under the dialog.
 	int confirmed = removeConfirmed;
 	removeConfirmed = -1;
-	if (confirmed >= 0 && confirmed == editingIndex) {
-		model.erase(model.begin() + editingIndex);
-		Commit();
-		// The one that took its place, or with none after it the one before,
-		// or with none left the last of the ranks.
-		int next = (std::min)(editingIndex, (int)model.size() - 1);
-		if (next >= 0) {
-			list->SetSelected(ExtraIdBase + next);
-		} else {
-			list->SelectLast();
-		}
-		LoadEditing(next);
-	}
+	if (confirmed >= 0 && confirmed == editingIndex)
+		RemoveEditing(-1);
 }
 
 // What the box says of the monsters picked while it is not being searched in:
@@ -600,6 +634,9 @@ void MonsterPanel::Sync() {
 
 	if (rules->Revision() != seenRevision)
 		TakeRules();
+	// Saved, it is a rule like any other.
+	if (creating && !BH::forge->HasChanges())
+		creating = false;
 	DoRequests();
 
 	int selected = list->GetSelected();

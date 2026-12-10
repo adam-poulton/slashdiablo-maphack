@@ -100,9 +100,11 @@ and the right side shows that route; the footer says where the run is, and
 
 ### Changing a route
 
-`Edit`, `New` and `Copy` swap the screen for the route's own, until `Done`. A
-route made with `New` or `Copy` has a `Cancel` beside it, which takes the route
-out again and goes back to the one that was picked:
+`Edit`, `New` and `Copy` swap the screen for the route's own, and the footer of
+the window says `Editing route` or `New route` beside `Discard` and `Confirm`.
+`Confirm` keeps the route as it stands and goes back. `Discard` goes back with
+the route as it was before you started, and takes a route made with `New` or
+`Copy` out again, back to the one that was picked:
 
 * **The route**, on the left. Its name is in the box at the top: click in it
   and type to rename the route. Enter, or a click anywhere else, keeps the
@@ -122,9 +124,8 @@ puts it back. Or click one: a split in the route has a cross at the end of its
 row to remove it, and an available one a plus to add it at the end. Ctrl with the
 up and down arrows moves the split you clicked.
 
-Every change is written to `race-routes.json` as it is made. `Revert changes`, at
-the foot of the window once there is one, puts the route back as it was when
-you started changing it. A run being timed
+Every change is written to `race-routes.json` as it is made, and `Discard` puts
+back what it held when you started changing the route. A run being timed
 keeps the splits it started with. A split for an area or a particular monster,
 one that wants several things at once, or one you mark by hand is written in
 the file, as below; the window shows such a split and can move or remove it.

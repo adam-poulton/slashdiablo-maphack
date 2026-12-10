@@ -28,6 +28,11 @@ class ForgeFile {
 		// a player's own edit to be fixed rather than lost.
 		bool Save();
 
+		// Whether anything bound to the file differs from what the file holds,
+		// and putting all of it back to that.
+		bool HasChanges() const { return store.HasChanges(); }
+		void Revert() { store.Revert(); }
+
 		// What stops the file being saved, said for the window it is edited in.
 		// Empty while nothing does.
 		const std::string& GetProblem() const { return problem; }
