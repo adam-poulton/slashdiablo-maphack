@@ -818,6 +818,9 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	Buttonhook* ask = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
 		std::string("Dialog")));
 	ask->SetOnClick([this]() { wantDialog = true; });
+	Buttonhook* askEither = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Save dialog")));
+	askEither->SetOnClick([this]() { wantChoice = true; });
 	Buttonhook* toast = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
 		std::string("Toast")));
 	toast->SetOnClick([this]() { wantToast = true; });
@@ -854,7 +857,11 @@ void GalleryMorePanel::OnDraw() {
 			[]() { Toasthook::Show("Route deleted"); });
 	if (wantToast)
 		Toasthook::Show("Settings saved");
-	wantMenu = wantDialog = wantToast = false;
+	if (wantChoice)
+		dialog->AskEither("Unsaved changes", "Save what you have changed before closing?",
+			"Save changes", "Discard", []() { Toasthook::Show("Saved"); },
+			[]() { Toasthook::Show("Discarded"); });
+	wantMenu = wantDialog = wantToast = wantChoice = false;
 }
 
 unsigned int GalleryMorePanel::GetMinWidth() {

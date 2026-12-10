@@ -171,6 +171,9 @@ edge. The way forward is last:
   they are drawn.
 - A row whose buttons take turns, as the accounts panel's `Save this account`
   and `Done` do, keeps whichever is showing at the far end.
+- A second way to go ahead, as `Discard` is beside `Save changes`, goes first
+  in the row, with `Cancel` between the two, and is a `Danger` where it throws
+  something away.
 - A button that acts on one thing beside it, such as a row's remove icon or a
   `Save` at the end of a name box, is not a row of actions and stands where it
   acts.
@@ -396,7 +399,10 @@ every click and key while it is up.
   submenu of them as the mouse reaches it, under a search with the caret
   already in it. What picking an option does is given with the options.
 - `Dialoghook`: a question that has to be answered, in the middle of the
-  screen with everything behind it dimmed.
+  screen with everything behind it dimmed. `Ask` has `Cancel` and the button
+  that goes ahead. `AskEither` has a second way to go ahead as well, ahead of
+  `Cancel`, as a window shut with changes unsaved asks `Discard`, `Cancel` or
+  `Save changes`.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
   by itself.
 - `Tooltiphook`: what something is, over it, while the mouse rests there. One
@@ -464,7 +470,27 @@ in it, so nothing moves as things come and go.
   their files as it closes. A change is in force as soon as it is made, so nothing
   is written while the window is open.
 - A window that changes something else answers `GetUpdated()` and
-  `RevertUpdates()`, as the Race window does for the route being edited.
+  `RevertUpdates()`.
+- A window whose changes wait to be saved, as the Forge's do, calls
+  `EnableFooterSave` on its `UI`. What `GetUpdated()` answers is then beside a
+  warning mark in place of the tick, and the buttons are `Discard`, which calls
+  `RevertUpdates()`, and `Save changes`. Its changes are still in force as they
+  are made, and are written only by `Save changes`.
+- Such a window answers `MayClose()` with false while something is unsaved. The
+  window then stays open, asks `Discard`, `Cancel` or `Save changes` in a
+  `Dialoghook` as it next draws, and puts itself away once it is answered.
+  `MayClose()` is asked however the window is put away: its button, a right
+  click on its bar, Escape or its key.
+- A window has one row of buttons, and it is the footer's. A draft, which is
+  something just made or being changed that can still be backed out of, takes
+  the far end of the footer while it is in hand, as a new rule, tier or name
+  part in the Forge, a line pasted there from `BH.cfg` and a route being
+  changed in the Race window do. `EnableFooterInHand` gives its two buttons, which are `Discard` and then
+  the `Primary`, `Confirm`, in every window. `SetFooterInHand` names the draft
+  (`New rule`, `Editing route`) each frame there is one, and says whether each
+  button can be used. What the footer says was changed, and its buttons, are
+  back once the draft is confirmed, discarded or left for another. A page that
+  holds a draft has no `Cancel` or `Done` of its own.
 
 ### Saying that something is wrong
 

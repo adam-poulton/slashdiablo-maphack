@@ -1,6 +1,7 @@
 #include "ModuleManager.h"
 #include "../About.h"
 #include "Settings/SettingsRegistry.h"
+#include "Forge/ForgeFile.h"
 #include "Module.h"
 #include "../D2Helpers.h"
 #include "../BH.h"
@@ -17,7 +18,7 @@ static std::vector<ChatCommand> OwnCommands() {
 	commands.push_back(ChatCommand{ "reload", {}, "",
 		"Rereads BH_settings.cfg and the item filter from disk" });
 	commands.push_back(ChatCommand{ "save", {}, "",
-		"Writes the current settings back to BH_settings.cfg" });
+		"Writes the current settings to BH_settings.cfg, and what is unsaved in the Forge" });
 	commands.push_back(ChatCommand{ "version", {}, "",
 		"Prints which build of BH and of the game this is" });
 	return commands;
@@ -187,7 +188,10 @@ bool ModuleManager::UserInput(wchar_t* module, wchar_t* msg, bool fromGame) {
 	}
 
 	if (command.compare("save") == 0) {
+		// Asked for by name, so what waits in the Forge to be saved goes too.
 		Settings::Persist();
+		BH::forge->Save();
+		BH::itemForge->Save();
 		Print("\377c4BH:\377c0 Successfully saved configuration.");
 		return true;
 	}

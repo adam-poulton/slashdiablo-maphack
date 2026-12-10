@@ -7,12 +7,15 @@
             {"click": {"text": "+ Condition"}}, {"click": {"text": "Items", "same_left": {"text": "Not items"}}},
             {"click": {"text": "Any item"}}, "text:ring",
             {"click": {"kind": "box", "color": 0, "row_of": {"text": "Ring", "below": {"text": "ring"}},
-                       "left_of": {"text": "Ring", "below": {"text": "ring"}}}}, "key:esc"]},
+                       "left_of": {"text": "Ring", "below": {"text": "ring"}}}}, "key:esc",
+            {"click": {"text": "Confirm"}}]},
     {"check": "the rule asks for a ring", "drawn": {"text": "rin", "row_of": {"text": "As text"}}},
 
     {"do": [{"click": {"kind": "box", "color": 0, "row_of": {"text": "Label"}, "right_of": {"text": "Label"}}},
             "wait:0.3", "text: forged", "key:esc", {"click": {"text": "Off", "row_of": {"text": "Name"}}}]},
     {"check": "and is switched on", "drawn": {"text": "On", "row_of": {"text": "Name"}}},
+    {"do": [{"click": {"text": "Save changes"}}]},
+    {"check": "saved, nothing waits to be", "drawn": {"text": "Unsaved changes"}, "count": 0},
     {"do": ["key:f9", "move:900,200"]},
 
     {"drop": {"capture": "BHTests/fixtures/filter-cases.txt", "code": "rin"}, "offset": [3, 2]},

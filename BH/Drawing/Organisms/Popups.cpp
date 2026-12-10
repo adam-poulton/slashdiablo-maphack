@@ -303,19 +303,41 @@ void Menuhook::DrawOverlay() {
 	Unlock();
 }
 
-Dialoghook::Dialoghook(HookVisibility screen) : Hook(screen, 0, 0), cancelLabel("Cancel"),
+Dialoghook::Dialoghook(HookVisibility screen) : Hook(screen, 0, 0),
 		danger(false), open(false), pressed(-1) {
+	labels[Back] = "Cancel";
 	SetActive(false);
 }
 
 void Dialoghook::Ask(std::string heading, std::string question, std::string confirm, bool destroys,
 		std::function<void()> confirmed) {
 	Lock();
-	title = heading;
-	message = question;
-	confirmLabel = confirm;
+	labels[Ahead] = confirm;
+	labels[Instead].clear();
 	danger = destroys;
 	onConfirm = confirmed;
+	onInstead = nullptr;
+	Unlock();
+	Open(heading, question);
+}
+
+void Dialoghook::AskEither(std::string heading, std::string question, std::string confirm,
+		std::string instead, std::function<void()> confirmed,
+		std::function<void()> insteadChosen) {
+	Lock();
+	labels[Ahead] = confirm;
+	labels[Instead] = instead;
+	danger = false;
+	onConfirm = confirmed;
+	onInstead = insteadChosen;
+	Unlock();
+	Open(heading, question);
+}
+
+void Dialoghook::Open(const std::string& heading, const std::string& question) {
+	Lock();
+	title = heading;
+	message = question;
 	pressed = -1;
 	lines = Texthook::Wrap(message, DIALOG_WIDTH - 2 * DIALOG_PADDING, POPUP_FONT);
 	open = true;
@@ -333,11 +355,13 @@ void Dialoghook::Close() {
 	Overlays::Close(this);
 }
 
-void Dialoghook::Confirm() {
-	std::function<void()> confirmed = onConfirm;
+// The button that backs out does nothing but close.
+void Dialoghook::Act(int button) {
+	std::function<void()> chosen = button == Ahead ? onConfirm :
+		button == Instead ? onInstead : nullptr;
 	Close();
-	if (confirmed)
-		Post(confirmed);
+	if (chosen)
+		Post(chosen);
 }
 
 unsigned int Dialoghook::GetYSize() {
@@ -346,15 +370,19 @@ unsigned int Dialoghook::GetYSize() {
 		Tokens::Size::ControlTall + DIALOG_PADDING;
 }
 
-unsigned int Dialoghook::ButtonWidth(const std::string& label) {
-	return (unsigned int)Texthook::GetTextSize(label, POPUP_FONT).x + 2 * Tokens::Size::PadButton;
+unsigned int Dialoghook::ButtonWidth(int button) {
+	return (unsigned int)Texthook::GetTextSize(labels[button], POPUP_FONT).x +
+		2 * Tokens::Size::PadButton;
 }
 
-// The button that goes ahead is at the end of the row, and the one that backs
-// out before it.
+// The button that goes ahead is at the end of the row, the one that backs out
+// before it, and the other way ahead before that.
 unsigned int Dialoghook::ButtonX(int button) {
-	const unsigned int ahead = GetX() + DIALOG_WIDTH - DIALOG_PADDING - ButtonWidth(confirmLabel);
-	return button == 1 ? ahead : ahead - DIALOG_BUTTON_GAP - ButtonWidth(cancelLabel);
+	const unsigned int ahead = GetX() + DIALOG_WIDTH - DIALOG_PADDING - ButtonWidth(Ahead);
+	if (button == Ahead)
+		return ahead;
+	const unsigned int back = ahead - DIALOG_BUTTON_GAP - ButtonWidth(Back);
+	return button == Back ? back : back - DIALOG_BUTTON_GAP - ButtonWidth(Instead);
 }
 
 unsigned int Dialoghook::ButtonY() {
@@ -364,9 +392,11 @@ unsigned int Dialoghook::ButtonY() {
 int Dialoghook::ButtonAt(unsigned int x, unsigned int y) {
 	if (y < ButtonY() || y >= ButtonY() + Tokens::Size::ControlTall)
 		return -1;
-	for (int button = 0; button < 2; button++) {
+	for (int button = 0; button < ButtonCount; button++) {
+		if (labels[button].empty())
+			continue;
 		const unsigned int left = ButtonX(button);
-		if (x >= left && x < left + ButtonWidth(button == 1 ? confirmLabel : cancelLabel))
+		if (x >= left && x < left + ButtonWidth(button))
 			return button;
 	}
 	return -1;
@@ -384,10 +414,8 @@ bool Dialoghook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	}
 	const bool acted = button >= 0 && button == pressed;
 	pressed = -1;
-	if (acted && button == 1)
-		Confirm();
-	else if (acted)
-		Close();
+	if (acted)
+		Act(button);
 	return true;
 }
 
@@ -395,7 +423,7 @@ bool Dialoghook::OnKey(bool up, BYTE key, LPARAM lParam) {
 	if (!open || key != VK_RETURN)
 		return false;
 	if (up)
-		Confirm();
+		Act(Ahead);
 	return true;
 }
 
@@ -422,11 +450,14 @@ void Dialoghook::DrawOverlay() {
 	}
 
 	const int over = ButtonAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY());
-	Buttonhook::Paint(ButtonX(0), ButtonY(), ButtonWidth(cancelLabel), Tokens::Size::ControlTall,
-		cancelLabel, Buttonhook::Secondary, over == 0, pressed == 0 && over == 0);
-	Buttonhook::Paint(ButtonX(1), ButtonY(), ButtonWidth(confirmLabel), Tokens::Size::ControlTall,
-		confirmLabel, danger ? Buttonhook::Danger : Buttonhook::Primary, over == 1,
-		pressed == 1 && over == 1);
+	const Buttonhook::Variant variants[ButtonCount] = { Buttonhook::Secondary,
+		danger ? Buttonhook::Danger : Buttonhook::Primary, Buttonhook::Danger };
+	for (int button = 0; button < ButtonCount; button++) {
+		if (labels[button].empty())
+			continue;
+		Buttonhook::Paint(ButtonX(button), ButtonY(), ButtonWidth(button), Tokens::Size::ControlTall,
+			labels[button], variants[button], over == button, pressed == button && over == button);
+	}
 	Unlock();
 }
 

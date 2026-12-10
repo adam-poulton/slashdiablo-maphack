@@ -39,6 +39,7 @@ void WindowModule::CreateUI(std::string title, std::string configKey,
 	// Safe because the panels measure themselves against the window.
 	ui->SetResizable(true);
 	ui->EnableFooter([this]() { RevertUpdates(); });
+	ui->SetCloseGuard([this]() { return MayClose(); });
 }
 
 void WindowModule::SetEdits(Settings::Scope scope) {
@@ -170,6 +171,8 @@ void WindowModule::CyclePanel(int delta) {
 
 void WindowModule::ShowWindow(bool show) {
 	if (!ui)
+		return;
+	if (!show && IsOpen() && !MayClose())
 		return;
 	if (show)
 		Toggles[toggleName].state = true;

@@ -148,19 +148,26 @@ namespace Drawing {
 	//
 	// The button that goes ahead is the primary, or in red for something that
 	// destroys. Enter goes ahead, and Escape or the other button backs out.
+	//
+	// A question with two ways to go ahead has a third button ahead of those, in
+	// red: the way that loses something, as leaving without saving does.
 	class Dialoghook : public Hook, public Overlay {
 		private:
-			std::string title, message, confirmLabel, cancelLabel;
+			enum Button { Back, Ahead, Instead, ButtonCount };
+
+			std::string title, message;
+			std::string labels[ButtonCount];	// that of Instead is empty where there is no such button
 			bool danger, open;
-			std::function<void()> onConfirm;
-			int pressed;	// 0 the button that backs out, 1 the one that goes ahead, -1 neither
+			std::function<void()> onConfirm, onInstead;
+			int pressed;	// the Button the mouse went down on, or -1
 			std::vector<std::string> lines;
 
-			unsigned int ButtonWidth(const std::string& label);
+			unsigned int ButtonWidth(int button);
 			unsigned int ButtonX(int button);
 			unsigned int ButtonY();
 			int ButtonAt(unsigned int x, unsigned int y);
-			void Confirm();
+			void Open(const std::string& heading, const std::string& question);
+			void Act(int button);
 
 		public:
 			Dialoghook(HookVisibility screen);
@@ -168,6 +175,12 @@ namespace Drawing {
 			// Measures text, so from the draw thread.
 			void Ask(std::string heading, std::string question, std::string confirm, bool destroys,
 				std::function<void()> confirmed);
+
+			// With a second way to go ahead, named by instead. From the draw
+			// thread, as Ask() is.
+			void AskEither(std::string heading, std::string question, std::string confirm,
+				std::string instead, std::function<void()> confirmed,
+				std::function<void()> insteadChosen);
 			void Close();
 			bool IsOpen() { return open; };
 

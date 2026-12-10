@@ -84,6 +84,13 @@ class WindowModule : public Module {
 		// Whether the window is away only for a moment, to come back as it was.
 		virtual bool IsAside() const { return false; };
 
+		// Asked as the player puts the window away: with its button, a right click
+		// on its bar, Escape or its key. A window with something to ask first
+		// answers false, which keeps it open, asks as it next draws, and puts
+		// itself away with ShowWindow() once it has been answered. Asked where the
+		// input is heard, so it reads nothing but what it is safe to read there.
+		virtual bool MayClose() { return true; };
+
 		// The least width the window itself needs, whatever its panels do. Asked
 		// as the window is drawn, so it can measure text.
 		virtual unsigned int GetMinWidth() { return 0; };

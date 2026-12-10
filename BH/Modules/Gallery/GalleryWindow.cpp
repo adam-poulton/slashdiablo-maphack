@@ -15,6 +15,8 @@ void GalleryWindow::OnLoad() {
 	BH::config->ReadToggle("Show Gallery", "None", false, Toggles["Show Gallery"]);
 
 	CreateUI("Gallery", "Gallery", GALLERY_WINDOW_WIDTH, GALLERY_WINDOW_HEIGHT, false);
+	GetUI()->EnableFooterInHand("Discard", "Confirm", [this]() { inHand = false; },
+		[this]() { inHand = false; });
 
 	AddPanel(new GalleryControlsPanel(GetUI()));
 	AddPanel(new GalleryListsPanel(GetUI()));
@@ -28,6 +30,21 @@ void GalleryWindow::OnLoad() {
 // it stays.
 std::string GalleryWindow::GetUpdated() {
 	return "Settings updated";
+}
+
+// Its button turns the footer to what it shows of something in hand, and either
+// button of that turns it back.
+void GalleryWindow::RevertUpdates() {
+	inHand = true;
+}
+
+void GalleryWindow::OnDraw() {
+	WindowModule::OnDraw();
+	if (!IsOpen())
+		return;
+	Lock();
+	GetUI()->SetFooterInHand(inHand ? "New rule" : "");
+	Unlock();
 }
 
 std::vector<ChatCommand> GalleryWindow::GetOwnCommands() {

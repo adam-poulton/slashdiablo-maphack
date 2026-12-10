@@ -9,7 +9,9 @@
 #include "../Maphack/Maphack.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
-#include "../../D2Ptrs.h"
+#include "../../Drawing/Organisms/Popups.h"
+
+using namespace Drawing;
 
 // What a window nobody has sized yet opens at: wide enough for the editors to lay
 // their fields in two columns, and no taller than a rule then needs.
@@ -25,6 +27,11 @@ void ForgeWindow::OnLoad() {
 		"nothing, it is still reached by typing .forge in chat.");
 
 	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
+	GetUI()->EnableFooterSave([this]() { Save(); });
+	GetUI()->EnableFooterInHand("Discard", "Confirm",
+		[this]() { if (MarkerPanel* front = FrontTab()) front->DiscardInHand(); },
+		[this]() { if (MarkerPanel* front = FrontTab()) front->ConfirmInHand(); });
+	ask = new Dialoghook(GetUI()->GetVisibility());
 	// The tabs are what the Forge styles, so they are shown even where there is
 	// only one of them.
 	GetUI()->SetLoneTabShown(true);
@@ -51,21 +58,15 @@ void ForgeWindow::OnLoad() {
 
 	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
 	AddPanel(items);
+}
 
-	SetEdits([](const Settings::Descriptor& setting) {
-		return setting.category == Settings::Category::Clickables ||
-			setting.category == Settings::Category::Monsters ||
-			setting.category == Settings::Category::Townsfolk ||
-			setting.category == Settings::Category::Items;
-	});
+ForgeWindow::~ForgeWindow() {
+	delete ask;
 }
 
 void ForgeWindow::AddItemRule(const ItemForge::Rule& rule) {
 	ShowPanel(items);
 	ShowWindow(true);
-	// What Revert changes goes back to is remembered as the window is seen to
-	// have opened, which has to be before the rule is in.
-	CheckOpenState();
 	items->AddRule(rule);
 }
 
@@ -74,21 +75,95 @@ void ForgeWindow::AddMonsterRule(const MonsterMarks::Rule& rule) {
 		return;
 	ShowPanel(monsters);
 	ShowWindow(true);
-	CheckOpenState();
 	monsters->AddRule(rule);
 }
 
-// A file that cannot be saved is said across the top of every tab while the
-// window is open, and here, as the window goes, where that can no longer be read.
-void ForgeWindow::OnOpenStateChanged(bool open) {
-	if (open || !D2CLIENT_GetPlayerUnit())
-		return;
-	for (ForgeFile* file : { BH::forge, BH::itemForge }) {
-		const std::string& problem = file->GetProblem();
-		if (!problem.empty())
-			PrintText(Red, "\377c4Forge:\377c1 %s, so your changes are not saved.",
-				problem.c_str());
+MarkerPanel* ForgeWindow::FrontTab() {
+	UIPanel* front = GetFrontPanel();
+	for (MarkerPanel* tab : { clickables, (MarkerPanel*)monsters, (MarkerPanel*)townsfolk,
+			(MarkerPanel*)items }) {
+		if (tab && tab == front)
+			return tab;
 	}
+	return NULL;
+}
+
+// Both files, whichever of them fails. One that cannot be written says so across
+// the top of every tab, and what was to go into it stays unsaved.
+bool ForgeWindow::Save() {
+	const bool markers = BH::forge->Save(), filter = BH::itemForge->Save();
+	unsaved = BH::forge->HasChanges() || BH::itemForge->HasChanges();
+	if (markers && filter)
+		Toasthook::Show("Forge saved");
+	return markers && filter;
+}
+
+// The modules are told, since putting a value back is as much a change to act
+// on as moving it was.
+void ForgeWindow::Discard() {
+	BH::forge->Revert();
+	BH::itemForge->Revert();
+	Settings::MarkAllChanged();
+	unsaved = false;
+}
+
+std::string ForgeWindow::GetUpdated() {
+	unsaved = BH::forge->HasChanges() || BH::itemForge->HasChanges();
+	return unsaved ? "Unsaved changes" : "";
+}
+
+// Discarding cannot be undone, so it is asked about first.
+void ForgeWindow::RevertUpdates() {
+	discardAsked = true;
+}
+
+bool ForgeWindow::MayClose() {
+	if (!unsaved)
+		return true;
+	closeAsked = true;
+	return false;
+}
+
+void ForgeWindow::OnDraw() {
+	WindowModule::OnDraw();
+
+	const bool close = closeAsked.exchange(false), discard = discardAsked.exchange(false);
+	if (!IsOpen())
+		return;
+
+	// What was just made is answered for before anything else in the footer is.
+	Lock();
+	MarkerPanel* front = FrontTab();
+	GetUI()->SetFooterInHand(front ? front->InHand() : std::string(),
+		!front || front->CanConfirmInHand());
+	Unlock();
+
+	if (close) {
+		// A save that fails leaves the window open, with why across its tabs.
+		ask->AskEither("Unsaved changes",
+			"Save what you have changed in the Forge before closing it?",
+			"Save changes", "Discard",
+			[this]() {
+				if (Save())
+					ShowWindow(false);
+			},
+			[this]() {
+				Discard();
+				ShowWindow(false);
+			});
+	} else if (discard) {
+		ask->Ask("Discard changes",
+			"Put everything in the Forge back as it was last saved? This cannot be undone.",
+			"Discard", true, [this]() { Discard(); });
+	}
+}
+
+// The dialog is drawn with the screen rather than the window, so it is put away
+// as the window goes, which with something unsaved is only as a game ends.
+// Nothing is written: none of what the Forge changes is in BH_settings.cfg.
+void ForgeWindow::OnOpenStateChanged(bool open) {
+	if (!open)
+		ask->Close();
 }
 
 std::vector<ChatCommand> ForgeWindow::GetOwnCommands() {

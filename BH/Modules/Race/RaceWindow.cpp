@@ -21,15 +21,19 @@ void RaceWindow::OnLoad() {
 	CreateTool("Race", "Race", RACE_WINDOW_WIDTH, RACE_WINDOW_HEIGHT);
 	panel = new RacePanel(GetUI());
 	AddPanel(panel);
+	GetUI()->EnableFooterInHand("Discard", "Confirm", [this]() { panel->DiscardInHand(); },
+		[this]() { panel->ConfirmInHand(); });
 }
 
-// What is changed here is a route, which is kept in a file of its own.
-std::string RaceWindow::GetUpdated() {
-	return panel->HasEdits() ? "Route updated" : "";
-}
-
-void RaceWindow::RevertUpdates() {
-	panel->RevertEdits();
+// A route being changed is what the footer is about, until it is confirmed or
+// discarded there.
+void RaceWindow::OnDraw() {
+	HudWindow::OnDraw();
+	if (!IsOpen())
+		return;
+	Lock();
+	GetUI()->SetFooterInHand(panel->InHand(), true, panel->CanDiscardInHand());
+	Unlock();
 }
 
 std::vector<ChatCommand> RaceWindow::GetOwnCommands() {

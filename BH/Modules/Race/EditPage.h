@@ -12,8 +12,10 @@
 // under a box that narrows them and is where a level to add is typed. A split is
 // carried to its place from either, and carried out of the route to remove it.
 //
-// Every change is written as it is made. Done goes back to the run page, and so
-// does Cancel, which is offered for a route just made and asks for it to go.
+// Every change is written as it is made. The page has no buttons of its own: the
+// window's footer offers to confirm the route, which goes back to the run page,
+// or to discard it, which goes back with the route as it was before, and with a
+// route just made gone.
 class EditPage {
 	public:
 		explicit EditPage(Drawing::HookGroup* group);
@@ -21,8 +23,18 @@ class EditPage {
 		void SetShown(bool show);
 
 		// Starts changing a route, by its id. One just made starts with the
-		// caret in its name and all of it selected, and can be cancelled.
+		// caret in its name and all of it selected.
 		void Begin(const std::string& id, bool made);
+
+		// Whether the route is one just made, and whether it can be put back or
+		// taken out, which it cannot while routes cannot be changed.
+		bool IsMade() const { return made; }
+		bool CanDiscard() const { return editable; }
+
+		// Asked for by a click, and done as the page next draws: leaving it with
+		// the route as it stands, or as it was before the page.
+		void Confirm() { doneClicked = true; }
+		void Discard() { cancelClicked = true; }
 
 		// Keeps what is being typed and lets go of the keyboard, as the page is
 		// left or the window goes.
@@ -32,18 +44,14 @@ class EditPage {
 		// is how wide the route's splits stand.
 		void Draw(unsigned int width, unsigned int height, unsigned int splitsWidth);
 
-		// True once, when the page is done with: Done or Cancel was clicked, or
-		// the route is no longer there. `cancel` is whether it was Cancel.
+		// True once, when the page is done with: it was confirmed or discarded,
+		// or the route is no longer there. `cancel` is whether a route just made
+		// was discarded, and is to go.
 		bool TakeDone(bool& cancel);
 
 		bool OnKey(bool up, BYTE key);
 
 		std::string GetStatus() const { return status; }
-
-		// Whether the route differs from what it was when Begin was called, and
-		// putting it back to that.
-		bool HasEdits() const { return hasEdits; }
-		void Revert();
 
 	private:
 		// The page: the route's splits, a line, and the splits there are to add.
@@ -56,13 +64,12 @@ class EditPage {
 		Drawing::Inputhook* nameBox;
 		Drawing::Listhook* splitList;
 
-		// The splits there are to add, and the ways back.
+		// The splits there are to add.
 		Drawing::Inputhook* findBox;
 		Drawing::Listhook* choiceList;
-		Drawing::Buttonhook* cancelButton;
-		Drawing::Buttonhook* doneButton;
 
 		std::string editing;	// the id of the route
+		bool made = false;		// which was made for this page
 		int split;				// the split of it picked, or -1
 		int choice;				// or the row of what there is to add that is
 		int splitPick, choicePick;	// the row of each list those were last put on
@@ -78,10 +85,9 @@ class EditPage {
 		bool editable;
 		std::string problem;	// why routes cannot be changed, or were not
 
-		// And as it was first read, which is what Revert goes back to.
+		// And as it was first read, which is what discarding goes back to.
 		Splits::Route began;
 		bool hasBegan = false;
-		bool hasEdits = false;
 
 		// What each list was last given.
 		std::vector<RaceRows::Row> splitRows;
@@ -109,6 +115,7 @@ class EditPage {
 		void TakeFind();
 		void TakePicks();
 		void TakeButtons();
+		void Revert();
 
 		// Makes a change that says which split it is to by its place, so only to
 		// the route as it is shown. One changed elsewhere since is read again

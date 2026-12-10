@@ -292,8 +292,9 @@ namespace Settings {
 	// Whether any of them differs from what was remembered.
 	bool HasChanged(const Scope& scope);
 
-	// Writes the settings to their files. A file is left alone where nothing in it
-	// has changed.
+	// Writes the settings kept in the config to it, which is left alone where
+	// nothing in it has changed. What the Forge styles is in files of its own,
+	// which are written only when the player saves them there.
 	void Persist();
 
 	// Treats everything as changed, so the next poll tells every module. Used
