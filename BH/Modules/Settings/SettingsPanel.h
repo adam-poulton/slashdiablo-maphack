@@ -6,6 +6,7 @@
 #include <vector>
 #include "../Window/UIPanel.h"
 #include "SettingsRegistry.h"
+#include "SettingsSearch.h"
 
 class HudSamplehook;
 class SettingsPanel;
@@ -143,11 +144,10 @@ class SettingsPanel : public UIPanel {
 			unsigned int boxRow, boxRows;
 			bool enabled;				// its parent is on, or it has no parent
 
-			// Lowercased label and config key, a heading's being those of the
-			// setting it switches by. Not the page: every row on a page
-			// carries the same one, so searching for it would match all of them
-			// and filter nothing. Where a result lives is drawn above it instead.
-			std::string searchKey;
+			// What a search finds the row by: its label and config key, a
+			// heading's being those of the setting it switches by, its page and
+			// section, and its help. Empty on a row a search passes over.
+			Settings::Search::Fields found;
 
 			// The heading of the section this row is in, which is never -1 on a
 			// row that is not itself a heading. It is what hides the row, whatever
@@ -196,7 +196,15 @@ class SettingsPanel : public UIPanel {
 		Drawing::Tooltiphook* helpTip;
 		int shownHelp;				// row the tip was built for, or -1
 
+		// Whether the tip is for the row the keyboard is on rather than the one
+		// under the mouse, which is whichever of them moved last, and the row
+		// and the cursor as they were last seen, to tell.
+		bool helpByKey;
+		int helpFocusRow;
+		unsigned int helpMouseX, helpMouseY;
+
 		std::string query;			// active filter, always lowercase
+		std::vector<std::string> words;	// the query's, every one of which a row must match
 		int focusRow;				// index into rows, or -1
 
 		// Folds, by name rather than by row, so they outlive the rows they
@@ -237,6 +245,10 @@ class SettingsPanel : public UIPanel {
 		// The Hotkeys page's rows: a heading for each page that binds a key and
 		// under it a row for each binding, appended to the rows of the pages.
 		void BuildHotkeys(Drawing::HookGroup* content);
+
+		// Makes every dropdown, and every text box with them, one width: as wide
+		// as the longest value any of them shows, within a limit.
+		void FitDropdowns();
 
 		// The rows on their own pages that bind a key, by their places in rows,
 		// the keys they were last seen bound to, and for each that shares its
@@ -346,6 +358,8 @@ class SettingsPanel : public UIPanel {
 		// both move without the rows being laid out again.
 		void ApplyFocusColors();
 
+		// Whether a row has anything for the tip to say.
+		bool HasHelp(unsigned int row);
 		void UpdateHelp();
 
 		// Keeps a box and the value behind it in step. Here rather than in the

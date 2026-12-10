@@ -78,8 +78,9 @@ Major features include:
   one to log in, and label or favourite them. An account another running client
   is signed in as is marked. Off is a single setting, and the accounts file is
   then never read - note that it holds passwords in plain text
-* Searchable settings window (`.settings`): every setting findable by name across
-  all pages, resizable, and remembering its size and position
+* Searchable settings window (`.settings`): every setting findable across all
+  pages by its name, its page and section, or the words that describe it,
+  resizable, and remembering its size and position
 * `.help` lists every chat command BH answers - see
   [Chat Commands](docs/Chat-Commands.md)
 * Tunable lobby waits: how long the client waits before calling a join failed,

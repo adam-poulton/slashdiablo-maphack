@@ -39,7 +39,7 @@ void SettingsWindow::OnLoad() {
 	// geometry is remembered under.
 	CreateUI("Settings", "Settings", SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT);
 
-	GetUI()->EnableSearch("Search all settings by name");
+	GetUI()->EnableSearch("Search all settings");
 
 	// The caret stays out of the box, so the arrow keys reach the settings.
 	// The codex wants the opposite, which is why this is a switch and not

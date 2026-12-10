@@ -111,6 +111,7 @@
     <ClCompile Include="TableRowsTests.cpp" />
     <ClCompile Include="SettingsBindingsTests.cpp" />
     <ClCompile Include="SettingsLayoutTests.cpp" />
+    <ClCompile Include="SettingsSearchTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="WholeRowsTests.cpp" />

@@ -68,8 +68,11 @@ using namespace Drawing;
 // crossed a greyed out row would read as the key having failed.
 #define SETTINGS_FOCUS_DISABLED	Silver
 
-// Controls whose width is not decided by their text.
+// Controls whose width is not decided by their text. Dropdowns and text boxes
+// grow together, from the first up to the second, to show the longest value of
+// any of them whole.
 #define SETTINGS_ENUM_WIDTH		120
+#define SETTINGS_ENUM_MOST		160
 #define SETTINGS_NUMBER_WIDTH	44
 #define SETTINGS_TEXT_WIDTH		120
 
@@ -171,6 +174,10 @@ SettingsPanel::SettingsPanel(UI* ui) :
 	chosen(0),
 	narrow(false),
 	shownHelp(-1),
+	helpByKey(false),
+	helpFocusRow(-1),
+	helpMouseX(0),
+	helpMouseY(0),
 	focusRow(-1),
 	foldsUnder(ui->GetConfigKey()),
 	scrollToRow(-1),
@@ -241,7 +248,7 @@ bool SettingsPanel::RailFits() {
 }
 
 std::string SettingsPanel::GetSearchPlaceholder() {
-	return "Search all settings by name";
+	return "Search all settings";
 }
 
 // Counted in settings rather than rows: the headings and notes between them are
@@ -261,7 +268,7 @@ std::string SettingsPanel::GetStatus() {
 		if (!query.empty() && rows[i].mirrorOf >= 0)
 			continue;
 		total++;
-		if (!query.empty() && rows[i].searchKey.find(query) != std::string::npos)
+		if (!query.empty() && Settings::Search::Matches(words, rows[i].found))
 			matching++;
 	}
 
@@ -361,7 +368,9 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
 			row.line->AddSpace(SETTINGS_HOTKEY_GAP);
 			row.hotkey = row.line->Add(new Keyhook(on, 0, 0, &master->toggleValue->toggle, ""));
 		}
-		row.searchKey = ToLower(master->label + " " + master->key);
+		row.found.own = ToLower(master->label + " " + master->key);
+		row.found.place = ToLower(page + " " + title);
+		row.found.about = ToLower(master->help);
 		byKey[master->key] = (unsigned int)rows.size();
 	}
 
@@ -403,6 +412,7 @@ void SettingsPanel::Build() {
 			pages.push_back(listed);
 	}
 	BuildHotkeys(content);
+	FitDropdowns();
 
 	BuildRail();
 	if (PageIndex(page) < 0)
@@ -414,6 +424,26 @@ void SettingsPanel::Build() {
 
 	ApplyFilter();
 	needsLayout = true;
+}
+
+// Measured here, on the draw thread, which is the one allowed to ask how wide
+// text is. One width for all of them, so their left edges read down a column
+// as the rows' names do, and the text boxes with them for the same reason.
+void SettingsPanel::FitDropdowns() {
+	unsigned int width = SETTINGS_ENUM_WIDTH;
+	for (const Row& row : rows) {
+		if (row.setting && row.setting->kind == Settings::KindEnum && row.control)
+			width = (std::max)(width, row.control->GetNaturalXSize());
+	}
+	width = (std::min)(width, (unsigned int)SETTINGS_ENUM_MOST);
+
+	for (Row& row : rows) {
+		if (!row.setting || !row.control || row.mirrorOf >= 0)
+			continue;
+		if (row.setting->kind != Settings::KindEnum && row.setting->kind != Settings::KindText)
+			continue;
+		row.line->SetRule(row.control, Flexhook::Rule::Fixed((int)width));
+	}
 }
 
 // A second row for every binding, which sets the same key as the first. Under
@@ -657,10 +687,12 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 		// A link is found by where it goes as well as by what is set there. The
 		// row an appearance opens from is found by nothing: what a search shows
 		// is the settings under it.
-		if (setting->kind == Settings::KindLink)
-			row.searchKey = ToLower(setting->label + " " + setting->action);
-		else if (setting->kind != Settings::KindHudStyle)
-			row.searchKey = ToLower(setting->label + " " + setting->key);
+		if (setting->kind != Settings::KindHudStyle) {
+			row.found.own = ToLower(setting->label + " " +
+				(setting->kind == Settings::KindLink ? setting->action : setting->key));
+			row.found.place = ToLower(page + " " + Settings::Layout::Of(section).section);
+			row.found.about = ToLower(setting->help);
+		}
 		// Set in under what it depends on only where that is in the same section:
 		// a setting can hang off a switch that is on another page, which still
 		// greys it out, and an indent under nothing would say it hung off the row
@@ -675,7 +707,7 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 				// Part of an appearance, and found by that word as well as its own.
 				if (rows[above->second].sample) {
 					row.under = (int)above->second;
-					row.searchKey += " " + ToLower(rows[above->second].setting->label);
+					row.found.own += " " + ToLower(rows[above->second].setting->label);
 				}
 			}
 		}
@@ -906,12 +938,13 @@ void SettingsPanel::KeepFolds() {
 // What is on screen: the page in hand, or - while a search is running - whatever
 // matched it, from every page.
 //
-// A heading's own words are never matched against the query. It is shown when
-// something under it survived, so that a result keeps the name of the section it
-// lives in however few of that section's settings matched, and so that matching
-// a heading's words cannot bring back a section none of whose settings were
-// asked for. One that switches its section is found as that setting is, by the
-// setting's name, and is then shown with nothing under it.
+// A heading is shown when something under it was found, so that a result keeps
+// the name of the section it lives in however few of that section's settings
+// matched. Its name, and its page's, are matched as where each setting under it
+// is rather than as a row of their own: a search for a section brings back its
+// settings, and one with other words narrows them. One that switches its
+// section is found as that setting is, and is shown with nothing under it
+// unless they are found too.
 void SettingsPanel::ApplyFilter() {
 	std::vector<bool> wanted(rows.size(), false);
 	for (unsigned int i = 0; i < rows.size(); i++) {
@@ -927,7 +960,7 @@ void SettingsPanel::ApplyFilter() {
 		}
 
 		// A heading with no switch has nothing to be found by.
-		if (row.searchKey.find(query) == std::string::npos)
+		if (!Settings::Search::Matches(words, row.found))
 			continue;
 		wanted[i] = true;
 		if (row.headingRow >= 0)
@@ -1331,22 +1364,39 @@ void SettingsPanel::ApplyFocusColors() {
 	}
 }
 
+bool SettingsPanel::HasHelp(unsigned int row) {
+	const Settings::Descriptor* setting = About(rows[row]);
+	return setting && (!setting->help.empty() || !SharedText(row).empty());
+}
+
 // Follows the mouse over the setting's name, which is the target the cursor is
-// already on, or anywhere along a heading that switches its section, which is
-// one target from end to end. A binding that shares its key says so under the
-// mouse as well, where the mark is. Rebuilt only when the row changes, as the
-// cursor rests on one row for many frames.
+// already on, or anywhere along a row that opens what is under it, which is one
+// target from end to end. A binding that shares its key says so under the mouse
+// as well, where the mark is. A key that moves onto a row describes that row
+// instead, until the mouse next moves, so the help is there for the keyboard
+// too. Rebuilt only when the row changes, as a row is in hand for many frames.
 void SettingsPanel::UpdateHelp() {
+	const unsigned int mouseX = *p_D2CLIENT_MouseX, mouseY = *p_D2CLIENT_MouseY;
+	if (focusRow != helpFocusRow) {
+		helpByKey = focusRow >= 0;
+		helpFocusRow = focusRow;
+	}
+	if (mouseX != helpMouseX || mouseY != helpMouseY) {
+		helpByKey = false;
+		helpMouseX = mouseX;
+		helpMouseY = mouseY;
+	}
+
 	int over = -1;
-	if (IsActive()) {
+	if (IsActive() && helpByKey) {
+		if (FocusPosition() >= 0 && HasHelp((unsigned int)focusRow))
+			over = focusRow;
+	} else if (IsActive()) {
 		for (unsigned int position = 0; position < shown.size() && over < 0; position++) {
 			Row& row = rows[shown[position]];
-			const Settings::Descriptor* setting = About(row);
-			if (!setting)
+			if (!HasHelp(shown[position]))
 				continue;
 			const bool also = !SharedText(shown[position]).empty();
-			if (setting->help.empty() && !also)
-				continue;
 			if (Over(Opens(row) ? (Hook*)row.line : NamedHook(row)) ||
 					(also && Over(row.hotkey)))
 				over = (int)shown[position];
@@ -1484,6 +1534,7 @@ bool SettingsPanel::InputFocused() {
 void SettingsPanel::Search(const std::string& text) {
 	const bool searching = !query.empty();
 	query = ToLower(Trim(text));
+	words = Settings::Search::Words(query);
 	if (!searching && !query.empty())
 		rail->ClearSelection();
 	box->SetScrollRow(0);
@@ -1776,7 +1827,9 @@ void SettingsPanel::OnClose() {
 	ClearInputFocus();
 	helpTip->SetActive(false);
 	shownHelp = -1;
+	helpByKey = false;
 	focusRow = -1;
+	helpFocusRow = -1;
 	opened.clear();
 	Search("");
 }

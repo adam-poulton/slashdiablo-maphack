@@ -574,6 +574,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Window\WindowModule.h" />
     <ClInclude Include="Modules\Settings\SettingsBindings.h" />
     <ClInclude Include="Modules\Settings\SettingsLayout.h" />
+    <ClInclude Include="Modules\Settings\SettingsSearch.h" />
     <ClInclude Include="Modules\Settings\SettingsRegistry.h" />
     <ClInclude Include="Modules\Settings\SettingsPanel.h" />
     <ClInclude Include="Modules\Settings\SettingsWindow.h" />
