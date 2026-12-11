@@ -772,17 +772,12 @@ void Shop::DrawRefreshButton() {
 	// alone, so a held button stays down with the mouse off it.
 	bool down = buttonHeld || refresher.Busy();
 
-	// The game's cell context is 0x48 bytes, zeroed, with the frame first and
-	// the cell file at 0x34.
-	struct {
-		CellContext context;
-		DWORD rest[4];
-	} cell = {};
-	cell.context.nCellNo = down ? 1 : 0;
-	cell.context.pCellFile = *p_D2CLIENT_ShopButtonCells;
+	CellContext context = {};
+	context.nCellNo = down ? 1 : 0;
+	context.pCellFile = *p_D2CLIENT_ShopButtonCells;
 	int x = GambleRefresh::ArtX(panelX);
 	int bottom = GambleRefresh::ArtBottom(panelY, screenHeight);
-	D2GFX_DrawAutomapCell2(&cell.context, x, bottom, (DWORD)-1, DRAW_MODE_NORMAL, NULL);
+	D2GFX_DrawAutomapCell2(&context, x, bottom, (DWORD)-1, DRAW_MODE_NORMAL, NULL);
 
 	int top = bottom - GambleRefresh::GLYPH_SIZE;
 	const std::vector<GambleRefresh::Run>& glyph = GambleRefresh::Glyph(down);

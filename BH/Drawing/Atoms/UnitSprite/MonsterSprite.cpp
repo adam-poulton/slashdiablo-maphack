@@ -150,17 +150,13 @@ void MonsterSprite::Draw(int x, int y, unsigned int firstLine, unsigned int line
 		if (first > last)
 			continue;
 
-		// The game's cell context is 0x48 bytes, zeroed, with the cell file at 0x34.
-		struct {
-			CellContext context;
-			DWORD rest[4];
-		} cell = {};
-		cell.context.nCellNo = piece.cell;
-		cell.context.pCellFile = cells;
+		CellContext context = {};
+		context.nCellNo = piece.cell;
+		context.pCellFile = cells;
 		CellPlace place = PlaceCell(pieceTop, (int)piece.height, first - pieceTop, last - first + 1,
 			glide);
 		CellClip clip = { firstColumn, lastColumn, place.clipTop, place.clipBottom };
-		D2GFX_DrawAutomapCell(&cell.context, x + piece.x - sheet.box.left, place.y, &clip,
+		D2GFX_DrawAutomapCell(&context, x + piece.x - sheet.box.left, place.y, &clip,
 			piece.drawMode);
 	}
 }
