@@ -93,6 +93,7 @@ void Scrollhook::ClearRows() {
 	Lock();
 	rows.clear();
 	spanning.clear();
+	across.clear();
 	Unlock();
 }
 
@@ -107,6 +108,7 @@ void Scrollhook::ClearContents() {
 		delete content->Hooks.front();
 	rows.clear();
 	spanning.clear();
+	across.clear();
 	scrollRow = 0;
 	Unlock();
 }
@@ -152,6 +154,22 @@ unsigned int Scrollhook::AddBanded(Hook* hook, Banded* bands, unsigned int most)
 	return added.first;
 }
 
+void Scrollhook::AddAcross(unsigned int first, unsigned int count, Hook* hook) {
+	if (!hook || count == 0)
+		return;
+	Lock();
+	if (first + count <= rows.size()) {
+		Across added = { hook, first, count };
+		across.push_back(added);
+		bool known = false;
+		for (unsigned int i = 0; i < owned.size() && !known; i++)
+			known = (owned[i] == hook);
+		if (!known)
+			owned.push_back(hook);
+	}
+	Unlock();
+}
+
 void Scrollhook::Destroy(Hook* hook) {
 	Lock();
 	for (Row& row : rows)
@@ -159,6 +177,9 @@ void Scrollhook::Destroy(Hook* hook) {
 	for (size_t i = spanning.size(); i-- > 0; )
 		if (spanning[i].hook == hook)
 			spanning.erase(spanning.begin() + i);
+	for (size_t i = across.size(); i-- > 0; )
+		if (across[i].hook == hook)
+			across.erase(across.begin() + i);
 	owned.erase(std::remove(owned.begin(), owned.end(), hook), owned.end());
 	Unlock();
 	delete hook;
@@ -267,6 +288,8 @@ void Scrollhook::ApplyRowVisibility() {
 		each.hook->SetActive(to > from);
 		each.bands->ShowBands(to > from ? from - each.first : 0, to > from ? to - from : 0);
 	}
+	for (const Across& each : across)
+		each.hook->SetActive(each.first >= scrollRow && each.first + each.count <= scrollRow + shown);
 }
 
 unsigned int Scrollhook::ThumbHeight() {
@@ -356,6 +379,9 @@ void Scrollhook::OnDraw() {
 	}
 	for (const Spanning& each : spanning)
 		each.hook->OnDraw();
+	for (const Across& each : across)
+		if (each.first >= scrollRow && each.first + each.count <= scrollRow + shown)
+			each.hook->OnDraw();
 
 	// Only when there is something to scroll, so a short panel is left clean.
 	if (GetMaxScrollRow() > 0) {

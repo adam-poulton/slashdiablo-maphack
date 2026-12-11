@@ -11,6 +11,7 @@
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
+#include "../Window/WindowModule.h"
 
 using namespace PlayEvents;
 
@@ -39,8 +40,6 @@ namespace {
 	const HudBlock::Place kHudPlace = { HudBlock::SideMiddle, HudBlock::SideNear, 0, 3 };
 	const HudStyle::Options kHudStyle = { "Session HUD", HudStyle::NamesAndFigures,
 		HudStyle::Standard };
-
-	const char* const kHeading = "Session";
 
 	std::string FiguresKey(int view) {
 		return std::string("Session HUD ") + HudLayout::NameOf((HudLayout::View)view) + " Figures";
@@ -107,21 +106,20 @@ void Session::OnLoad() {
 	history->Load();
 	Prune();
 
-	Settings::AddHeading(GetName(), Settings::Category::Display, kHeading);
-	Settings::AddBool(GetName(), Settings::Category::Display, "Session Tracker",
+	Settings::AddBool(GetName(), Settings::Section::SessionTracker, "Session Tracker",
 		"Session tracker", &enabled,
 		"Keeps track of a sitting on a character: time played, games, experience "
 		"and how fast it is coming, and deaths.");
-	Settings::AddBool(GetName(), Settings::Category::Display, "Keep Session History",
+	Settings::AddBool(GetName(), Settings::Section::SessionTracker, "Keep Session History",
 		"Keep session history", &keepHistory,
 		"Writes each session to a file of its own in BH\\sessions, beside the settings. "
 		"The session window lists them beside the one being played.",
 		"Session Tracker");
-	Settings::AddChoice(GetName(), Settings::Category::Display, KeptKey,
+	Settings::AddChoice(GetName(), Settings::Section::SessionTracker, KeptKey,
 		"Sessions kept", &sessionsKept, SessionRows::KeepNames(), SessionIndex::KeepChoices(),
 		"How many sessions are kept. Past that the oldest are deleted as a new one is "
 		"started. Unlimited keeps them all.", "Keep Session History");
-	Settings::AddBool(GetName(), Settings::Category::Display, "Session HUD",
+	Settings::AddBool(GetName(), Settings::Section::SessionHud, "Session HUD",
 		"Session HUD", &hudOn,
 		"Shows the session's figures over the game. It takes no clicks: type "
 		".hud move, or use Position HUD, to place it.",
@@ -129,27 +127,29 @@ void Session::OnLoad() {
 	std::vector<std::string> views;
 	for (int view = 0; view < HudLayout::ViewCount; view++)
 		views.push_back(HudLayout::NameOf((HudLayout::View)view));
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Session HUD View",
+	Settings::AddEnum(GetName(), Settings::Section::SessionHud, "Session HUD View",
 		"HUD view", &hudView, views,
 		"Line is one line, Compact has two figures to a row, and Full has one to a row "
 		"with its name in full. What each shows is picked on the HUD tab of the session "
 		"window.", "Session HUD");
-	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Session HUD", hudStyle);
+	HudStyle::Register(kHudStyle, GetName(), Settings::Section::SessionHud, "Session HUD", hudStyle);
+	Settings::AddLink(GetName(), Settings::Section::SessionHud, "HUD figures",
+		"Open Session", [] { WindowModule::OpenTool("Session", "HUD"); },
+		"What each view of the HUD shows is picked on the HUD tab of the Session window.");
 
 	for (int view = 0; view < HudLayout::ViewCount; view++) {
-		Settings::AddRecord(GetName(), Settings::Category::Hud, FiguresKey(view),
+		Settings::AddRecord(GetName(), Settings::Section::SessionHudFigures, FiguresKey(view),
 			HudLayout::NameOf((HudLayout::View)view),
 			[view]() { return hudFigures[view]; },
 			[view](const std::string& text) { hudFigures[view] = text; });
 	}
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, kHeading);
-	Settings::AddKey(GetName(), Settings::Category::Input, "Session HUD Cycle View",
+	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session HUD Cycle View",
 		"Cycle HUD view", &cycleViewKey, "Steps the session HUD on to its next view.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Session HUD Position",
+	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session HUD Position",
 		"Position HUD", &placeHudKey,
 		"Lets the session HUD be dragged to where you want it, and again to finish.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Session New",
+	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session New",
 		"New session", &newSessionKey,
 		"Ends the session and starts another from the game you are in.");
 }

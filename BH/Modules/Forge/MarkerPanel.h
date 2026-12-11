@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include "MarkerList.h"
+#include "../Settings/SettingsLayout.h"
 #include "../Window/UIPanel.h"
 #include "../../Config.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
@@ -89,7 +90,7 @@ class MarkerPanel : public UIPanel {
 			std::string parentLabel;
 		};
 
-		std::string category;
+		Settings::Section section;
 		std::vector<Marker> markers;
 		unsigned int builtVersion;	// registry version the markers were built for
 
@@ -270,7 +271,7 @@ class MarkerPanel : public UIPanel {
 
 	public:
 		// The tab is called name, and shows what is registered under category.
-		MarkerPanel(Drawing::UI* ui, std::string name, std::string category);
+		MarkerPanel(Drawing::UI* ui, std::string name, Settings::Section section);
 		~MarkerPanel();
 
 		void OnDraw();

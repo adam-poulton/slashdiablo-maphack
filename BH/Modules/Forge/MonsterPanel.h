@@ -137,7 +137,7 @@ class MonsterPanel : public MarkerPanel {
 	public:
 		// The tab is called name, shows the markers registered under category,
 		// and edits the rules given.
-		MonsterPanel(Drawing::UI* ui, std::string name, std::string category,
+		MonsterPanel(Drawing::UI* ui, std::string name, Settings::Section section,
 			MonsterMarks::RuleList* rules);
 
 		// Puts a rule made elsewhere last in the list and picks it, as the panel

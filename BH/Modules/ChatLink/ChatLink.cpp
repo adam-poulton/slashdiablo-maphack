@@ -397,13 +397,12 @@ void ChatLink::OnLoad() {
 	LoadConfig();
 	ApplyPatches();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Item links");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Item Links",
+	Settings::AddBool(GetName(), Settings::Section::ItemsLinks, "Item Links",
 		"Link items in chat", &enabled,
 		"With the chat box open, hold the modifier and left click an item to put a "
 		"link to it in your message. Links others send read as the item's name, with "
 		"its tooltip under the cursor.");
-	Settings::AddEnum(GetName(), Settings::Category::Input, "Item Link Modifier",
+	Settings::AddEnum(GetName(), Settings::Section::ItemsLinks, "Item Link Modifier",
 		"Link modifier", &modifier,
 		std::vector<std::string>(ModifierNames, ModifierNames + 3),
 		"The key held while clicking an item to link it.", "Item Links");

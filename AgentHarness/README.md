@@ -189,9 +189,9 @@ exits with the worst result.
   "steps": [
     {"do": ["key:f10"]},
     {"check": "the window opens", "drawn": {"window": "Settings"}},
-    {"do": [{"click": {"text": "Map"}}, "wait:0.5", "move:900,560"]},
+    {"do": [{"click": {"text": "Items"}}, "wait:0.5", "move:900,560"]},
     {"check": "a setting is named at the left of its row, its binding at the right",
-     "drawn": {"text": "Not Set", "row_of": {"text": "Draw paths"}, "right_of": {"text": "Draw paths"}}}
+     "drawn": {"text": "Not set", "row_of": {"text": "Hide redundant scrolls"}, "right_of": {"text": "Hide redundant scrolls"}}}
   ]
 }
 ```
@@ -307,7 +307,7 @@ out of that log. Its fields say what the item is:
 Its relations say where the item is against others. Each takes a selector of
 its own, and holds when at least one other item that selector picks stands
 that way to the item. A list of selectors holds when each of them does, as in
-`"column_of": [{"text": "Draw paths"}, {"text": "Not Set"}]` for a band
+`"column_of": [{"text": "Draw paths"}, {"text": "Not set"}]` for a band
 across both; a key given twice in one object is refused, since JSON would keep
 only the last.
 

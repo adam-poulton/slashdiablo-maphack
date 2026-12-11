@@ -5,6 +5,11 @@
 #include "../../Config.h"
 #include "../../Constants.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "SettingsLayout.h"
+
+namespace HudStyle {
+	struct Style;
+}
 
 // Where modules say what their settings are, rather than drawing them.
 //
@@ -14,44 +19,11 @@
 // had to exist before the first registration would have to be named to sort
 // first, and adding a module could silently reorder the settings.
 //
-// A descriptor says what a setting is, never what it looks like. Where it goes,
-// how wide it is, what its control is and how it reflows are the window's to
-// decide - that is what makes the settings searchable and resizable at all.
+// A descriptor says what a setting is, never what it looks like. Which section
+// it is in is all it says of where it goes (see SettingsLayout.h); how wide it
+// is, what its control is and how it reflows are the window's to decide - that
+// is what makes the settings searchable and resizable at all.
 namespace Settings {
-	// The tabs, named once.
-	namespace Category {
-		// Map is the automap and nothing else. What the game draws outside it -
-		// the light the scene is lit by, the weather over it, what is written on
-		// top of it - is Display, which is the line between the two: a setting
-		// belongs to Map only if turning the automap off would make it moot.
-		const char* const Map = "Map";
-		const char* const Display = "Display";
-		const char* const Filter = "Filter";
-		const char* const Input = "Input";
-		const char* const Lobby = "Lobby";
-
-		// How markers on the automap are drawn, a tab of the Forge for each kind
-		// of thing marked. Not tabs of the settings window, which is why it lists
-		// the categories it shows rather than taking every one registered.
-		const char* const Clickables = "Clickables";
-		const char* const Monsters = "Monsters";
-		const char* const Townsfolk = "Townsfolk";
-		const char* const Items = "Items";
-
-		// What each view of a HUD shows, picked on the HUD's own page of its window
-		// and not in the settings window.
-		const char* const Hud = "HUD";
-	}
-
-	// Headings that more than one module registers under. Two modules naming the
-	// same heading make one section of it, which holds only while they spell it
-	// identically.
-	namespace Heading {
-		const char* const PanelHotkeys = "Panel hotkeys";
-		const char* const Notifications = "Notifications";
-		const char* const Gambling = "Gambling";
-	}
-
 	enum Kind {
 		KindBool,		// a bool on its own, checkbox
 		KindToggle,		// a Toggle: a checkbox and the hotkey that flips it
@@ -62,9 +34,10 @@ namespace Settings {
 		KindSlider,		// a number dragged along a rail
 		KindText,		// a line of text typed into a box
 		KindNote,		// no value at all: something the panel has to say
-		KindHeading,	// a rule across the panel, naming the settings below it
 		KindMapIcon,	// how a marker is drawn on the map: icon, size, colours, border, line
 		KindRecord,		// a value in a shape of the module's own, kept as text
+		KindHudStyle,	// no value of its own: how a HUD is written, which the settings under it set
+		KindLink,		// no value at all: opens the window the rest of a feature is set in
 	};
 
 	// Which value pointer means anything follows from the kind. The hotkey, enum,
@@ -73,7 +46,7 @@ namespace Settings {
 	// five that are the same type.
 	struct Descriptor {
 		std::string owner;		// module name, for telling it what changed
-		std::string category;	// which tab the setting lands under
+		Section section;		// where it is shown
 		std::string key;		// the config key, and what a search matches on
 		std::string label;
 		std::string help;		// optional, shown on hover
@@ -101,12 +74,16 @@ namespace Settings {
 		MapIconOptions styleOptions;		// KindMapIcon, what can be changed about it
 		std::function<std::string()> writeRecord;				// KindRecord
 		std::function<void(const std::string&)> readRecord;	// KindRecord
+		const HudStyle::Style* hudStyle;	// KindHudStyle, the style its row shows
+		bool hudFigures;					// KindHudStyle, names with figures and not whole lines
+		std::string action;					// KindLink, what its button says
+		std::function<void()> open;			// KindLink
 
-		Descriptor() : kind(KindBool), boolValue(NULL), toggleValue(NULL),
+		Descriptor() : section(Section::Count), kind(KindBool), boolValue(NULL), toggleValue(NULL),
 			intValue(NULL), textValue(NULL), numberMax(0), numberMin(0),
 			numberStep(1), textMax(0), swatch(MapIcon::Square),
 			opacityValue(NULL), opacitySteps(Drawing::Opacity::Smooth),
-			styleValue(NULL) {};
+			styleValue(NULL), hudStyle(NULL), hudFigures(true) {};
 	};
 
 	// A colour's opacity, in percent, and the steps it is chosen in: Smooth for a
@@ -121,26 +98,27 @@ namespace Settings {
 	};
 
 	// Registration. The order settings are registered in is the order they are
-	// shown in within their category, so a module lists its settings in the order
-	// it wants them read.
+	// shown in within their section, so a module lists a section's settings in
+	// the order it wants them read. Two modules that name one section share it,
+	// the one loaded first leading.
 	//
 	// A parent names another setting's key: this one belongs under it and means
 	// nothing while it is off. Left empty for a setting that stands alone.
-	void AddBool(std::string owner, std::string category, std::string key,
+	void AddBool(std::string owner, Section section, std::string key,
 		std::string label, bool* value, std::string help = "",
 		std::string parent = "");
 
-	void AddToggle(std::string owner, std::string category, std::string key,
+	void AddToggle(std::string owner, Section section, std::string key,
 		std::string label, Toggle* value, std::string help = "",
 		std::string parent = "");
 
-	void AddKey(std::string owner, std::string category, std::string key,
+	void AddKey(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, std::string help = "",
 		std::string parent = "");
 
 	// Options that are colours can each be written in one, so that the list shows
 	// what it offers.
-	void AddEnum(std::string owner, std::string category, std::string key,
+	void AddEnum(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, std::vector<std::string> options,
 		std::string help = "", std::string parent = "",
 		std::vector<TextColor> optionColors = std::vector<TextColor>());
@@ -149,7 +127,7 @@ namespace Settings {
 	// setting to a round figure, or that has a value meaning something a number does
 	// not say, such as no limit. The value is the number, and so is what the config
 	// holds. The module makes sure it starts as one of them.
-	void AddChoice(std::string owner, std::string category, std::string key,
+	void AddChoice(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, std::vector<std::string> options,
 		std::vector<unsigned int> values, std::string help = "",
 		std::string parent = "");
@@ -168,7 +146,7 @@ namespace Settings {
 	// A colour with an opacity is one setting, as a slider with a switch is: the
 	// opacity is chosen in the colour's picker, and changing it is a change to the
 	// colour. The module reads and writes it under a config key of its own.
-	void AddColor(std::string owner, std::string category, std::string key,
+	void AddColor(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, std::string help = "",
 		std::string parent = "", MapIcon::Icon swatch = MapIcon::Square,
 		ColorOpacity opacity = ColorOpacity());
@@ -176,7 +154,7 @@ namespace Settings {
 	// A ceiling of 0 means there is none. The window clamps to it as the box is
 	// typed into, so a module does not have to watch its own setting for a value
 	// it cannot use.
-	void AddNumber(std::string owner, std::string category, std::string key,
+	void AddNumber(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, unsigned int max = 0,
 		std::string help = "", std::string parent = "");
 
@@ -200,7 +178,7 @@ namespace Settings {
 	// names the row, so its box shares a column with every plain on/off setting.
 	// The module still reads and writes the bool under a config key of its own;
 	// the registry only draws it.
-	void AddSlider(std::string owner, std::string category, std::string key,
+	void AddSlider(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, unsigned int min,
 		unsigned int max, unsigned int step, std::string unit = "",
 		std::string help = "", std::string parent = "",
@@ -213,7 +191,7 @@ namespace Settings {
 	//
 	// The string the module already reads its config into, so saving is the config
 	// writing back through the same pointer it read through.
-	void AddText(std::string owner, std::string category, std::string key,
+	void AddText(std::string owner, Section section, std::string key,
 		std::string label, std::string* value, unsigned int maxLength = 0,
 		std::string help = "", std::string parent = "");
 
@@ -224,7 +202,7 @@ namespace Settings {
 	// The module binds the style to the Forge's file, with ForgeStore::BindStyle(),
 	// which reads and writes it; the registry only says what it is and what of it
 	// can be changed.
-	void AddMapIcon(std::string owner, std::string category, std::string key,
+	void AddMapIcon(std::string owner, Section section, std::string key,
 		std::string label, MapIconStyle* value, MapIconOptions options,
 		std::string help = "", std::string parent = "");
 
@@ -236,7 +214,7 @@ namespace Settings {
 	// while nothing has changed.
 	//
 	// Where the value is kept is the module's business, as it is for a map icon.
-	void AddRecord(std::string owner, std::string category, std::string key,
+	void AddRecord(std::string owner, Section section, std::string key,
 		std::string label, std::function<std::string()> write,
 		std::function<void(const std::string&)> read, std::string help = "",
 		std::string parent = "");
@@ -245,21 +223,29 @@ namespace Settings {
 	// does. A note carries no value and nothing can be bound to it, but it is
 	// still a descriptor so that it wraps to the window and can be found by a
 	// search, neither of which loose text drawn into a tab can do.
-	void AddNote(std::string owner, std::string category, std::string text);
+	void AddNote(std::string owner, Section section, std::string text);
 
-	// Names the run of settings that follows it, for a category long enough that
-	// it wants breaking up. Structure rather than prose, which is why it is not a
-	// note: it is never wrapped and never carries help.
-	void AddHeading(std::string owner, std::string category, std::string text);
+	// How a HUD is written, as one row: it shows the style as the HUD draws it,
+	// and opens the settings registered after it that name its key as their
+	// parent, which are the parts of the style. The key is only that name:
+	// nothing is kept under it. `figures` says the HUD writes names with figures,
+	// each in a colour, and not whole lines in one.
+	void AddHudStyle(std::string owner, Section section, std::string key,
+		std::string label, const HudStyle::Style* style, bool figures,
+		std::string help = "", std::string parent = "");
+
+	// A way to the window the rest of a feature is set in: a name for what is
+	// set there, and a button that opens the window, named as the Tools menu
+	// names it. The button is no wider than a dropdown, so the row fits where
+	// any other does. `open` is run with the handlers of other clicks, on the
+	// game's own thread.
+	void AddLink(std::string owner, Section section, std::string label,
+		std::string action, std::function<void()> open, std::string help = "");
 
 	const std::vector<Descriptor>& All();
-	std::vector<const Descriptor*> InCategory(const std::string& category);
 
-	// Categories in the order they were first registered. The window imposes its
-	// own order on top of this - a taxonomy that followed module load order would
-	// be alphabetical by class name, which is how the old settings window ended up
-	// with tabs called Misc, Interaction and Gamble.
-	std::vector<std::string> Categories();
+	// A section's settings, in the order they were registered in.
+	std::vector<const Descriptor*> In(Section section);
 
 	// Bumped by every registration, so a panel that has already laid itself out
 	// can tell it needs to again without comparing the whole registry.

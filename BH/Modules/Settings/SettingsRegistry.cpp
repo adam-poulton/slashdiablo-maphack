@@ -25,13 +25,13 @@ namespace Settings {
 	// The fields every kind shares, so each of the registration calls below says
 	// only what is different about its own kind.
 	static Descriptor Common(Kind kind, const std::string& owner,
-			const std::string& category, const std::string& key,
+			Section section, const std::string& key,
 			const std::string& label, const std::string& help,
 			const std::string& parent) {
 		Descriptor descriptor;
 		descriptor.kind = kind;
 		descriptor.owner = owner;
-		descriptor.category = category;
+		descriptor.section = section;
 		descriptor.key = key;
 		descriptor.label = label;
 		descriptor.help = help;
@@ -39,45 +39,45 @@ namespace Settings {
 		return descriptor;
 	}
 
-	void AddBool(std::string owner, std::string category, std::string key,
+	void AddBool(std::string owner, Section section, std::string key,
 			std::string label, bool* value, std::string help,
 			std::string parent) {
-		Descriptor descriptor = Common(KindBool, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindBool, owner, section, key, label, help, parent);
 		descriptor.boolValue = value;
 		Add(descriptor);
 	}
 
-	void AddToggle(std::string owner, std::string category, std::string key,
+	void AddToggle(std::string owner, Section section, std::string key,
 			std::string label, Toggle* value, std::string help,
 			std::string parent) {
-		Descriptor descriptor = Common(KindToggle, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindToggle, owner, section, key, label, help, parent);
 		descriptor.toggleValue = value;
 		Add(descriptor);
 	}
 
-	void AddKey(std::string owner, std::string category, std::string key,
+	void AddKey(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, std::string help,
 			std::string parent) {
-		Descriptor descriptor = Common(KindKey, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindKey, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		Add(descriptor);
 	}
 
-	void AddEnum(std::string owner, std::string category, std::string key,
+	void AddEnum(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value,
 			std::vector<std::string> options, std::string help,
 			std::string parent, std::vector<TextColor> optionColors) {
-		Descriptor descriptor = Common(KindEnum, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindEnum, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.options = options;
 		descriptor.optionColors = optionColors;
 		Add(descriptor);
 	}
 
-	void AddChoice(std::string owner, std::string category, std::string key,
+	void AddChoice(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, std::vector<std::string> options,
 			std::vector<unsigned int> values, std::string help, std::string parent) {
-		Descriptor descriptor = Common(KindEnum, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindEnum, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.options = options;
 		descriptor.optionValues = values;
@@ -103,10 +103,10 @@ namespace Settings {
 		}
 	}
 
-	void AddColor(std::string owner, std::string category, std::string key,
+	void AddColor(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, std::string help,
 			std::string parent, MapIcon::Icon swatch, ColorOpacity opacity) {
-		Descriptor descriptor = Common(KindColor, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindColor, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.swatch = swatch;
 		descriptor.opacityValue = opacity.percent;
@@ -114,20 +114,20 @@ namespace Settings {
 		Add(descriptor);
 	}
 
-	void AddNumber(std::string owner, std::string category, std::string key,
+	void AddNumber(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, unsigned int max,
 			std::string help, std::string parent) {
-		Descriptor descriptor = Common(KindNumber, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindNumber, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.numberMax = max;
 		Add(descriptor);
 	}
 
-	void AddSlider(std::string owner, std::string category, std::string key,
+	void AddSlider(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, unsigned int min,
 			unsigned int max, unsigned int step, std::string unit,
 			std::string help, std::string parent, bool* onOff) {
-		Descriptor descriptor = Common(KindSlider, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindSlider, owner, section, key, label, help, parent);
 		descriptor.intValue = value;
 		descriptor.boolValue = onOff;
 		descriptor.numberMin = min;
@@ -137,29 +137,29 @@ namespace Settings {
 		Add(descriptor);
 	}
 
-	void AddText(std::string owner, std::string category, std::string key,
+	void AddText(std::string owner, Section section, std::string key,
 			std::string label, std::string* value, unsigned int maxLength,
 			std::string help, std::string parent) {
-		Descriptor descriptor = Common(KindText, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindText, owner, section, key, label, help, parent);
 		descriptor.textValue = value;
 		descriptor.textMax = maxLength;
 		Add(descriptor);
 	}
 
-	void AddMapIcon(std::string owner, std::string category, std::string key,
+	void AddMapIcon(std::string owner, Section section, std::string key,
 			std::string label, MapIconStyle* value, MapIconOptions options,
 			std::string help, std::string parent) {
-		Descriptor descriptor = Common(KindMapIcon, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindMapIcon, owner, section, key, label, help, parent);
 		descriptor.styleValue = value;
 		descriptor.styleOptions = options;
 		Add(descriptor);
 	}
 
-	void AddRecord(std::string owner, std::string category, std::string key,
+	void AddRecord(std::string owner, Section section, std::string key,
 			std::string label, std::function<std::string()> write,
 			std::function<void(const std::string&)> read, std::string help,
 			std::string parent) {
-		Descriptor descriptor = Common(KindRecord, owner, category, key, label, help, parent);
+		Descriptor descriptor = Common(KindRecord, owner, section, key, label, help, parent);
 		descriptor.writeRecord = write;
 		descriptor.readRecord = read;
 		Add(descriptor);
@@ -167,39 +167,39 @@ namespace Settings {
 
 	// The text is the label: there is no value for a key to name, and a search
 	// still has something to match on.
-	void AddNote(std::string owner, std::string category, std::string text) {
-		Add(Common(KindNote, owner, category, "", text, "", ""));
+	void AddNote(std::string owner, Section section, std::string text) {
+		Add(Common(KindNote, owner, section, "", text, "", ""));
 	}
 
-	void AddHeading(std::string owner, std::string category, std::string text) {
-		Add(Common(KindHeading, owner, category, "", text, "", ""));
+	void AddHudStyle(std::string owner, Section section, std::string key,
+			std::string label, const HudStyle::Style* style, bool figures,
+			std::string help, std::string parent) {
+		Descriptor descriptor = Common(KindHudStyle, owner, section, key, label, help, parent);
+		descriptor.hudStyle = style;
+		descriptor.hudFigures = figures;
+		Add(descriptor);
+	}
+
+	void AddLink(std::string owner, Section section, std::string label,
+			std::string action, std::function<void()> open, std::string help) {
+		Descriptor descriptor = Common(KindLink, owner, section, "", label, help, "");
+		descriptor.action = action;
+		descriptor.open = open;
+		Add(descriptor);
 	}
 
 	const std::vector<Descriptor>& All() {
 		return Store();
 	}
 
-	std::vector<const Descriptor*> InCategory(const std::string& category) {
+	std::vector<const Descriptor*> In(Section section) {
 		const std::vector<Descriptor>& all = Store();
 		std::vector<const Descriptor*> found;
 		for (unsigned int i = 0; i < all.size(); i++) {
-			if (all[i].category.compare(category) == 0)
+			if (all[i].section == section)
 				found.push_back(&all[i]);
 		}
 		return found;
-	}
-
-	std::vector<std::string> Categories() {
-		const std::vector<Descriptor>& all = Store();
-		std::vector<std::string> names;
-		for (unsigned int i = 0; i < all.size(); i++) {
-			bool known = false;
-			for (unsigned int n = 0; n < names.size() && !known; n++)
-				known = (names[n].compare(all[i].category) == 0);
-			if (!known)
-				names.push_back(all[i].category);
-		}
-		return names;
 	}
 
 	unsigned int Version() {
@@ -223,7 +223,8 @@ namespace Settings {
 	};
 
 	static bool HasValue(const Descriptor& descriptor) {
-		return descriptor.kind != KindNote && descriptor.kind != KindHeading;
+		return descriptor.kind != KindNote && descriptor.kind != KindHudStyle &&
+			descriptor.kind != KindLink;
 	}
 
 	static Snapshot Read(const Descriptor& descriptor) {

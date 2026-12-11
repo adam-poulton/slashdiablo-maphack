@@ -231,7 +231,7 @@ AutomapInfo[19]:        XP: %SESSIONXPPERSEC% (now %RECENTXPPERSEC%)
 
 ## Settings
 
-Under `Session` on the Display tab of the settings window:
+On the Session page of the settings window:
 
 ```
 Session Tracker: True
@@ -257,6 +257,10 @@ Session HUD Border Color: 0xC6
   the list in the session window too.
 * **Session HUD** - shows the HUD.
 * **HUD view** - `Line` (0), `Compact` (1) or `Full` (2).
+* **Appearance** - the row the next six are under, which shows the HUD's text
+  and panel as they will be drawn and follows each change. Click it, or press
+  Enter or the right arrow on it, to open them under it. They start put away
+  whenever the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
   with it.
 * **Name color** and **Figure color** - the colors of what names a figure and of
@@ -268,8 +272,8 @@ Session HUD Border Color: 0xC6
   line round it, as numbers in the game's palette. Click one in the settings
   window to pick it from all of them.
 
-The last six are on the `HUD` tab of the session window too. What each view
-shows is set only there, and kept as the names in the table above, in order:
+The last six are on the `HUD` tab of the session window too, which `Open
+Session` beside `HUD figures` opens. What each view shows is set only there, and kept as the names in the table above, in order:
 
 ```
 Session HUD Line Figures: session, game, gametime, xp
@@ -277,8 +281,8 @@ Session HUD Compact Figures: session, played, game, gametime, xp, recentxp
 Session HUD Full Figures: session, game, gametime, xp, gamexp, progress, tolevel, kills, killsmin, champions, uniques, deaths, lastdrop
 ```
 
-And the hotkeys, under `Session` and `Panel hotkeys` on the Input tab, none of
-them bound until you bind them:
+And the hotkeys, under `Keys` on the same page, none of them bound until you
+bind them:
 
 ```
 Show Session: True, None

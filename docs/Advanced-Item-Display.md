@@ -4,7 +4,7 @@ It also adds the item level, and the affix level where that differs, to an item'
 
 ## Where the rules are read from
 
-The rules ship in BH.cfg, beside BH_settings.cfg. To keep more than one filter, put each as its own `.cfg` in a `filters` folder next to them, and choose between them with "Filter source" on the Filter tab of the settings window. A filter is named by its file name without the extension, so `filters\Grail.cfg` is offered as "Grail"; BH.cfg itself is "BH (default)". The choice is saved as `Item Filter` in BH_settings.cfg.
+The rules ship in BH.cfg, beside BH_settings.cfg. To keep more than one filter, put each as its own `.cfg` in a `filters` folder next to them, and choose between them with "Filter source" on the Items page of the settings window. A filter is named by its file name without the extension, so `filters\Grail.cfg` is offered as "Grail"; BH.cfg itself is "BH (default)". The choice is saved as `Item Filter` in BH_settings.cfg.
 
 A chosen filter that cannot be read - the file is gone, or it holds no `ItemDisplay` rules - falls back to BH.cfg, and says so in game. The name is kept either way, so a filter that is missing today is still selected once it is back. `.reload` rereads both the settings and the filter, and picks up filters added to the folder since the game started.
 

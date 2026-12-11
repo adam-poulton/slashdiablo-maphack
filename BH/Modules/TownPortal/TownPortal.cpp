@@ -25,8 +25,7 @@ void TownPortal::OnLoad() {
 	delay = DEFAULT_PORTAL_DELAY;
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Town portal");
-	Settings::AddSlider(GetName(), Settings::Category::Input, "Portal Reentry Delay",
+	Settings::AddSlider(GetName(), Settings::Section::ControlsBelt, "Portal Reentry Delay",
 		"Portal re-entry delay", &delay, MIN_PORTAL_DELAY, MAX_PORTAL_DELAY, STEP_PORTAL_DELAY, " ms",
 		"How long after taking a town portal before you can take one again. "
 		"Off leaves the game's own wait.",

@@ -117,14 +117,14 @@ class WindowModule : public Module {
 		void SetSearchEveryPanel(bool every) { searchEveryPanel = every; };
 		void SetFocusSearchOnOpen(bool focus) { focusSearchOnOpen = focus; };
 
-		// Offers the key that summons the window as a setting, under the heading
-		// the panel hotkeys share. Called from the subclass's OnLoad, and only by
-		// a window there is a point in binding: one that appears by itself has no
-		// key to offer.
+		// Offers the key that summons the window as a setting, in the section
+		// the rest of what the window is for is set in. Called from the subclass's
+		// OnLoad, and only by a window there is a point in binding: one that
+		// appears by itself has no key to offer.
 		//
 		// The hotkey alone and not the toggle it belongs to, whose state is
 		// whether the window is on screen this moment.
-		void RegisterToggleKey(std::string category, std::string label,
+		void RegisterToggleKey(Settings::Section section, std::string label,
 			std::string help);
 
 		// The commands the window answers itself, as opposed to those its panels
@@ -158,6 +158,11 @@ class WindowModule : public Module {
 
 		// Every window made as a tool, in the order of their titles.
 		static const std::vector<WindowModule*>& GetTools();
+
+		// Opens the tool of a title, in front, on the panel of a name where one
+		// is given. Nothing where the config has switched that tool off, as the
+		// Tools menu leaves it out.
+		static void OpenTool(const std::string& title, const std::string& panel = "");
 
 		std::string GetTitle() { return ui ? ui->GetName() : std::string(); };
 

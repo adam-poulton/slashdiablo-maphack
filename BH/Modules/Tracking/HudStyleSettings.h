@@ -1,9 +1,11 @@
 #pragma once
 #include <string>
 #include "HudStyle.h"
+#include "../Settings/SettingsLayout.h"
 
 // A HUD's style as something the player sets: the config keys it is kept under
-// and the rows it has in the settings window, the same for every HUD.
+// and the rows it has in the settings window, the same for every HUD. One row
+// shows the style and opens the rest, which are its parts.
 namespace HudStyle {
 	// What a HUD writes: names with figures beside them, each in a colour, or
 	// whole lines in one colour, which is its style's valueColor.
@@ -24,8 +26,9 @@ namespace HudStyle {
 	// colour are kept by name, and a name that is not in the list is the default.
 	void Read(const Options& options, Style& style);
 
-	// Registers the settings, from a module's OnLoad. `parent` is the key of the
-	// setting that turns the HUD on, or "" where there is none.
+	// Registers the settings, from a module's OnLoad, in the section the HUD's
+	// other settings are in. `parent` is the key of the setting that turns the
+	// HUD on, or "" where there is none.
 	void Register(const Options& options, const std::string& owner,
-		const std::string& category, const std::string& parent, Style& style);
+		Settings::Section section, const std::string& parent, Style& style);
 }

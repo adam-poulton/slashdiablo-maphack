@@ -45,6 +45,7 @@
 
 #include "Item.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Window/WindowModule.h"
 #include "../../D2Ptrs.h"
 #include "../../D2Strings.h"
 #include "../../BH.h"
@@ -248,73 +249,75 @@ void Item::ResetPatches() {
 // Whichever of the input box and the config value changed last wins, so the box follows a
 // config reload. Non-numeric text is ignored, leaving a half-typed box harmless.
 void Item::RegisterSettings() {
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Advanced Item Display",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsFilter, "Advanced Item Display",
 		"Advanced item display", &Toggles["Advanced Item Display"],
 		"Applies the item display rules from the filter source, and shows the item "
 		"and affix level in an item's properties.");
-	Settings::AddEnum(GetName(), Settings::Category::Filter, "Item Filter", "Filter source",
+	Settings::AddEnum(GetName(), Settings::Section::ItemsFilter, "Item Filter", "Filter source",
 		&filterSourceSetting, FilterSource::Options(BH::itemFilterSource),
 		"Which file the item display rules are read from: the one BH ships with, "
 		"or any .cfg in the filters folder.");
-	Settings::AddBool(GetName(), Settings::Category::Filter, "Use Forge Item Rules",
+	Settings::AddBool(GetName(), Settings::Section::ItemsFilter, "Use Forge Item Rules",
 		"Use Forge item rules", &ItemDisplay::ForgeEnabled(),
 		"Puts every item to the rules made in the Forge before the filter source's. "
 		"An item a Forge rule claims is shown or hidden by that rule alone. Off, "
 		"every item is the filter source's.", "Advanced Item Display");
-	Settings::AddBool(GetName(), Settings::Category::Filter, "Item Drop Sounds",
+	Settings::AddBool(GetName(), Settings::Section::ItemsFilter, "Item Drop Sounds",
 		"Drop sounds", &ItemDisplay::DropSoundsEnabled(),
 		"Plays the sound a Forge rule or its tier gives an item as the item drops. "
 		"When several drop at once only the best tier's is played.",
 		"Use Forge Item Rules");
+	Settings::AddLink(GetName(), Settings::Section::ItemsFilter, "Forge item rules",
+		"Open Forge", [] { WindowModule::OpenTool("Forge", "Items"); },
+		"The rules, tiers and names are made on the Items tab of the Forge.");
 	// Not shown in the settings window, which does not list the Forge's tabs:
 	// registered so that an edit in the Forge is unsaved work and can be put back.
-	Settings::AddRecord(GetName(), Settings::Category::Items,
+	Settings::AddRecord(GetName(), Settings::Section::ForgeItems,
 		std::string(ItemsTab) + ".filter", "Filter",
 		[]() { return ItemDisplay::ForgeFilter().Json(); },
 		[](const std::string& text) { ItemDisplay::ForgeFilter().SetJson(text); },
 		"", "Advanced Item Display");
-	Settings::AddEnum(GetName(), Settings::Category::Filter, "Filter Level", "Filter level",
+	Settings::AddEnum(GetName(), Settings::Section::ItemsFilter, "Filter Level", "Filter level",
 		&filterLevelSetting,
 		{ "0 - None", "1 - Minimal", "2 - Moderate", "3 - Aggressive" },
 		"How much of what drops is hidden, as the filter source defines it.");
-	Settings::AddEnum(GetName(), Settings::Category::Filter, "Ping Level", "Ping tiers <=",
+	Settings::AddEnum(GetName(), Settings::Section::ItemsFilter, "Ping Level", "Ping tiers <=",
 		&pingLevelSetting, { "0", "1", "2", "3", "4", "5", "6" },
 		"The highest tier that is still pinged.");
 
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Always Show Items",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsGround, "Always Show Items",
 		"Always show ground items", &Toggles["Always Show Items"],
 		"Keeps ground item names on screen without having to hold the show items key.");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Always Show Item Stat Ranges",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsDetails, "Always Show Item Stat Ranges",
 		"Show item stat ranges", &Toggles["Always Show Item Stat Ranges"],
 		"Shows the range each variable stat could have rolled.");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Suppress Invalid Stats", "Suppress invalid stats",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsDetails, "Suppress Invalid Stats", "Suppress invalid stats",
 		&Toggles["Suppress Invalid Stats"],
 		"Hides stat lines the game cannot describe rather than showing them raw.");
 
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Hide Redundant Scrolls", "Hide redundant scrolls",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsGround, "Hide Redundant Scrolls", "Hide redundant scrolls",
 		&Toggles["Hide Redundant Scrolls"],
 		"Hides scrolls on the ground once you are carrying enough of them, or no tome to hold them.");
-	Settings::AddNumber(GetName(), Settings::Category::Filter, "Scroll Visibility Threshold", "Hidden scroll threshold",
+	Settings::AddNumber(GetName(), Settings::Section::ItemsGround, "Scroll Visibility Threshold", "Hidden scroll threshold",
 		&scrollVisibilityThreshold, MAX_SCROLL_VISIBILITY_THRESHOLD,
 		"How many scrolls you have to be carrying before the rest are hidden.",
 		"Hide Redundant Scrolls");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Hide Redundant Gold Piles",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsGround, "Hide Redundant Gold Piles",
 		"Hide redundant gold piles", &Toggles["Hide Redundant Gold Piles"],
 		"Hides gold when you cannot carry any more.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Filter, Settings::Heading::Notifications);
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Item Drop Notifications", "Item drop notifications",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsNotifications, "Item Drop Notifications", "Item drop notifications",
 		&Toggles["Item Drop Notifications"], "Says in chat when an item drops.");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Item Close Notifications", "Item close notifications",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsNotifications, "Item Close Notifications", "Item close notifications",
 		&Toggles["Item Close Notifications"], "Says in chat when an item is nearby.");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Item Detailed Notifications",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsNotifications, "Item Detailed Notifications",
 		"Item detailed notifications", &Toggles["Item Detailed Notifications"],
 		"Includes what is on the item rather than only its name.");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Verbose Notifications", "Verbose notifications",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsNotifications, "Verbose Notifications", "Verbose notifications",
 		&Toggles["Verbose Notifications"],
 		"Says whether a notification was from an item dropping or coming into range.");
 
-	Settings::AddKey(GetName(), Settings::Category::Input, "Show Players Gear", "Show player's gear",
+	Settings::AddKey(GetName(), Settings::Section::ItemsDetails, "Show Players Gear", "Show player's gear",
 		&showPlayer, "Shows the gear of the player your cursor is over.");
 }
 

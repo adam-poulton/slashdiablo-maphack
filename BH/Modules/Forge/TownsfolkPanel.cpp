@@ -33,9 +33,9 @@ static_assert((int)MapIconOverride::LineUnchanged == (int)UnitMarks::LineUnchang
 	(int)MapIconOverride::LineOn == (int)UnitMarks::LineOn,
 	"the editor's line choices are the line changes");
 
-TownsfolkPanel::TownsfolkPanel(UI* ui, std::string name, std::string category,
+TownsfolkPanel::TownsfolkPanel(UI* ui, std::string name, Settings::Section section,
 		Townsfolk* townsfolk) :
-		MarkerPanel(ui, name, category), townsfolk(townsfolk),
+		MarkerPanel(ui, name, section), townsfolk(townsfolk),
 		model(townsfolk->People().Get()), seenRevision(townsfolk->People().Revision()),
 		built(false), editingIndex(-1), everyoneColor(NULL), everyoneColorLabel(NULL),
 		form(NULL), editor(NULL), nameBox(NULL), colorBox(NULL), colorLabel(NULL),

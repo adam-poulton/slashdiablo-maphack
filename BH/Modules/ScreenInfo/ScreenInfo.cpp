@@ -255,34 +255,31 @@ void ScreenInfo::OnLoad() {
 	L"Might", L"Prayer", L"Resist Fire", L"Holy Fire", L"Thorns", L"Defiance", L"Resist Cold", L"Blessed Aim", L"Vigor", L"Resist Lightning", L"Concentration", L"Holy Freeze", L"Cleansing", L"Holy Shock", L"Sanctuary", L"Meditation", L"Fanaticism", L"Redemption", L"Conviction", L"Salvation", 
 	L"Amplify Damage", L"Weaken", L"Decrepify", L"Lower Resist", L"Poisoned", L"Frozen"	};
 	
-	Settings::AddHeading(GetName(), Settings::Category::Display, "Experience");
-	Settings::AddToggle(GetName(), Settings::Category::Display, "Experience Meter",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenExperience, "Experience Meter",
 		"Experience meter", &Toggles["Experience Meter"],
 		"Shows how far through the level the character is, what this game has "
 		"added to that, and experience per second.");
-	Settings::AddSlider(GetName(), Settings::Category::Display, "Experience Meter Precision",
+	Settings::AddSlider(GetName(), Settings::Section::ScreenExperience, "Experience Meter Precision",
 		"Decimals", &expPrecision,
 		MIN_EXP_PRECISION, MAX_EXP_PRECISION, STEP_EXP_PRECISION, "",
 		"How many decimal places the experience meter writes its percentages to.",
 		"Experience Meter");
-	HudStyle::Register(kMeterStyle, GetName(), Settings::Category::Display, "Experience Meter",
+	HudStyle::Register(kMeterStyle, GetName(), Settings::Section::ScreenExperience, "Experience Meter",
 		meterStyle);
 
-	Settings::AddHeading(GetName(), Settings::Category::Display, "Buffs");
-	Settings::AddBool(GetName(), Settings::Category::Display, "Buff Timers",
+	Settings::AddBool(GetName(), Settings::Section::ScreenOverlays, "Buff Timers",
 		"Buff timers", &buffTimersOn,
 		"Counts down on a buff's icon how long it has left. A curse counts down "
 		"in gray, as it can be lifted early. A war cry from another barbarian is "
 		"a guess at their points until one like it has been seen to run out.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Map, "Automap text");
-	Settings::AddBool(GetName(), Settings::Category::Map, "Automap Info Customize",
+	Settings::AddBool(GetName(), Settings::Section::AutomapText, "Automap Info Customize",
 		"Customize automap text", &automapCustomized,
 		"Draws the lines on the automap with the settings below. Off, they are plain "
 		"gold text, which D2GL's minimap draws in its own way.");
-	HudStyle::Register(kAutomapStyle, GetName(), Settings::Category::Map,
+	HudStyle::Register(kAutomapStyle, GetName(), Settings::Section::AutomapText,
 		"Automap Info Customize", automapStyle);
-	Settings::AddBool(GetName(), Settings::Category::Map, "Automap Info Minimap Font",
+	Settings::AddBool(GetName(), Settings::Section::AutomapText, "Automap Info Minimap Font",
 		"D2GL minimap font", &automapMinimapFont,
 		"With D2GL's minimap and HD text on, writes the lines in the small capitals "
 		"of the minimap's clock.", "Automap Info Customize");

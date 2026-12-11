@@ -500,22 +500,21 @@ void ItemMover::LoadConfig() {
 void ItemMover::OnLoad() {
 	LoadConfig();
 
-	Settings::AddKey(GetName(), Settings::Category::Input, "Use TP Tome", "Quick town portal", &TpKey,
-		"Opens a town portal from the tome in your inventory.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Use Healing Potion", "Use healing potion",
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Healing Potion", "Use healing potion",
 		&HealKey, "Drinks the smallest healing potion you are carrying.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Use Mana Potion", "Use mana potion",
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Mana Potion", "Use mana potion",
 		&ManaKey, "Drinks the smallest mana potion you are carrying.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Use Rejuv Potion", "Use rejuv potion",
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Rejuv Potion", "Use rejuv potion",
 		&JuvKey, "Drinks the smallest rejuvenation potion you are carrying.");
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use TP Tome", "Quick town portal", &TpKey,
+		"Opens a town portal from the tome in your inventory.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "QOL hotkeys");
-	Settings::AddNote(GetName(), Settings::Category::Input,
+	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
 		"- Shift-leftclick identifies an item if there is an ID tome in your inventory.");
-	Settings::AddNote(GetName(), Settings::Category::Input,
+	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
 		"- Shift-rightclick moves an item between the stash or an open cube and your inventory.");
-	Settings::AddNote(GetName(), Settings::Category::Input, "- Ctrl-rightclick moves an item to the ground.");
-	Settings::AddNote(GetName(), Settings::Category::Input,
+	Settings::AddNote(GetName(), Settings::Section::ControlsClicks, "- Ctrl-rightclick moves an item to the ground.");
+	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
 		"- Ctrl-shift-rightclick moves an item into the cube without opening it.");
 
 }

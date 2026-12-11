@@ -8,6 +8,7 @@
 #include "../Settings/SettingsRegistry.h"
 #include "../Tracking/HudStyleSettings.h"
 #include "../Tracking/PlayFormat.h"
+#include "../Window/WindowModule.h"
 
 using namespace PlayEvents;
 
@@ -26,8 +27,6 @@ namespace {
 
 	// What a new character is: the level and experience the game starts one at.
 	const unsigned int kFirstLevel = 1;
-
-	const char* const kHeading = "Race";
 
 	// Where the HUD's place is kept, and where it goes until it is moved: the
 	// right of the screen, half way down.
@@ -83,12 +82,11 @@ void Race::OnLoad() {
 	if (WholeFile::Read(BH::path + DataFiles::RaceBests, kept) == WholeFile::Found::Text)
 		bests.Read(kept);
 
-	Settings::AddHeading(GetName(), Settings::Category::Display, kHeading);
-	Settings::AddBool(GetName(), Settings::Category::Display, "Race Timer",
+	Settings::AddBool(GetName(), Settings::Section::RaceTimer, "Race Timer",
 		"Race timer", &enabled,
 		"Times runs against a route, marking its splits from what happens in the "
 		"game. Type .race for its window, where a route is picked and a run started.");
-	Settings::AddBool(GetName(), Settings::Category::Display, "Race HUD",
+	Settings::AddBool(GetName(), Settings::Section::RaceHud, "Race HUD",
 		"Race HUD", &hudOn,
 		"Shows the run being timed over the game. It takes no clicks: type "
 		".race hud move, or use Position HUD, to place it.",
@@ -96,38 +94,40 @@ void Race::OnLoad() {
 	std::vector<std::string> views;
 	for (int view = 0; view < RaceHudLayout::ViewCount; view++)
 		views.push_back(RaceHudLayout::NameOf((RaceHudLayout::View)view));
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Race HUD View",
+	Settings::AddEnum(GetName(), Settings::Section::RaceHud, "Race HUD View",
 		"HUD view", &hudView, views,
 		"How much the HUD shows: the split the run is on, or every split.", "Race HUD");
-	HudStyle::Register(kHudStyle, GetName(), Settings::Category::Display, "Race HUD", hudStyle);
-	Settings::AddBool(GetName(), Settings::Category::Display, "Race Auto Start",
+	HudStyle::Register(kHudStyle, GetName(), Settings::Section::RaceHud, "Race HUD", hudStyle);
+	Settings::AddBool(GetName(), Settings::Section::RaceTimer, "Race Auto Start",
 		"Start a run with a new character", &autoStart,
 		"Times a run on the route picked from the moment a new character joins "
 		"its first game.", "Race Timer");
-	Settings::AddText(GetName(), Settings::Category::Display, "Race Route",
+	Settings::AddText(GetName(), Settings::Section::RaceTimer, "Race Route",
 		"Route", &routeId, 0,
 		"The route runs are timed on, by its id in race-routes.json: the one picked "
 		"in the race window.", "Race Timer");
-	Settings::AddEnum(GetName(), Settings::Category::Display, "Race Compare Clock",
+	Settings::AddEnum(GetName(), Settings::Section::RaceTimer, "Race Compare Clock",
 		"Compare runs on", &compareClock, { "Real time", "Time in game" },
 		"The clock a run is shown on and compared with its best by: all the time "
 		"since it began, or only the time spent in a game.", "Race Timer");
+	Settings::AddLink(GetName(), Settings::Section::RaceTimer, "Routes and splits",
+		"Open Race", [] { WindowModule::OpenTool("Race"); },
+		"Routes are made in the Race window, and the splits of each picked there.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, kHeading);
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race Run Start",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Start",
 		"Start run", &startKey,
 		"Starts timing a run on the route picked, in place of any being timed.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race Run Stop",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Stop",
 		"Stop run", &stopKey, "Gives up the run being timed.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race Run Split",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Split",
 		"Split", &splitKey, "Marks the split the run is on as reached.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race Run Undo",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Undo",
 		"Undo split", &undoKey, "Takes back the split last reached.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race Run Skip",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race Run Skip",
 		"Skip split", &skipKey, "Passes over the split the run is on.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race HUD Cycle View",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race HUD Cycle View",
 		"Cycle HUD view", &cycleViewKey, "Steps the race HUD on to its next view.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Race HUD Position",
+	Settings::AddKey(GetName(), Settings::Section::RaceKeys, "Race HUD Position",
 		"Position HUD", &placeHudKey,
 		"Lets the race HUD be dragged to where you want it, and again to finish.");
 }

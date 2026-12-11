@@ -74,14 +74,14 @@ void Townsfolk::ReadConfig() {
 // the rest of what a name is drawn as.
 void Townsfolk::Register(const std::string& owner) {
 	const std::string key = std::string(Tab) + "." + EveryoneId;
-	Settings::AddMapIcon(owner, Settings::Category::Townsfolk, key, "All townsfolk",
+	Settings::AddMapIcon(owner, Settings::Section::ForgeTownsfolk, key, "All townsfolk",
 		&everyone.style, MapIconOptions(UnitMarks::Icons(), true, true),
 		"Everyone who can be talked to, in the towns and out of them.");
-	Settings::AddBool(owner, Settings::Category::Townsfolk, key + ".name", "Show name",
+	Settings::AddBool(owner, Settings::Section::ForgeTownsfolk, key + ".name", "Show name",
 		&everyone.named);
-	Settings::AddEnum(owner, Settings::Category::Townsfolk, key + ".nameColor", "Name color",
+	Settings::AddEnum(owner, Settings::Section::ForgeTownsfolk, key + ".nameColor", "Name color",
 		&everyone.nameColor, HudStyle::ColorNames(), "", "", HudStyle::OptionColors());
-	Settings::AddRecord(owner, Settings::Category::Townsfolk,
+	Settings::AddRecord(owner, Settings::Section::ForgeTownsfolk,
 		std::string(Tab) + "." + PeopleField, "People",
 		[this]() { return people.Json(); },
 		[this](const std::string& text) { people.SetJson(text); });

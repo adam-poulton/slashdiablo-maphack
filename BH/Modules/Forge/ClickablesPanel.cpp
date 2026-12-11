@@ -32,9 +32,9 @@ using namespace ShrineMarks;
 	"while it is in the active area around you and has not been used: the game does " \
 	"not say what a shrine does before then."
 
-ClickablesPanel::ClickablesPanel(UI* ui, std::string name, std::string category,
+ClickablesPanel::ClickablesPanel(UI* ui, std::string name, Settings::Section section,
 		MarkList* shrines) :
-		MarkerPanel(ui, name, category), shrines(shrines), model(shrines->Get()),
+		MarkerPanel(ui, name, section), shrines(shrines), model(shrines->Get()),
 		seenRevision(shrines->Revision()), built(false), editingKind(-1), form(NULL),
 		editor(NULL), addAction(NULL), drawn(NULL), wantAdd(false), addPicked(-1),
 		removeConfirmed(-1) {

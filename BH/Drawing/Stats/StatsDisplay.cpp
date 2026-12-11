@@ -147,12 +147,10 @@ StatsDisplay::StatsDisplay(std::string name) {
 	// Owned by the display and not by a module, so no module is told when one of
 	// them changes. Nothing has to be: each is read out of its variable as it is
 	// used.
-	Settings::AddHeading(GetName(), Settings::Category::Input,
-		Settings::Heading::PanelHotkeys);
-	Settings::AddKey(GetName(), Settings::Category::Input, "Character Stats",
+	Settings::AddKey(GetName(), Settings::Section::ScreenCharacterStats, "Character Stats",
 		"Character stats", &statsKey,
 		"Opens the panel of breakpoints, resistances and damage for your character.");
-	Settings::AddSlider(GetName(), Settings::Category::Display, "Character Stats Background Opacity",
+	Settings::AddSlider(GetName(), Settings::Section::ScreenCharacterStats, "Character Stats Background Opacity",
 		"Character stats opacity", &background, 0, HudStyle::BackgroundMax,
 		HudStyle::BackgroundStep, "%",
 		"How solid the panel behind your character's stats is. At 0% there is none.");

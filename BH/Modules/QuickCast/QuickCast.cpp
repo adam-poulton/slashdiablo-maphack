@@ -518,23 +518,22 @@ void __declspec(naked) HeldClicks_Interception()
 void QuickCast::OnLoad() {
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Skills");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Quick Cast Keys",
+	Settings::AddToggle(GetName(), Settings::Section::ControlsSkills, "Quick Cast Keys",
 		"Quick cast with skill keys", &keys,
 		"A skill's hotkey uses the skill at the cursor, and goes on using it for as "
 		"long as the key is held, as fast as the skill allows. A skill on the left "
 		"button is used standing still, as with Shift held.");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Quick Cast Mouse",
+	Settings::AddToggle(GetName(), Settings::Section::ControlsSkills, "Quick Cast Mouse",
 		"Quick cast with mouse buttons", &mouse,
 		"A held mouse button goes on using its skill on what is under the cursor, "
 		"and takes a new target when its own dies, where the game waits for another "
 		"click. A hold of the left button that began as a walk stays a walk.");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Quick Cast Corpses",
+	Settings::AddBool(GetName(), Settings::Section::ControlsSkills, "Quick Cast Corpses",
 		"Quick cast finds corpses", &corpses,
 		"With either quick cast on, a skill that needs a corpse, such as Corpse "
 		"Explosion, Raise Skeleton or Find Item, is used on the corpse under the "
 		"cursor, or else on the nearest one within ten yards of it.");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Quick Cast Allies",
+	Settings::AddBool(GetName(), Settings::Section::ControlsSkills, "Quick Cast Allies",
 		"Quick cast buffs allies", &allies,
 		"With either quick cast on, a held Enchant goes to the ally nearest the "
 		"cursor that is without it, within twenty yards and yourself included, and "

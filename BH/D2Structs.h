@@ -113,11 +113,19 @@ struct InteractStruct {
 	DWORD _2;					//0x18
 };
 
+// All 0x48 bytes the game zeroes before filling one in (D2Client 0x60317):
+// D2CMP reads past the cell file, and halts with "Unrecoverable internal
+// error" (D2CMP ordinal 10021) on a direction of 64 or more, so a context is
+// always zero-initialised whole.
 struct CellContext {
 	DWORD nCellNo;					//0x00
 	DWORD _1[12];					//0x04
 	CellFile* pCellFile;			//0x34
+	DWORD _2[2];					//0x38
+	DWORD nDirection;				//0x40
+	DWORD _3;						//0x44
 };
+static_assert(sizeof(CellContext) == 0x48, "the game's cell context is 0x48 bytes");
 
 // The area D2GFX_DrawAutomapCell keeps a cell inside, inclusive on every side.
 // Not a RECT: both x bounds come first (D2Client 0x60468 fills it for the

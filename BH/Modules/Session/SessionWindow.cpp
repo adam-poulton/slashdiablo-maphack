@@ -14,7 +14,7 @@
 void SessionWindow::OnLoad() {
 	LoadConfig();
 
-	RegisterToggleKey(Settings::Category::Input, "Session window",
+	RegisterToggleKey(Settings::Section::SessionKeys, "Session window",
 		"Opens the session window: what this sitting has come to, its games, and "
 		"the sessions before it. "
 		"Bound to nothing, it is still reached by typing .session in chat.");
@@ -34,11 +34,9 @@ void SessionWindow::OnLoad() {
 	// of the HUD, and the HUD's own settings. All but the figures are in the settings
 	// window as well.
 	SetEdits([](const Settings::Descriptor& setting) {
-		const std::string hudKeys = "Session HUD";
-		return setting.category == Settings::Category::Hud ||
-			(setting.category == Settings::Category::Display &&
-				(setting.key == Session::KeptKey ||
-					setting.key.compare(0, hudKeys.size(), hudKeys) == 0));
+		return setting.section == Settings::Section::SessionHudFigures ||
+			setting.section == Settings::Section::SessionHud ||
+			setting.key == Session::KeptKey;
 	});
 }
 

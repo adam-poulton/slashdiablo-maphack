@@ -24,22 +24,21 @@ void StashExport::OnLoad() {
 	// The key leads the section: the settings under it shape an export, and the
 	// key is what asks for one. It ships unbound, so the section is read before
 	// anything it describes can happen.
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Stash export");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Export Gear", "Export stash",
+	Settings::AddKey(GetName(), Settings::Section::ItemsExport, "Export Gear", "Export stash",
 		&exportGear,
 		"Writes your stash and inventory to a file under the stash folder.");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Include Equipment", "Include equipment",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsExport, "Include Equipment", "Include equipment",
 		&Toggles["Include Equipment"],
 		"Exports what the character is wearing as well as what is stored.");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Include Fixed Stats", "Include fixed stats",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsExport, "Include Fixed Stats", "Include fixed stats",
 		&Toggles["Include Fixed Stats"],
 		"Exports stats that cannot roll a range, which most tools work out for "
 		"themselves from the item.");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Condense Stats", "Condense stats",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsExport, "Condense Stats", "Condense stats",
 		&Toggles["Condense Stats"],
 		"Combines stats the game itself writes as one line, such as the two halves "
 		"of a damage range.");
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Export On Menu", "Export on menu",
+	Settings::AddToggle(GetName(), Settings::Section::ItemsExport, "Export On Menu", "Export on menu",
 		&Toggles["Export On Menu"],
 		"Exports again every time the in-game menu is opened, without the key "
 		"being pressed.");
@@ -64,7 +63,7 @@ void StashExport::OnLoad() {
 		}
 	}
 
-	Settings::AddEnum(GetName(), Settings::Category::Input, "Mustache Default", "Export format",
+	Settings::AddEnum(GetName(), Settings::Section::ItemsExport, "Mustache Default", "Export format",
 		&exportType, options);
 }
 

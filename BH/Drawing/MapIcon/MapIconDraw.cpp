@@ -1,6 +1,5 @@
 #include "MapIcon.h"
 #include <map>
-#include <string.h>
 #include <tuple>
 #include "../../D2Ptrs.h"
 #include "../Atoms/Linehook/Linehook.h"
@@ -11,22 +10,16 @@ namespace MapIcon {
 		// The brightness the automap draws a cell at when nothing fades it.
 		const DWORD CellBrightness = 5;
 
-		// The game zeroes this much of the context before filling it in (D2Client
-		// 0x60317), more than the fields CellContext names.
-		const unsigned int CellContextSize = 0x48;
-
 		void DrawCell(unsigned int cell, int x, int y) {
 			CellFile* cells = *p_D2CLIENT_AutomapCells;
 			if (!cells)
 				return;
-			BYTE buffer[CellContextSize];
-			memset(buffer, 0, sizeof(buffer));
-			CellContext* context = (CellContext*)buffer;
-			context->nCellNo = cell;
-			context->pCellFile = cells;
+			CellContext context = {};
+			context.nCellNo = cell;
+			context.pCellFile = cells;
 			CellClip clip = { 0, (int)Drawing::Hook::GetScreenWidth() - 1, 0,
 				(int)Drawing::Hook::GetScreenHeight() - 1 };
-			D2GFX_DrawAutomapCell(context, x, y, &clip, CellBrightness);
+			D2GFX_DrawAutomapCell(&context, x, y, &clip, CellBrightness);
 		}
 
 		// Worked out once for each icon, size and width there is: every chest on

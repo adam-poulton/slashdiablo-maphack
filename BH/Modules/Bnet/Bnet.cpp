@@ -72,27 +72,27 @@ static bool stormThrottleLifted = false;
 void Bnet::OnLoad() {
 	// Its own settings, said by itself. They used to be drawn by AutoTele's tab,
 	// which reached them through a pointer BH published for the purpose.
-	Settings::AddBool(GetName(), Settings::Category::Lobby, "Autofill Last Game", "Autofill last game",
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Last Game", "Autofill last game",
 		&bools["Autofill Last Game"],
 		"Puts the last game name back in the box when you go to make a game.");
-	Settings::AddBool(GetName(), Settings::Category::Lobby, "Autofill Next Game", "Autofill next game",
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Next Game", "Autofill next game",
 		&bools["Autofill Next Game"],
 		"Fills in the next name in the sequence rather than the last one used.");
-	Settings::AddBool(GetName(), Settings::Category::Lobby, "Autofill Last Password", "Autofill last password",
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Last Password", "Autofill last password",
 		&bools["Autofill Last Password"], "Puts the last password back in the box.");
-	Settings::AddBool(GetName(), Settings::Category::Lobby, "Autofill Description", "Autofill description",
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Description", "Autofill description",
 		&bools["Autofill Description"], "Keeps the game description between games.");
 
 	// What the boxes are filled with when there is no previous game to fall back
 	// on. The name and the password are capped at what the game accepts; the
 	// description is left uncapped.
-	Settings::AddText(GetName(), Settings::Category::Lobby, "Default Game Name", "Default game name",
+	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Game Name", "Default game name",
 		&defaultName, 15,
 		"Filled into the game name box when there is no last game to put back.");
-	Settings::AddText(GetName(), Settings::Category::Lobby, "Default Password", "Default password",
+	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Password", "Default password",
 		&defaultPass, 15,
 		"Filled into the password box when there is no last game to put back.");
-	Settings::AddText(GetName(), Settings::Category::Lobby, "Default Description", "Default description",
+	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Description", "Default description",
 		&defaultDesc, 0,
 		"Filled into the description box when there is no last one to put back.");
 
@@ -107,12 +107,12 @@ void Bnet::OnLoad() {
 	// The switch on each of these decides whether the patch behind it is installed
 	// at all, so off leaves the bytes it stands in as the client shipped them. See
 	// ApplyOptionalPatches for why these two can be written after load.
-	Settings::AddSlider(GetName(), Settings::Category::Lobby, "Fail To Join", "Fail to join after",
+	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Fail To Join", "Fail to join after",
 		&failToJoinChoice, MIN_FAIL_TO_JOIN, MAX_FAIL_TO_JOIN, STEP_FAIL_TO_JOIN, " ms",
 		"How long to wait for a game to open before the client says it failed to join. "
 		"Off leaves the client's own wait in place, untouched.",
 		"", overrideFailToJoin);
-	Settings::AddSlider(GetName(), Settings::Category::Lobby, "Join Notice", "Hold failed to join for",
+	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Join Notice", "Hold failed to join for",
 		&joinNotice, MIN_JOIN_NOTICE, MAX_JOIN_NOTICE, STEP_JOIN_NOTICE, " frames",
 		"How long the failed to join notice is displayed, in frames. "
 		"Off leaves the client's own length in place, untouched.",
@@ -120,7 +120,7 @@ void Bnet::OnLoad() {
 
 	quickSaveAndExit = &bools["Quick Save And Exit"];
 	*quickSaveAndExit = true;
-	Settings::AddBool(GetName(), Settings::Category::Lobby, "Quick Save And Exit",
+	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Quick Save And Exit",
 		"Quick save and exit", quickSaveAndExit,
 		"Lifts the cap on how fast the game reads its archives, which is what save "
 		"and exit spends its time waiting out. Takes effect on the next game.");

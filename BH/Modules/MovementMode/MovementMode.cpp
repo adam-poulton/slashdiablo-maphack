@@ -43,12 +43,11 @@ void __declspec(naked) ClickTarget_Interception()
 void MovementMode::OnLoad() {
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Movement");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Movement Mode", "Movement mode", &moveKey,
+	Settings::AddKey(GetName(), Settings::Section::ControlsMovement, "Movement Mode", "Movement mode", &moveKey,
 		"Hold it and left click to walk to where you click, whatever is under the "
 		"cursor: nothing there is attacked, talked to, opened or picked up, and "
 		"Shift does not hold you in place. The right button is unchanged.");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Movement Mode Teleport",
+	Settings::AddBool(GetName(), Settings::Section::ControlsMovement, "Movement Mode Teleport",
 		"Movement mode while teleporting", &teleportToCursor,
 		"With Teleport on the right button, a right click teleports to where the "
 		"cursor is, whatever is under it, so a chest or a shrine passing under the "

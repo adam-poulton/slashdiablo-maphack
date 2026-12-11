@@ -11,7 +11,7 @@ chat commands.
 
 `Codex: True, VK_NUMPAD9` in `BH_settings.cfg` enables the window and sets
 the hotkey. Defaults are on and numpad 9. The hotkey is also bindable from the
-settings window, under **Panel hotkeys** on the Input tab.
+settings window, under **Codex** on the Codex and Forge page.
 
 * Press the hotkey to open the window, and again to close it.
 * **Escape closes it** while it is open, instead of opening the game menu.
@@ -61,7 +61,7 @@ A picture is read from your game's archives the first time you point at
 something that shows it.
 
 To have the descriptions without pictures, untick **Show item images**, under
-**Codex** on the Display tab of the settings window, or set it in
+**Codex** on the Codex and Forge page of the settings window, or set it in
 `BH_settings.cfg`:
 
 ```
@@ -430,7 +430,7 @@ description. The description has:
   others, the areas are under the level and the life it has there.
 
 To have the descriptions without the pictures, untick **Show monster images**,
-under **Codex** on the Display tab of the settings window, or set it in
+under **Codex** on the Codex and Forge page of the settings window, or set it in
 `BH_settings.cfg`:
 
 ```

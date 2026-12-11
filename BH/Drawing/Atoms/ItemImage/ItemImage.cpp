@@ -81,14 +81,10 @@ void ItemImage::Draw(int x, int y, unsigned int firstLine, unsigned int lines) c
 #ifdef BH_AGENT
 	Agent::DrawLog::Image(name, x, y + (int)firstLine, (int)xSize, (int)lines);
 #endif
-	// The game's cell context is 0x48 bytes, zeroed, with the cell file at 0x34.
-	struct {
-		CellContext context;
-		DWORD rest[4];
-	} cell = {};
-	cell.context.pCellFile = cells;
+	CellContext context = {};
+	context.pCellFile = cells;
 	CellPlace place = PlaceCell(y, (int)ySize, (int)firstLine, (int)lines,
 		*p_D2GFX_VideoMode == VIDEO_MODE_GLIDE);
 	CellClip clip = { 0, (int)Hook::GetScreenWidth() - 1, place.clipTop, place.clipBottom };
-	D2GFX_DrawAutomapCell(&cell.context, x, place.y, &clip, DRAW_MODE_NORMAL);
+	D2GFX_DrawAutomapCell(&context, x, place.y, &clip, DRAW_MODE_NORMAL);
 }

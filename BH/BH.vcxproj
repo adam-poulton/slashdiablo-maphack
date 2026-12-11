@@ -376,6 +376,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Tracking\GameProbe.cpp" />
     <ClCompile Include="Modules\Tracking\HudBlock.cpp" />
     <ClCompile Include="Modules\Tracking\HudStyle.cpp" />
+    <ClCompile Include="Modules\Tracking\HudSamplehook.cpp" />
     <ClCompile Include="Modules\Tracking\HudStyleSettings.cpp" />
     <ClCompile Include="Modules\Tracking\KillKinds.cpp" />
     <ClCompile Include="Modules\Tracking\ListRows.cpp" />
@@ -571,6 +572,9 @@ if defined D2Path (
     <ClInclude Include="Modules\Maphack\RoomFrontier.h" />
     <ClInclude Include="Modules\Module.h" />
     <ClInclude Include="Modules\Window\WindowModule.h" />
+    <ClInclude Include="Modules\Settings\SettingsBindings.h" />
+    <ClInclude Include="Modules\Settings\SettingsLayout.h" />
+    <ClInclude Include="Modules\Settings\SettingsSearch.h" />
     <ClInclude Include="Modules\Settings\SettingsRegistry.h" />
     <ClInclude Include="Modules\Settings\SettingsPanel.h" />
     <ClInclude Include="Modules\Settings\SettingsWindow.h" />
@@ -672,6 +676,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Tracking\GameProbe.h" />
     <ClInclude Include="Modules\Tracking\HudBlock.h" />
     <ClInclude Include="Modules\Tracking\HudStyle.h" />
+    <ClInclude Include="Modules\Tracking\HudSamplehook.h" />
     <ClInclude Include="Modules\Tracking\HudStyleSettings.h" />
     <ClInclude Include="Modules\Tracking\KillKinds.h" />
     <ClInclude Include="Modules\Tracking\ListRows.h" />

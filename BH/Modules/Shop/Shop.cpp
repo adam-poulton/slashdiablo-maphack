@@ -123,50 +123,47 @@ void Shop::OnLoad() {
 	gridBackdropReturn = Patch::GetDllOffset(D2CLIENT, GRID_BACKDROP_RETURN);
 	LoadConfig();
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, "Shopping");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Shorten Buy Cooldown",
+	Settings::AddBool(GetName(), Settings::Section::VendorsNpcs, "Shorten Buy Cooldown",
 		"Shorten buy cooldown", &shortenBuyCooldown,
 		"Takes the next right click to buy, or item dropped on the NPC to sell, 250 ms "
 		"after a trade instead of the game's 500 ms.");
 
-	Settings::AddHeading(GetName(), Settings::Category::Input, Settings::Heading::Gambling);
-	Settings::AddToggle(GetName(), Settings::Category::Input, "Gamble Refresh", "Gamble refresh",
+	Settings::AddToggle(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh", "Gamble refresh",
 		&refresh,
 		"Rerolls the gamble window's items by asking the NPC for them again.");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Refresh Button",
+	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh Button",
 		"Show refresh button", &refreshButton,
 		"A button in the gamble window's empty slot that refreshes it.", "Gamble Refresh");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Refresh Keep Tab",
+	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh Keep Tab",
 		"Keep selected tab", &keepTab,
 		"After a refresh, shows the tab that was showing before it.", "Gamble Refresh");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Gamble Mark",
+	Settings::AddKey(GetName(), Settings::Section::VendorsGambling, "Gamble Mark",
 		"Mark base in gamble window", &markKey,
 		"Marks the base of the item under the cursor; every item of that base is highlighted.");
-	Settings::AddKey(GetName(), Settings::Category::Input, "Gamble Clear Marks",
+	Settings::AddKey(GetName(), Settings::Section::VendorsGambling, "Gamble Clear Marks",
 		"Clear gamble marks", &clearMarksKey);
-	Settings::AddColor(GetName(), Settings::Category::Input, "Gamble Mark Color", "Mark color",
+	Settings::AddColor(GetName(), Settings::Section::VendorsGambling, "Gamble Mark Color", "Mark color",
 		&markColor, "", "", MapIcon::Square,
 		Settings::ColorOpacity(&markOpacity, Drawing::Opacity::Quarters));
-	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Mark Tiers", "Match base tiers",
+	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Mark Tiers", "Match base tiers",
 		&markTiers, "Marking a base also marks its exceptional and elite versions.");
-	Settings::AddBool(GetName(), Settings::Category::Input, "Gamble Remember Marks", "Remember marks",
+	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Remember Marks", "Remember marks",
 		&rememberMarks, "Keeps your marks between games.");
-	Settings::AddText(GetName(), Settings::Category::Input, "Gamble Marks", "Marked bases",
+	Settings::AddText(GetName(), Settings::Section::VendorsGambling, "Gamble Marks", "Marked bases",
 		&marksText, 0, "Base codes, comma separated.", "Gamble Remember Marks");
 
-	Settings::AddHeading(GetName(), Settings::Category::Filter, "Shop highlights");
-	Settings::AddToggle(GetName(), Settings::Category::Filter, "Shop Highlights", "Shop highlights",
+	Settings::AddToggle(GetName(), Settings::Section::VendorsHighlights, "Shop Highlights", "Shop highlights",
 		&highlights,
 		"Colours the items in an NPC's shop that your item filter would mark on the map.");
-	Settings::AddEnum(GetName(), Settings::Category::Filter, "Shop Highlight Color Source",
+	Settings::AddEnum(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Color Source",
 		"Highlight color", &highlightSource, { "Rule's map color", "Fixed color" }, "",
 		"Shop Highlights");
-	Settings::AddColor(GetName(), Settings::Category::Filter, "Shop Highlight Color", "Fixed color",
+	Settings::AddColor(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Color", "Fixed color",
 		&highlightColor, "", "Shop Highlights", MapIcon::Square,
 		Settings::ColorOpacity(&highlightOpacity, Drawing::Opacity::Quarters));
-	Settings::AddBool(GetName(), Settings::Category::Filter, "Shop Highlight Tabs",
+	Settings::AddBool(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Tabs",
 		"Mark tabs with matches", &markTabs, "", "Shop Highlights");
-	Settings::AddBool(GetName(), Settings::Category::Filter, "Shop Highlight Announce",
+	Settings::AddBool(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Announce",
 		"Announce matches in chat", &announceMatches,
 		"When the shop opens or restocks, says in chat which matches it has. Leaves out "
 		"items whose rule turns off their drop notification.", "Shop Highlights");
@@ -775,17 +772,12 @@ void Shop::DrawRefreshButton() {
 	// alone, so a held button stays down with the mouse off it.
 	bool down = buttonHeld || refresher.Busy();
 
-	// The game's cell context is 0x48 bytes, zeroed, with the frame first and
-	// the cell file at 0x34.
-	struct {
-		CellContext context;
-		DWORD rest[4];
-	} cell = {};
-	cell.context.nCellNo = down ? 1 : 0;
-	cell.context.pCellFile = *p_D2CLIENT_ShopButtonCells;
+	CellContext context = {};
+	context.nCellNo = down ? 1 : 0;
+	context.pCellFile = *p_D2CLIENT_ShopButtonCells;
 	int x = GambleRefresh::ArtX(panelX);
 	int bottom = GambleRefresh::ArtBottom(panelY, screenHeight);
-	D2GFX_DrawAutomapCell2(&cell.context, x, bottom, (DWORD)-1, DRAW_MODE_NORMAL, NULL);
+	D2GFX_DrawAutomapCell2(&context, x, bottom, (DWORD)-1, DRAW_MODE_NORMAL, NULL);
 
 	int top = bottom - GambleRefresh::GLYPH_SIZE;
 	const std::vector<GambleRefresh::Run>& glyph = GambleRefresh::Glyph(down);

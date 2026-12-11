@@ -101,9 +101,9 @@ static void WriteLevel(Inputhook* box, unsigned int level) {
 		box->Clear();
 }
 
-MonsterPanel::MonsterPanel(UI* ui, std::string name, std::string category,
+MonsterPanel::MonsterPanel(UI* ui, std::string name, Settings::Section section,
 		RuleList* rules) :
-		MarkerPanel(ui, name, category), rules(rules), seenRevision(0), modelStamp(1),
+		MarkerPanel(ui, name, section), rules(rules), seenRevision(0), modelStamp(1),
 		built(false), editingIndex(-1), modifierIndex(0), labelsStamp(0), labelsNames(0),
 		form(NULL), nameBox(NULL), monstersBox(NULL), modifierBox(NULL),
 		minBox(NULL), toLabel(NULL), maxBox(NULL), editor(NULL), addAction(NULL),

@@ -218,7 +218,7 @@ no run is being timed:
 
 ## Settings
 
-Under `Race` on the Display tab of the settings window:
+On the Race page of the settings window:
 
 ```
 Race Timer: True
@@ -239,6 +239,10 @@ Race Compare Clock: 1
   not drawn and the variables above are empty.
 * **Race HUD** - shows the HUD while there is a run to show.
 * **HUD view** - `Line` (0) or `Splits` (1).
+* **Appearance** - the row the next six are under, which shows the HUD's text
+  and panel as they will be drawn and follows each change. Click it, or press
+  Enter or the right arrow on it, to open them under it. They start put away
+  whenever the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
   with it.
 * **Name color** and **Figure color** - the colors of what names a figure and of
@@ -257,8 +261,11 @@ Race Compare Clock: 1
   window. Where it names no route, the first one is picked.
 * **Compare runs on** - `Real time` (0) or `Time in game` (1).
 
-And the hotkeys, under `Race` and `Panel hotkeys` on the Input tab, none of
-them bound until you bind them:
+`Open Race` beside `Routes and splits` opens the race window, where routes are
+made and picked.
+
+And the hotkeys, under `Keys` on the same page, none of them bound until you
+bind them:
 
 ```
 Show Race: True, None

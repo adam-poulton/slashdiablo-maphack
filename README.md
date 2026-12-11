@@ -78,8 +78,9 @@ Major features include:
   one to log in, and label or favourite them. An account another running client
   is signed in as is marked. Off is a single setting, and the accounts file is
   then never read - note that it holds passwords in plain text
-* Searchable settings window (`.settings`): every setting findable by name across
-  all tabs, resizable, and remembering its size and position
+* Searchable settings window (`.settings`): every setting findable across all
+  pages by its name, its page and section, or the words that describe it,
+  resizable, and remembering its size and position
 * `.help` lists every chat command BH answers - see
   [Chat Commands](docs/Chat-Commands.md)
 * Tunable lobby waits: how long the client waits before calling a join failed,
@@ -102,7 +103,7 @@ fire while in game with the chat box closed.
 Configuration is split across two files, both shipped in
 [Packaging](Packaging): `BH_settings.cfg` for settings, and `BH.cfg` for
 advanced item display rules. Further filters go in a `filters` folder beside
-them, one `.cfg` each, and are chosen from the Filter tab of the settings
+them, one `.cfg` each, and are chosen from the Items page of the settings
 window. See [Advanced Item Display](docs/Advanced-Item-Display.md).
 
 Another example config can be found in [planqi/bh_config](https://github.com/planqi/bh_config).
