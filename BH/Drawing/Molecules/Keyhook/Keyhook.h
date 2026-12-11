@@ -22,9 +22,10 @@ namespace Drawing {
 	// text is a click target with nothing to say so, and on a settings row it
 	// reads as the value beside it rather than as something to press.
 	//
-	// A binding nobody has set is the border alone, and faint, until the mouse or
-	// the keyboard is on it: a column of them is then a column of places a key
-	// could go, with the keys that are set standing out of it.
+	// A binding nobody has set says so, with a faint border until the mouse or
+	// the keyboard is on it: a column of them reads as places a key could go,
+	// with the keys that are set standing out of it, and the words keep it from
+	// reading as a box to type in.
 	class Keyhook : public Hook {
 		private:
 			unsigned int* key;//Pointer to the current key

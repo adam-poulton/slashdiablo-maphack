@@ -96,7 +96,7 @@ void Keyhook::OnDraw() {
 	bool listening = (timeout != 0);
 	bool hovered = IsHovered();
 
-	// A binding nobody has set says nothing at rest, and says so once something
+	// A binding nobody has set has a fainter border at rest than once something
 	// is on it.
 	const bool marked = IsFocusMarked();
 	const bool quiet = GetKey() == 0 && !listening && !hovered && !marked;
@@ -117,13 +117,9 @@ void Keyhook::OnDraw() {
 	D2GFX_DrawRectangle(GetX(), GetY(), GetX() + width, GetY() + height,
 		hovered && !listening ? Tokens::Fill::Hover : Tokens::Fill::Base, BTNormal);
 	Framehook::DrawEdge(GetX(), GetY(), width, height, edge);
-	if (quiet) {
-		Unlock();
-		return;
-	}
 
 	// Dimmed where nothing is set, so the words read as a hint and not as a key
-	// called "Not Set".
+	// called "Not set".
 	TextColor color;
 	if (!enabled)
 		color = Tokens::Text::Disabled;
