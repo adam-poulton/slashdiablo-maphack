@@ -47,6 +47,13 @@ Patch* patches[] = {
 	new Patch(Call, D2MULTI, { 0x10781, 0x14A9A }, (int)ChannelWhisper_Interception, 5),
 	new Patch(Jump, D2MULTI, { 0x108A0, 0x14BE0 }, (int)ChannelChat_Interception, 6),
 	new Patch(Jump, D2MULTI, { 0x107A0, 0x14850 }, (int)ChannelEmote_Interception, 6),
+
+	// 1.13c only. When an item's oskill or "+N to a skill" stat falls to nothing
+	// for a skill, the client asks GetSkillLevel whether to keep the skill, and
+	// keeps it only for points in it, dropping one another item still gives
+	// (Enigma's Teleport, once an orb with +1 to Teleport comes off) while the
+	// server keeps it; the skill's hotkeys then do nothing.
+	new Patch(Call, D2CLIENT, { 0x18CA0, 0 }, (int)ItemSkillDropped_Interception, 5),
 };
 
 Patch* BH::oogDraw = new Patch(Call, D2WIN, { 0x18911, 0xEC61 }, (int)OOGDraw_Interception, 5);

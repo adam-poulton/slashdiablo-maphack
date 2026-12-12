@@ -18,3 +18,7 @@ DWORD __fastcall GamePacketRecv(BYTE* pPacket, DWORD dwSize);
 DWORD __fastcall GameInput(wchar_t* wMsg);
 DWORD __fastcall ChannelInput(wchar_t* wMsg);
 BOOL __fastcall ChatHandler(char* user, char* msg);
+// Whether the player keeps a skill an item stat gave them once that stat, stat
+// 97 or 107, falls to nothing for it. Stands in for the game's GetSkillLevel
+// call, which keeps it only for points in it (see ItemSkills).
+BOOL __stdcall ItemSkillKept(DWORD stat, struct UnitAny* player, struct Skill* skill, BOOL total);

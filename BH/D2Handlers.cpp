@@ -3,6 +3,7 @@
 #include "D2Stubs.h"
 #include "Constants.h"
 #include "D2Version.h"
+#include "ItemSkills.h"
 #include "Drawing/Atoms/ItemImage/ItemImage.h"
 #include "Drawing/Atoms/UnitSprite/MonsterSprite.h"
 #include "Modules/AgentDriver/AgentDriver.h"
@@ -409,4 +410,18 @@ BOOL __fastcall ChatHandler(char* user, char* msg)
 	bool block = false;
 	__raise BH::moduleManager->OnChatMsg(user, msg, false, &block);
 	return block;
+}
+
+// The player's stat totals still count the stat that fell to nothing, so only
+// the other stat is read.
+BOOL __stdcall ItemSkillKept(DWORD stat, UnitAny* player, Skill* skill, BOOL total)
+{
+	int points = D2COMMON_GetSkillLevel(player, skill, total);
+	WORD id = skill->pSkillInfo->wSkillId;
+	bool oskill = stat == STAT_NONCLASSSKILL;
+	int otherLevel = D2COMMON_GetUnitStat(player, oskill ? STAT_SINGLESKILL : STAT_NONCLASSSKILL, id);
+	const SkillsTxt& record = (*p_D2COMMON_sgptDataTable)->pSkillsTxt[id];
+	bool ofClass = (signed char)record.bClassId == (int)player->dwTxtFileNo;
+	return ItemSkills::Kept(oskill ? ItemSkills::Grant::Oskill : ItemSkills::Grant::ClassSkill,
+		points, otherLevel, ofClass);
 }

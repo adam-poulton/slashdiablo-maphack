@@ -209,6 +209,7 @@ if defined D2Path (
     <ClCompile Include="Drawing\UI\UI.cpp" />
     <ClCompile Include="Drawing\UI\UITab.cpp" />
     <ClCompile Include="ItemRarity.cpp" />
+    <ClCompile Include="ItemSkills.cpp" />
     <ClCompile Include="JSONObject.cpp" />
     <ClCompile Include="Modules\Accounts\AccountClaim.cpp" />
     <ClCompile Include="Modules\Accounts\AccountPanel.cpp" />
@@ -487,6 +488,7 @@ if defined D2Path (
     <ClInclude Include="Drawing\UI\UI.h" />
     <ClInclude Include="Drawing\UI\UITab.h" />
     <ClInclude Include="ItemRarity.h" />
+    <ClInclude Include="ItemSkills.h" />
     <ClInclude Include="JSONObject.h" />
     <ClInclude Include="Modules.h" />
     <ClInclude Include="Modules\AutoTele\ATIncludes\ArrayEx.h" />

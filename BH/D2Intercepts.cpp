@@ -223,3 +223,17 @@ SkipChat:
 		ret 8
 	}
 }
+
+// In place of the client's GetSkillLevel(player, skill, bTotal) call. The stat
+// that fell to nothing is in ebx; it goes in as ItemSkillKept's first argument,
+// which then takes the three the client pushed off the stack with it.
+void __declspec(naked) ItemSkillDropped_Interception(void)
+{
+	__asm
+	{
+		pop eax
+		push ebx
+		push eax
+		jmp ItemSkillKept
+	}
+}
