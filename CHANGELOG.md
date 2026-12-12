@@ -126,6 +126,7 @@ GitHub pre-release with the notes under `# Unreleased`.
 * The band behind the row under the mouse, or the row chosen, in a list or a dropdown sits evenly around the row's text with D2GL's HD text on, instead of hanging below it.
 * An item's stat ranges count what its sockets and its base add to the same stat. Call to Arms shows `[250 - 290]` beside its enhanced damage, counting the 50% its Ohm gives; a runeword on a superior base counts the base's enhanced damage or defense; and a unique or a rare counts the jewels, runes and gems in its sockets. A stat that only what is socketed gives no longer shows a range.
 * A superior item shows the range of its superior bonuses: `[5 - 15]` beside its enhanced damage or enhanced defense, `[1 - 3]` beside its attack rating and `[10 - 15]` beside its maximum durability, plus whatever its sockets add.
+* Identifying, dropping or taking off a Sorceress orb with `+1 to Teleport (Sorceress Only)` no longer takes away the Teleport your Enigma gives you, which left its hotkey doing nothing until you put Enigma on again. This holds for any skill one item gives you as an oskill while another adds to it, as the game's server already has it.
 
 # Release Notes for 1.10.1 (2026-10-04)
 * Add stat filter conditions to the codex.

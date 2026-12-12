@@ -1142,7 +1142,7 @@ struct SkillsTxt //size 0x23C
 		BYTE bUseManaOnDo:1;			//37
 		BYTE bWarp:1;					//38
 	} dwFlags;				//0x04 (5 bytes)
-	DWORD bClassId;			//0x0C
+	DWORD bClassId;			//0x0C the class in its low byte, as a signed char: -1 for a skill of none
 	BYTE bAnim;				//0x10
 	BYTE bMonAnim;			//0x11
 	BYTE bSeqTrans;			//0x12

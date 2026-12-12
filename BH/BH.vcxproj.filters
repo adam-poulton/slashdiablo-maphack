@@ -160,6 +160,7 @@
     <ClCompile Include="StatDescriptionsFromMPQ.cpp" />
     <ClCompile Include="Mustache.cpp" />
     <ClCompile Include="Patch.cpp" />
+    <ClCompile Include="ItemSkills.cpp" />
     <ClCompile Include="Modules\StashExport\StashExport.cpp" />
     <ClCompile Include="Modules\NpcTalk\NpcTalk.cpp" />
     <ClCompile Include="Modules\NpcTalk\TalkMenu.cpp" />
@@ -439,6 +440,7 @@
     <ClInclude Include="StatDescriptionsStrings.h" />
     <ClInclude Include="Mustache.h" />
     <ClInclude Include="Patch.h" />
+    <ClInclude Include="ItemSkills.h" />
     <ClInclude Include="Modules\StashExport\StashExport.h" />
     <ClInclude Include="Modules\NpcTalk\NpcTalk.h" />
     <ClInclude Include="Modules\NpcTalk\TalkMenu.h" />
