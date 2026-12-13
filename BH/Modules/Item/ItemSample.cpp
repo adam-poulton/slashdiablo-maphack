@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <sstream>
 #include "ItemFilter.h"
+#include "../../ItemDescription.h"
 
 namespace ItemSample {
 	namespace {
@@ -160,7 +161,10 @@ namespace ItemSample {
 		if (!found)
 			return;
 		attrs = *found;
-		name = attrs.name;
+		// Named as the game names it, from the string table. The tables' own names
+		// are not always that: Misc.txt has "ring" and "Charm Small".
+		const std::string named = ItemDescription::BaseName(code);
+		name = named != code ? named : attrs.name;
 		std::copy(code.begin(), code.end(), facts.code);
 		known = true;
 	}

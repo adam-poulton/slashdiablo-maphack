@@ -3,8 +3,7 @@
 #include <map>
 #include <string>
 #include <vector>
-#include "../../Constants.h"
-#include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "LookTile.h"
 #include "../../Drawing/Motion/Fold.h"
 
 namespace Drawing {
@@ -17,11 +16,9 @@ class FormPage;
 struct TestCard {
 	int id;						// the row of the tester's list it is
 	std::string name;
-	std::string label;			// as the game writes it, colour codes and all
-	TextColor color;			// what the label is in where it names no colour
-	MapIconStyle marker;		// one that draws nothing for none
+	LookTile::Look look;
 
-	TestCard() : id(-1), color(White) { marker.icon = MapIcon::None; };
+	TestCard() : id(-1) {};
 };
 
 struct TestSection {
@@ -30,9 +27,9 @@ struct TestSection {
 };
 
 // Items as a filter shows them, together, for judging the filter at a glance: a
-// line to each, of its name, its marker as the automap draws it and its label as
-// it lies on the ground. The lines are under the sections their items are in, which
-// fold, in as many columns as the page has room for, and a click on one picks its item.
+// line to each, of its name and its LookTile. The lines are under the sections
+// their items are in, which fold, in as many columns as the page has room for,
+// and a click on one picks its item.
 //
 // The rows are made in a page it is given, as ConditionForm's are.
 class TestBoard {
@@ -70,7 +67,8 @@ class TestBoard {
 		TestBoard(FormPage* page, std::function<void(int)> picked);
 
 		// What to show. The page has to be given the rows again only where
-		// LayoutKey() has changed, which a label or a marker does not do.
+		// LayoutKey() has changed, which a marker or a label of as many lines
+		// does not do.
 		void Show(const std::vector<TestSection>& shown);
 		std::string LayoutKey() const;
 
