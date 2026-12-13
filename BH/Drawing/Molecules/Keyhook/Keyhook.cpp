@@ -135,7 +135,7 @@ void Keyhook::OnDraw() {
 	// one side of it would read as a ragged edge down the tab.
 	unsigned int room = (width > 2 * KEY_PADDING_X) ?
 		(width - (2 * KEY_PADDING_X)) : 0;
-	Texthook::Draw(GetX() + (width / 2), GetY() + KEY_PADDING_TOP, Center,
+	Texthook::Draw(GetX() + (width / 2), GetY() + GetTextInset(), Center,
 		KEY_FONT, color, "%s", FitToWidth(Caption(), room).c_str());
 	Unlock();
 }
@@ -176,4 +176,8 @@ unsigned int Keyhook::GetXSize() {
 
 unsigned int Keyhook::GetYSize() {
 	return BaselineOffset(KEY_FONT) + KEY_PADDING_TOP + KEY_PADDING_BOTTOM;
+}
+
+unsigned int Keyhook::GetTextInset() {
+	return TextInset(KEY_FONT, GetYSize());
 }

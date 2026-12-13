@@ -96,8 +96,7 @@ void PaintBack(unsigned int x, unsigned int y, unsigned int width, unsigned int 
 
 void PaintLabel(unsigned int x, unsigned int y, unsigned int height, const std::string& label,
 		TextColor tone) {
-	const unsigned int textHeight = BaselineOffset(BUTTON_LABEL_FONT);
-	Texthook::Draw(x + BUTTON_LABEL_PADDING, y + (height > textHeight ? (height - textHeight) / 2 : 0),
+	Texthook::Draw(x + BUTTON_LABEL_PADDING, y + TextInset(BUTTON_LABEL_FONT, height),
 		None, BUTTON_LABEL_FONT, tone, "%s", label.c_str());
 }
 

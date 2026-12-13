@@ -77,12 +77,11 @@ namespace Drawing {
 			unsigned int GetXSize();
 			unsigned int GetYSize() { return size; };
 
-			// A label is drawn in the middle of the button's height, and a mark
-			// about the same middle, so this is where a line of text beside the
-			// button has to be for the two to read as one line.
-			unsigned int GetTextInset() {
-				return size > (unsigned int)BodyTextHeight ? (size - BodyTextHeight) / 2 : 0;
-			};
+			// A label is centred on its capitals in the button's height, as a
+			// dropdown's is, and a mark about the same middle, so this is where a
+			// line of text beside the button has to be for the two to read as one
+			// line.
+			unsigned int GetTextInset() { return TextInset(Tokens::Type::Body, size); };
 			void SetSize(unsigned int newSize) { Lock(); size = newSize; Unlock(); };
 
 			// Whether the button draws as held. Set by the owner rather than
