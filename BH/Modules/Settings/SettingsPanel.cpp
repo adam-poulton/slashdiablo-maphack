@@ -16,6 +16,16 @@ using namespace Drawing;
 // rather than each being nudged into place by hand the way the old tabs did it.
 #define SETTINGS_ROW_HEIGHT		Tokens::Space::XL
 
+// How far below the top of what is on a row its text is: where a box's is. Held
+// on every row, so a row with nothing but a tick and its name puts the name at
+// the height a row with a box beside it does, and the names of a page are evenly
+// spaced whatever is beside them.
+#define SETTINGS_TEXT_LINE		((int)TextInset(Tokens::Type::Body, Tokens::Size::Control))
+
+// Above what is on a row: what leaves a box in the middle of the standard line,
+// so boxes on rows one under another have twice this clear between them.
+#define SETTINGS_ROW_LEAD		((SETTINGS_ROW_HEIGHT - Tokens::Size::Control) / 2)
+
 // A heading gets a little more room, most of it above, so it reads as the start
 // of something rather than as another row.
 #define SETTINGS_HEADING_HEIGHT	(Tokens::Space::XL + Tokens::Space::XS)
@@ -347,6 +357,20 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
 	row.marker = row.line->Add(new Iconhook(on, GroupMarkerIcon(false), UI_GROUP_MARKER_SIZE),
 		Flexhook::Rule::Fixed((int)GroupLabelOffset()));
 
+	// What switches the section, a tick before its title as a tick is before the
+	// name of every setting, so it is read as the section's switch rather than
+	// taken for one of the values down the far side. Its binding is in the
+	// column the bindings under it are in. Placed by its text, which it has none
+	// of, rather than centred, so it stands against the title as a tick does
+	// against the name of a setting.
+	const bool toggle = master && (master->kind == Settings::KindToggle);
+	if (master) {
+		row.control = row.line->Add(new Checkhook(on, 0, 0,
+			toggle ? &master->toggleValue->state : master->boolValue, ""),
+			Flexhook::Rule().Aligned(Flex::AlignText));
+		row.line->AddSpace(CHECK_LABEL_GAP);
+	}
+
 	// Set as it is laid out, since what a heading reads as depends on whether a
 	// search is running.
 	row.label = row.line->Add(new Texthook(on, 0, 0, ""));
@@ -356,16 +380,9 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
 	row.count = row.line->Add(new Texthook(on, 0, 0, ""));
 	row.count->SetColor(Tokens::Text::Muted);
 
-	// What switches the section, against the far end where the controls of the
-	// rows under it are, and its binding in the column theirs are in. A switch and
-	// not a tick: it is the section as a whole that is on or off.
 	if (master) {
-		row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
-		const bool toggle = (master->kind == Settings::KindToggle);
-		row.control = row.line->Add(new Togglehook(on, 0, 0,
-			toggle ? &master->toggleValue->state : master->boolValue));
 		if (toggle) {
-			row.line->AddSpace(SETTINGS_HOTKEY_GAP);
+			row.line->AddSpace(SETTINGS_HOTKEY_GAP, 1);
 			row.hotkey = row.line->Add(new Keyhook(on, 0, 0, &master->toggleValue->toggle, ""));
 		}
 		row.found.own = ToLower(master->label + " " + master->key);
@@ -473,6 +490,7 @@ void SettingsPanel::BuildHotkeys(HookGroup* content) {
 		row.fold = rows[heading].fold;
 		row.headingRow = heading;
 		row.line = new Flexhook(content, Flexhook::Row);
+		row.line->SetTextLine(SETTINGS_TEXT_LINE);
 		HookGroup* on = row.line->GetContent();
 		row.line->AddSpace(SETTINGS_NAME_INSET);
 		row.label = row.line->Add(new Texthook(on, 0, 0, "%s", setting->label.c_str()));
@@ -712,6 +730,8 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 			}
 		}
 		row.line = new Flexhook(content, note ? Flexhook::Column : Flexhook::Row);
+		if (!note)
+			row.line->SetTextLine(SETTINGS_TEXT_LINE);
 		HookGroup* on = row.line->GetContent();
 
 		// How the control shares the row, where it has a width that is not its
@@ -1076,12 +1096,13 @@ void SettingsPanel::SizeRow(unsigned int at, unsigned int width, unsigned int ho
 
 	// Never less than the standard line, and more where what is on the row
 	// needs it: a control that reached past the row would be drawn over its
-	// neighbour below and take the clicks meant for it. What a row has past
-	// what it needs is shared above and below what is on it.
-	row.line->SetPadding(left, 0, right, 0);
+	// neighbour below and take the clicks meant for it. What is on it starts the
+	// same way down every row, where a box is centred in the standard line,
+	// rather than in the middle of what is left: what is left differs with what
+	// is on the row, and the text would step up and down the page with it.
+	row.line->SetPadding(left, SETTINGS_ROW_LEAD, right, 0);
 	const unsigned int needed = row.line->GetNaturalYSize();
 	row.height = (needed > SETTINGS_ROW_HEIGHT) ? needed : SETTINGS_ROW_HEIGHT;
-	row.line->SetPadding(left, (row.height - needed) / 2, right, 0);
 }
 
 void SettingsPanel::Relayout() {

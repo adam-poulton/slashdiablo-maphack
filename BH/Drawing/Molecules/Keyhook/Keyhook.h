@@ -6,7 +6,8 @@
 namespace Drawing {
 	// Space between the border and the text inside it. The compact padding a box
 	// on a settings row keeps, so a row carrying a binding is no taller than a row
-	// carrying a box.
+	// carrying a box. The text is centred on its capitals in that height, as a
+	// dropdown's is, so the two read as one line on a row.
 	#define KEY_PADDING_X			::Drawing::Tokens::Size::PadBox
 	#define KEY_PADDING_TOP			2
 	#define KEY_PADDING_BOTTOM		2
@@ -78,6 +79,6 @@ namespace Drawing {
 
 			unsigned int GetXSize();
 			unsigned int GetYSize();
-			unsigned int GetTextInset() { return KEY_PADDING_TOP; };
+			unsigned int GetTextInset();
 	};
 };
