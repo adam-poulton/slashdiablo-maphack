@@ -43,7 +43,8 @@ class SettingsRowBar : public Drawing::Boxhook {
 // with every section open, so folding one never moves another across.
 //
 // A section whose first setting switches the rest of it on and off is switched
-// from its heading, and that setting has no row of its own.
+// from its heading, by a tick before the title, and that setting has no row of
+// its own.
 //
 // A window too narrow for the rail beside a page lists the pages in a dropdown
 // above it.

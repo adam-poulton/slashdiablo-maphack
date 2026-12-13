@@ -357,6 +357,20 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
 	row.marker = row.line->Add(new Iconhook(on, GroupMarkerIcon(false), UI_GROUP_MARKER_SIZE),
 		Flexhook::Rule::Fixed((int)GroupLabelOffset()));
 
+	// What switches the section, a tick before its title as a tick is before the
+	// name of every setting, so it is read as the section's switch rather than
+	// taken for one of the values down the far side. Its binding is in the
+	// column the bindings under it are in. Placed by its text, which it has none
+	// of, rather than centred, so it stands against the title as a tick does
+	// against the name of a setting.
+	const bool toggle = master && (master->kind == Settings::KindToggle);
+	if (master) {
+		row.control = row.line->Add(new Checkhook(on, 0, 0,
+			toggle ? &master->toggleValue->state : master->boolValue, ""),
+			Flexhook::Rule().Aligned(Flex::AlignText));
+		row.line->AddSpace(CHECK_LABEL_GAP);
+	}
+
 	// Set as it is laid out, since what a heading reads as depends on whether a
 	// search is running.
 	row.label = row.line->Add(new Texthook(on, 0, 0, ""));
@@ -366,16 +380,9 @@ void SettingsPanel::AddHeadingRow(HookGroup* content, const std::string& page,
 	row.count = row.line->Add(new Texthook(on, 0, 0, ""));
 	row.count->SetColor(Tokens::Text::Muted);
 
-	// What switches the section, against the far end where the controls of the
-	// rows under it are, and its binding in the column theirs are in. A switch and
-	// not a tick: it is the section as a whole that is on or off.
 	if (master) {
-		row.line->AddSpace(SETTINGS_CONTROL_GAP, 1);
-		const bool toggle = (master->kind == Settings::KindToggle);
-		row.control = row.line->Add(new Togglehook(on, 0, 0,
-			toggle ? &master->toggleValue->state : master->boolValue));
 		if (toggle) {
-			row.line->AddSpace(SETTINGS_HOTKEY_GAP);
+			row.line->AddSpace(SETTINGS_HOTKEY_GAP, 1);
 			row.hotkey = row.line->Add(new Keyhook(on, 0, 0, &master->toggleValue->toggle, ""));
 		}
 		row.found.own = ToLower(master->label + " " + master->key);

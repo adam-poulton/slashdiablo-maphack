@@ -28,7 +28,7 @@ Automap Info Border Color: 0xC6
 Automap Info Minimap Font: True
 ```
 
-* **The switch on the `Automap text` heading** (`Automap Info Customize` in the
+* **The tick box on the `Automap text` heading** (`Automap Info Customize` in the
   file) - whether the settings below are used. Off, as it is to start with, the lines are plain gold text, as they were in BH 1.10.1 and before,
   and D2GL's minimap draws them in its own font, size and place, the first of them
   beside its clock.
