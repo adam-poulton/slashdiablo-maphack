@@ -38,4 +38,12 @@ Range Shown(Range rolled, const std::vector<StatSource>& fixed, unsigned stat,
 // a point per level, and the game drops the fraction.
 Range AtLevel(Range range, int level);
 
+// The parameter a table record's property gives the stat it sets, from the
+// property's function (Properties.txt funcN), the record's parameter and the
+// property's own value (valN), as D2Common's property functions work it out
+// (1.13c, the table at 0x9B0C8). False where the function rolls the parameter
+// itself, as a random skill (12) or class (36) does: the record's range is
+// then which one it lands on, not how much it gives.
+bool StatParam(int func, int par, int val, int& param);
+
 }

@@ -31,4 +31,23 @@ Range AtLevel(Range range, int level) {
 	return { level * range.low >> 3, level * range.high >> 3 };
 }
 
+bool StatParam(int func, int par, int val, int& param) {
+	switch (func) {
+	case 10:
+		// The record counts skill tabs three to a class; the stat keeps the
+		// class above the tab's three bits (0x484B4).
+		param = (par / 3) * 8 + par % 3;
+		return true;
+	case 21:
+		param = val;
+		return true;
+	case 12:
+	case 36:
+		return false;
+	default:
+		param = par;
+		return true;
+	}
+}
+
 }

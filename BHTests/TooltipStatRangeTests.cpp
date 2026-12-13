@@ -24,6 +24,13 @@ StatSource EnhancedDamage(int value) {
 		{ STAT_ENHANCEDMAXIMUMDAMAGE, 0, value } };
 }
 
+// The parameter a record's property gives its stat, or -1 where the property
+// rolls the parameter itself.
+int ParamOf(int func, int par, int val) {
+	int param;
+	return TooltipStatRange::StatParam(func, par, val, param) ? param : -1;
+}
+
 }  // namespace
 
 // Call to Arms rolls 200-240% in Runes.txt, and its Ohm gives 50% more.
@@ -113,4 +120,31 @@ TEST_CASE("a per-level stat is printed at the character's level") {
 	Range shown = TooltipStatRange::AtLevel({ 8, 12 }, 90);
 	CHECK(Same(shown, { 90, 135 }));
 	CHECK(Same(TooltipStatRange::AtLevel({ 1, 3 }, 7), { 0, 2 }));
+}
+
+// Death's Web rolls "skilltab 7, 1-2": Poison and Bone Skills, the necromancer's
+// second tab. The game keeps it as class 2, tab 1.
+TEST_CASE("a skill tab's stat holds its class above the tab") {
+	CHECK(ParamOf(10, 7, 0) == 2 * 8 + 1);
+	CHECK(ParamOf(10, 0, 0) == 0);
+	CHECK(ParamOf(10, 20, 0) == 6 * 8 + 2);
+}
+
+// Eschuta's Temper rolls "sor, 1-3" with no parameter of its own; "sor" is
+// func 21 with val1 1 in Properties.txt.
+TEST_CASE("a class's skills take the class from the property's value") {
+	CHECK(ParamOf(21, 0, 1) == 1);
+	CHECK(ParamOf(21, 0, 5) == 5);
+}
+
+// The Hellfire Torch's "randclassskill, 0-6" picks the class, and Ormus' Robes'
+// "skill-rand 3, 36-60" picks the skill: neither range is an amount.
+TEST_CASE("a property that rolls which skill or class has no range to show") {
+	CHECK(ParamOf(36, 0, 3) == -1);
+	CHECK(ParamOf(12, 3, 0) == -1);
+}
+
+TEST_CASE("other properties keep the record's parameter") {
+	CHECK(ParamOf(1, 0, 0) == 0);
+	CHECK(ParamOf(22, 74, 0) == 74);
 }
