@@ -22,8 +22,8 @@ void ForgeWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Section::ToolsForge, "Forge window",
-		"Opens the Forge, where how chests, shrines, monsters and townsfolk are "
-		"marked on the map is styled, and the rules items are shown by are made. Bound to "
+		"Opens the Forge, where the rules items are shown by are made, and how chests, "
+		"shrines, monsters and townsfolk are marked on the map is styled. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
 
 	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
@@ -35,6 +35,9 @@ void ForgeWindow::OnLoad() {
 	// The tabs are what the Forge styles, so they are shown even where there is
 	// only one of them.
 	GetUI()->SetLoneTabShown(true);
+
+	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
+	AddPanel(items);
 
 	// The shrines' marks, the rules and the townsfolk are Maphack's, which marks
 	// the map by them.
@@ -55,9 +58,6 @@ void ForgeWindow::OnLoad() {
 			&maphack->GetTownsfolk());
 		AddPanel(townsfolk);
 	}
-
-	items = new ItemPanel(GetUI(), "Items", &ItemDisplay::ForgeFilter());
-	AddPanel(items);
 }
 
 ForgeWindow::~ForgeWindow() {
@@ -80,8 +80,8 @@ void ForgeWindow::AddMonsterRule(const MonsterMarks::Rule& rule) {
 
 MarkerPanel* ForgeWindow::FrontTab() {
 	UIPanel* front = GetFrontPanel();
-	for (MarkerPanel* tab : { clickables, (MarkerPanel*)monsters, (MarkerPanel*)townsfolk,
-			(MarkerPanel*)items }) {
+	for (MarkerPanel* tab : { (MarkerPanel*)items, clickables, (MarkerPanel*)monsters,
+			(MarkerPanel*)townsfolk }) {
 		if (tab && tab == front)
 			return tab;
 	}
