@@ -563,9 +563,7 @@ GalleryTokensPanel::GalleryTokensPanel(UI* ui) : UIPanel("Tokens", ui) {
 		{ "AccentDim", Tokens::Fill::AccentDim }, { "AccentDimLit", Tokens::Fill::AccentDimLit },
 		{ "AccentDeep", Tokens::Fill::AccentDeep },
 		{ "Danger", Tokens::Fill::Danger }, { "Warning", Tokens::Fill::Warning },
-		{ "Success", Tokens::Fill::Success },
-		{ "Inactive", Tokens::Fill::Inactive }, { "OnSuccess", Tokens::Fill::OnSuccess },
-		{ "Selection", Tokens::Fill::Selection },
+		{ "Success", Tokens::Fill::Success }, { "Selection", Tokens::Fill::Selection },
 	};
 	Heading(kFillsX, kSectionY, "Fills");
 	unsigned int y = kSectionFirstY;

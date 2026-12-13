@@ -13,10 +13,10 @@ namespace Drawing {
 	// does below the top of its box, so a switch and a tick line up on a row.
 	#define TOGGLE_LABEL_TOP	2
 
-	// A switch that is on or off: a knob in an edged track, at its right with
-	// the track filled in the colour of success while on, and at its left with
-	// the track empty while off. The edge is the same either way. The word after it says the same, so the state is not carried
-	// by colour and position alone.
+	// A switch that is on or off, drawn as a tick box is: while on, a track
+	// filled in the accent with a black knob at its right; while off, an empty
+	// edged track with a grey knob at its left. The word after it says the same,
+	// so the state is not carried by colour and position alone.
 	//
 	// For something that is switched on and off as a whole, where a tick would
 	// read as one option among several.
@@ -26,11 +26,6 @@ namespace Drawing {
 			Tween knob;		// how far along the track the knob is drawn
 
 		public:
-			// The track and its knob. The knob is at its end of the track unless
-			// it is said where along it to be, which a switch that is sliding does.
-			static void DrawSwitch(unsigned int x, unsigned int y, unsigned int width,
-				unsigned int height, bool on, int knobAt = -1);
-
 			Togglehook(HookGroup* group, unsigned int x, unsigned int y, bool* on);
 
 			bool IsOn();

@@ -38,12 +38,7 @@ namespace Tokens {
 		constexpr int Danger = 0x0A;	// red
 		constexpr int DangerDeep = 0x05;	// a dark red: a fill with words on it
 		constexpr int Warning = 0x69;	// amber, well clear of the accent's gold
-
-		// What says that something is on, and that it is off, as a switch does.
-		// Whatever says so asks for these, so that all of it reads alike.
-		constexpr int Success = 0x7D;	// a mid green
-		constexpr int Inactive = Mark;
-		constexpr int OnSuccess = 0xDD;	// a knob on the green: a light grey that stands clear of it
+		constexpr int Success = 0x7D;	// a mid green: something done, or done in full
 
 		constexpr int Selection = 0x8C;	// navy: behind selected text
 	}
