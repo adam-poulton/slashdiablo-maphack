@@ -71,10 +71,10 @@ enum class Section {
 	// kind of marker, and what each view of the session HUD holds. Registered so
 	// that they are remembered, reverted and told of as every setting is, and
 	// under no group, which is what keeps them out of the settings window.
+	ForgeItems,
 	ForgeClickables,
 	ForgeMonsters,
 	ForgeTownsfolk,
-	ForgeItems,
 	SessionHudFigures,
 
 	Count
@@ -142,10 +142,10 @@ inline const Place* Table() {
 		{ Section::InterfaceWindows,	"BH", "Interface", "Windows" },
 		{ Section::InterfaceConfig,		"BH", "Interface", "Config" },
 
+		{ Section::ForgeItems,			NULL, "Forge items", "" },
 		{ Section::ForgeClickables,		NULL, "Forge clickables", "" },
 		{ Section::ForgeMonsters,		NULL, "Forge monsters", "" },
 		{ Section::ForgeTownsfolk,		NULL, "Forge townsfolk", "" },
-		{ Section::ForgeItems,			NULL, "Forge items", "" },
 		{ Section::SessionHudFigures,	NULL, "Session HUD figures", "" },
 	};
 	static_assert(sizeof(table) / sizeof(table[0]) == (size_t)Section::Count,
