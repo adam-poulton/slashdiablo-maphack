@@ -9,6 +9,7 @@
 #include "ItemForge.h"
 #include "ItemSample.h"
 #include "ItemTables.h"
+#include "TableFixture.h"
 
 /*
  * A condition as the rows of a form, and the item a rule is previewed on, which
@@ -393,6 +394,21 @@ TEST_CASE("A sample is the first item the rows name, as they ask for it") {
 	CHECK(values["CODE"] == "7s8");
 	CHECK(values["SOCKETS"] == "4");
 	CHECK(values["ILVL"] == "60");
+}
+
+TEST_CASE("A sample is named as the game names its base, not as its table row does") {
+	TableFixture::Load();
+	static ItemAttributes amulet, charm;
+	amulet.name = "amulet";
+	charm.name = "Charm Small";
+	ItemSample::Lookup misc = [](const std::string& code) -> ItemAttributes* {
+		return code == "amu" ? &amulet : code == "cm1" ? &charm : NULL;
+	};
+
+	ItemSample::Sample sample(Read("amu"), misc);
+	CHECK(sample.Name() == "Amulet");
+	CHECK(sample.Values()["NAME"] == "Amulet");
+	CHECK(ItemSample::Sample(Read("cm1"), misc).Name() == "Small Charm");
 }
 
 TEST_CASE("A sample of nothing the tables hold is an item of no kind") {

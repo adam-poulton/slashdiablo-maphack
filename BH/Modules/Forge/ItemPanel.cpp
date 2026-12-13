@@ -14,7 +14,6 @@
 #include "../../BH.h"
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
-#include "../../Drawing/Atoms/Framehook/Framehook.h"
 #include "../../Drawing/Atoms/Dividerhook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Molecules/Checkhook/Checkhook.h"
@@ -48,12 +47,7 @@ using namespace ItemForge;
 #define IP_OWN_GAP			Tokens::Space::M
 #define IP_INPUT_MIN		150
 
-// The two previews under the page: what each is of, over its box. In the box
-// an item's name is previewed in, the pitch of its lines and how far in from
-// the sides they stop.
-#define IP_PREVIEW_HEIGHT	(MAP_ICON_PREVIEW_LABEL_HEIGHT + MAP_ICON_PREVIEW_HEIGHT)
-#define IP_PREVIEW_LINE		(MM_TEXT_HEIGHT + 4)
-#define IP_PREVIEW_PAD		Tokens::Space::S
+#define IP_PREVIEW_LABEL	"In game"
 #define IP_HIDDEN_TEXT		"\377c5Hidden"
 
 // The rows of its page an editor is least shown with, under its name.
@@ -165,14 +159,6 @@ namespace {
 		return found == ItemAttributeMap.end() ? NULL : found->second;
 	}
 
-	// One line for a label the game would write on several.
-	std::string OneLine(std::string text) {
-		size_t at = 0;
-		while ((at = text.find('\n', at)) != std::string::npos)
-			text.replace(at, 1, "  |  ");
-		return text;
-	}
-
 	// A row's number, for a tier, a name part or a group by its place, and for a
 	// rule by its place among all the rules.
 	int PlaceId(int index) { return 1000 + index; }
@@ -219,65 +205,13 @@ namespace {
 		TestCard card;
 		card.id = id;
 		card.name = name;
-		card.label = !trace.judged ? std::string(IP_TEST_UNKNOWN) :
-			trace.hidden ? std::string(IP_HIDDEN_TEXT) : OneLine(trace.label);
-		card.color = trace.color;
-		card.marker = trace.marker;
+		card.look.label = !trace.judged ? std::string(IP_TEST_UNKNOWN) :
+			trace.hidden ? std::string(IP_HIDDEN_TEXT) : trace.label;
+		card.look.color = trace.color;
+		card.look.marker = trace.marker;
 		return card;
 	}
 }
-
-// An item's name as a game shows it: its label and, under that, what its look
-// adds to its properties, each in the colours it is written in, in the middle
-// of a box framed as the marker's preview is. A line too long for the box is
-// cut short.
-class ItemNamePreview : public Hook {
-	private:
-		std::string label, description;
-		TextColor color;		// the label's, where it names none
-		unsigned int xSize, ySize;
-	public:
-		ItemNamePreview(HookGroup* group) :
-			Hook(group, 0, 0), color(Tokens::Text::Body), xSize(0), ySize(0) {};
-
-		void SetLines(const std::string& newLabel, const std::string& newDescription,
-				TextColor newColor = Tokens::Text::Body) {
-			Lock();
-			label = newLabel;
-			description = newDescription;
-			color = newColor;
-			Unlock();
-		};
-
-		unsigned int GetXSize() { return xSize; };
-		unsigned int GetYSize() { return ySize; };
-		unsigned int GetNaturalXSize() { return 0; };
-		unsigned int GetNaturalYSize() { return MAP_ICON_PREVIEW_HEIGHT; };
-		void Resize(unsigned int width, unsigned int height) {
-			Lock();
-			xSize = width;
-			ySize = height;
-			Unlock();
-		};
-
-		void OnDraw() {
-			if (!IsActive() || xSize <= 2 * IP_PREVIEW_PAD || ySize == 0)
-				return;
-			Lock();
-			int left = (int)GetX();
-			int top = (int)GetY();
-			Framehook::Draw(left, top, xSize, ySize, Tokens::Fill::Base, BTNormal);
-			const std::string* lines[] = { &label, &description };
-			int count = description.empty() ? 1 : 2;
-			int y = top + ((int)ySize - (count - 1) * IP_PREVIEW_LINE - MM_TEXT_HEIGHT) / 2;
-			for (int i = 0; i < count; i++) {
-				Texthook::Draw(left + (int)xSize / 2, y + i * IP_PREVIEW_LINE, Center,
-					Tokens::Type::Body, i == 0 ? color : Tokens::Text::Body, "%s",
-					FitColoured(*lines[i], xSize - 2 * IP_PREVIEW_PAD).c_str());
-			}
-			Unlock();
-		};
-};
 
 ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		MarkerPanel(ui, name, Settings::Section::ForgeItems), shared(shared), seenRevision(0),
@@ -290,7 +224,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
 		testGeneration(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
-		testShownRevision(0), pageNameWidth(0), nameWidth(0), previewStamp(0),
+		testShownRevision(0), previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
 		wantImport(false), wantAddTest(false), wantCopyTest(false), wantGoToRule(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
@@ -579,31 +513,14 @@ void ItemPanel::BuildControls() {
 	problemText = label(problemRow, "", Tokens::Text::Danger);
 
 	// What the one in hand comes to in a game, at the foot of the column
-	// however far the page is scrolled: the item as it would be named and,
-	// beside that, its marker as the map would draw it. Under them is what
-	// acts on the one in hand, on the line of what adds to the list, so the
-	// two read as one row across the tab.
+	// however far the page is scrolled, as the tester shows its items: in the
+	// column the page's fields start in, its marker on the map and its label on
+	// the ground.
 	previewForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Row));
 	previewForm->SetPadding(0, IP_SECTION_GAP, (int)editPage->Gutter(), 0);
-	previewForm->SetGap(FieldPairs::Gap());
-	previewForm->SetAlign(Flex::AlignStart);
-	auto previewColumn = [&](const char* text, Texthook** caption) {
-		Flexhook* made = previewForm->Add(
-			new Flexhook(previewForm->GetContent(), Flexhook::Column), Rule::Grow());
-		*caption = made->Add(FieldLabel(made->GetContent(), text),
-			Rule::Fixed(MAP_ICON_PREVIEW_LABEL_HEIGHT).Aligned(Flex::AlignStretch));
-		(*caption)->SetFitted(true);
-		on(*caption);
-		return made;
-	};
-	Rule boxed = Rule::Fixed(MAP_ICON_PREVIEW_HEIGHT).Aligned(Flex::AlignStretch);
-	namePreviewColumn = previewColumn("In game", &previewLabel);
-	namePreview = namePreviewColumn->Add(
-		new ItemNamePreview(namePreviewColumn->GetContent()), boxed);
-	Texthook* markerLabel;
-	markerColumn = previewColumn(MAP_ICON_PREVIEW_LABEL, &markerLabel);
-	markerPreview = markerColumn->Add(
-		new MapIconPreviewhook(markerColumn->GetContent(), 0, 0, &markerShown), boxed);
+	previewLabel = previewForm->Add(FieldLabel(previewForm->GetContent(), IP_PREVIEW_LABEL));
+	on(previewLabel);
+	previewTile = previewForm->Add(new LookTile(previewForm->GetContent()), Rule::Grow());
 
 	// The tester's page. Of many items it is a board of them, under the levels
 	// they are shown at; of one it is what the item is, then what was decided
@@ -1857,12 +1774,8 @@ void ItemPanel::UpdatePreview() {
 	ItemSample::Shown shown = ItemSample::Show(shownModel, shownRule, sample,
 		ItemDisplay::FilterSettings());
 
-	std::string heading = sample.Known() ? "In game, on " + sample.Name() : "In game";
-	previewLabel->SetText("%s", heading.c_str());
-	if (shownRule.hide)
-		namePreview->SetLines(IP_HIDDEN_TEXT, "");
-	else
-		namePreview->SetLines(OneLine(shown.label), OneLine(shown.description));
+	previewLook.color = Tokens::Text::Body;
+	previewLook.label = shownRule.hide ? std::string(IP_HIDDEN_TEXT) : shown.label;
 }
 
 // What a row of the tester's list is of.
@@ -2013,12 +1926,8 @@ void ItemPanel::UpdateTester() {
 		if (testTrace.markedFrom > 0 && !testTrace.marker.Draws())
 			testSaid[TestMap] = "From ping level " + std::to_string(testTrace.markedFrom) +
 				". Yours is " + std::to_string(Item::GetPingLevel()) + ".";
-		if (testTrace.hidden)
-			namePreview->SetLines(IP_HIDDEN_TEXT, "");
-		else
-			namePreview->SetLines(OneLine(testTrace.label), OneLine(testTrace.description),
-				testTrace.color);
-		previewLabel->SetText("%s", "In game");
+		previewLook.color = testTrace.color;
+		previewLook.label = testTrace.hidden ? std::string(IP_HIDDEN_TEXT) : testTrace.label;
 	}
 	// For an item of the filter source the third line is the line that decided.
 	testLabels[TestTier]->SetText("%s",
@@ -2152,6 +2061,7 @@ void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWi
 		labelWidth = (std::max)(labelWidth, each.second->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
 		labelWidth = (std::max)(labelWidth, each.second->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
+	labelWidth = (std::max)(labelWidth, previewLabel->GetNaturalXSize() + MAP_ICON_LABEL_GAP);
 
 	MapIconhook* editors[] = { tierEditor, ruleEditor, loneEditor };
 	unsigned int editorWidth = 0;
@@ -2170,7 +2080,7 @@ void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWi
 
 	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
-		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP + IP_PREVIEW_HEIGHT));
+		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP) + LookTile::HeightOf(LookTile::Look()));
 }
 
 // Which of the tab's parts the row picked and the view have a use for.
@@ -2219,20 +2129,14 @@ void ItemPanel::ShowExtra(int selectedId) {
 		box->SelectAll();
 	}
 
+	// The preview's label is in the column the page's are, and its look is
+	// what the page shown has made it.
+	previewForm->SetRule(previewLabel, Flexhook::Rule::Fixed((int)LabelWidth()));
 	if (editing || testing)
 		LayOutNow();
 	ShowPage(editing);
 	ShowTestPage(testing);
-	SharePreview(testing ? 0 : pageNameWidth);
-}
-
-// Gives the item's preview a width and the marker's the rest, or each a half.
-void ItemPanel::SharePreview(int width) {
-	if (width == nameWidth)
-		return;
-	nameWidth = width;
-	previewForm->SetRule(namePreviewColumn,
-		width > 0 ? Flexhook::Rule::Fixed(width) : Flexhook::Rule::Grow());
+	previewTile->SetLook(previewLook);
 }
 
 // Gives the tester's page the board, or the rows of the one item picked.
@@ -2254,10 +2158,10 @@ void ItemPanel::ShowTestPage(bool testing) {
 	bool given = testPage->Place(testing, pageRegion->GetX() - tab->GetX(),
 		pageRegion->GetY() - tab->GetY(), pageRegion->GetXSize(), pageRegion->GetYSize(), key);
 	testForm->PlaceOverlays(testing && own);
-	if (testing)
-		markerShown = testTrace.marker;
-	if (testing)
-		markerColumn->SetActive(true);
+	if (testing) {
+		previewLook.marker = testTrace.marker;
+		previewLook.mapped = true;
+	}
 	if (!given)
 		return;
 
@@ -2330,10 +2234,12 @@ void ItemPanel::ShowPage(bool editing) {
 	if (editor)
 		editor->Refresh();
 	// A name part has no marker, and a rule that hides its item draws none.
-	markerShown = editor ? editor->GetShown() : MapIconStyle();
-	if (!editor)
-		markerShown.icon = MapIcon::None;
-	markerColumn->SetActive(onTier || onRule);
+	if (editing) {
+		previewLook.marker = editor ? editor->GetShown() : MapIconStyle();
+		if (!editor)
+			previewLook.marker.icon = MapIcon::None;
+		previewLook.mapped = onTier || onRule;
+	}
 
 	const bool silent = editor && ShowSilence();
 	silentRow->SetActive(silent);
@@ -2352,13 +2258,12 @@ void ItemPanel::ShowPage(bool editing) {
 	for (const std::pair<Flexhook*, Texthook*>& each : pageLabels)
 		each.first->SetRule(each.second, Rule::Fixed((int)LabelWidth()));
 
-	// The marker's editor and its preview are laid to the columns the fields are.
+	// The marker's editor is laid to the columns the fields are.
 	if (editor)
 		editor->SetLabelWidth(LabelWidth());
 	Columns::Pair columns = fields.Share(editPage->Width(), editor ? editor->GetColumnWidth() : 0);
 	if (editor)
 		editor->SetSecondColumn((unsigned int)columns.second);
-	pageNameWidth = columns.second > 0 && (onTier || onRule) ? columns.first : 0;
 
 	auto look = [&]() {
 		editPage->Add(labelRow);

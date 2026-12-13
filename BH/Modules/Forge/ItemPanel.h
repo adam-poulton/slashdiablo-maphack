@@ -5,6 +5,7 @@
 #include "ConditionForm.h"
 #include "FieldPairs.h"
 #include "FormPage.h"
+#include "LookTile.h"
 #include "MarkerPanel.h"
 #include "TestBoard.h"
 #include "../Item/ConditionRows.h"
@@ -23,13 +24,10 @@ namespace Drawing {
 	class Paragraphhook;
 	class Inputhook;
 	class Listhook;
-	class MapIconPreviewhook;
 	class Tabhook;
 	class Togglehook;
 	class Texthook;
 }
-
-class ItemNamePreview;
 
 // The Forge's Items tab, where the item filter is made. Over the list are its
 // parts, one of which the list shows at a time:
@@ -53,8 +51,8 @@ class ItemNamePreview;
 // a list of the things asked, added to one at a time, which is also there as
 // the text it is written as. Fields that fit side by side are laid so, and one
 // under the other where the tab is narrow. Under the page, however far it is
-// scrolled, are the item as the game would name it, on an item made up to fit,
-// and beside that its marker as the map would draw it.
+// scrolled, is how the item comes out in a game, on an item made up to fit, as
+// the tester shows its items: its marker on the map and its label on the ground.
 //
 // A rule can also be made from a line of a BH.cfg filter, pasted in, or handed
 // over from another window, as the Codex does.
@@ -278,16 +276,10 @@ class ItemPanel : public MarkerPanel {
 		std::string importProblem;		// what was wrong with the line, as last looked at,
 		std::string importRead;			// and the line it was wrong with
 
-		// The two previews: what the item's is of, and its box; the marker's,
-		// which is put away for what has no marker, and the style it draws.
+		// The preview, and the look it shows.
 		Drawing::Texthook* previewLabel;
-		Drawing::Flexhook* namePreviewColumn;
-		ItemNamePreview* namePreview;
-		Drawing::Flexhook* markerColumn;
-		Drawing::MapIconPreviewhook* markerPreview;
-		MapIconStyle markerShown;
-		int pageNameWidth;				// what the page laid the item's to, 0 for half
-		int nameWidth;					// and what it is laid to
+		LookTile* previewTile;
+		LookTile::Look previewLook;
 		unsigned int previewStamp;		// the model the preview was last worked out for
 
 		Drawing::Texthook* addRuleAction;
@@ -405,7 +397,6 @@ class ItemPanel : public MarkerPanel {
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);
 		void ShowPage(bool editing);
 		void ShowTestPage(bool testing);
-		void SharePreview(int width);
 
 		void FillNotifyOptions(int held);
 		void FillSoundOptions(unsigned int held);
