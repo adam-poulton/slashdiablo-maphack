@@ -64,7 +64,7 @@
 // What the item filter's section of its file is called.
 static const char* const ItemsTab = "items";
 
-ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, ItemsTxtStat* pOrigin);
+ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, int nStatParam, ItemsTxtStat* pOrigin);
 ItemsTxtStat* GetItemsTxtStatByMod(ItemsTxtStat* pStats, int nStats, int nStat, int nStatParam);
 RunesTxt* GetRunewordTxtById(int rwId);
 
@@ -732,7 +732,7 @@ bool RecordRange(ItemsTxtStat* stats, int count, int nStat, int nStatParam,
 	if (!stat)
 		return false;
 	range = { (int)stat->dwMin, (int)stat->dwMax };
-	ItemsTxtStat* all = GetAllStatModifier(stats, count, nStat, stat);
+	ItemsTxtStat* all = GetAllStatModifier(stats, count, nStat, nStatParam, stat);
 	if (all) {
 		range.low += all->dwMin;
 		range.high += all->dwMax;
@@ -861,6 +861,23 @@ void __stdcall Item::OnPropertyBuild(wchar_t* wOut, int nStat, UnitAny* pItem, i
 	}
 }
 
+// Whether the property a table record names writes the stat with this param.
+static bool SetsStat(PropertiesTxt* pProp, const ItemsTxtStat& record, int nStat, int nStatParam)
+{
+	for (int j = 0; j < 7; ++j) {
+		if (pProp->wStat[j] == 0xFFFF) {
+			break;
+		}
+		int param;
+		if (pProp->wStat[j] == nStat &&
+				TooltipStatRange::StatParam(pProp->nFunc[j], (int)record.dwPar, (short)pProp->wVal[j], param) &&
+				param == nStatParam) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /*
 	Search mod used in MagicPrefix.txt, UniqueItemsTxt, RunesTxt, etc. (index from Properties.txt) by ItemStatCost.txt stat index
 	@param nStatParam - param column for property (skill id etc)
@@ -895,14 +912,8 @@ ItemsTxtStat* GetItemsTxtStatByMod(ItemsTxtStat* pStats, int nStats, int nStat, 
 		else if (pProp->wStat[0] == 0xFFFF && pProp->nFunc[0] == 5 && (nStat == STAT_MINIMUMDAMAGE || nStat == STAT_SECONDARYMINIMUMDAMAGE)) {
 			return &pStats[i];
 		}
-		for (int j = 0; j < 7; ++j)
-		{
-			if (pProp->wStat[j] == 0xFFFF) {
-				break;
-			}
-			if (pProp->wStat[j] == nStat && pStats[i].dwPar == nStatParam) {
-				return &pStats[i];
-			}
+		if (SetsStat(pProp, pStats[i], nStat, nStatParam)) {
+			return &pStats[i];
 		}
 	}
 	return nullptr;
@@ -912,15 +923,16 @@ ItemsTxtStat* GetItemsTxtStatByMod(ItemsTxtStat* pStats, int nStats, int nStat, 
 	Find other mod that inflates the original
 	@param pOrigin  - original stat
 	@param nStat - ItemStatCost.txt record id
+	@param nStatParam - param of the stat (skill id etc)
 	@param nStats - number of pStats
 	@param pStats - pointer to ItemsTxtStat* array [PropertiesTxt Id, min, max val)
 */
-ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, ItemsTxtStat* pOrigin)
+ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, int nStatParam, ItemsTxtStat* pOrigin)
 {
 	for (int i = 0; i<nStats; ++i) {
 		if (pStats[i].dwProp == 0xffffffff)
 			break;
-		if (pStats[i].dwProp == pOrigin->dwProp)
+		if (&pStats[i] == pOrigin)
 			continue;
 
 		PropertiesTxt * pProp = &(*p_D2COMMON_sgptDataTable)->pPropertiesTxt[pStats[i].dwProp];
@@ -928,13 +940,8 @@ ItemsTxtStat* GetAllStatModifier(ItemsTxtStat* pStats, int nStats, int nStat, It
 			break;
 		}
 
-		for (int j = 0; j < 7; ++j) {
-			if (pProp->wStat[j] == 0xFFFF) {
-				break;
-			}
-			if (pProp->wStat[j] == nStat) {
-				return &pStats[i];
-			}
+		if (SetsStat(pProp, pStats[i], nStat, nStatParam)) {
+			return &pStats[i];
 		}
 	}
 	return nullptr;
