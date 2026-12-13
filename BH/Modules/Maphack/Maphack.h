@@ -115,6 +115,7 @@ class Maphack : public Module {
 
 	void OnLoop();
 	void OnDraw();
+	void OnOOGDraw();
 	void OnAutomapDraw();
 	void OnGameJoin();
 	void OnGamePacketRecv(BYTE* packet, bool *block);

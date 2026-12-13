@@ -104,6 +104,7 @@
     <ClCompile Include="Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="Modules\Maphack\DarkLava.cpp" />
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
+    <ClCompile Include="Modules\Maphack\LoadingScreen.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
@@ -383,6 +384,7 @@
     <ClInclude Include="Modules\Maphack\ShrineMarks.h" />
     <ClInclude Include="Modules\Maphack\DarkLava.h" />
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
+    <ClInclude Include="Modules\Maphack\LoadingScreen.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
     <ClInclude Include="Modules\Maphack\SharedList.h" />
     <ClInclude Include="Modules\Maphack\UnitMarks.h" />

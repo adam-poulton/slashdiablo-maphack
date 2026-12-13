@@ -266,6 +266,12 @@ FUNCPTR(D2CLIENT, StartGamble, BOOL __stdcall, (void), 0x4ABE0, 0x4ABE0)
 FUNCPTR(D2CLIENT, DrawTradeScreen, void __stdcall, (void), 0x99440, 0x99440)
 FUNCPTR(D2CLIENT, DrawLifeGlobe, void __stdcall, (void), 0x27BD0, 0x27BD0)
 FUNCPTR(D2CLIENT, DrawManaGlobe, void __stdcall, (void), 0x27A90, 0x27A90)
+// 1.13c only. The loading screen's art, loaded by LoadLoadingScreen and freed
+// by the first frame of the game drawn after it (0x44237 calls 0xC14F0). Freeing
+// it is also what puts the act's palette back, so a load that starts while it is
+// loaded is one whose screen is already up.
+VARPTR(D2CLIENT, LoadingScreenCell, CellFile*, 0x11B9D0, 0x11B9D0)
+FUNCPTR(D2CLIENT, LoadLoadingScreen, void __stdcall, (void), 0xC1580, 0xC1580)
 
 
 VARPTR(D2CLIENT, Ping, DWORD, 0x119804, 0x108764)
@@ -331,6 +337,10 @@ VARPTR(D2CLIENT, AlwaysRun, DWORD, 0x11C3EC, 0x11D234)
 VARPTR(D2CLIENT, MapInput, DWORD, 0x11C3A0, 0x11C3A0)
 VARPTR(D2CLIENT, LeftButtonDown, DWORD, 0x11C3DC, 0x11C3DC)
 VARPTR(D2CLIENT, RightButtonDown, DWORD, 0x11C3E0, 0x11C3E0)
+// 1.13c only. Set by each button's handler (0x44880, 0x446B0) while a press of
+// it is acting on the map.
+VARPTR(D2CLIENT, LeftButtonHeld, DWORD, 0x11C3F8, 0x11C3F8)
+VARPTR(D2CLIENT, RightButtonHeld, DWORD, 0x11C3FC, 0x11C3FC)
 // Set by ClickMap as it takes a click and cleared by the loop once a pass
 // (0x44E24). ClickMap drops a click that finds it set.
 VARPTR(D2CLIENT, MapClickTaken, DWORD, 0x11C4D8, 0x11C4D8)
@@ -565,6 +575,10 @@ void __stdcall D2GFX_DrawRectangle(int X1, int Y1, int X2, int Y2, DWORD dwColor
 FUNCPTR(D2GFX, DrawLine, void __stdcall, (int X1, int Y1, int X2, int Y2, DWORD dwColor, DWORD dwUnk), -10010, -10013)
 FUNCPTR(D2GFX, DrawRectangle, void __stdcall, (int X1, int Y1, int X2, int Y2, DWORD dwColor, DWORD dwTrans), -10014, -10028)
 #endif
+// 1.13c only. Whether the game draws nothing this frame: every frame the game and the
+// loading screen draw asks it first. It takes up a pending change to the window's
+// state as it does.
+FUNCPTR(D2GFX, FrameSuspended, BOOL __stdcall, (void), -10043, -10043)
 FUNCPTR(D2GFX, DrawAutomapCell2, void __stdcall, (CellContext* context, DWORD xpos, DWORD ypos, DWORD bright2, DWORD bright, BYTE *coltab), -10041, -10042)
 FUNCPTR(D2GFX, DrawCellContextEx, void __stdcall, (CellContext *context, int Xpos, int Ypos, int dwl, int nTransLvl, BYTE Color), -10019, -10067)
 
