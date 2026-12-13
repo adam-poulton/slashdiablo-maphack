@@ -1406,7 +1406,9 @@ def send_input(run_id, actions, then=None):
     returns. Keys the actions hold down stay down through then(), and are
     released at the end. An action may be a function, called when the actions
     before it have been sent, that returns the actions to send in its place:
-    how one is aimed at what the game shows by then."""
+    how one is aimed at what the game shows by then. What it returns may hold
+    another such function, for an action that looks again after input of its
+    own."""
     for action in actions:
         if not callable(action):
             validate_action(action)
@@ -1419,13 +1421,18 @@ def send_input(run_id, actions, then=None):
         source = Input(window, lambda x, y: viewport_of(run_id, window["client"]).to_window(x, y),
                        lambda path: shot(run_id, path))
         try:
-            for action in actions:
-                sent = action() if callable(action) else [action]
-                for each in sent:
-                    validate_action(each)
-                for each in sent:
-                    source.run(each)
-                    time.sleep(FRAME_SECONDS)
+            pending = list(actions)
+            while pending:
+                action = pending.pop(0)
+                if callable(action):
+                    sent = action()
+                    for each in sent:
+                        if not callable(each):
+                            validate_action(each)
+                    pending[0:0] = sent
+                    continue
+                source.run(action)
+                time.sleep(FRAME_SECONDS)
             return then() if then else None
         finally:
             for vk in list(source.held):

@@ -139,6 +139,10 @@ the folder of each, for an id you have lost or a file the game wrote.
   drop lands there. A dropped item exists only for the client: clicking it
   does nothing, and the filter's own rules decide whether it shows, by the
   character's level among other things.
+- **Going elsewhere** is by the town's waypoint: `{"click": {"object": "Waypoint"}}`
+  walks to it and opens it, as it does any object `state` lists, and the
+  README gives where the game draws the menu's rows. Play `Daicos.d2s` to have
+  every waypoint.
 - **What the draw log holds** is everything BH draws, and nothing the game or
   D2GL draws itself. A `frame` is the game's ornate border art, logged as the
   pixels it covers: one past each side of the box BH framed. An `icon` is a

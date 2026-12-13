@@ -84,7 +84,53 @@ const Panel kPanels[] = {
 	{UI_INVENTORY, "inventory"}, {UI_CHARACTER, "character"}, {UI_SKILLTREE, "skills"},
 	{UI_CHAT_CONSOLE, "chat"}, {UI_ESCMENU_MAIN, "menu"}, {UI_NPCSHOP, "shop"}, {UI_QUEST, "quests"},
 	{UI_PARTY, "party"}, {UI_STASH, "stash"}, {UI_CUBE, "cube"}, {UI_MERC, "mercenary"},
+	{UI_WPMENU, "waypoint"},
 };
+
+const char* kUnitTypes[] = {"player", "monster", "object", "missile", "item", "tile"};
+
+// The point of the canvas a place in the world is drawn at: where a unit standing
+// there has its feet. Off the canvas for a place out of view.
+json CanvasPoint(long x, long y) {
+	D2COMMON_MapToAbsScreen(&x, &y);
+	return {x - (long)D2CLIENT_GetMouseXOffset(), y - (long)D2CLIENT_GetMouseYOffset()};
+}
+
+// The objects in the rooms the client has loaded, each named by its row of
+// objects.txt: "Waypoint" for every waypoint. An id alone does not tell two
+// objects apart, the id with the row does.
+json Objects(UnitAny* player) {
+	json objects = json::array();
+	for (Room1* room = player->pAct->pRoom1; room; room = room->pRoomNext) {
+		for (UnitAny* unit = room->pUnitFirst; unit; unit = unit->pListNext) {
+			if (unit->dwType != UNIT_OBJECT || !unit->pObjectPath || !unit->pObjectData ||
+					!unit->pObjectData->pTxt)
+				continue;
+			long x = (long)unit->pObjectPath->dwPosX, y = (long)unit->pObjectPath->dwPosY;
+			objects.push_back({
+				{"id", unit->dwUnitId},
+				{"txt", unit->dwTxtFileNo},
+				{"name", std::string(unit->pObjectData->pTxt->szName)},
+				{"mode", unit->dwMode},
+				{"position", {x, y}},
+				{"canvas", CanvasPoint(x, y)},
+			});
+		}
+	}
+	return objects;
+}
+
+// The unit the mouse is over, which a click acts on, or null.
+json Hovered() {
+	UnitAny* unit = D2CLIENT_GetSelectedUnit();
+	if (!unit)
+		return nullptr;
+	return {
+		{"type", unit->dwType < 6 ? kUnitTypes[unit->dwType] : "unknown"},
+		{"id", unit->dwUnitId},
+		{"txt", unit->dwTxtFileNo},
+	};
+}
 
 // The items on the ground in the rooms the client has loaded, named as the game
 // names them on screen, which is after BH's item filter has had its say.
@@ -122,6 +168,7 @@ json GameState() {
 		{"difficulty", (int)D2CLIENT_GetDifficulty()},
 		{"area", area},
 		{"position", {player->pPath->xPos, player->pPath->yPos}},
+		{"canvas", CanvasPoint(player->pPath->xPos, player->pPath->yPos)},
 	};
 	json panels = json::array();
 	for (const Panel& panel : kPanels) {
@@ -130,6 +177,8 @@ json GameState() {
 	}
 	game["panels"] = panels;
 	game["items"] = GroundItems(player);
+	game["objects"] = Objects(player);
+	game["hovered"] = Hovered();
 	// Last, and with nothing read from the player after it: the call leaves the
 	// player unit pointer stale (see ScreenInfo::OnAutomapDraw).
 	if (const wchar_t* name = D2CLIENT_GetLevelName(area))

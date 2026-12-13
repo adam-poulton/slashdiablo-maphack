@@ -8,6 +8,7 @@ Scenarios.
 
 import hashlib
 import json
+import math
 import re
 import subprocess
 import sys
@@ -62,6 +63,29 @@ SELECTOR_FIELDS = MATCHER_FIELDS | set(RELATIONS) | {"tolerance"}
 # What a do step can aim at something drawn, and what each takes besides.
 TARGET_ACTIONS = {"click": set(), "rclick": set(), "move": set(), "press": set(), "release": set(),
                   "drag": {"by"}, "wheel": {"notches"}}
+# What a do step can aim at an object in the world, {"click": {"object": NAME}}.
+OBJECT_ACTIONS = ("click", "rclick", "move")
+# How long an action aimed at an object looks for it and walks to it.
+OBJECT_TIMEOUT_SECONDS = 30
+# The part of the canvas the world is seen through and clicked on: this far in
+# from each side, and clear of the control panel along the bottom.
+VIEW_MARGIN = 60
+VIEW_BOTTOM = 110
+# How far across the canvas one click of a walk to an object goes, and the
+# longest the character takes to walk it.
+WALK_PIXELS = 200
+WALK_SECONDS = 3
+# How near the character, across the canvas, an object is acted on from: a
+# click on one much farther off walks a little way toward it and stops.
+REACH_PIXELS = 200
+# Turns, in degrees, from the way to an object, for a walk that a unit under the
+# mouse or a wall stops.
+WALK_TURNS = (0, 30, -30, 60, -60, 90, -90)
+# Where around the point an object stands on the mouse goes to find it under the
+# mouse: an object is drawn up from where it stands.
+HOVER_OFFSETS = ((0, 0), (0, -16), (0, -32), (0, -48), (-16, -16), (16, -16), (0, -64), (0, 16))
+# How long the mouse waits at each of them for the game to have the object under it.
+HOVER_SECONDS = 0.5
 NAME = re.compile(r"[A-Za-z0-9_-]+")
 # What a baseline keeps of an item BH drew: what says how it looks and where.
 BASELINE_FIELDS = ("kind", "text", "icon", "image", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
@@ -151,7 +175,13 @@ def validate_target(where, action):
     extra = set(action) - {kind, "timeout"} - TARGET_ACTIONS[kind]
     if extra:
         fail(where, f'a {kind} does not take {", ".join(sorted(extra))}')
-    validate_selector(where, action[kind], f'"{kind}"')
+    if isinstance(action[kind], dict) and "object" in action[kind]:
+        if kind not in OBJECT_ACTIONS:
+            fail(where, f'an action aimed at an object is one of {", ".join(OBJECT_ACTIONS)}')
+        if set(action[kind]) != {"object"} or not isinstance(action[kind]["object"], str):
+            fail(where, '{"object": NAME} names an object as the state lists it, and has nothing else')
+    else:
+        validate_selector(where, action[kind], f'"{kind}"')
     if "timeout" in action and (not isinstance(action["timeout"], (int, float)) or action["timeout"] <= 0):
         fail(where, '"timeout" is a number of seconds')
     if kind == "drag":
@@ -618,6 +648,8 @@ def describe_selector(selector):
     """A selector as words: its fields, then each relation and what it is to."""
     if "ref" in selector:
         return f'the item kept as "{selector["ref"]}"'
+    if "object" in selector:
+        return f'the object {json.dumps(selector["object"])}'
     parts = []
     for field in ("kind", "text", "contains", "icon", "image", "window", "font", "color", "alpha", "trans", "rect", "inside"):
         if field in selector:
@@ -668,6 +700,55 @@ def describe_target(action):
     if kind == "wheel":
         by = f" {action['notches']} notches"
     return f"{kind} ({describe_selector(action[kind])}){by}"
+
+
+def nearest_object(name, game):
+    """The object of that name, as the state lists it, nearest the character,
+    or None. A name matches whatever its case."""
+    px, py = game["position"]
+    named = [each for each in game.get("objects", []) if each["name"].lower() == name.lower()]
+    return min(named, key=lambda each: (each["position"][0] - px) ** 2 + (each["position"][1] - py) ** 2,
+               default=None)
+
+
+def same_object(one, other):
+    """Whether two of the state's objects are one: their ids alone may not say."""
+    return one["id"] == other["id"] and one["txt"] == other["txt"]
+
+
+def in_view(point, size):
+    """Whether a point of the canvas is where the world shows and takes clicks."""
+    x, y = point
+    width, height = size
+    return VIEW_MARGIN <= x <= width - VIEW_MARGIN and VIEW_MARGIN <= y <= height - VIEW_BOTTOM
+
+
+def within_reach(character, point, size):
+    """Whether the character, standing at one point of the canvas, can act on
+    what stands at the other."""
+    return in_view(point, size) and math.dist(character, point) <= REACH_PIXELS
+
+
+def walk_point(start, goal, turn, size):
+    """Where a click walks from start toward goal, both points of the canvas:
+    at most WALK_PIXELS on, turned by turn degrees, and drawn in so that it is in
+    view."""
+    dx, dy = goal[0] - start[0], goal[1] - start[1]
+    distance = math.hypot(dx, dy)
+    if distance == 0:
+        return list(start)
+    angle = math.atan2(dy, dx) + math.radians(turn)
+    reach = min(distance, WALK_PIXELS)
+    while True:
+        point = [round(start[0] + reach * math.cos(angle)), round(start[1] + reach * math.sin(angle))]
+        if in_view(point, size) or reach <= 1:
+            return point
+        reach /= 2
+
+
+def describe_object(found):
+    x, y = found["canvas"]
+    return f'object "{found["name"]}" (txt {found["txt"]}, id {found["id"]}) standing at {x},{y}'
 
 
 def item_matches(matcher, item):
@@ -942,6 +1023,8 @@ class Runner:
         every check after it a guess. It notes in the record what it found and
         where it landed."""
         selector = action[target_kind(action)]
+        if "object" in selector:
+            return self.approach(index, action, record)
 
         def resolve():
             deadline = time.time() + action.get("timeout", CHECK_TIMEOUT_SECONDS)
@@ -966,6 +1049,95 @@ class Runner:
             return sent
 
         return resolve
+
+    def approach(self, index, action, record):
+        """What sends an action aimed at an object in the world, run when the do
+        step reaches it. It walks toward the nearest object of the name until it
+        is within reach, a click at a time, then moves the mouse about where the object
+        stands until the game has it under the mouse, and acts there. It turns
+        aside from a walk that a unit under the mouse or a wall would stop. Its
+        timeout running out ends the run, keeping the state it last read."""
+        kind = target_kind(action)
+        name = action[kind]["object"]
+        deadline = time.time() + action.get("timeout", OBJECT_TIMEOUT_SECONDS)
+        turns = {"next": 0}
+
+        def give_up(message, state):
+            kept = self.save_json(self.file(index, "aim", ".state.json"), state)
+            raise HarnessError(f"{describe_target(action)} {message} (state {kept})")
+
+        def read():
+            """The state and the object, or None for the object while the game
+            is not up or it is not in a room the client has loaded."""
+            state = bhctl.state(self.run_id)
+            game = state.get("game")
+            return state, nearest_object(name, game) if game else None
+
+        def look():
+            state, found = read()
+            if found is None:
+                if time.time() >= deadline:
+                    give_up("found no such object in the rooms the game has loaded", state)
+                return [f"wait:{CHECK_RETRY_SECONDS}", look]
+            if within_reach(state["game"]["canvas"], found["canvas"], state["size"]):
+                return hover(found, list(HOVER_OFFSETS))
+            if time.time() >= deadline:
+                give_up(f"did not get within reach of the {describe_object(found)}", state)
+            return walk(state, found)
+
+        def walk(state, found):
+            turn = WALK_TURNS[turns["next"] % len(WALK_TURNS)]
+            point = walk_point(state["game"]["canvas"], found["canvas"], turn, state["size"])
+            return [f"move:{point[0]},{point[1]}", "wait:0.3", lambda: step_to(point)]
+
+        def step_to(point):
+            """Walks to the point unless the mouse is over a unit there, which a
+            click would act on instead."""
+            state, _ = read()
+            if state["game"]["hovered"] is not None:
+                turns["next"] += 1
+                return [look]
+            return [f"click:{point[0]},{point[1]}", lambda: settle(state["game"]["position"])]
+
+        def settle(start):
+            """Waits for the character to stop, turning the next walk aside if it
+            never moved."""
+            last, still = None, 0
+            stop = time.time() + WALK_SECONDS
+            while time.time() < stop and still < 2:
+                time.sleep(CHECK_RETRY_SECONDS / 2)
+                position = bhctl.state(self.run_id).get("game", {}).get("position")
+                still = still + 1 if position == last else 0
+                last = position
+            if last == start:
+                turns["next"] += 1
+            return [look]
+
+        def hover(target, offsets):
+            state = bhctl.state(self.run_id)
+            found = next((each for each in state.get("game", {}).get("objects", []) if same_object(each, target)),
+                         None)
+            if found is None or not offsets:
+                give_up("never had the object under the mouse", state)
+            dx, dy = offsets.pop(0)
+            x, y = found["canvas"][0] + dx, found["canvas"][1] + dy
+            return [f"move:{x},{y}", lambda: act(found, x, y, offsets)]
+
+        def act(found, x, y, offsets):
+            # The game takes up where the mouse is a frame or more after it moves.
+            stop = time.time() + HOVER_SECONDS
+            while True:
+                time.sleep(CHECK_RETRY_SECONDS / 2)
+                hovered = bhctl.state(self.run_id).get("game", {}).get("hovered")
+                if hovered and hovered["type"] == "object" and same_object(hovered, found):
+                    break
+                if time.time() >= stop:
+                    return hover(found, offsets)
+            record.setdefault("aimed", []).append(
+                {"action": describe_target(action), "object": found, "at": [x, y]})
+            return [] if kind == "move" else [f"{kind}:{x},{y}"]
+
+        return look
 
     def enter(self):
         return bhctl.enter(self.run_id, self.scenario["name"], 60, self.scenario["difficulty"])
@@ -1235,7 +1407,8 @@ def render_markdown(report):
             lines += ["", f"The log held {record['events']} events."]
         if record.get("aimed"):
             lines.append("")
-            lines += [f"- {md_text(aimed['action'])} found {md_text(describe_item(aimed['found']))},"
+            lines += [f"- {md_text(aimed['action'])} found"
+                      f" {md_text(describe_object(aimed['object']) if 'object' in aimed else describe_item(aimed['found']))},"
                       f" and went to {aimed['at'][0]},{aimed['at'][1]}" for aimed in record["aimed"]]
         lines += md_check(record)
         lines += md_evidence(record.get("evidence", []))

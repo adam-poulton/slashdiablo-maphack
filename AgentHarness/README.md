@@ -146,7 +146,14 @@ an item the filter hides never lands. `BHTests\fixtures\filter-cases.txt` holds
 it does nothing.
 
 `state` lists the items on the ground with the name the game shows for each,
-which is the name the item filter gave it (ADR 0014).
+which is the name the item filter gave it (ADR 0014). It lists the objects in
+the rooms the game has loaded as `objects`, each by its row of objects.txt
+(`txt`) and that row's `name`, which is `Waypoint` for every waypoint, with the
+`canvas` point it stands on, off the canvas for one out of view. Two objects can
+share an `id`: the `id` with the `txt` tells them apart. `canvas` beside the
+character's `position` is where it stands, and `hovered` is the unit under the
+mouse, which a click acts on, or null. `panels` names `waypoint` while the
+waypoint's menu is open.
 
 `session` puts a session log up in place of the session being played, for the
 session HUD and window to show: a log as BH's session tracker writes them to
@@ -344,6 +351,28 @@ report says what each action found and where it went.
 {"do": [{"click": {"icon": "chevron-down", "row_of": {"text": "Icon"}}}, "wait:0.6",
         {"click": {"text": "Diamond"}}, "wait:0.6", "move:900,620"]}
 ```
+
+A `click`, `rclick` or `move` can be aimed at an object in the world instead,
+by its name as `state` lists it: `{"click": {"object": "Waypoint"}}`. When the
+step comes to it, the action takes the nearest such object, walks toward it a
+click at a time until it is within 200 pixels of the character (the game walks
+only a little way toward a unit clicked from farther off), turning aside from a
+spot a unit or a wall would stop it at, then moves the mouse about where the
+object stands until `hovered` says the game has it under the mouse, and acts
+there. Its `timeout` is 30 seconds by default; running out ends the run and
+keeps the state it last read as `NN-aim.state.json`.
+
+```json
+{"do": [{"click": {"object": "Waypoint"}}]},
+{"check": "the waypoint opens", "state": {"game.panels": ["waypoint"]}, "timeout": 10}
+```
+
+The game draws the waypoint's menu itself, so a destination is a pixel the
+canvas fixes. In a 1344x700 game the act tabs are along y 126, at x 388, 450,
+512, 575 and 637 for acts I to V, and the first row's name is at 500,187, each
+row after it 35 pixels lower: `"click:500,222"` takes the second waypoint of the
+act shown. A new character has only the Rogue Encampment's; `Daicos.d2s` has
+them all.
 
 ### Writing a scenario that lasts
 
