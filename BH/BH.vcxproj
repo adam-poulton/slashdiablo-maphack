@@ -276,6 +276,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="Modules\Maphack\DarkLava.cpp" />
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
+    <ClCompile Include="Modules\Maphack\LoadingScreen.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
@@ -393,6 +394,7 @@ if defined D2Path (
     <ClCompile Include="Modules\AgentDriver\AgentScreen.cpp" />
     <ClCompile Include="Modules\AgentDriver\DrawLog.cpp" />
     <ClCompile Include="Modules\AgentDriver\FrameCapture.cpp" />
+    <ClCompile Include="Modules\AgentDriver\FrameRecorder.cpp" />
     <ClCompile Include="Modules\AgentDriver\ImportRedirect.cpp" />
     <ClCompile Include="Modules\AgentDriver\ItemDrop.cpp" />
     <ClCompile Include="Modules\Gallery\GalleryPanels.cpp" />
@@ -569,6 +571,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Maphack\ShrineMarks.h" />
     <ClInclude Include="Modules\Maphack\DarkLava.h" />
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
+    <ClInclude Include="Modules\Maphack\LoadingScreen.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
     <ClInclude Include="Modules\Maphack\SharedList.h" />
     <ClInclude Include="Modules\Maphack\UnitMarks.h" />
@@ -696,6 +699,7 @@ if defined D2Path (
     <ClInclude Include="Modules\AgentDriver\AgentScreen.h" />
     <ClInclude Include="Modules\AgentDriver\DrawLog.h" />
     <ClInclude Include="Modules\AgentDriver\FrameCapture.h" />
+    <ClInclude Include="Modules\AgentDriver\FrameRecorder.h" />
     <ClInclude Include="Modules\AgentDriver\ImportRedirect.h" />
     <ClInclude Include="Modules\AgentDriver\ItemDrop.h" />
     <ClInclude Include="Modules\Gallery\GalleryPanels.h" />

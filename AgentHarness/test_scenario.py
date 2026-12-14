@@ -5,6 +5,7 @@ checks, marking evidence, writing reports and overriding settings.
 """
 
 import copy
+import re
 import shutil
 import tempfile
 import types
@@ -154,6 +155,7 @@ class ReadingScenarios(unittest.TestCase):
             {"check": "two buttons", "drawn": {"kind": "box", "inside": [0, 500, 400, 200]}, "count": 2,
              "hold": ["alt"], "timeout": 2},
             {"shot": "after", "crop": [0, 0, 100, 100], "hold": ["alt"], "during": ["move:10,10"]},
+            {"record": "act-change", "seconds": 2.5, "hold": ["alt"], "during": ["click:500,187"]},
             {"drawlog": "frame"},
             {"leave": True},
             {"enter": True},
@@ -174,6 +176,10 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"do": ["click:1"]}), "expected click:X,Y")
         self.assertRefused(scenario_with({"do": ["key:hyper"]}), "unknown key")
         self.assertRefused(scenario_with({"do": ["fly:1"]}), "unknown action")
+        self.assertRefused(scenario_with({"record": "a b"}), '"record" is a name')
+        self.assertRefused(scenario_with({"record": "a", "seconds": 0}), '"seconds" is how long to record for')
+        self.assertRefused(scenario_with({"record": "a", "seconds": 31}), "at most 30")
+        self.assertRefused(scenario_with({"record": "a", "crop": [0, 0, 1, 1]}), "does not take crop")
         self.assertRefused(scenario_with({"wait": "game", "count": 1}), "does not take count")
         self.assertRefused(scenario_with({"check": "x"}), 'a check has "state", and "drawn", "item" or "baseline"')
         self.assertRefused(scenario_with({"check": "x", "baseline": "a", "inside": [0, 0, 9, 9],
@@ -647,9 +653,71 @@ class FakeGame:
         return {"ok": True, "screen": "game", "items": frame}
 
     def send_input(self, run_id, actions, then=None):
-        for action in actions:
-            self.sent += action() if callable(action) else [action]
+        pending = list(actions)
+        while pending:
+            action = pending.pop(0)
+            if callable(action):
+                pending[0:0] = action()
+            else:
+                self.sent.append(action)
+                self.act(action)
         return then() if then else None
+
+    def act(self, action):
+        pass
+
+
+CENTRE = (672, 326)
+
+
+class FakeWorld(FakeGame):
+    """A game with a waypoint and a stash for an object to be aimed at. The
+    character stands in the middle of the canvas and goes at once to where a
+    click on open ground lands; the waypoint is under the mouse only 16 pixels
+    above where it stands, and its id is the stash's too."""
+
+    def __init__(self, test, waypoint, blocked=()):
+        super().__init__(test, [])
+        self.position = [5000, 4000]
+        self.waypoint = list(waypoint)
+        self.mouse = None
+        # Canvas points a click walks nowhere from: a wall in the way.
+        self.blocked = set(blocked)
+        original = bhctl.state
+        bhctl.state = self.state
+        test.addCleanup(setattr, bhctl, "state", original)
+        for name, value in (("HOVER_SECONDS", 0), ("WALK_SECONDS", 0.01)):
+            test.addCleanup(setattr, scenario, name, getattr(scenario, name))
+            setattr(scenario, name, value)
+
+    def canvas(self, place):
+        return [CENTRE[0] + place[0] - self.position[0], CENTRE[1] + place[1] - self.position[1]]
+
+    def objects(self):
+        return [{"id": 3, "txt": 267, "name": "bank", "mode": 0, "position": [4990, 4000],
+                 "canvas": self.canvas([4990, 4000])},
+                {"id": 3, "txt": 119, "name": "Waypoint", "mode": 2, "position": self.waypoint,
+                 "canvas": self.canvas(self.waypoint)}]
+
+    def hovered(self):
+        for each in self.objects():
+            x, y = each["canvas"]
+            if each["txt"] == 119 and self.mouse == (x, y - 16):
+                return {"type": "object", "id": each["id"], "txt": each["txt"]}
+        return None
+
+    def state(self, run_id):
+        return {"ok": True, "screen": "game", "size": [1344, 700],
+                "game": {"position": list(self.position), "canvas": list(CENTRE), "objects": self.objects(),
+                         "hovered": self.hovered()}}
+
+    def act(self, action):
+        kind, _, arg = action.partition(":")
+        if kind in ("move", "click"):
+            self.mouse = tuple(int(v) for v in arg.split(","))
+        if kind == "click" and self.hovered() is None and self.mouse not in self.blocked:
+            self.position = [self.position[0] + self.mouse[0] - CENTRE[0],
+                             self.position[1] + self.mouse[1] - CENTRE[1]]
 
 
 class RunningAimedActions(unittest.TestCase):
@@ -696,6 +764,28 @@ class RunningAimedActions(unittest.TestCase):
         record = runner.step(1, {"shot": "dragging", "hold": ["alt"], "during": ["move:10,10"]})
         self.assertEqual(record["evidence"], ["down:alt", "move:10,10"])
 
+    def test_a_recording_sends_its_input_while_it_records_and_sums_it_up(self):
+        game = FakeGame(self, FORM)
+        asked = []
+
+        def fake_record(run_id, actions, seconds, out, name):
+            asked.append((seconds, name))
+            bhctl.send_input(run_id, actions)
+            return {"ms": 3000.0, "events": [{"ms": 90.0, "input": "left down"}],
+                    "frames": [{"ms": 0.0, "read": 2.5}, {"ms": 40.0, "read": 4.0, "dropped": True}],
+                    "spans": ["span"]}
+
+        original = bhctl.record
+        bhctl.record = fake_record
+        self.addCleanup(setattr, bhctl, "record", original)
+        record = self.runner().step(2, {"record": "act-change", "seconds": 2, "hold": ["alt"],
+                                        "during": ["click:500,187"]})
+        self.assertEqual(game.sent, ["down:alt", "click:500,187"])
+        self.assertEqual(asked, [(2, "02-act-change")])
+        self.assertEqual(record["recording"], {"file": "02-act-change.json", "frames": 2, "dropped": 1, "read": 6.5,
+                                               "longest_read": 4.0, "ms": 3000.0,
+                                               "events": [{"ms": 90.0, "input": "left down"}], "spans": ["span"]})
+
     def test_an_action_that_finds_two_things_stops_the_run_and_names_them(self):
         FakeGame(self, FORM)
         with self.assertRaisesRegex(HarnessError, r'click \(text "None"\) matched 2 items, where it needs one'
@@ -725,6 +815,85 @@ class RunningAimedActions(unittest.TestCase):
         self.assertEqual(record["outcome"], "failed")
         self.assertEqual(record["looked_for"], 'exactly 1 item with text "None"')
         self.assertNotIn("value", runner.kept)
+
+
+class ObjectActions(unittest.TestCase):
+    def test_an_action_aimed_at_an_object_names_it_and_nothing_else(self):
+        scenario.load_scenario(scenario_with({"do": [{"click": {"object": "Waypoint"}, "timeout": 60}]}))
+        scenario.load_scenario(scenario_with({"do": [{"move": {"object": "Waypoint"}}]}))
+        self.assertRefused({"drag": {"object": "Waypoint"}, "by": [1, 1]}, "an action aimed at an object is one of")
+        self.assertRefused({"click": {"object": "Waypoint", "text": "a"}}, '{"object": NAME} names an object')
+        self.assertRefused({"click": {"object": 3}}, '{"object": NAME} names an object')
+
+    def assertRefused(self, action, message):
+        with self.assertRaisesRegex(HarnessError, re.escape(message)):
+            scenario.load_scenario(scenario_with({"do": [action]}))
+
+    def test_an_action_aimed_at_an_object_is_described_by_its_name(self):
+        self.assertEqual(scenario.describe_target({"click": {"object": "Waypoint"}}), 'click (the object "Waypoint")')
+
+    def test_the_nearest_object_of_the_name_is_the_one_aimed_at(self):
+        game = {"position": [100, 100], "objects": [
+            {"id": 1, "txt": 119, "name": "Waypoint", "position": [140, 100]},
+            {"id": 2, "txt": 119, "name": "Waypoint", "position": [90, 95]},
+            {"id": 3, "txt": 267, "name": "bank", "position": [100, 101]}]}
+        self.assertEqual(scenario.nearest_object("waypoint", game)["id"], 2)
+        self.assertIsNone(scenario.nearest_object("Stash", game))
+
+    def test_a_walk_goes_its_length_toward_the_object_and_stays_in_view(self):
+        size = [1344, 700]
+        self.assertEqual(scenario.walk_point(CENTRE, [1472, 326], 0, size), [872, 326])
+        self.assertEqual(scenario.walk_point(CENTRE, [772, 326], 0, size), [772, 326])
+        self.assertEqual(scenario.walk_point(CENTRE, [1472, 326], 90, size), [672, 526])
+        # Straight down is out of view past the control panel, so the walk is shorter.
+        self.assertEqual(scenario.walk_point([672, 500], [672, 2000], 0, size), [672, 550])
+
+    def test_an_object_is_within_reach_when_near_and_in_view(self):
+        size = [1344, 700]
+        self.assertTrue(scenario.within_reach(CENTRE, [772, 326], size))
+        self.assertFalse(scenario.within_reach(CENTRE, [1072, 326], size))
+        self.assertFalse(scenario.within_reach([672, 600], [672, 650], size))
+
+
+class RunningObjectActions(unittest.TestCase):
+    def runner(self):
+        out = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, out)
+        runner = scenario.Runner(None, out, {})
+        runner.run_id = "run"
+        return runner, out
+
+    def test_a_click_walks_within_reach_and_lands_where_the_object_is_under_the_mouse(self):
+        world = FakeWorld(self, waypoint=[5500, 4000])
+        runner, _ = self.runner()
+        record = runner.step(1, {"do": [{"click": {"object": "Waypoint"}}]})
+        self.assertEqual(world.sent, ["move:872,326", "wait:0.3", "click:872,326",
+                                      "move:872,326", "wait:0.3", "click:872,326",
+                                      "move:772,326", "move:772,310", "click:772,310"])
+        self.assertEqual(world.position, [5400, 4000])
+        self.assertEqual([(each["object"]["txt"], each["at"]) for each in record["aimed"]], [(119, [772, 310])])
+
+    def test_a_move_finds_the_object_under_the_mouse_and_does_not_click(self):
+        world = FakeWorld(self, waypoint=[5100, 4000])
+        runner, _ = self.runner()
+        runner.step(1, {"do": [{"move": {"object": "Waypoint"}}]})
+        self.assertEqual(world.sent, ["move:772,326", "move:772,310"])
+
+    def test_a_walk_that_goes_nowhere_turns_aside(self):
+        world = FakeWorld(self, waypoint=[5500, 4000], blocked={(872, 326)})
+        runner, _ = self.runner()
+        runner.step(1, {"do": [{"click": {"object": "Waypoint"}}]})
+        self.assertEqual(world.sent[:6], ["move:872,326", "wait:0.3", "click:872,326",
+                                          "move:845,426", "wait:0.3", "click:845,426"])
+        self.assertEqual(world.sent[-1][:6], "click:")
+
+    def test_an_object_that_is_not_there_stops_the_run_and_keeps_the_state(self):
+        FakeWorld(self, waypoint=[5500, 4000])
+        runner, out = self.runner()
+        with self.assertRaisesRegex(HarnessError, r'click \(the object "Stash"\) found no such object in the rooms'
+                                                  r' the game has loaded \(state 01-aim.state.json\)'):
+            runner.step(1, {"do": [{"click": {"object": "Stash"}, "timeout": 0.01}]})
+        self.assertTrue((out / "01-aim.state.json").is_file())
 
 
 class RunningSeveral(unittest.TestCase):
@@ -914,6 +1083,42 @@ class Reports(unittest.TestCase):
         self.assertIn("![02-at-error.png](02-at-error.png)", text)
         self.assertIn("| 3 | no panel is open | not run |", text)
         self.assertIn("### 4. shot `after` (not run)", text)
+
+    def test_an_action_aimed_at_an_object_says_which_it_found(self):
+        records = copy.deepcopy(self.PASSED)
+        waypoint = {"id": 3, "txt": 119, "name": "Waypoint", "mode": 2, "position": [5100, 4000],
+                    "canvas": [772, 326]}
+        records[0]["aimed"] = [{"action": 'click (the object "Waypoint")', "object": waypoint, "at": [772, 310]}]
+        text = scenario.render_markdown(self.report(records))
+        self.assertIn('- click (the object "Waypoint") found object "Waypoint" (txt 119, id 3) standing at 772,326,'
+                      ' and went to 772,310', text)
+
+    def test_a_recording_is_laid_out_as_what_the_screen_showed_and_when(self):
+        steps = [{"record": "act-change", "seconds": 3, "during": ["click:500,187"]}]
+        spans = [{"start": 0.4, "end": 644.5, "frames": 6, "dropped": 0, "longest_wait": 504.4, "first": 0, "last": 5,
+                  "mean": [41.0, 39.0, 33.5], "dark": 0.0801, "black": False,
+                  "pictures": ["01-act-change-0000.png", "01-act-change-0005.png"]},
+                 {"start": 644.5, "end": 666.8, "frames": 2, "dropped": 1, "longest_wait": 22.3, "first": 6, "last": 6,
+                  "mean": [0.0, 0.0, 0.0], "dark": 1.0, "black": True, "pictures": ["01-act-change-0006.png"]},
+                 {"start": 666.8, "end": 3008.9, "frames": 1, "dropped": 1, "longest_wait": 2342.1, "first": None,
+                  "last": None, "pictures": []}]
+        records = [{"index": 1, "outcome": "done",
+                    "recording": {"file": "01-act-change.json", "frames": 9, "dropped": 2, "read": 31.4,
+                                  "longest_read": 5.25, "ms": 3008.9,
+                                  "events": [{"ms": 105.6, "input": "left down"},
+                                             {"ms": 110.0, "input": "key down", "key": 13}],
+                                  "spans": spans}}]
+        text = scenario.render_markdown(self.report(records, steps=steps))
+        self.assertIn("### 1. record `act-change` for 3 s, sending `click:500,187` (done)", text)
+        self.assertIn("[01-act-change.json](01-act-change.json) holds the 9 frames the game presented in 3009 ms,"
+                      " 2 of them kept without their pixels. Times are milliseconds from the start of the recording."
+                      " Reading the frames back held the renderer up 31 ms in all, 5.2 ms at most for one.", text)
+        self.assertIn("The game was given left down at 105.6, key down 13 at 110.0.", text)
+        self.assertIn("| 0.4 | 644.5 | 644.1 | 6 | 504.4 | mean colour 41, 39, 34, 8.0% black"
+                      " | [0](01-act-change-0000.png) [5](01-act-change-0005.png) |", text)
+        self.assertIn("| 644.5 | 666.8 | 22.3 | 2 (1 without pixels) | 22.3 | black | [6](01-act-change-0006.png) |",
+                      text)
+        self.assertIn("| no frame kept with its pixels |  |", text)
 
     def test_a_failure_to_start_is_reported_before_the_steps(self):
         report = self.report([], error="launch failed (3)", error_step=0)

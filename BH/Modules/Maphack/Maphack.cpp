@@ -19,6 +19,7 @@
 #include "../Session/Session.h"
 #include "RoomFrontier.h"
 #include "DarkLava.h"
+#include "LoadingScreen.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -426,6 +427,7 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Infravision", "None", true, Toggles["Infravision"]);
 	BH::config->ReadToggle("Remove Shake", "None", false, Toggles["Remove Shake"]);
 	BH::config->ReadToggle("Dark Lava", "None", false, Toggles["Dark Lava"]);
+	BH::config->ReadToggle("Skip Loading Screen", "None", true, Toggles["Skip Loading Screen"]);
 	BH::config->ReadToggle("Display Level Names", "None", true, Toggles["Display Level Names"]);
 	BH::config->ReadToggle("Monster Resistances", "None", true, Toggles["Monster Resistances"]);
 	BH::config->ReadToggle("Monster Enchantments", "None", true, Toggles["Monster Enchantments"]);
@@ -546,6 +548,7 @@ void Maphack::ResetPatches() {
 		shakePatch->Remove();
 
 	DarkLava::Apply(Toggles["Dark Lava"].state);
+	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state);
 
 	//Monster Health Bar Patch
 	if (Toggles["Monster Resistances"].state)
@@ -706,6 +709,10 @@ void Maphack::OnLoad() {
 		&Toggles["Dark Lava"],
 		"Draws the lava of the River of Flame and the Chaos Sanctuary black with a "
 		"few embers, which is easier on the eyes.");
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Skip Loading Screen", "Skip loading screen",
+		&Toggles["Skip Loading Screen"],
+		"Keeps the game on the screen while another act loads, instead of the "
+		"loading screen. Joining a game still shows it.");
 
 	Settings::AddToggle(GetName(), Settings::Section::VendorsNpcs, "Skip NPC Quest Messages", "Skip NPC quest messages",
 		&Toggles["Skip NPC Quest Messages"],
@@ -735,6 +742,7 @@ void Maphack::OnUnload() {
 	infraPatch->Remove();
 	shakePatch->Remove();
 	DarkLava::Unload();
+	LoadingScreen::Unload();
 	skipNpcMessages1->Remove();
 	skipNpcMessages2->Remove();
 	skipNpcMessages3->Remove();
@@ -743,7 +751,13 @@ void Maphack::OnUnload() {
 	townsfolk.Remove();
 }
 
+void Maphack::OnOOGDraw() {
+	LoadingScreen::OnFrame();
+}
+
 void Maphack::OnLoop() {
+	LoadingScreen::OnFrame();
+
 	// Get the player unit for area information.
 	UnitAny* unit = D2CLIENT_GetPlayerUnit();
 	if (!unit || !Toggles["Auto Reveal"].state)

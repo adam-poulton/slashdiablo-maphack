@@ -24,6 +24,7 @@
 #include "AgentScreen.h"
 #include "DrawLog.h"
 #include "FrameCapture.h"
+#include "FrameRecorder.h"
 #include "ImportRedirect.h"
 #include "ItemDrop.h"
 
@@ -56,7 +57,8 @@ struct Drop {
 constexpr DWORD kFirstDropId = 0x7F000000;
 
 bool serving = false;
-bool rendererAnswered = false;
+bool glideAnswered = false;
+bool gdiAnswered = false;
 Agent::KeyState keys;
 
 std::mutex incomingLock;
@@ -84,7 +86,53 @@ const Panel kPanels[] = {
 	{UI_INVENTORY, "inventory"}, {UI_CHARACTER, "character"}, {UI_SKILLTREE, "skills"},
 	{UI_CHAT_CONSOLE, "chat"}, {UI_ESCMENU_MAIN, "menu"}, {UI_NPCSHOP, "shop"}, {UI_QUEST, "quests"},
 	{UI_PARTY, "party"}, {UI_STASH, "stash"}, {UI_CUBE, "cube"}, {UI_MERC, "mercenary"},
+	{UI_WPMENU, "waypoint"},
 };
+
+const char* kUnitTypes[] = {"player", "monster", "object", "missile", "item", "tile"};
+
+// The point of the canvas a place in the world is drawn at: where a unit standing
+// there has its feet. Off the canvas for a place out of view.
+json CanvasPoint(long x, long y) {
+	D2COMMON_MapToAbsScreen(&x, &y);
+	return {x - (long)D2CLIENT_GetMouseXOffset(), y - (long)D2CLIENT_GetMouseYOffset()};
+}
+
+// The objects in the rooms the client has loaded, each named by its row of
+// objects.txt: "Waypoint" for every waypoint. An id alone does not tell two
+// objects apart, the id with the row does.
+json Objects(UnitAny* player) {
+	json objects = json::array();
+	for (Room1* room = player->pAct->pRoom1; room; room = room->pRoomNext) {
+		for (UnitAny* unit = room->pUnitFirst; unit; unit = unit->pListNext) {
+			if (unit->dwType != UNIT_OBJECT || !unit->pObjectPath || !unit->pObjectData ||
+					!unit->pObjectData->pTxt)
+				continue;
+			long x = (long)unit->pObjectPath->dwPosX, y = (long)unit->pObjectPath->dwPosY;
+			objects.push_back({
+				{"id", unit->dwUnitId},
+				{"txt", unit->dwTxtFileNo},
+				{"name", std::string(unit->pObjectData->pTxt->szName)},
+				{"mode", unit->dwMode},
+				{"position", {x, y}},
+				{"canvas", CanvasPoint(x, y)},
+			});
+		}
+	}
+	return objects;
+}
+
+// The unit the mouse is over, which a click acts on, or null.
+json Hovered() {
+	UnitAny* unit = D2CLIENT_GetSelectedUnit();
+	if (!unit)
+		return nullptr;
+	return {
+		{"type", unit->dwType < 6 ? kUnitTypes[unit->dwType] : "unknown"},
+		{"id", unit->dwUnitId},
+		{"txt", unit->dwTxtFileNo},
+	};
+}
 
 // The items on the ground in the rooms the client has loaded, named as the game
 // names them on screen, which is after BH's item filter has had its say.
@@ -122,6 +170,7 @@ json GameState() {
 		{"difficulty", (int)D2CLIENT_GetDifficulty()},
 		{"area", area},
 		{"position", {player->pPath->xPos, player->pPath->yPos}},
+		{"canvas", CanvasPoint(player->pPath->xPos, player->pPath->yPos)},
 	};
 	json panels = json::array();
 	for (const Panel& panel : kPanels) {
@@ -130,6 +179,8 @@ json GameState() {
 	}
 	game["panels"] = panels;
 	game["items"] = GroundItems(player);
+	game["objects"] = Objects(player);
+	game["hovered"] = Hovered();
 	// Last, and with nothing read from the player after it: the call leaves the
 	// player unit pointer stale (see ScreenInfo::OnAutomapDraw).
 	if (const wchar_t* name = D2CLIENT_GetLevelName(area))
@@ -265,6 +316,18 @@ void Dispatch(const RequestPtr& request, bool inGame) {
 	}
 }
 
+json Record(const json& body) {
+	if (!body.contains("path") || !body["path"].is_string())
+		return Failure("a recording's \"path\" is the folder to write its frames to");
+	if (!body.contains("limit") || !body["limit"].is_number_integer())
+		return Failure("a recording's \"limit\" is the most frames it takes");
+	const char* presenter = Agent::FrameCapture::Presenter();
+	if (!presenter)
+		return Failure("the game has presented no frame the recorder can take yet");
+	std::string error = Agent::FrameRecorder::Start(body["path"].get<std::string>(), body["limit"].get<int>());
+	return error.empty() ? json{{"ok", true}, {"renderer", presenter}} : Failure(error);
+}
+
 // --- the pipe -----------------------------------------------------------------
 
 json Answer(const std::string& line) {
@@ -278,6 +341,16 @@ json Answer(const std::string& line) {
 		return Failure("a request is an object with a \"cmd\"");
 	if (body["cmd"] == "ping")
 		return {{"ok", true}, {"pid", GetCurrentProcessId()}};
+	// Here and not on the game's thread, which answers nothing while a game loads.
+	if (body["cmd"] == "record")
+		return Record(body);
+	if (body["cmd"] == "stop_recording") {
+		int frames = 0, dropped = 0;
+		std::string error = Agent::FrameRecorder::Stop(frames, dropped);
+		if (!error.empty())
+			return Failure(error);
+		return {{"ok", true}, {"frames", frames}, {"dropped", dropped}};
+	}
 
 	RequestPtr request = std::make_shared<Request>();
 	request->body = body;
@@ -386,17 +459,26 @@ void AnswerKeyboardQueries() {
 	}
 }
 
-// The Glide wrapper, which is the renderer when the game runs -3dfx: D2GL reads
-// the keyboard for its own shortcuts, and presents the frames a shot is read
-// from. False until the game has loaded it, which it has by the first frame of
-// any game it renders.
-bool AnswerRenderer() {
-	HMODULE renderer = GetModuleHandleA("glide3x.dll");
-	if (!renderer)
-		return false;
-	AnswerKeyboardQueries(renderer);
-	Agent::FrameCapture::Install(renderer);
-	return true;
+// The renderers the game has loaded, which it has by the first frame of any
+// game they render: the Glide wrapper for -3dfx, and the game's own GDI renderer
+// for -w. A game run -w can have the Glide wrapper loaded too, so neither being
+// loaded says which one draws. D2GL reads the keyboard for its own shortcuts,
+// and presents the frames a shot is read from. Either presents the frames a
+// recording takes.
+void AnswerRenderers() {
+	if (!glideAnswered) {
+		if (HMODULE renderer = GetModuleHandleA("glide3x.dll")) {
+			AnswerKeyboardQueries(renderer);
+			Agent::FrameCapture::Install(renderer);
+			glideAnswered = true;
+		}
+	}
+	if (!gdiAnswered) {
+		if (HMODULE renderer = GetModuleHandleA("D2Gdi.dll")) {
+			Agent::FrameCapture::InstallGdi(renderer);
+			gdiAnswered = true;
+		}
+	}
 }
 
 }  // namespace
@@ -434,8 +516,7 @@ void AgentDriver::OnLoop() {
 void AgentDriver::FrameEnd(bool inGame) {
 	if (!serving)
 		return;
-	if (!rendererAnswered)
-		rendererAnswered = AnswerRenderer();
+	AnswerRenderers();
 	if (Agent::DrawLog::Recording()) {
 		json frame = FrameRecord(inGame);
 		for (const RequestPtr& request : waitingForFrame)
@@ -456,8 +537,10 @@ void AgentDriver::FrameEnd(bool inGame) {
 }
 
 void AgentDriver::ObserveMessage(UINT message, WPARAM wParam) {
-	if (serving)
-		keys.Observe(message, (unsigned int)wParam);
+	if (!serving)
+		return;
+	keys.Observe(message, (unsigned int)wParam);
+	Agent::FrameRecorder::Observe(message, wParam);
 }
 
 // --- what BH draws ------------------------------------------------------------

@@ -18,6 +18,12 @@
 //   {"cmd": "shot", "path": FILE}
 //                       writes what D2GL is about to show to FILE as top-down
 //                       BGRA and answers its size (FrameCapture.h)
+//   {"cmd": "record", "path": FOLDER, "limit": N}
+//                       writes every frame presented from now on to FOLDER,
+//                       up to N of them, answered at once (FrameRecorder.h)
+//   {"cmd": "stop_recording"}
+//                       ends it, writes FOLDER\recording.json and answers how
+//                       many frames it took and how many it kept no pixels of
 //   {"cmd": "exit"}     leaves the game the way Save and Exit does
 //   {"cmd": "session", "path": FILE}
 //                       puts a session log up as the session in hand, its clock

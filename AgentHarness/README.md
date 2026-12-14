@@ -43,7 +43,7 @@ $msb = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe
 ```
 
 A sandbox runs the agent build of BH, Release with the driver that answers
-`state`, `wait`, `drawlog`, `drop`, `session`, `shot` and `leave` (ADR 0012). It builds
+`state`, `wait`, `drawlog`, `drop`, `session`, `shot`, `record` and `leave` (ADR 0012). It builds
 into folders of its own, so it and Release can both be built without either
 rebuilding the other.
 
@@ -61,6 +61,7 @@ python AgentHarness\bhctl.py wait $id main_menu    # until the game shows that s
 python AgentHarness\bhctl.py state $id             # the screen and its controls, or the character and the items around it
 python AgentHarness\bhctl.py drawlog $id           # everything BH drew in one frame
 python AgentHarness\bhctl.py shot $id out.png      # --crop X,Y,W,H for part of it
+python AgentHarness\bhctl.py record $id out click:500,187 --seconds 3   # every frame presented meanwhile
 python AgentHarness\bhctl.py leave $id             # save and exit the game
 python AgentHarness\bhctl.py teardown $id          # always, when done
 ```
@@ -123,6 +124,44 @@ so: check such text by `text` and where it stands against what is around it
 (see "Finding what is drawn" below), and keep an exact `rect` for a scenario
 that runs under one renderer.
 
+## Recording what the screen showed
+
+A screenshot is one frame, taken when the game loop gets to it, and the game
+loop answers nothing while a game loads. A recording keeps every frame the
+renderer presents, under either renderer, read on the thread that presents it
+(D2GL's `SwapBuffers`, or the one `StretchBlt` a frame of the game's GDI
+renderer), which goes on presenting while the game loop is busy. It is for what
+one picture cannot show: a frame of black between two others, how long a
+picture stayed up, how long the screen went without a new frame.
+
+```powershell
+python AgentHarness\bhctl.py record $id out click:500,187 --seconds 3
+```
+
+starts recording, sends the input, and stops 3 seconds after the input started.
+`out\recording.json` lists every frame with the milliseconds the renderer
+began presenting it at, how long reading it back held the renderer up (`read`),
+its size, its mean colour, its share of black pixels and its mean difference
+from the frame before (0 to 255 in each channel), and the mouse buttons and keys
+the game was given, on the same clock. It cuts the frames into spans: a run of
+frames each like the one before, so that a change of scene starts one and the
+game's own animation, the weather and the cursor do not (a difference of 10 or
+more), and a frame that turns black or stops being black starts one whatever
+its difference. Each span says when it started and ended, how many
+frames it has, the longest the screen went without a new frame while it was up,
+its mean colour and whether it is black, and has a picture of its first and last
+frame beside the file. A scenario's `record` step does the same, and lays the
+spans out in the report as a table.
+
+- Reading a frame back holds the renderer up, so a game presents a little less
+  often while it is recorded, and a stretch of many frames, such as a loading
+  screen, lasts longer. Each frame's `read` says by how much, and the report
+  gives the total: take it off a time before comparing it with one from fewer
+  frames.
+- A frame is written by a thread of the driver's own. One presented while 32
+  wait to be written is listed with `"dropped": true` and no pixels, so its
+  time is kept and nothing is held up. A recording takes at most 2000 frames.
+
 ## Characters and drops
 
 A run plays a new level 1 Sorceress unless it is given a character:
@@ -146,7 +185,14 @@ an item the filter hides never lands. `BHTests\fixtures\filter-cases.txt` holds
 it does nothing.
 
 `state` lists the items on the ground with the name the game shows for each,
-which is the name the item filter gave it (ADR 0014).
+which is the name the item filter gave it (ADR 0014). It lists the objects in
+the rooms the game has loaded as `objects`, each by its row of objects.txt
+(`txt`) and that row's `name`, which is `Waypoint` for every waypoint, with the
+`canvas` point it stands on, off the canvas for one out of view. Two objects can
+share an `id`: the `id` with the `txt` tells them apart. `canvas` beside the
+character's `position` is where it stands, and `hovered` is the unit under the
+mouse, which a click acts on, or null. `panels` names `waypoint` while the
+waypoint's menu is open.
 
 `session` puts a session log up in place of the session being played, for the
 session HUD and window to show: a log as BH's session tracker writes them to
@@ -222,6 +268,7 @@ Each step names one kind:
 | `{"drop": {"capture": FILE, "code": CODE, "nth": N}, "offset": [dx, dy]}` | a recorded item lands, as `bhctl drop` lands it; `"name"` picks by name, and `{"packet": HEX}` gives the packet itself |
 | `{"session": FILE}` | a recorded session goes up, as `bhctl session` puts it |
 | `{"shot": NAME, "crop": [x, y, w, h]}` | a screenshot for the report; `hold` and `during`, as a check takes them, picture it with keys held or mid-drag |
+| `{"record": NAME, "seconds": 3, "during": [ACTION, ...]}` | every frame presented while the input is sent and until the seconds are up, at most 30, laid out in the report (see "Recording what the screen showed"); `hold` as a `shot` takes it |
 | `{"drawlog": NAME}` | a draw log for the report |
 | `{"leave": true}` | save and exit the game |
 | `{"enter": true}` | back into a game, with the run's character |
@@ -344,6 +391,28 @@ report says what each action found and where it went.
 {"do": [{"click": {"icon": "chevron-down", "row_of": {"text": "Icon"}}}, "wait:0.6",
         {"click": {"text": "Diamond"}}, "wait:0.6", "move:900,620"]}
 ```
+
+A `click`, `rclick` or `move` can be aimed at an object in the world instead,
+by its name as `state` lists it: `{"click": {"object": "Waypoint"}}`. When the
+step comes to it, the action takes the nearest such object, walks toward it a
+click at a time until it is within 200 pixels of the character (the game walks
+only a little way toward a unit clicked from farther off), turning aside from a
+spot a unit or a wall would stop it at, then moves the mouse about where the
+object stands until `hovered` says the game has it under the mouse, and acts
+there. Its `timeout` is 30 seconds by default; running out ends the run and
+keeps the state it last read as `NN-aim.state.json`.
+
+```json
+{"do": [{"click": {"object": "Waypoint"}}]},
+{"check": "the waypoint opens", "state": {"game.panels": ["waypoint"]}, "timeout": 10}
+```
+
+The game draws the waypoint's menu itself, so a destination is a pixel the
+canvas fixes. In a 1344x700 game the act tabs are along y 126, at x 388, 450,
+512, 575 and 637 for acts I to V, and the first row's name is at 500,187, each
+row after it 35 pixels lower: `"click:500,222"` takes the second waypoint of the
+act shown. A new character has only the Rogue Encampment's; `Daicos.d2s` has
+them all.
 
 ### Writing a scenario that lasts
 
