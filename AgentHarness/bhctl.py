@@ -71,6 +71,7 @@ import zlib
 from pathlib import Path
 
 import captures
+import recording
 from viewport import Viewport
 
 REPO = Path(__file__).resolve().parent.parent
@@ -1623,6 +1624,52 @@ def shot(run_id, out, crop=None):
     return {"path": str(Path(out).resolve()), "size": [picture.width, picture.height], "window": picture.window}
 
 
+# The most frames a recording takes, which a game drawing 60 a second reaches
+# after half a minute. A frame of a 1344x700 window is 3.8 MB on disk until
+# the recording has been read.
+RECORD_LIMIT_FRAMES = 2000
+RECORDING_FILE = "recording.json"
+
+
+def record(run_id, actions, seconds, out, name="recording"):
+    """Records every frame the game presents, under either renderer, while the
+    actions are sent and until seconds after they start, and returns it as
+    recording.spans() reads it, with its spans as "spans". Times are
+    milliseconds from the start of the recording, on the clock its input
+    events are on. Writes it to out as NAME.json, and a picture of the first
+    and last frame of each span as NAME-INDEX.png, INDEX being the frame's in
+    the recording, which each span names under "pictures"."""
+    folder = run_dir(run_id) / f"{secrets.token_hex(4)}-recording"
+    renderer = ask(run_id, {"cmd": "record", "path": str(folder), "limit": RECORD_LIMIT_FRAMES})["renderer"]
+    try:
+        started = time.monotonic()
+        try:
+            send_input(run_id, actions, then=lambda: time.sleep(max(0.0, seconds - (time.monotonic() - started))))
+        finally:
+            ask(run_id, {"cmd": "stop_recording"})
+        taken = read_json(folder / RECORDING_FILE)
+        if taken is None:
+            raise HarnessError(f"the driver wrote no {RECORDING_FILE} to {folder}")
+        out = Path(out)
+        out.mkdir(parents=True, exist_ok=True)
+        taken["renderer"] = renderer
+        taken["spans"] = recording.spans(taken)
+        for span in taken["spans"]:
+            span["pictures"] = []
+            for index in dict.fromkeys(i for i in (span["first"], span["last"]) if i is not None):
+                frame = taken["frames"][index]
+                width, height = frame["size"]
+                picture = f"{name}-{index:04d}.png"
+                write_png(out / picture, width, height, (folder / frame["file"]).read_bytes())
+                span["pictures"].append(picture)
+        for frame in taken["frames"]:
+            frame.pop("file", None)
+        (out / f"{name}.json").write_text(json.dumps(taken, indent=1), encoding="utf-8")
+        return taken
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 # --- the player's state -------------------------------------------------------
 
 class FILETIME(ctypes.Structure):
@@ -1839,6 +1886,11 @@ def main():
     shot_cmd.add_argument("id")
     shot_cmd.add_argument("file", type=Path)
     shot_cmd.add_argument("--crop", type=lambda s: tuple(int(v) for v in s.split(",")), metavar="X,Y,W,H")
+    record_cmd = commands.add_parser("record", epilog=ACTIONS_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+    record_cmd.add_argument("id")
+    record_cmd.add_argument("out", type=Path, help="the folder for recording.json and the pictures of its spans")
+    record_cmd.add_argument("actions", nargs="*", help="input to send once the recording has started")
+    record_cmd.add_argument("--seconds", type=float, default=3, help="from the start of the input (default 3)")
     for name in ("status", "teardown", "state"):
         commands.add_parser(name).add_argument("id")
     wait_cmd = commands.add_parser("wait")
@@ -1871,7 +1923,7 @@ def main():
     scenario_cmd.add_argument("--rebaseline", action="store_true",
                               help="record what the scenario's baseline checks see, in place of comparing it")
     # The commands that change a run. The rest only look at it.
-    for name in ("launch", "enter", "drop", "session", "input", "leave", "close", "teardown"):
+    for name in ("launch", "enter", "drop", "session", "input", "record", "leave", "close", "teardown"):
         commands.choices[name].add_argument("--other-worktree", action="store_true",
                                             help="even though another worktree made the run")
     runs_cmd = commands.add_parser("runs")
@@ -1912,6 +1964,15 @@ def main():
             send_input(args.id, args.actions)
         elif args.command == "shot":
             emit(shot(args.id, args.file, args.crop))
+        elif args.command == "record":
+            for action in args.actions:
+                validate_action(action)
+            if args.seconds <= 0:
+                raise HarnessError("--seconds is more than 0")
+            taken = record(args.id, args.actions, args.seconds, args.out)
+            emit({"recording": str((args.out / "recording.json").resolve()), "frames": len(taken["frames"]),
+                  "dropped": sum(not recording.kept(frame) for frame in taken["frames"]),
+                  "events": taken["events"], "spans": taken["spans"]})
         elif args.command == "status":
             emit(status(args.id))
         elif args.command == "state":

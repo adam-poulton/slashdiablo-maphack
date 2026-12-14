@@ -155,6 +155,7 @@ class ReadingScenarios(unittest.TestCase):
             {"check": "two buttons", "drawn": {"kind": "box", "inside": [0, 500, 400, 200]}, "count": 2,
              "hold": ["alt"], "timeout": 2},
             {"shot": "after", "crop": [0, 0, 100, 100], "hold": ["alt"], "during": ["move:10,10"]},
+            {"record": "act-change", "seconds": 2.5, "hold": ["alt"], "during": ["click:500,187"]},
             {"drawlog": "frame"},
             {"leave": True},
             {"enter": True},
@@ -175,6 +176,10 @@ class ReadingScenarios(unittest.TestCase):
         self.assertRefused(scenario_with({"do": ["click:1"]}), "expected click:X,Y")
         self.assertRefused(scenario_with({"do": ["key:hyper"]}), "unknown key")
         self.assertRefused(scenario_with({"do": ["fly:1"]}), "unknown action")
+        self.assertRefused(scenario_with({"record": "a b"}), '"record" is a name')
+        self.assertRefused(scenario_with({"record": "a", "seconds": 0}), '"seconds" is how long to record for')
+        self.assertRefused(scenario_with({"record": "a", "seconds": 31}), "at most 30")
+        self.assertRefused(scenario_with({"record": "a", "crop": [0, 0, 1, 1]}), "does not take crop")
         self.assertRefused(scenario_with({"wait": "game", "count": 1}), "does not take count")
         self.assertRefused(scenario_with({"check": "x"}), 'a check has "state", and "drawn", "item" or "baseline"')
         self.assertRefused(scenario_with({"check": "x", "baseline": "a", "inside": [0, 0, 9, 9],
@@ -759,6 +764,28 @@ class RunningAimedActions(unittest.TestCase):
         record = runner.step(1, {"shot": "dragging", "hold": ["alt"], "during": ["move:10,10"]})
         self.assertEqual(record["evidence"], ["down:alt", "move:10,10"])
 
+    def test_a_recording_sends_its_input_while_it_records_and_sums_it_up(self):
+        game = FakeGame(self, FORM)
+        asked = []
+
+        def fake_record(run_id, actions, seconds, out, name):
+            asked.append((seconds, name))
+            bhctl.send_input(run_id, actions)
+            return {"ms": 3000.0, "events": [{"ms": 90.0, "input": "left down"}],
+                    "frames": [{"ms": 0.0, "read": 2.5}, {"ms": 40.0, "read": 4.0, "dropped": True}],
+                    "spans": ["span"]}
+
+        original = bhctl.record
+        bhctl.record = fake_record
+        self.addCleanup(setattr, bhctl, "record", original)
+        record = self.runner().step(2, {"record": "act-change", "seconds": 2, "hold": ["alt"],
+                                        "during": ["click:500,187"]})
+        self.assertEqual(game.sent, ["down:alt", "click:500,187"])
+        self.assertEqual(asked, [(2, "02-act-change")])
+        self.assertEqual(record["recording"], {"file": "02-act-change.json", "frames": 2, "dropped": 1, "read": 6.5,
+                                               "longest_read": 4.0, "ms": 3000.0,
+                                               "events": [{"ms": 90.0, "input": "left down"}], "spans": ["span"]})
+
     def test_an_action_that_finds_two_things_stops_the_run_and_names_them(self):
         FakeGame(self, FORM)
         with self.assertRaisesRegex(HarnessError, r'click \(text "None"\) matched 2 items, where it needs one'
@@ -1065,6 +1092,33 @@ class Reports(unittest.TestCase):
         text = scenario.render_markdown(self.report(records))
         self.assertIn('- click (the object "Waypoint") found object "Waypoint" (txt 119, id 3) standing at 772,326,'
                       ' and went to 772,310', text)
+
+    def test_a_recording_is_laid_out_as_what_the_screen_showed_and_when(self):
+        steps = [{"record": "act-change", "seconds": 3, "during": ["click:500,187"]}]
+        spans = [{"start": 0.4, "end": 644.5, "frames": 6, "dropped": 0, "longest_wait": 504.4, "first": 0, "last": 5,
+                  "mean": [41.0, 39.0, 33.5], "dark": 0.0801, "black": False,
+                  "pictures": ["01-act-change-0000.png", "01-act-change-0005.png"]},
+                 {"start": 644.5, "end": 666.8, "frames": 2, "dropped": 1, "longest_wait": 22.3, "first": 6, "last": 6,
+                  "mean": [0.0, 0.0, 0.0], "dark": 1.0, "black": True, "pictures": ["01-act-change-0006.png"]},
+                 {"start": 666.8, "end": 3008.9, "frames": 1, "dropped": 1, "longest_wait": 2342.1, "first": None,
+                  "last": None, "pictures": []}]
+        records = [{"index": 1, "outcome": "done",
+                    "recording": {"file": "01-act-change.json", "frames": 9, "dropped": 2, "read": 31.4,
+                                  "longest_read": 5.25, "ms": 3008.9,
+                                  "events": [{"ms": 105.6, "input": "left down"},
+                                             {"ms": 110.0, "input": "key down", "key": 13}],
+                                  "spans": spans}}]
+        text = scenario.render_markdown(self.report(records, steps=steps))
+        self.assertIn("### 1. record `act-change` for 3 s, sending `click:500,187` (done)", text)
+        self.assertIn("[01-act-change.json](01-act-change.json) holds the 9 frames the game presented in 3009 ms,"
+                      " 2 of them kept without their pixels. Times are milliseconds from the start of the recording."
+                      " Reading the frames back held the renderer up 31 ms in all, 5.2 ms at most for one.", text)
+        self.assertIn("The game was given left down at 105.6, key down 13 at 110.0.", text)
+        self.assertIn("| 0.4 | 644.5 | 644.1 | 6 | 504.4 | mean colour 41, 39, 34, 8.0% black"
+                      " | [0](01-act-change-0000.png) [5](01-act-change-0005.png) |", text)
+        self.assertIn("| 644.5 | 666.8 | 22.3 | 2 (1 without pixels) | 22.3 | black | [6](01-act-change-0006.png) |",
+                      text)
+        self.assertIn("| no frame kept with its pixels |  |", text)
 
     def test_a_failure_to_start_is_reported_before_the_steps(self):
         report = self.report([], error="launch failed (3)", error_step=0)

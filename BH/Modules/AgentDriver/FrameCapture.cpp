@@ -6,9 +6,11 @@
 
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <vector>
 
+#include "FrameRecorder.h"
 #include "ImportRedirect.h"
 
 #pragma comment(lib, "opengl32.lib")
@@ -38,7 +40,10 @@ struct Pending {
 
 typedef BOOL (WINAPI* SwapBuffersFunction)(HDC);
 SwapBuffersFunction swapBuffers = nullptr;
+typedef BOOL (WINAPI* StretchBltFunction)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
+StretchBltFunction stretchBlt = nullptr;
 std::atomic<bool> presenting(false);
+std::atomic<const char*> presenter(nullptr);
 std::mutex pendingLock;
 std::vector<Pending> pending;
 
@@ -111,8 +116,27 @@ CapturedFrame Capture(HDC dc, const std::string& path) {
 	return frame;
 }
 
+// The back buffer as top-down BGRA, for the recorder, which notes a frame it
+// could not be read for without its pixels.
+void Record(HDC dc, double ms) {
+	CapturedFrame frame;
+	std::vector<unsigned char> pixels;
+	if (!ReadBackBuffer(dc, pixels, frame)) {
+		FrameRecorder::Presented(ms, frame.width, frame.height, {});
+		return;
+	}
+	size_t rowBytes = (size_t)frame.width * kBytesPerPixel;
+	std::vector<unsigned char> rows(pixels.size());
+	for (int row = 0; row < frame.height; row++)
+		memcpy(rows.data() + row * rowBytes, pixels.data() + (frame.height - 1 - row) * rowBytes, rowBytes);
+	FrameRecorder::Presented(ms, frame.width, frame.height, std::move(rows));
+}
+
 BOOL WINAPI CapturingSwapBuffers(HDC dc) {
 	presenting = true;
+	presenter = "d2gl";
+	if (FrameRecorder::Recording())
+		Record(dc, FrameRecorder::Now());
 	std::vector<Pending> due;
 	{
 		std::lock_guard<std::mutex> lock(pendingLock);
@@ -130,11 +154,72 @@ BOOL WINAPI CapturingSwapBuffers(HDC dc) {
 	return swapBuffers(dc);
 }
 
+// What the window was given, read from the same source into a 32-bit DIB the
+// same size, in the window's stretch mode: GDI turns the game's 8-bit colours
+// into the palette's as it does for the window.
+bool ReadGdiFrame(HDC window, HDC source, int sx, int sy, int sw, int sh, int width, int height,
+		std::vector<unsigned char>& pixels) {
+	BITMAPINFO info = {};
+	info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+	info.bmiHeader.biWidth = width;
+	info.bmiHeader.biHeight = -height;
+	info.bmiHeader.biPlanes = 1;
+	info.bmiHeader.biBitCount = 32;
+	info.bmiHeader.biCompression = BI_RGB;
+	void* bits = nullptr;
+	HDC memory = CreateCompatibleDC(source);
+	HBITMAP bitmap = memory ? CreateDIBSection(memory, &info, DIB_RGB_COLORS, &bits, NULL, 0) : NULL;
+	bool read = false;
+	if (bitmap && bits) {
+		HGDIOBJ previous = SelectObject(memory, bitmap);
+		SetStretchBltMode(memory, GetStretchBltMode(window));
+		read = stretchBlt(memory, 0, 0, width, height, source, sx, sy, sw, sh, SRCCOPY) != 0;
+		GdiFlush();
+		if (read) {
+			const unsigned char* from = (const unsigned char*)bits;
+			pixels.assign(from, from + (size_t)width * height * kBytesPerPixel);
+		}
+		SelectObject(memory, previous);
+	}
+	if (bitmap)
+		DeleteObject(bitmap);
+	if (memory)
+		DeleteDC(memory);
+	return read;
+}
+
+// D2Gdi presents a frame with one StretchBlt, from the 8-bit DIB section the
+// game drew it in to the window (D2Gdi.dll 1.13c, at 0x6BDA), and calls
+// StretchBlt for nothing else.
+BOOL WINAPI PresentingStretchBlt(HDC dest, int x, int y, int width, int height, HDC source, int sx, int sy,
+		int sw, int sh, DWORD rop) {
+	presenter = "gdi";
+	bool wanted = FrameRecorder::Recording();
+	double ms = wanted ? FrameRecorder::Now() : 0;
+	BOOL drawn = stretchBlt(dest, x, y, width, height, source, sx, sy, sw, sh, rop);
+	if (wanted && drawn) {
+		std::vector<unsigned char> pixels;
+		if (width <= 0 || height <= 0 || !ReadGdiFrame(dest, source, sx, sy, sw, sh, width, height, pixels))
+			pixels.clear();
+		FrameRecorder::Presented(ms, width, height, std::move(pixels));
+	}
+	return drawn;
+}
+
 }  // namespace
 
 bool Install(HMODULE renderer) {
 	swapBuffers = (SwapBuffersFunction)GetProcAddress(GetModuleHandleA("gdi32.dll"), "SwapBuffers");
 	return swapBuffers && RedirectImport(renderer, "gdi32.dll", "SwapBuffers", (void*)CapturingSwapBuffers) > 0;
+}
+
+bool InstallGdi(HMODULE renderer) {
+	stretchBlt = (StretchBltFunction)GetProcAddress(GetModuleHandleA("gdi32.dll"), "StretchBlt");
+	return stretchBlt && RedirectImport(renderer, "gdi32.dll", "StretchBlt", (void*)PresentingStretchBlt) > 0;
+}
+
+const char* Presenter() {
+	return presenter;
 }
 
 bool Presenting() {

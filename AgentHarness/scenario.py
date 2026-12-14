@@ -18,6 +18,7 @@ from pathlib import Path
 
 import bhctl
 import captures
+import recording
 from bhctl import HarnessError
 
 REPORTS = bhctl.REPO / "AgentHarness" / "reports"
@@ -45,6 +46,7 @@ STEP_KINDS = {
     "drop": {"drop", "offset"},
     "session": {"session"},
     "shot": {"shot", "crop", "hold", "during"},
+    "record": {"record", "seconds", "hold", "during"},
     "drawlog": {"drawlog"},
     "leave": {"leave"},
     "enter": {"enter"},
@@ -87,6 +89,10 @@ HOVER_OFFSETS = ((0, 0), (0, -16), (0, -32), (0, -48), (-16, -16), (16, -16), (0
 # How long the mouse waits at each of them for the game to have the object under it.
 HOVER_SECONDS = 0.5
 NAME = re.compile(r"[A-Za-z0-9_-]+")
+# How long a record step records for unless it says, and the longest it can:
+# within the frames a recording takes (bhctl.RECORD_LIMIT_FRAMES) at 60 a second.
+RECORD_SECONDS = 3
+RECORD_MAX_SECONDS = 30
 # What a baseline keeps of an item BH drew: what says how it looks and where.
 BASELINE_FIELDS = ("kind", "text", "icon", "image", "window", "rect", "from", "to", "color", "font", "trans", "alpha")
 # A line is drawn see-through at an alpha below this, and is logged with one only then.
@@ -312,11 +318,14 @@ def validate_step(index, step):
     elif kind == "session":
         if not isinstance(step["session"], str) or not step["session"]:
             fail(where, '"session" is the path of a session log')
-    elif kind in ("shot", "drawlog"):
+    elif kind in ("shot", "record", "drawlog"):
         if not isinstance(step[kind], str) or not re.fullmatch(r"[A-Za-z0-9_-]+", step[kind]):
             fail(where, f'"{kind}" is a name of letters, digits, - and _, for the file')
         if "crop" in step and not is_rect(step["crop"]):
             fail(where, '"crop" is [x, y, width, height]')
+        if "seconds" in step and (isinstance(step["seconds"], bool) or not isinstance(step["seconds"], (int, float))
+                                  or not 0 < step["seconds"] <= RECORD_MAX_SECONDS):
+            fail(where, f'"seconds" is how long to record for, more than 0 and at most {RECORD_MAX_SECONDS}')
     elif step[kind] is not True:
         fail(where, f'"{kind}" is true')
 
@@ -996,6 +1005,16 @@ class Runner:
         elif kind == "shot":
             record["evidence"] = self.while_held(
                 index, step, record, lambda: self.evidence_shot(index, step["shot"], crop=step.get("crop")))
+        elif kind == "record":
+            name = self.file(index, step["record"], "")
+            held = [f"down:{key}" for key in step.get("hold", [])]
+            taken = bhctl.record(self.run_id, held + self.actions(index, step.get("during", []), record),
+                                 step.get("seconds", RECORD_SECONDS), self.out, name)
+            reads = [frame.get("read", 0) for frame in taken["frames"]]
+            record["recording"] = {"file": f"{name}.json", "frames": len(taken["frames"]),
+                                   "dropped": sum(not recording.kept(f) for f in taken["frames"]),
+                                   "read": round(sum(reads), 1), "longest_read": round(max(reads, default=0), 1),
+                                   "ms": taken["ms"], "events": taken["events"], "spans": taken["spans"]}
         elif kind == "drawlog":
             record["evidence"] = [self.save_json(self.file(index, step["drawlog"], ".json"),
                                                  bhctl.drawlog(self.run_id))]
@@ -1237,6 +1256,11 @@ def describe_step(step):
         return f"show the session log {md_code(step['session'])}"
     if kind in ("shot", "drawlog"):
         return f"{kind} {md_code(step[kind])}"
+    if kind == "record":
+        sent = " ".join(md_code(a) if isinstance(a, str) else md_text(describe_target(a))
+                        for a in step.get("during", []))
+        return (f"record {md_code(step['record'])} for {step.get('seconds', RECORD_SECONDS)} s"
+                + (f", sending {sent}" if sent else ""))
     return kind
 
 
@@ -1343,6 +1367,35 @@ def md_check(record):
     return lines
 
 
+def md_recording(record):
+    taken = record["recording"]
+    dropped = f", {taken['dropped']} of them kept without their pixels" if taken["dropped"] else ""
+    lines = ["", f"[{taken['file']}]({taken['file']}) holds the {taken['frames']} frames the game presented in"
+                 f" {taken['ms']:.0f} ms{dropped}. Times are milliseconds from the start of the recording."
+                 f" Reading the frames back held the renderer up {taken['read']:.0f} ms in all,"
+                 f" {taken['longest_read']:.1f} ms at most for one."]
+    if taken["events"]:
+        said = [f"{event['input']}{' ' + str(event['key']) if 'key' in event else ''} at {event['ms']:.1f}"
+                for event in taken["events"]]
+        lines += ["", "The game was given " + ", ".join(said) + "."]
+    lines += ["", "| From | To | Lasted | Frames | Longest without a frame | Shows | Frames pictured |",
+              "|---|---|---|---|---|---|---|"]
+    for span in taken["spans"]:
+        if "mean" not in span:
+            shows = "no frame kept with its pixels"
+        elif span["black"]:
+            shows = "black"
+        else:
+            r, g, b = span["mean"]
+            shows = f"mean colour {r:.0f}, {g:.0f}, {b:.0f}, {span['dark']:.1%} black"
+        frames = f"{span['frames']}" + (f" ({span['dropped']} without pixels)" if span["dropped"] else "")
+        indexes = dict.fromkeys(i for i in (span["first"], span["last"]) if i is not None)
+        pictured = " ".join(f"[{index}]({name})" for index, name in zip(indexes, span["pictures"]))
+        lines.append(f"| {span['start']:.1f} | {span['end']:.1f} | {span['end'] - span['start']:.1f} | {frames}"
+                     f" | {span['longest_wait']:.1f} | {shows} | {pictured} |")
+    return lines
+
+
 def render_markdown(report):
     steps = report["steps"]
     records = {r["index"]: r for r in report["records"]}
@@ -1411,6 +1464,8 @@ def render_markdown(report):
                       f" {md_text(describe_object(aimed['object']) if 'object' in aimed else describe_item(aimed['found']))},"
                       f" and went to {aimed['at'][0]},{aimed['at'][1]}" for aimed in record["aimed"]]
         lines += md_check(record)
+        if "recording" in record:
+            lines += md_recording(record)
         lines += md_evidence(record.get("evidence", []))
         if index == report.get("error_step"):
             lines += md_evidence(report.get("error_evidence", []))

@@ -24,6 +24,7 @@
 #include "AgentScreen.h"
 #include "DrawLog.h"
 #include "FrameCapture.h"
+#include "FrameRecorder.h"
 #include "ImportRedirect.h"
 #include "ItemDrop.h"
 
@@ -56,7 +57,8 @@ struct Drop {
 constexpr DWORD kFirstDropId = 0x7F000000;
 
 bool serving = false;
-bool rendererAnswered = false;
+bool glideAnswered = false;
+bool gdiAnswered = false;
 Agent::KeyState keys;
 
 std::mutex incomingLock;
@@ -314,6 +316,18 @@ void Dispatch(const RequestPtr& request, bool inGame) {
 	}
 }
 
+json Record(const json& body) {
+	if (!body.contains("path") || !body["path"].is_string())
+		return Failure("a recording's \"path\" is the folder to write its frames to");
+	if (!body.contains("limit") || !body["limit"].is_number_integer())
+		return Failure("a recording's \"limit\" is the most frames it takes");
+	const char* presenter = Agent::FrameCapture::Presenter();
+	if (!presenter)
+		return Failure("the game has presented no frame the recorder can take yet");
+	std::string error = Agent::FrameRecorder::Start(body["path"].get<std::string>(), body["limit"].get<int>());
+	return error.empty() ? json{{"ok", true}, {"renderer", presenter}} : Failure(error);
+}
+
 // --- the pipe -----------------------------------------------------------------
 
 json Answer(const std::string& line) {
@@ -327,6 +341,16 @@ json Answer(const std::string& line) {
 		return Failure("a request is an object with a \"cmd\"");
 	if (body["cmd"] == "ping")
 		return {{"ok", true}, {"pid", GetCurrentProcessId()}};
+	// Here and not on the game's thread, which answers nothing while a game loads.
+	if (body["cmd"] == "record")
+		return Record(body);
+	if (body["cmd"] == "stop_recording") {
+		int frames = 0, dropped = 0;
+		std::string error = Agent::FrameRecorder::Stop(frames, dropped);
+		if (!error.empty())
+			return Failure(error);
+		return {{"ok", true}, {"frames", frames}, {"dropped", dropped}};
+	}
 
 	RequestPtr request = std::make_shared<Request>();
 	request->body = body;
@@ -435,17 +459,26 @@ void AnswerKeyboardQueries() {
 	}
 }
 
-// The Glide wrapper, which is the renderer when the game runs -3dfx: D2GL reads
-// the keyboard for its own shortcuts, and presents the frames a shot is read
-// from. False until the game has loaded it, which it has by the first frame of
-// any game it renders.
-bool AnswerRenderer() {
-	HMODULE renderer = GetModuleHandleA("glide3x.dll");
-	if (!renderer)
-		return false;
-	AnswerKeyboardQueries(renderer);
-	Agent::FrameCapture::Install(renderer);
-	return true;
+// The renderers the game has loaded, which it has by the first frame of any
+// game they render: the Glide wrapper for -3dfx, and the game's own GDI renderer
+// for -w. A game run -w can have the Glide wrapper loaded too, so neither being
+// loaded says which one draws. D2GL reads the keyboard for its own shortcuts,
+// and presents the frames a shot is read from. Either presents the frames a
+// recording takes.
+void AnswerRenderers() {
+	if (!glideAnswered) {
+		if (HMODULE renderer = GetModuleHandleA("glide3x.dll")) {
+			AnswerKeyboardQueries(renderer);
+			Agent::FrameCapture::Install(renderer);
+			glideAnswered = true;
+		}
+	}
+	if (!gdiAnswered) {
+		if (HMODULE renderer = GetModuleHandleA("D2Gdi.dll")) {
+			Agent::FrameCapture::InstallGdi(renderer);
+			gdiAnswered = true;
+		}
+	}
 }
 
 }  // namespace
@@ -483,8 +516,7 @@ void AgentDriver::OnLoop() {
 void AgentDriver::FrameEnd(bool inGame) {
 	if (!serving)
 		return;
-	if (!rendererAnswered)
-		rendererAnswered = AnswerRenderer();
+	AnswerRenderers();
 	if (Agent::DrawLog::Recording()) {
 		json frame = FrameRecord(inGame);
 		for (const RequestPtr& request : waitingForFrame)
@@ -505,8 +537,10 @@ void AgentDriver::FrameEnd(bool inGame) {
 }
 
 void AgentDriver::ObserveMessage(UINT message, WPARAM wParam) {
-	if (serving)
-		keys.Observe(message, (unsigned int)wParam);
+	if (!serving)
+		return;
+	keys.Observe(message, (unsigned int)wParam);
+	Agent::FrameRecorder::Observe(message, wParam);
 }
 
 // --- what BH draws ------------------------------------------------------------

@@ -19,12 +19,21 @@ struct CapturedFrame {
 // outside the process can read its pixels: a BitBlt from its DC returns what is
 // on the player's screen instead. The renderer's own back buffer is whole
 // whatever the desktop, and is read here, on the renderer's thread, as it
-// presents the frame.
+// presents the frame. Every frame either renderer presents also goes to the
+// FrameRecorder while it records.
 namespace FrameCapture {
 
 // Puts the capture in the way of the renderer's SwapBuffers. False when the
 // module presents nothing through OpenGL, which is any renderer but D2GL.
 bool Install(HMODULE renderer);
+
+// Puts the recorder in the way of the frames D2Gdi.dll, the game's own
+// renderer, presents. False when the module is not it.
+bool InstallGdi(HMODULE renderer);
+
+// The renderer that presented the last frame, "d2gl" or "gdi", or null until
+// one has.
+const char* Presenter();
 
 // Whether a frame has been presented through OpenGL yet. Until one has, a
 // request would wait for a frame that may never come.

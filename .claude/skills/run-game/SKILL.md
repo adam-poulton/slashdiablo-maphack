@@ -143,6 +143,12 @@ the folder of each, for an id you have lost or a file the game wrote.
   walks to it and opens it, as it does any object `state` lists, and the
   README gives where the game draws the menu's rows. Play `Daicos.d2s` to have
   every waypoint.
+- **A flicker, a pause or a load** is what one screenshot misses: a screenshot
+  waits for the game loop, which answers nothing while a game loads. A `record`
+  step (or `bhctl record`) keeps every frame presented, under either renderer,
+  and the report lays them out as spans of one picture each, with their times
+  and a picture of each, which is how a frame of black or a picture held for
+  half a second is measured.
 - **What the draw log holds** is everything BH draws, and nothing the game or
   D2GL draws itself. A `frame` is the game's ornate border art, logged as the
   pixels it covers: one past each side of the box BH framed. An `icon` is a

@@ -215,6 +215,7 @@
     <ClCompile Include="Modules\AgentDriver\AgentScreen.cpp" />
     <ClCompile Include="Modules\AgentDriver\DrawLog.cpp" />
     <ClCompile Include="Modules\AgentDriver\FrameCapture.cpp" />
+    <ClCompile Include="Modules\AgentDriver\FrameRecorder.cpp" />
     <ClCompile Include="Modules\AgentDriver\ImportRedirect.cpp" />
     <ClCompile Include="Modules\AgentDriver\ItemDrop.cpp" />
     <ClCompile Include="TableReader.cpp" />
@@ -498,6 +499,7 @@
     <ClInclude Include="Modules\AgentDriver\AgentScreen.h" />
     <ClInclude Include="Modules\AgentDriver\DrawLog.h" />
     <ClInclude Include="Modules\AgentDriver\FrameCapture.h" />
+    <ClInclude Include="Modules\AgentDriver\FrameRecorder.h" />
     <ClInclude Include="Modules\AgentDriver\ImportRedirect.h" />
     <ClInclude Include="Modules\AgentDriver\ItemDrop.h" />
     <ClInclude Include="TableReader.h" />
