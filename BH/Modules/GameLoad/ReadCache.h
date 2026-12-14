@@ -50,6 +50,10 @@ public:
 	// Keeps what a read gave. A read too large to hold is not kept.
 	void Keep(const Key& key, const void* bytes, size_t length);
 
+	// Changes how many bytes it holds up to, letting go of what was asked for
+	// longest ago to get under a smaller number.
+	void Resize(size_t bytes);
+
 	void Clear();
 
 	size_t Bytes() const { return held; }
@@ -63,6 +67,8 @@ private:
 
 	// What a read costs to hold, beside what it gave.
 	static size_t Cost(const Read& read);
+
+	void LetGoDownTo(size_t bytes);
 
 	size_t capacity;
 	size_t held;

@@ -50,14 +50,23 @@ void Store::Keep(const Key& key, const void* bytes, size_t length) {
 	if (cost > capacity)
 		return;
 
-	while (held + cost > capacity) {
+	LetGoDownTo(capacity - cost);
+	reads.push_front(std::move(read));
+	found[key] = reads.begin();
+	held += cost;
+}
+
+void Store::Resize(size_t bytes) {
+	capacity = bytes;
+	LetGoDownTo(capacity);
+}
+
+void Store::LetGoDownTo(size_t bytes) {
+	while (held > bytes) {
 		held -= Cost(reads.back());
 		found.erase(reads.back().key);
 		reads.pop_back();
 	}
-	reads.push_front(std::move(read));
-	found[key] = reads.begin();
-	held += cost;
 }
 
 void Store::Clear() {

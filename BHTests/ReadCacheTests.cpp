@@ -151,3 +151,22 @@ TEST_CASE("Many reads stay under what the store may hold") {
 	CHECK(Found(store, Read("file" + std::to_string(last % 700) + ".dcc", last * 13 % 4096, 64 + last % 512))
 		== std::string(64 + last % 512, (char)last));
 }
+
+TEST_CASE("ReadCache: a smaller size lets go of what was asked for longest ago") {
+	Store store(4000);
+	Keep(store, Read("a", 0, 500), std::string(500, 'a'));
+	Keep(store, Read("b", 0, 500), std::string(500, 'b'));
+	Keep(store, Read("c", 0, 500), std::string(500, 'c'));
+	CHECK(Found(store, Read("a", 0, 500)) == std::string(500, 'a'));
+
+	store.Resize(1600);
+	CHECK(store.Bytes() <= 1600);
+	CHECK(store.Reads() == 2);
+	CHECK(Found(store, Read("b", 0, 500)) == "(none)");
+	CHECK(Found(store, Read("a", 0, 500)) == std::string(500, 'a'));
+	CHECK(Found(store, Read("c", 0, 500)) == std::string(500, 'c'));
+
+	store.Resize(4000);
+	Keep(store, Read("b", 0, 500), std::string(500, 'b'));
+	CHECK(store.Reads() == 3);
+}

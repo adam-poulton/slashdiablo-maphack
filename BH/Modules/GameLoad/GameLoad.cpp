@@ -1,4 +1,6 @@
 #include "GameLoad.h"
+#include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <new>
 #include "ReadCache.h"
@@ -21,19 +23,22 @@
 #define FOG_STORM_READ			0x251E8
 #define STORM_READ				-289
 
-// What the reads kept may come to, in bytes. A game started in a town reads
-// about thirty megabytes before it settles.
-#define READS_HELD				(64u * 1024 * 1024)
+// What the reads kept may come to, in megabytes. A game started in a town
+// reads about thirty before it settles, and a visit to every waypoint of the
+// five acts brings it to about eighty.
+static const char* const ReadsHeldKey = "Game Files Kept";
+static const unsigned int ReadsHeldChoices[] = { 64, 96 };
 
 // Both switches are read where the game's code is stood in for, which is on
 // whichever thread the game looks a string up or reads a file from.
 static bool indexStrings = true;
 static bool keepReads = true;
+static unsigned int readsHeld = ReadsHeldChoices[0];
 
 static StringIndex::Cache indexes;
 static std::mutex indexesLock;
 
-static ReadCache::Store reads(READS_HELD);
+static ReadCache::Store reads(ReadsHeldChoices[0] * 1024 * 1024);
 static std::mutex readsLock;
 
 // A file as Storm 1.13c holds one open, as far as where its next read starts.
@@ -133,6 +138,14 @@ static BOOL __stdcall Read_Interception(HANDLE file, void* buffer, DWORD count, 
 	return done;
 }
 
+// Brings what is kept into line with the settings.
+static void HoldReads() {
+	std::lock_guard<std::mutex> guard(readsLock);
+	reads.Resize((size_t)readsHeld * 1024 * 1024);
+	if (!keepReads)
+		reads.Clear();
+}
+
 static Patch* findStringPatches[] = {
 	new Patch(Call, D2LANG, { FIND_IN_PATCH_TABLE, 0 }, (int)FindString_Interception, 5),
 	new Patch(Call, D2LANG, { FIND_IN_EXPANSION_TABLE, 0 }, (int)FindString_Interception, 5),
@@ -160,9 +173,16 @@ void GameLoad::OnLoad() {
 	LoadConfig();
 	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Keep Game Files In Memory",
 		"Keep game files in memory", &keepReads,
-		"Keeps what the game reads from its archives, up to 64 MB, so that the next "
-		"game, act or area to ask for it gets it without the archive being read and "
-		"unpacked again. Off leaves every read to the game.");
+		"Keeps what the game reads from its archives, so that the next game, act or "
+		"area to ask for it gets it without the archive being read and unpacked "
+		"again. Off leaves every read to the game.");
+	Settings::AddChoice(GetName(), Settings::Section::LobbyJoining, ReadsHeldKey,
+		"Memory for game files", &readsHeld, { "64 MB", "96 MB" },
+		std::vector<unsigned int>(std::begin(ReadsHeldChoices), std::end(ReadsHeldChoices)),
+		"The most that is kept. Past it, what was used longest ago is let go. 64 MB "
+		"is more than a session in one or two acts uses. A session that goes through "
+		"all five uses more than 64 MB.",
+		"Keep Game Files In Memory");
 	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Index Game Text",
 		"Faster text lookups", &indexStrings,
 		"Finds the game's text through an index rather than by the search the game "
@@ -188,13 +208,14 @@ void GameLoad::LoadConfig() {
 	keepReads = true;
 	BH::config->ReadBoolean("Index Game Text", indexStrings);
 	BH::config->ReadBoolean("Keep Game Files In Memory", keepReads);
+	BH::config->ReadInt(ReadsHeldKey, readsHeld, ReadsHeldChoices[0]);
+	if (std::find(std::begin(ReadsHeldChoices), std::end(ReadsHeldChoices), readsHeld) == std::end(ReadsHeldChoices))
+		readsHeld = ReadsHeldChoices[0];
+	HoldReads();
 }
 
 void GameLoad::OnSettingsChanged(const vector<string>& keys) {
-	if (keepReads)
-		return;
-	std::lock_guard<std::mutex> guard(readsLock);
-	reads.Clear();
+	HoldReads();
 }
 
 void GameLoad::OnUnload() {
