@@ -21,6 +21,7 @@
 #include "DarkLava.h"
 #include "LoadingScreen.h"
 #include "TownReveal.h"
+#include "../Settings/SettingsSet.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -28,6 +29,9 @@
 #pragma optimize( "", off)
 
 using namespace Drawing;
+
+static const char* const RevealAheadKey = "Reveal At Game Start";
+
 Patch* weatherPatch = new Patch(Jump, D2COMMON, { 0x6CC56, 0x30C36 }, (int)Weather_Interception, 5);
 Patch* lightingPatch = new Patch(Call, D2CLIENT, { 0xA9A37, 0x233A7 }, (int)Lighting_Interception, 6);
 Patch* infraPatch = new Patch(Call, D2CLIENT, { 0x66623, 0xB4A23 }, (int)Infravision_Interception, 7);
@@ -370,6 +374,7 @@ void Maphack::ReadMonsterMarks() {
 
 void Maphack::ReadConfig() {
 	BH::config->ReadInt("Reveal Mode", revealType, MaphackRevealAct);
+	BH::config->ReadString(RevealAheadKey, revealAhead);
 	BH::config->ReadInt("Show Monster Resistance", monsterResistanceThreshold,
 		DEFAULT_MONSTER_RESISTANCE_THRESHOLD);
 	BH::config->ReadInt("LK Chest Lines", lkLinesColor, 105);
@@ -519,7 +524,7 @@ void Maphack::ApplyAutomapOriginPatch() {
 
 void Maphack::ResetRevealed() {
 	revealed.Reset();
-	revealedTowns = false;
+	revealedAhead = false;
 	automapLevels.clear();
 }
 
@@ -596,9 +601,13 @@ void Maphack::OnLoad() {
 		"Reveals each area as you enter it, as far as the reveal mode allows.");
 	Settings::AddEnum(GetName(), Settings::Section::AutomapReveal, "Reveal Mode", "Auto reveal mode", &revealType,
 		{ "Game", "Act", "Level" },
-		"How far ahead the map is revealed. Level is the area you are in. Act is every area "
-		"that shares its map, such as a town and the wilderness around it. Game also reveals "
-		"the town and wilderness of every other act as the game starts.");
+		"Level reveals the area you are in. Act reveals the whole map you are on: a town "
+		"with its wilderness, or a dungeon as you enter it. Game also reveals every act's "
+		"town and wilderness when the game starts.");
+	Settings::AddSet(GetName(), Settings::Section::AutomapReveal, RevealAheadKey, "Reveal at game start",
+		&revealAhead, "None", std::vector<std::string>(), std::vector<unsigned int>(),
+		"Areas to reveal when the game starts, not when you get there. Everything else is "
+		"revealed as you enter it.");
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Monsters", "Show monsters",
 		&Toggles["Show Monsters"],
@@ -757,6 +766,7 @@ void Maphack::OnUnload() {
 
 void Maphack::OnOOGDraw() {
 	LoadingScreen::OnFrame();
+	ListMaps();
 	if (!D2CLIENT_GetPlayerUnit())
 		betweenGames = true;
 }
@@ -769,6 +779,8 @@ static unsigned int LayerOfLevel(int level) {
 void Maphack::OnLoop() {
 	LoadingScreen::OnFrame();
 	TownReveal::OnLoop();
+
+	ListMaps();
 
 	if (betweenGames) {
 		betweenGames = false;
@@ -784,6 +796,11 @@ void Maphack::OnLoop() {
 	if (!level)
 		return;
 
+	if (!revealedAhead) {
+		RevealAhead(level);
+		revealedAhead = true;
+	}
+
 	if (revealType == MaphackRevealLevel) {
 		RevealLevel(level);
 		return;
@@ -794,13 +811,37 @@ void Maphack::OnLoop() {
 	int act = RevealPlan::ActOf(level->dwLevelNo);
 	if (!act)
 		return;
-	if (revealType == MaphackRevealGame && !revealedTowns) {
-		RevealOtherTowns(level);
-		revealedTowns = true;
-	}
 	unsigned int layer = LayerOfLevel(level->dwLevelNo);
 	if (!revealed.LayerRevealed(layer))
-		RevealLayer(act, layer);
+		RevealLayers(act, std::vector<unsigned int>(1, layer));
+}
+
+// The maps a player can have revealed as a game starts, offered once the game's
+// level table is in, which it need not be when the setting is registered.
+void Maphack::ListMaps() {
+	if (!maps.empty() || !D2COMMON_GetLayer(RevealPlan::FirstLevel(1)))
+		return;
+
+	std::vector<RevealPlan::LevelFact> levels;
+	for (int level = 1; level < RevealPlan::LevelLimit; level++) {
+		LevelText* text = D2COMMON_GetLevelText(level);
+		AutomapLayer2* layer = D2COMMON_GetLayer(level);
+		if (!text || !layer)
+			continue;
+		char* name = UnicodeToAnsi(text->wName);
+		RevealPlan::LevelFact fact = { level, layer->nLayerNo, name };
+		delete[] name;
+		levels.push_back(fact);
+	}
+	maps = RevealPlan::Maps(levels);
+
+	std::vector<std::string> names;
+	std::vector<unsigned int> values;
+	for (const RevealPlan::Map& map : maps) {
+		names.push_back(map.name);
+		values.push_back((unsigned int)map.level);
+	}
+	Settings::SetChoices(GetName(), RevealAheadKey, names, values);
 }
 
 // A level's presets say where its super chests and sparkly chests are for the
@@ -1205,6 +1246,8 @@ void Maphack::OnAutomapDraw() {
 // rather than being reapplied every frame in case one had.
 void Maphack::OnSettingsChanged(const vector<string>& keys) {
 	ResetPatches();
+	// A map chosen, or the Game mode, in the middle of a game is revealed then.
+	revealedAhead = false;
 	// So a marker restyled in its window is seen on the map at once rather than
 	// when the drawing is next worked out.
 	automapDraw.forceUpdate();
@@ -1320,28 +1363,40 @@ void Maphack::OnGamePacketRecv(BYTE *packet, bool *block) {
 	}
 }
 
-// The Game mode's head start: the town layer of every act but the one the
-// player is in, so that arriving in one finds it revealed. Puts the automap back
-// on the layer of the level the player is in.
-void Maphack::RevealOtherTowns(Level* current) {
-	int currentAct = RevealPlan::ActOf(current->dwLevelNo);
-	int acts = (*p_D2CLIENT_ExpCharFlag) ? 5 : 4;
-	for (int act = 1; act <= acts; act++) {
-		if (act != currentAct)
-			RevealLayer(act, LayerOfLevel(RevealPlan::FirstLevel(act)));
+// What is revealed ahead of the player being there: the maps chosen, and in the
+// Game mode the town layer of every act. Puts the automap back on the layer of
+// the level the player is in.
+void Maphack::RevealAhead(Level* current) {
+	const int acts = (*p_D2CLIENT_ExpCharFlag) ? 5 : 4;
+	const std::vector<RevealPlan::Stop> stops = RevealPlan::Ahead(Settings::Set::Read(revealAhead),
+		maps, revealType == MaphackRevealGame, acts, current->dwLevelNo, LayerOfLevel);
+
+	for (size_t at = 0; at < stops.size();) {
+		const int act = stops[at].act;
+		std::vector<unsigned int> layers;
+		for (; at < stops.size() && stops[at].act == act; at++)
+			layers.push_back(stops[at].layer);
+		RevealLayers(act, layers);
 	}
-	InitLayer(current->dwLevelNo);
+	if (!stops.empty())
+		InitLayer(current->dwLevelNo);
 }
 
-// Reveals the levels of an act that are on one automap layer.
-void Maphack::RevealLayer(int act, unsigned int layer) {
+// Reveals the levels of an act that are on the given automap layers, leaving
+// the automap on the last of them it had anything to reveal on.
+void Maphack::RevealLayers(int act, const std::vector<unsigned int>& layers) {
 	UnitAny* player = D2CLIENT_GetPlayerUnit();
 	if (!player || !player->pAct)
 		return;
 
-	std::vector<int> levels = revealed.Plan(act, layer, LayerOfLevel);
+	std::vector<int> levels;
+	for (unsigned int layer : layers) {
+		const std::vector<int> onLayer = revealed.Plan(act, layer, LayerOfLevel);
+		levels.insert(levels.end(), onLayer.begin(), onLayer.end());
+	}
 	if (levels.empty()) {
-		revealed.MarkLayerRevealed(layer);
+		for (unsigned int layer : layers)
+			revealed.MarkLayerRevealed(layer);
 		return;
 	}
 
@@ -1367,7 +1422,8 @@ void Maphack::RevealLayer(int act, unsigned int layer) {
 	}
 
 	D2COMMON_UnloadAct(pAct);
-	revealed.MarkLayerRevealed(layer);
+	for (unsigned int layer : layers)
+		revealed.MarkLayerRevealed(layer);
 }
 
 // Reveals a level, making its layer the automap's own.

@@ -33,6 +33,7 @@ namespace Settings {
 		KindNumber,		// a number typed into a box
 		KindSlider,		// a number dragged along a rail
 		KindText,		// a line of text typed into a box
+		KindSet,		// any number of a list of options, kept as their values in a line of text
 		KindNote,		// no value at all: something the panel has to say
 		KindMapIcon,	// how a marker is drawn on the map: icon, size, colours, border, line
 		KindRecord,		// a value in a shape of the module's own, kept as text
@@ -58,10 +59,11 @@ namespace Settings {
 		bool* boolValue;
 		Toggle* toggleValue;
 		unsigned int* intValue;
-		std::string* textValue;				// KindText
-		std::vector<std::string> options;	// KindEnum
+		std::string* textValue;				// KindText, KindSet
+		std::vector<std::string> options;	// KindEnum, KindSet
 		std::vector<TextColor> optionColors;	// KindEnum, what each is written in, empty for the usual
-		std::vector<unsigned int> optionValues;	// KindEnum, the value of each, empty for its place in the list
+		std::vector<unsigned int> optionValues;	// KindEnum, the value of each, empty for its place in the list; KindSet, the value of each
+		std::string unset;					// KindSet, what its box says while nothing is chosen
 		unsigned int numberMax;				// KindNumber/KindSlider ceiling, 0 for none
 		unsigned int numberMin;				// KindSlider floor
 		unsigned int numberStep;			// KindSlider, what one notch moves
@@ -138,6 +140,21 @@ namespace Settings {
 	// not the registry's.
 	void SetOptions(std::string owner, std::string key,
 		std::vector<std::string> options);
+
+	// Any number of a list of options, each with a value: the setting is a line
+	// of text naming the values of the ones chosen, as SettingsSet.h reads and
+	// writes it, in the string the module reads its config into. `unset` is what
+	// the box says while nothing is chosen. The options can be given later with
+	// SetChoices, for ones not known until the game's tables are read; a value in
+	// the line that no option has is kept.
+	void AddSet(std::string owner, Section section, std::string key,
+		std::string label, std::string* value, std::string unset,
+		std::vector<std::string> options, std::vector<unsigned int> values,
+		std::string help = "", std::string parent = "");
+
+	// Replaces what a registered set offers. The value is left where it is.
+	void SetChoices(std::string owner, std::string key,
+		std::vector<std::string> options, std::vector<unsigned int> values);
 
 	// The swatch is what the colour is shown as beside its name: the shape it
 	// colours on the map where it colours one, so it is seen as it will be drawn,

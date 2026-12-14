@@ -7,8 +7,11 @@
 #include "../../D2Ptrs.h"
 #include "../../Drawing/GroupStyle.h"
 #include "../../Drawing/Layout/Columns.h"
+#include "../../Drawing/Molecules/Combohook/MultiCombohook.h"
+#include "../../Drawing/Overlay.h"
 #include "../Tracking/HudSamplehook.h"
 #include "SettingsBindings.h"
+#include "SettingsSet.h"
 
 using namespace Drawing;
 
@@ -83,6 +86,9 @@ using namespace Drawing;
 // any of them whole.
 #define SETTINGS_ENUM_WIDTH		120
 #define SETTINGS_ENUM_MOST		160
+
+// How many options a set's open list shows before it scrolls.
+#define SETTINGS_SET_SHOWN		12
 #define SETTINGS_NUMBER_WIDTH	44
 #define SETTINGS_TEXT_WIDTH		120
 
@@ -457,7 +463,8 @@ void SettingsPanel::FitDropdowns() {
 	for (Row& row : rows) {
 		if (!row.setting || !row.control || row.mirrorOf >= 0)
 			continue;
-		if (row.setting->kind != Settings::KindEnum && row.setting->kind != Settings::KindText)
+		if (row.setting->kind != Settings::KindEnum && row.setting->kind != Settings::KindText &&
+				row.setting->kind != Settings::KindSet)
 			continue;
 		row.line->SetRule(row.control, Flexhook::Rule::Fixed((int)width));
 	}
@@ -818,6 +825,17 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 				((Inputhook*)row.control)->SetSelectOnFocus(true);
 				((Inputhook*)row.control)->SetCompact(true);
 				controlRule = Rule::Fixed(SETTINGS_TEXT_WIDTH);
+				break;
+
+			// As wide as the dropdowns, whatever its options are called: its list
+			// hangs as wide as the longest of them, and the box says how many are
+			// chosen where their names do not fit.
+			case Settings::KindSet:
+				row.label = new Texthook(on, 0, 0, "%s", setting->label.c_str());
+				row.control = new MultiCombohook(on, 0, 0, SETTINGS_ENUM_WIDTH,
+					setting->options, setting->unset);
+				((MultiCombohook*)row.control)->SetMaxVisible(SETTINGS_SET_SHOWN);
+				controlRule = Rule::Fixed(SETTINGS_ENUM_WIDTH);
 				break;
 
 			case Settings::KindHudStyle:
@@ -1552,6 +1570,34 @@ bool SettingsPanel::InputFocused() {
 	return false;
 }
 
+// A set's box holds which options are ticked, and the setting a line of text.
+// Whichever has changed since the two were last in step leads: the setting after
+// a revert or a reload, the box after a click in its list.
+void SettingsPanel::SyncSets() {
+	for (unsigned int i = 0; i < rows.size(); i++) {
+		Row& row = rows[i];
+		if (!row.setting || row.setting->kind != Settings::KindSet)
+			continue;
+		MultiCombohook* box = (MultiCombohook*)row.control;
+		if (!box || !row.setting->textValue)
+			continue;
+
+		std::string& text = *row.setting->textValue;
+		if (!row.setShown || text.compare(row.setText) != 0) {
+			row.setChosen = Settings::Set::Chosen(text, row.setting->optionValues);
+			box->SetChosen(row.setChosen);
+			row.setShown = true;
+		} else {
+			const std::vector<unsigned int> chosen = box->GetChosen();
+			if (chosen == row.setChosen)
+				continue;
+			row.setChosen = chosen;
+			text = Settings::Set::Choose(text, chosen, row.setting->optionValues);
+		}
+		row.setText = text;
+	}
+}
+
 void SettingsPanel::Search(const std::string& text) {
 	const bool searching = !query.empty();
 	query = ToLower(Trim(text));
@@ -1595,6 +1641,7 @@ void SettingsPanel::OnDraw() {
 	ApplyFocusColors();
 	SyncNumbers();
 	SyncText();
+	SyncSets();
 	UpdateHelp();
 }
 
@@ -1722,8 +1769,10 @@ void SettingsPanel::ActuateFocused(BYTE key) {
 			if (setting->boolValue && rows[focusRow].control)
 				((Sliderhook*)rows[focusRow].control)->Flip();
 			break;
-		// The button is pressed, so the window opens as it does for a click.
+		// The button is pressed, so the window opens as it does for a click, and
+		// a set's list opens and shuts.
 		case Settings::KindLink:
+		case Settings::KindSet:
 			if (rows[focusRow].control)
 				rows[focusRow].control->OnFocusKey(false, VK_RETURN);
 			break;
@@ -1738,6 +1787,13 @@ bool SettingsPanel::OnKey(bool up, BYTE key) {
 	// while someone was part way through editing a name.
 	if (InputFocused())
 		return false;
+
+	// A set's open list takes the keys that walk it and tick its options.
+	if (focusRow >= 0 && rows[focusRow].setting && rows[focusRow].control &&
+			rows[focusRow].setting->kind == Settings::KindSet &&
+			Overlays::IsOpen((MultiCombohook*)rows[focusRow].control) &&
+			(key == VK_UP || key == VK_DOWN || key == VK_SPACE || key == VK_RETURN))
+		return rows[focusRow].control->OnFocusKey(up, key);
 
 	// Ctrl with Tab turns to the next page, and with Shift as well to the one
 	// before, as it walks the tabs of a window that has them.

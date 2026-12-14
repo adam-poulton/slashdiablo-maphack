@@ -145,6 +145,13 @@ class SettingsPanel : public UIPanel {
 			unsigned int boxRow, boxRows;
 			bool enabled;				// its parent is on, or it has no parent
 
+			// On a set, the line of text and the options its box was last brought
+			// in step with, which say whether the setting or the box has changed
+			// since.
+			std::string setText;
+			std::vector<unsigned int> setChosen;
+			bool setShown;
+
 			// What a search finds the row by: its label and config key, a
 			// heading's being those of the setting it switches by, its page and
 			// section, and its help. Empty on a row a search passes over.
@@ -158,7 +165,7 @@ class SettingsPanel : public UIPanel {
 			Row() : setting(NULL), master(NULL), mirrorOf(-1), line(NULL), label(NULL), control(NULL),
 				hotkey(NULL), nameSwitch(NULL), bar(NULL), marker(NULL), count(NULL),
 				sample(NULL), under(-1), section(Settings::Section::Count), heading(false), indent(0),
-				height(0), boxRow(0), boxRows(1), enabled(true), headingRow(-1) {};
+				height(0), boxRow(0), boxRows(1), enabled(true), setShown(false), headingRow(-1) {};
 		};
 
 		// The pages that have a setting on them, in the order they are listed in,
@@ -368,6 +375,7 @@ class SettingsPanel : public UIPanel {
 		// setting.
 		void SyncNumbers();
 		void SyncText();
+		void SyncSets();
 
 		// Whether one of the panel's own boxes is being typed into, in which case
 		// the keys that move the caret are the box's rather than the panel's.

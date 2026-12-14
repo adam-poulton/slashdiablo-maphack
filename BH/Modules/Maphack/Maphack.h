@@ -52,10 +52,16 @@ class Maphack : public Module {
 		bool automapOriginPatched;
 		unsigned int revealType;
 
-		// What this game's automap has had revealed, and whether the towns of the
-		// other acts have been, which the Game mode does once.
+		// What this game's automap has had revealed, and whether what is revealed
+		// as a game starts has been.
 		RevealPlan::Ledger revealed;
-		bool revealedTowns;
+		bool revealedAhead;
+
+		// The maps the player has chosen to have revealed as a game starts, as
+		// SettingsSet.h writes them, by their first levels; and the maps there
+		// are to choose, empty until the game's tables are in.
+		std::string revealAhead;
+		std::vector<RevealPlan::Map> maps;
 
 		// A menu has been drawn since the game loop last ran, so the game the
 		// loop next runs in is a new one. Both are on the game's own thread,
@@ -144,8 +150,9 @@ class Maphack : public Module {
 	ShrineMarks::MarkList& ShrineMarkList() { return shrineMarks; }
 	Townsfolk& GetTownsfolk() { return townsfolk; }
 
-	void RevealOtherTowns(Level* current);
-	void RevealLayer(int act, unsigned int layer);
+	void ListMaps();
+	void RevealAhead(Level* current);
+	void RevealLayers(int act, const std::vector<unsigned int>& layers);
 	void RevealLevel(Level* level);
 	void RevealRoom(Room2* room);
 
