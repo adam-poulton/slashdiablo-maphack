@@ -444,9 +444,6 @@ ASMPTR(D2CLIENT, ClickMap_IV, 0x1BF99, 0x2B499)
 
 ASMPTR(D2CLIENT, GameAddUnit_I, 0xA6500, 0x628E0)
 
-ASMPTR(D2CLIENT, LoadAct_1, 0x62AA0, 0x737F0)
-ASMPTR(D2CLIENT, LoadAct_2, 0x62760, 0x2B420)
-
 ASMPTR(D2CLIENT, GetUnitFromId_I, 0xA4E20, 0x61480)
 VARPTR(D2CLIENT, pUnitTable, POINT, 0x10A608, 0x1047B8)
 
@@ -521,6 +518,7 @@ FUNCPTR(D2COMMON, CheckWaypoint, DWORD __stdcall, (DWORD WaypointTable, DWORD dw
 
 FUNCPTR(D2COMMON, IsTownByLevelNo, BOOL __stdcall, (DWORD dwLevelNo), -10416, -10367)
 FUNCPTR(D2COMMON, IsTownByRoom, BOOL __stdcall, (Room1* pRoom1), -10057, -10691)
+FUNCPTR(D2COMMON, GetLevelNoFromRoom, DWORD __stdcall, (Room1* pRoom1), -10826, -10826)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
 // D2Common Globals

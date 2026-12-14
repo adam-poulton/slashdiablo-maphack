@@ -9,6 +9,7 @@
 #include "../../Drawing/MapIcon/MapIconStyle.h"
 #include "ChestKind.h"
 #include "MonsterMarks.h"
+#include "RevealPlan.h"
 #include "ShrineMarks.h"
 #include "Townsfolk.h"
 
@@ -18,9 +19,11 @@ enum MaphackReveal {
 	MaphackRevealLevel
 };
 
+// An exit: the level it leads to, where it stands, and the automap layer of the
+// level it is in.
 struct LevelList {
 	unsigned int levelId;
-	unsigned int x, y, act;
+	unsigned int x, y, layer;
 };
 
 struct BaseSkill {
@@ -48,11 +51,20 @@ class Maphack : public Module {
 		int automapOffsetX, automapOffsetY;
 		bool automapOriginPatched;
 		unsigned int revealType;
-		bool revealedGame, revealedAct[6], revealedLevel[255];
+
+		// What this game's automap has had revealed, and whether the towns of the
+		// other acts have been, which the Game mode does once.
+		RevealPlan::Ledger revealed;
+		bool revealedTowns;
+
+		// A menu has been drawn since the game loop last ran, so the game the
+		// loop next runs in is a new one. Both are on the game's own thread,
+		// where OnGameJoin() is not and arrives after the loop has started.
+		bool betweenGames;
 		std::map<string, unsigned int> TextColorMap; 
 		std::map<string, unsigned int> missileColors;
 		std::map<string, unsigned int> missileOpacities;
-		std::list<LevelList*> automapLevels;
+		std::vector<LevelList> automapLevels;
 
 		// What BH_settings.cfg says of monsters, read only to start the Forge's
 		// markers from: the colour of each rank, and the rest as the rules
@@ -132,8 +144,8 @@ class Maphack : public Module {
 	ShrineMarks::MarkList& ShrineMarkList() { return shrineMarks; }
 	Townsfolk& GetTownsfolk() { return townsfolk; }
 
-	void RevealGame();
-	void RevealAct(int act);
+	void RevealOtherTowns(Level* current);
+	void RevealLayer(int act, unsigned int layer);
 	void RevealLevel(Level* level);
 	void RevealRoom(Room2* room);
 

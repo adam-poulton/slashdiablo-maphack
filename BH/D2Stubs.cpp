@@ -14,11 +14,8 @@ DWORD __declspec(naked) __fastcall D2CLIENT_InitAutomapLayer(DWORD nLayerNo)
 {
 	__asm 
 	{
-		push eax;
 		mov eax, ecx;
-		call D2CLIENT_InitAutomapLayer_I;
-		pop eax;
-		ret;
+		jmp D2CLIENT_InitAutomapLayer_I;
 	}
 }
 

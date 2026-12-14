@@ -106,6 +106,8 @@
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="Modules\Maphack\LoadingScreen.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
+    <ClCompile Include="Modules\Maphack\RevealPlan.cpp" />
+    <ClCompile Include="Modules\Maphack\TownReveal.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
     <ClCompile Include="Modules\Maphack\TownsfolkMarks.cpp" />
@@ -387,6 +389,8 @@
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
     <ClInclude Include="Modules\Maphack\LoadingScreen.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
+    <ClInclude Include="Modules\Maphack\RevealPlan.h" />
+    <ClInclude Include="Modules\Maphack\TownReveal.h" />
     <ClInclude Include="Modules\Maphack\SharedList.h" />
     <ClInclude Include="Modules\Maphack\UnitMarks.h" />
     <ClInclude Include="Modules\Maphack\TownsfolkMarks.h" />
