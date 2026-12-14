@@ -278,6 +278,8 @@ if defined D2Path (
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="Modules\Maphack\LoadingScreen.cpp" />
     <ClCompile Include="Modules\Maphack\MonsterMarks.cpp" />
+    <ClCompile Include="Modules\Maphack\RevealPlan.cpp" />
+    <ClCompile Include="Modules\Maphack\TownReveal.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="Modules\Maphack\UnitMarksDraw.cpp" />
     <ClCompile Include="Modules\Maphack\TownsfolkMarks.cpp" />
@@ -573,6 +575,8 @@ if defined D2Path (
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
     <ClInclude Include="Modules\Maphack\LoadingScreen.h" />
     <ClInclude Include="Modules\Maphack\MonsterMarks.h" />
+    <ClInclude Include="Modules\Maphack\RevealPlan.h" />
+    <ClInclude Include="Modules\Maphack\TownReveal.h" />
     <ClInclude Include="Modules\Maphack\SharedList.h" />
     <ClInclude Include="Modules\Maphack\UnitMarks.h" />
     <ClInclude Include="Modules\Maphack\TownsfolkMarks.h" />
@@ -584,6 +588,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Settings\SettingsBindings.h" />
     <ClInclude Include="Modules\Settings\SettingsLayout.h" />
     <ClInclude Include="Modules\Settings\SettingsSearch.h" />
+    <ClInclude Include="Modules\Settings\SettingsSet.h" />
     <ClInclude Include="Modules\Settings\SettingsRegistry.h" />
     <ClInclude Include="Modules\Settings\SettingsPanel.h" />
     <ClInclude Include="Modules\Settings\SettingsWindow.h" />

@@ -112,6 +112,7 @@
     <ClCompile Include="SettingsBindingsTests.cpp" />
     <ClCompile Include="SettingsLayoutTests.cpp" />
     <ClCompile Include="SettingsSearchTests.cpp" />
+    <ClCompile Include="SettingsSetTests.cpp" />
     <ClCompile Include="MenuPlaceTests.cpp" />
     <ClCompile Include="MotionCurveTests.cpp" />
     <ClCompile Include="WholeRowsTests.cpp" />
@@ -134,6 +135,7 @@
     <ClCompile Include="WrappedLinesTests.cpp" />
     <ClCompile Include="StringUtilTests.cpp" />
     <ClCompile Include="RoomFrontierTests.cpp" />
+    <ClCompile Include="RevealPlanTests.cpp" />
     <ClCompile Include="ChestKindTests.cpp" />
     <ClCompile Include="ShrineKindTests.cpp" />
     <ClCompile Include="ShrineMarksTests.cpp" />
@@ -216,6 +218,7 @@
     <ClCompile Include="..\BH\Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\LavaTiles.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterMarks.cpp" />
+    <ClCompile Include="..\BH\Modules\Maphack\RevealPlan.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\UnitMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\TownsfolkMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Maphack\MonsterNames.cpp" />

@@ -205,7 +205,7 @@ bool Combohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 bool Combohook::OnMouseWheel(int notches, unsigned int x, unsigned int y) {
 	if (!active || !Scrolls() || !InList(x, y))
 		return false;
-	ScrollTo((int)scroll - notches);
+	ScrollTo((int)scroll - notches * (int)Scrollbar::WheelRows());
 	return true;
 }
 

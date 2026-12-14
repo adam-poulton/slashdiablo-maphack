@@ -103,6 +103,35 @@ namespace Settings {
 		}
 	}
 
+	void AddSet(std::string owner, Section section, std::string key,
+			std::string label, std::string* value, std::string unset,
+			std::vector<std::string> options, std::vector<unsigned int> values,
+			std::string help, std::string parent) {
+		Descriptor descriptor = Common(KindSet, owner, section, key, label, help, parent);
+		descriptor.textValue = value;
+		descriptor.unset = unset;
+		descriptor.options = options;
+		descriptor.optionValues = values;
+		Add(descriptor);
+	}
+
+	void SetChoices(std::string owner, std::string key,
+			std::vector<std::string> options, std::vector<unsigned int> values) {
+		std::vector<Descriptor>& all = Store();
+		for (unsigned int i = 0; i < all.size(); i++) {
+			if (all[i].kind != KindSet)
+				continue;
+			if (all[i].owner.compare(owner) != 0 || all[i].key.compare(key) != 0)
+				continue;
+			if (all[i].options == options && all[i].optionValues == values)
+				return;
+			all[i].options = options;
+			all[i].optionValues = values;
+			VersionRef()++;
+			return;
+		}
+	}
+
 	void AddColor(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, std::string help,
 			std::string parent, MapIcon::Icon swatch, ColorOpacity opacity) {
@@ -278,6 +307,7 @@ namespace Settings {
 				}
 				break;
 			case KindText:
+			case KindSet:
 				if (descriptor.textValue)
 					snapshot.text = *descriptor.textValue;
 				break;
@@ -338,6 +368,7 @@ namespace Settings {
 				}
 				break;
 			case KindText:
+			case KindSet:
 				if (descriptor.textValue)
 					*descriptor.textValue = snapshot.text;
 				break;
