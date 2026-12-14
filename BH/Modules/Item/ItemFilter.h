@@ -807,6 +807,18 @@ struct Rule {
 };
 
 // Building an action out of the text that follows a rule.
+// Puts every %token% of a rule's text in capitals, which is what lets a token
+// be written in any case. Percent signs pair up from the start of the text, and
+// a pair holding anything but letters, digits, underscores and hyphens is no
+// token and is left as written.
+void UpcaseTokens(std::string& text);
+
+// Takes the first "%KEY-value%" out of a rule's text and gives its value: the
+// key in any case, and a value of one to `most` characters that `allowed`
+// accepts. False, with the text as it was, where there is none.
+bool TakeKeyedValue(std::string& text, const std::string& key, bool (*allowed)(char),
+	size_t most, std::string& value);
+
 void BuildAction(std::string *str, Action *act);
 std::string ParseDescription(Action *act);
 int ParsePingLevel(Action *act, const std::string& reg_string);

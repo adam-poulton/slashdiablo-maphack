@@ -91,6 +91,7 @@
     <ClCompile Include="ItemFactsPacketTests.cpp" />
     <ClCompile Include="ItemFactsFullParseTests.cpp" />
     <ClCompile Include="PacketStatsTests.cpp" />
+    <ClCompile Include="ActionTextTests.cpp" />
     <ClCompile Include="FilterReplayTests.cpp" />
     <ClCompile Include="RuleFixture.cpp" />
     <ClCompile Include="RuleWalkTests.cpp" />
@@ -176,6 +177,8 @@
     <ClCompile Include="AutomapCornerTests.cpp" />
     <ClCompile Include="BuffTimerTests.cpp" />
     <ClCompile Include="GambleRefreshTests.cpp" />
+    <ClCompile Include="ReadCacheTests.cpp" />
+    <ClCompile Include="StringIndexTests.cpp" />
     <ClCompile Include="TalkMenuTests.cpp" />
     <ClCompile Include="ItemImageTests.cpp" />
     <ClCompile Include="MapIconTests.cpp" />
@@ -260,6 +263,8 @@
     <ClCompile Include="..\BH\Modules\AgentDriver\ItemDrop.cpp" />
     <ClCompile Include="..\BH\Modules\Shop\GambleMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Shop\GambleRefresh.cpp" />
+    <ClCompile Include="..\BH\Modules\GameLoad\ReadCache.cpp" />
+    <ClCompile Include="..\BH\Modules\GameLoad\StringIndex.cpp" />
     <ClCompile Include="..\BH\Modules\NpcTalk\TalkMenu.cpp" />
     <ClCompile Include="..\BH\Drawing\MapIcon\MapIcon.cpp" />
     <ClCompile Include="..\BH\Modules\Shop\ShopHighlights.cpp" />

@@ -1631,16 +1631,19 @@ RECORD_LIMIT_FRAMES = 2000
 RECORDING_FILE = "recording.json"
 
 
-def record(run_id, actions, seconds, out, name="recording"):
+def record(run_id, actions, seconds, out, name="recording", samples=False):
     """Records every frame the game presents, under either renderer, while the
     actions are sent and until seconds after they start, and returns it as
     recording.spans() reads it, with its spans as "spans". Times are
     milliseconds from the start of the recording, on the clock its input
     events are on. Writes it to out as NAME.json, and a picture of the first
     and last frame of each span as NAME-INDEX.png, INDEX being the frame's in
-    the recording, which each span names under "pictures"."""
+    the recording, which each span names under "pictures". With samples it
+    also has the driver sample the game's threads meanwhile, on the same
+    clock, and writes NAME-samples.bin and NAME-modules.json for samples.py."""
     folder = run_dir(run_id) / f"{secrets.token_hex(4)}-recording"
-    renderer = ask(run_id, {"cmd": "record", "path": str(folder), "limit": RECORD_LIMIT_FRAMES})["renderer"]
+    renderer = ask(run_id, {"cmd": "record", "path": str(folder), "limit": RECORD_LIMIT_FRAMES,
+                            "samples": samples})["renderer"]
     try:
         started = time.monotonic()
         try:
@@ -1664,6 +1667,9 @@ def record(run_id, actions, seconds, out, name="recording"):
                 span["pictures"].append(picture)
         for frame in taken["frames"]:
             frame.pop("file", None)
+        if samples:
+            for kept in ("samples.bin", "modules.json"):
+                shutil.copyfile(folder / kept, out / f"{name}-{kept}")
         (out / f"{name}.json").write_text(json.dumps(taken, indent=1), encoding="utf-8")
         return taken
     finally:
@@ -1891,6 +1897,8 @@ def main():
     record_cmd.add_argument("out", type=Path, help="the folder for recording.json and the pictures of its spans")
     record_cmd.add_argument("actions", nargs="*", help="input to send once the recording has started")
     record_cmd.add_argument("--seconds", type=float, default=3, help="from the start of the input (default 3)")
+    record_cmd.add_argument("--samples", action="store_true",
+                            help="also sample where the game's threads spend the time, for samples.py to read")
     for name in ("status", "teardown", "state"):
         commands.add_parser(name).add_argument("id")
     wait_cmd = commands.add_parser("wait")
@@ -1969,7 +1977,7 @@ def main():
                 validate_action(action)
             if args.seconds <= 0:
                 raise HarnessError("--seconds is more than 0")
-            taken = record(args.id, args.actions, args.seconds, args.out)
+            taken = record(args.id, args.actions, args.seconds, args.out, samples=args.samples)
             emit({"recording": str((args.out / "recording.json").resolve()), "frames": len(taken["frames"]),
                   "dropped": sum(not recording.kept(frame) for frame in taken["frames"]),
                   "events": taken["events"], "spans": taken["spans"]})

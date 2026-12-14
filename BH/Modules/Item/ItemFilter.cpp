@@ -168,24 +168,66 @@ Rule::Rule(vector<Condition*> &inputConditions, string *str) {
 	conditionStack.reserve(conditions.size()); // TODO: too large?
 }
 
+// A rule's text is scanned by hand: a filter has thousands of rules, each is
+// searched several times over, and std::regex allocates on every search.
+
+static bool IsTokenChar(char c) {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		|| c == '_' || c == '-';
+}
+
+static bool IsHexDigit(char c) {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+static bool IsDigit(char c) {
+	return c >= '0' && c <= '9';
+}
+
+void UpcaseTokens(string& text) {
+	size_t open = text.find('%');
+	while (open != string::npos) {
+		size_t close = text.find('%', open + 1);
+		if (close == string::npos)
+			break;
+		bool token = true;
+		for (size_t i = open + 1; i < close && token; i++)
+			token = IsTokenChar(text[i]);
+		if (token) {
+			for (size_t i = open + 1; i < close; i++)
+				text[i] = (char)toupper((unsigned char)text[i]);
+		}
+		open = text.find('%', close + 1);
+	}
+}
+
+bool TakeKeyedValue(string& text, const string& key, bool (*allowed)(char), size_t most,
+		string& value) {
+	const size_t keyed = key.length() + 2;		// the percent sign, the key and its hyphen
+	for (size_t from = text.find('%'); from != string::npos; from = text.find('%', from + 1)) {
+		if (text.length() - from < keyed || text[from + keyed - 1] != '-')
+			continue;
+		bool same = true;
+		for (size_t i = 0; i < key.length() && same; i++)
+			same = toupper((unsigned char)text[from + 1 + i]) == toupper((unsigned char)key[i]);
+		if (!same)
+			continue;
+		size_t end = from + keyed;
+		while (end < text.length() && allowed(text[end]))
+			end++;
+		const size_t length = end - (from + keyed);
+		if (length < 1 || length > most || end >= text.length() || text[end] != '%')
+			continue;
+		value = text.substr(from + keyed, length);
+		text.erase(from, end + 1 - from);
+		return true;
+	}
+	return false;
+}
+
 void BuildAction(string *str, Action *act) {
 	act->name = string(str->c_str());
-
-	// upcase all text in a %replacement_string%
-	// for some reason \w wasn't catching _, so I added it to the groups
-	std::regex replace_reg(
-			R"(^(?:(?:%[^%]*%)|[^%])*%((?:\w|_|-)*?[a-z]+?(?:\w|_|-)*?)%)",
-			std::regex_constants::ECMAScript);
-	std::smatch replace_match;
-	while (std::regex_search(act->name, replace_match, replace_reg)) {
-		auto offset = replace_match[1].first - act->name.begin();
-		std::transform(
-				replace_match[1].first,
-				replace_match[1].second,
-				act->name.begin() + offset,
-				toupper
-				);
-	}
+	UpcaseTokens(act->name);
 
 	// new stuff:
 	act->borderColor = ParseMapColor(act, "BORDER");
@@ -244,33 +286,17 @@ string ParseDescription(Action *act) {
 }
 
 int ParseMapColor(Action *act, const string& key_string) {
-	std::regex pattern("%" + key_string + "-([a-f0-9]{1,4})%",
-		std::regex_constants::ECMAScript | std::regex_constants::icase);
-	int color = UNDEFINED_COLOR;
-	std::smatch the_match;
-
-	if (std::regex_search(act->name, the_match, pattern)) {
-		color = stoi(the_match[1].str(), nullptr, 16);
-		act->name.replace(
-				the_match.prefix().length(),
-				the_match[0].length(), "");
-	}
-	return color;
+	string value;
+	if (!TakeKeyedValue(act->name, key_string, IsHexDigit, 4, value))
+		return UNDEFINED_COLOR;
+	return stoi(value, nullptr, 16);
 }
 
 int ParsePingLevel(Action *act, const string& key_string) {
-	std::regex pattern("%" + key_string + "-([0-9])%",
-		std::regex_constants::ECMAScript | std::regex_constants::icase);
-	int ping_level = 0;
-	std::smatch the_match;
-
-	if (std::regex_search(act->name, the_match, pattern)) {
-		ping_level = stoi(the_match[1].str());
-		act->name.replace(
-				the_match.prefix().length(),
-				the_match[0].length(), "");
-	}
-	return ping_level;
+	string value;
+	if (!TakeKeyedValue(act->name, key_string, IsDigit, 1, value))
+		return 0;
+	return stoi(value);
 }
 
 const string Condition::tokenDelims = "<=>";
@@ -446,8 +472,9 @@ void Condition::BuildConditions(vector<Condition*> &conditions, string token,
 	} else if (key == "USEDSOCK") {
 		Condition::AddOperand(conditions, new UsedSocketsCondition(operation, value));
 	} else if (key.compare(0, 3, "SET") == 0) {
+		static const std::regex set_reg("^SET([0-9]{1,4})$");
 		std::smatch match;
-		if (regex_search(key, match, regex("^SET([0-9]{1,4})$")) && match.size() == 2) {
+		if (regex_search(key, match, set_reg) && match.size() == 2) {
 			int id = stoi(match[1], nullptr, 10);
 			Condition::AddOperand(conditions, new QualityIdCondition(ITEM_QUALITY_SET, id));
 		} else {
@@ -458,8 +485,9 @@ void Condition::BuildConditions(vector<Condition*> &conditions, string token,
 	} else if (key == "RARE") {
 		Condition::AddOperand(conditions, new QualityCondition(ITEM_QUALITY_RARE));
 	} else if (key.compare(0, 3, "UNI") == 0) {
+		static const std::regex unique_reg("^UNI([0-9]{1,4})$");
 		std::smatch match;
-		if (regex_search(key, match, regex("^UNI([0-9]{1,4})$")) && match.size() == 2) {
+		if (regex_search(key, match, unique_reg) && match.size() == 2) {
 			int id = stoi(match[1], nullptr, 10);
 			Condition::AddOperand(conditions, new QualityIdCondition(ITEM_QUALITY_UNIQUE, id));
 		} else {
@@ -757,7 +785,7 @@ void Condition::BuildConditions(vector<Condition*> &conditions, string token,
 		Condition::AddOperand(conditions, new CharStatCondition(num, 0, operation, value));
 	} else if (key.compare(0, 5, "MULTI") == 0) {
 
-		std::regex multi_reg("([0-9]{1,10}),([0-9]{1,10})",
+		static const std::regex multi_reg("([0-9]{1,10}),([0-9]{1,10})",
 			std::regex_constants::ECMAScript | std::regex_constants::icase);
 		std::smatch multi_match;
 		if (std::regex_search(key, multi_match, multi_reg)) {
