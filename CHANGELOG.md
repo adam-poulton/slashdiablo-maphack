@@ -7,6 +7,7 @@ A release candidate adds a suffix, as in `v1.11.0-rc.1`, and is published as a
 GitHub pre-release with the notes under `# Unreleased`.
 
 # Unreleased
+* Add `Hold back loading screen`, under `Joining and leaving` on the Lobby page, on by default. Joining a game leaves the screen black for the first half second and shows the loading screen only when the game takes longer than that. Drawing the loading screen held a single player game back by 0.05 to 0.15 seconds.
 * A game is on screen sooner after you join it: 0.2 to 0.3 seconds sooner in single player, for every game after the first. BH keeps what the game reads from its data files in memory, so the next game does not read and unpack the same files again, and it finds the game's text through an index in place of the search the game repeats thousands of times as a game loads. Each has a switch under `Joining and leaving` on the `Lobby` page, both on: `Keep game files in memory` and `Faster text lookups`. `Memory for game files` sets how much is kept, 64 MB or 96 MB: 64 is more than a session in one or two acts uses, and a session through all five acts uses more.
 * The item filter is read about a quarter of a second quicker, which comes off the first game you join and off every reload of the filter.
 * Add `Reveal at game start`, under `Reveal` on the Automap page. Tick the areas you want revealed when the game starts, in any act, so the wait is at the start and not when you get there. Each act's town and wilderness is one entry, and so are all seven of Tal Rasha's tombs. Nothing is ticked to begin with.

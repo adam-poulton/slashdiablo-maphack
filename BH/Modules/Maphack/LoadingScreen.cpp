@@ -17,17 +17,25 @@ namespace LoadingScreen {
 
 namespace {
 
-// Whether the load under way started in a game, and so is not shown.
-bool hidden = false;
+bool skipInGame = false;
+bool holdBackOnJoin = false;
+
+// The load under way: whether one is, whether it started in a game, and when
+// its first frame came up, by GetTickCount.
+bool loading = false;
+bool inGame = false;
+DWORD started = 0;
 
 // Whether the frame is passed over, doing then what the draw does besides
 // drawing. A game being joined loads the screen's art before its first frame
-// (0x44477), so a frame that finds it not loaded is the first of a load that
-// started in a game.
+// (0x44477), so a load whose first frame finds it not loaded started in a game.
 bool Suspend() {
-	if (!*p_D2CLIENT_LoadingScreenCell)
-		hidden = true;
-	if (!hidden)
+	if (!loading) {
+		loading = true;
+		inGame = !*p_D2CLIENT_LoadingScreenCell;
+		started = GetTickCount();
+	}
+	if (inGame ? !skipInGame : !holdBackOnJoin || GetTickCount() - started >= JoinHeldBack)
 		return false;
 
 	// The game's next frame frees the art, and freeing it is what sets the new
@@ -45,8 +53,10 @@ bool Suspend() {
 
 }
 
-void Apply(bool skip) {
-	if (skip)
+void Apply(bool inGameLoads, bool joins) {
+	skipInGame = inGameLoads;
+	holdBackOnJoin = joins;
+	if (skipInGame || holdBackOnJoin)
 		loadingFramePatch->Install();
 	else
 		loadingFramePatch->Remove();
@@ -57,7 +67,7 @@ void Unload() {
 }
 
 void OnFrame() {
-	hidden = false;
+	loading = false;
 }
 
 }
