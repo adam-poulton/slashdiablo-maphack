@@ -793,7 +793,7 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 		"\n"
 		"ItemDisplay[amu (RARE OR UNI) !ID]: %YELLOW%<<< %ORANGE%Amulet %NAME% %YELLOW%>>> %BORDER-0A%"));
 	linesBox->SetCompact(true);
-	linesBox->SetWraps(5);
+	linesBox->SetWraps(5, 3);
 	linesBox->SetKeepsLines(true);
 
 	root->Add(new Paragraphhook(in, 0, 0, "ItemDisplay[!CLASSIC UNI ci3]: %ORANGE%T1%MAP%%LINE-68% %NAME% "

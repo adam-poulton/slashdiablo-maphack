@@ -43,6 +43,7 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	ResetSelection();
 	textPos = 0;
 	maxLines = 0;
+	minLines = 1;
 	keepsLines = false;
 	firstLine = 0;
 	goalX = -1;
@@ -74,6 +75,7 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	ResetSelection();
 	textPos = 0;
 	maxLines = 0;
+	minLines = 1;
 	keepsLines = false;
 	firstLine = 0;
 	goalX = -1;
@@ -230,12 +232,13 @@ unsigned int Inputhook::GetHeightFor(unsigned int width) {
 	const unsigned int room = width > 2 * INPUT_PADDING_X ? width - 2 * INPUT_PADDING_X : 0;
 	const unsigned int count = room > 0 ? (unsigned int)WrappedLines(room).size() : 1;
 	Unlock();
-	return HeightOf(VisibleLines(count));
+	return HeightOf((std::max)(VisibleLines(count), minLines));
 }
 
-void Inputhook::SetWraps(unsigned int mostLines) {
+void Inputhook::SetWraps(unsigned int mostLines, unsigned int leastLines) {
 	Lock();
 	maxLines = mostLines;
+	minLines = (std::max)(1u, (std::min)(leastLines, mostLines));
 	firstLine = 0;
 	textPos = 0;
 	Unlock();

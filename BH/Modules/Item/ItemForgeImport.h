@@ -104,4 +104,17 @@ namespace ItemForge {
 	// one named unheaded for each run under none, so their order is kept.
 	ImportAdded AddImport(Filter& filter, const std::vector<ImportEntry>& entries, int into,
 		const std::string& unheaded, bool enabled);
+
+	// What adding the entries would do, in a sentence: what it adds, then what it
+	// leaves out and why. added is what AddImport made of them.
+	std::string DescribeImport(const std::vector<ImportEntry>& entries, const ImportAdded& added);
+
+	// The same as the name of a draft: "Import 3 rules and 1 name part", and
+	// "Import" for nothing.
+	std::string ImportTitle(const ImportAdded& added);
+
+	// What an entry not refused is made into, in a few words: "Rule", "Hiding
+	// rule", "Rule in Runes" for one in a tier, or "Name part", with ", switched
+	// off" after it for one commented out.
+	std::string ImportBecomes(const ImportEntry& entry);
 }

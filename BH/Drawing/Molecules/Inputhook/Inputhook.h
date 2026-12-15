@@ -72,10 +72,11 @@ namespace Drawing {
 			//many are drawn from there.
 			void GetShownRun(unsigned int& from, unsigned int& length);
 
-			//A box that wraps is as tall as its text, up to so many lines, and
-			//scrolls by whole lines past that. 0 for a box of one line, whose text
-			//runs off its edges.
+			//A box that wraps is as tall as its text, from so many lines up to so
+			//many, and scrolls by whole lines past that. 0 for a box of one line,
+			//whose text runs off its edges.
 			unsigned int maxLines;
+			unsigned int minLines;
 			bool keepsLines; //The text is lines of its own, broken where it says
 			unsigned int firstLine; //The line at the top
 			int goalX; //Where along a line the up and down arrows aim for, or -1
@@ -190,8 +191,10 @@ namespace Drawing {
 
 			//Whether text too long for the box is broken into lines and the box grows
 			//to hold them, up to so many; past that the wheel and the cursor scroll
-			//it. For text worth seeing whole. 0 for a box of one line.
-			void SetWraps(unsigned int mostLines);
+			//it. For text worth seeing whole. 0 for a box of one line. A box that is
+			//to be filled with many lines is never less than leastLines tall, so
+			//it is seen to have room for them before it has any.
+			void SetWraps(unsigned int mostLines, unsigned int leastLines = 1);
 
 			//Whether the text is lines of its own, as several lines of a file are:
 			//what is pasted keeps its line breaks, Enter starts a new line, and

@@ -468,3 +468,68 @@ TEST_CASE("A whole filter file comes across in groups the Forge can read") {
 	Compiled compiled(filter, Settings());
 	CHECK(compiled.Problems().empty());
 }
+
+TEST_CASE("What an import would do is said in a sentence") {
+	Filter filter;
+	filter.groups.resize(1);
+	filter.groups[0].rules.push_back(Import("ItemDisplay[amu]: %NAME%").rule);
+
+	std::vector<ImportEntry> entries = Read(
+		"ItemDisplay[rin]: %NAME%\n"
+		"ItemDisplay[jew]: %NAME%\n"
+		"ItemDisplay[ETH]: %GRAY%%NAME%%CONTINUE%\n"
+		"ItemDisplay[amu]: %NAME%\n"
+		"ItemDisplay[(UNI]: %NAME%\n"
+		"//ItemDisplay[cm1]: %NAME%\n", filter);
+	Filter into = filter;
+	CHECK(DescribeImport(entries, AddImport(into, entries, 0, "Imported", true)) ==
+		"Adds 2 rules and 1 name part. Leaves out 1 already in the Forge, "
+		"1 that cannot come across and 1 commented out.");
+
+	entries[1].take = false;
+	into = filter;
+	CHECK(DescribeImport(entries, AddImport(into, entries, -1, "Imported", true)) ==
+		"Adds 1 rule in a new group and 1 name part. Leaves out 1 already in the Forge, "
+		"1 that cannot come across, 1 commented out and 1 unticked.");
+
+	for (ImportEntry& entry : entries)
+		entry.take = false;
+	into = filter;
+	CHECK(DescribeImport(entries, AddImport(into, entries, 0, "Imported", true)).find("Adds nothing.") == 0);
+	CHECK(DescribeImport(std::vector<ImportEntry>(), ImportAdded()) == "Adds nothing.");
+
+	ImportAdded many;
+	many.rules = 3100;
+	many.newGroups = 14;
+	CHECK(DescribeImport(std::vector<ImportEntry>(), many) == "Adds 3,100 rules in 14 new groups.");
+}
+
+TEST_CASE("An import is named by what it adds") {
+	ImportAdded added;
+	CHECK(ImportTitle(added) == "Import");
+	added.rules = 1;
+	CHECK(ImportTitle(added) == "Import 1 rule");
+	added.rules = 3225;
+	added.nameParts = 1;
+	CHECK(ImportTitle(added) == "Import 3,225 rules and 1 name part");
+	added.rules = 0;
+	added.nameParts = 2;
+	CHECK(ImportTitle(added) == "Import 2 name parts");
+}
+
+TEST_CASE("Each line says what it becomes") {
+	std::vector<ImportEntry> entries = Read(
+		"ItemDisplay[rin]: %NAME%\n"
+		"ItemDisplay[jew]:\n"
+		"ItemDisplay[ETH]: %GRAY%%NAME%%CONTINUE%\n"
+		"//ItemDisplay[cm1]: %NAME%\n", Defaults());
+	REQUIRE(entries.size() == 4);
+	CHECK(ImportBecomes(entries[0]) == "Rule");
+	CHECK(ImportBecomes(entries[1]) == "Hiding rule");
+	CHECK(ImportBecomes(entries[2]) == "Name part");
+	CHECK(ImportBecomes(entries[3]) == "Rule, switched off");
+
+	ImportEntry tiered;
+	tiered.imported.rule.tier = "Runes";
+	CHECK(ImportBecomes(tiered) == "Rule in Runes");
+}

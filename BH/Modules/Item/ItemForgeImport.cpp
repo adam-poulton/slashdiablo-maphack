@@ -475,4 +475,89 @@ namespace ItemForge {
 		}
 		return added;
 	}
+	namespace {
+		// A count as it is read, with its thousands set apart.
+		std::string Number(unsigned int count) {
+			std::string digits = std::to_string(count), said;
+			for (size_t i = 0; i < digits.size(); i++) {
+				if (i > 0 && (digits.size() - i) % 3 == 0)
+					said += ',';
+				said += digits[i];
+			}
+			return said;
+		}
+
+		std::string Counted(unsigned int count, const char* one, const char* many) {
+			return Number(count) + " " + (count == 1 ? one : many);
+		}
+
+		// "a", "a and b", "a, b and c".
+		std::string Listed(const std::vector<std::string>& said) {
+			std::string text;
+			for (size_t i = 0; i < said.size(); i++) {
+				if (i > 0)
+					text += i + 1 == said.size() ? " and " : ", ";
+				text += said[i];
+			}
+			return text;
+		}
+	}
+
+	std::string DescribeImport(const std::vector<ImportEntry>& entries, const ImportAdded& added) {
+		std::vector<std::string> adds;
+		if (added.rules > 0) {
+			std::string rules = Counted(added.rules, "rule", "rules");
+			if (added.newGroups == 1)
+				rules += " in a new group";
+			else if (added.newGroups > 1)
+				rules += " in " + Number(added.newGroups) + " new groups";
+			adds.push_back(rules);
+		}
+		if (added.nameParts > 0)
+			adds.push_back(Counted(added.nameParts, "name part", "name parts"));
+
+		unsigned int already = 0, refused = 0, commented = 0, unticked = 0;
+		for (const ImportEntry& entry : entries) {
+			if (entry.take)
+				continue;
+			if (entry.status == ImportEntry::Refused)
+				refused++;
+			else if (entry.status == ImportEntry::AlreadyIn)
+				already++;
+			else if (entry.commentedOut)
+				commented++;
+			else
+				unticked++;
+		}
+		std::vector<std::string> leaves;
+		if (already > 0)
+			leaves.push_back(Number(already) + " already in the Forge");
+		if (refused > 0)
+			leaves.push_back(Number(refused) + " that cannot come across");
+		if (commented > 0)
+			leaves.push_back(Number(commented) + " commented out");
+		if (unticked > 0)
+			leaves.push_back(Number(unticked) + " unticked");
+
+		std::string text = adds.empty() ? "Adds nothing." : "Adds " + Listed(adds) + ".";
+		if (!leaves.empty())
+			text += " Leaves out " + Listed(leaves) + ".";
+		return text;
+	}
+
+	std::string ImportTitle(const ImportAdded& added) {
+		std::vector<std::string> adds;
+		if (added.rules > 0)
+			adds.push_back(Counted(added.rules, "rule", "rules"));
+		if (added.nameParts > 0)
+			adds.push_back(Counted(added.nameParts, "name part", "name parts"));
+		return adds.empty() ? "Import" : "Import " + Listed(adds);
+	}
+
+	std::string ImportBecomes(const ImportEntry& entry) {
+		const Rule& rule = entry.imported.rule;
+		std::string said = entry.imported.kind == Imported::IsNamePart ? "Name part" :
+			rule.hide ? "Hiding rule" : rule.tier.empty() ? "Rule" : "Rule in " + rule.tier;
+		return entry.commentedOut ? said + ", switched off" : said;
+	}
 }
