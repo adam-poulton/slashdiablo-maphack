@@ -1,4 +1,6 @@
 #include "ItemForgeImport.h"
+#include <cctype>
+#include <cstring>
 #include <sstream>
 #include <vector>
 #include "ItemFilter.h"
@@ -122,15 +124,22 @@ namespace ItemForge {
 		bool named = !without_invis_chars(action.name).empty();
 		bool described = !without_invis_chars(action.description).empty();
 
-		if (!action.stopProcessing) {
+		const bool onlyDescribes = described && !named && !HasMapColor(action);
+		if (!action.stopProcessing || onlyDescribes) {
 			if (HasMapColor(action))
 				return Fail(error, "A line that carries on cannot mark the map: "
 					"take %CONTINUE% out and make it a rule");
 			NamePart part;
+			part.enabled = false;
 			part.condition = condition;
-			if (!ReadNameChange(label, part))
+			// The older filter's name walk passes over a line that names nothing.
+			if (!named) {
+				part.change = Prefix;
+				part.text.clear();
+			} else if (!ReadNameChange(label, part)) {
 				return Fail(error, "It writes on both sides of the name: "
 					"add it as two name parts, one for each side");
+			}
 			if (described)
 				part.description = Trimmed(action.description);
 			imported = Imported();
@@ -174,5 +183,296 @@ namespace ItemForge {
 		imported.kind = Imported::IsRule;
 		imported.rule = rule;
 		return true;
+	}
+
+	namespace {
+		const char* const AliasStart = "ConditionGroup[";
+		const char* const RegionStart = "#region";
+		const char* const RegionEnd = "#endregion";
+
+		bool StartsWith(const std::string& text, const char* start) {
+			return text.compare(0, strlen(start), start) == 0;
+		}
+
+		bool HasWord(const std::string& text) {
+			for (char c : text)
+				if (isalnum((unsigned char)c))
+					return true;
+			return false;
+		}
+
+		// What follows the slashes of a comment line.
+		std::string CommentBody(const std::string& line) {
+			size_t body = line.find_first_not_of('/');
+			return body == std::string::npos ? std::string() : Trimmed(line.substr(body));
+		}
+
+		// A heading's name, without the dash or colon "#region - Runes" puts before it.
+		std::string HeadingName(const std::string& body) {
+			std::string name = Trimmed(body.substr(strlen(RegionStart)));
+			if (!name.empty() && (name[0] == '-' || name[0] == ':'))
+				name = Trimmed(name.substr(1));
+			return name;
+		}
+
+		// A line as the older filter reads it: everything from the first // on is
+		// a comment, and the key is what comes before the first colon.
+		void SplitLine(const std::string& line, std::string& read, std::string& comment) {
+			size_t at = line.find("//");
+			read = Trimmed(at == std::string::npos ? line : line.substr(0, at));
+			comment = at == std::string::npos ? std::string() : CommentBody(line.substr(at));
+		}
+
+		std::string Key(const std::string& read) {
+			return Trimmed(read.substr(0, read.find(':')));
+		}
+
+		// The parts of a rule that say what it does to an item.
+		Rule Effect(const Filter& filter, Rule rule) {
+			Filter one;
+			one.tiers = filter.tiers;
+			rule.name.clear();
+			rule.enabled = true;
+			Group group;
+			group.rules.push_back(rule);
+			one.groups.push_back(group);
+			Normalize(one);
+			return one.groups[0].rules[0];
+		}
+
+		NamePart Effect(NamePart part) {
+			Filter one;
+			part.name.clear();
+			part.enabled = true;
+			one.nameParts.push_back(part);
+			Normalize(one);
+			return one.nameParts[0];
+		}
+
+		// What a filter, and the lines read before the one in hand, already do,
+		// by condition.
+		class Known {
+			public:
+				Known(const Filter& filter) : filter(filter) {
+					for (const Group& group : filter.groups)
+						for (const Rule& rule : group.rules)
+							rules[Trimmed(rule.condition)].push_back({ Effect(filter, rule), 0 });
+					for (const NamePart& part : filter.nameParts)
+						parts[Trimmed(part.condition)].push_back({ Effect(part), 0 });
+				}
+
+				// The line before that does the same, 0 for the filter, and -1 for
+				// none. A line kept is known from then on.
+				int Before(const Imported& imported, unsigned int line, bool keep) {
+					if (imported.kind == Imported::IsRule)
+						return Find(rules, Effect(filter, imported.rule), line, keep);
+					return Find(parts, Effect(imported.part), line, keep);
+				}
+
+			private:
+				template <class T>
+				struct Seen {
+					T effect;
+					unsigned int line;
+				};
+
+				template <class T>
+				static int Find(std::map<std::string, std::vector<Seen<T>>>& seen, const T& effect,
+						unsigned int line, bool keep) {
+					std::vector<Seen<T>>& same = seen[Trimmed(effect.condition)];
+					for (const Seen<T>& one : same)
+						if (one.effect == effect)
+							return (int)one.line;
+					if (keep)
+						same.push_back({ effect, line });
+					return -1;
+				}
+
+				const Filter& filter;
+				std::map<std::string, std::vector<Seen<Rule>>> rules;
+				std::map<std::string, std::vector<Seen<NamePart>>> parts;
+		};
+
+		// The reason a condition cannot be read, for each entry not refused yet,
+		// all read at once.
+		void RefuseUnreadable(std::vector<ImportEntry>& entries, const ItemFilterSettings& settings) {
+			Filter all;
+			all.groups.push_back(Group());
+			std::vector<size_t> ruleAt, partAt;
+			for (size_t i = 0; i < entries.size(); i++) {
+				if (entries[i].status == ImportEntry::Refused)
+					continue;
+				const Imported& imported = entries[i].imported;
+				if (imported.kind == Imported::IsRule) {
+					Rule rule;
+					rule.condition = imported.rule.condition;
+					all.groups[0].rules.push_back(rule);
+					ruleAt.push_back(i);
+				} else {
+					NamePart part;
+					part.condition = imported.part.condition;
+					all.nameParts.push_back(part);
+					partAt.push_back(i);
+				}
+			}
+
+			Compiled compiled(all, settings);
+			for (const Problem& problem : compiled.Problems()) {
+				ImportEntry& entry = entries[problem.where == Problem::InRule ?
+					ruleAt[problem.index] : partAt[problem.index]];
+				if (entry.status == ImportEntry::Refused)
+					continue;
+				entry.status = ImportEntry::Refused;
+				entry.reason = "Its condition cannot be read. " + problem.message;
+			}
+		}
+	}
+
+	std::vector<ImportEntry> ReadImport(const std::string& text, const Filter& filter,
+			const std::map<std::string, std::string>& aliases, const ItemFilterSettings& settings) {
+		std::vector<std::string> lines;
+		std::stringstream reader(text);
+		std::string line;
+		while (std::getline(reader, line))
+			lines.push_back(Trimmed(line));
+
+		// The text's aliases, wherever they are in it: the older filter reads
+		// them all before any rule. The first of two with one name is the one
+		// read.
+		std::map<std::string, std::string> inEffect = aliases;
+		std::map<std::string, bool> own;
+		for (const std::string& written : lines) {
+			std::string read, comment;
+			SplitLine(written, read, comment);
+			std::string key = Key(read);
+			if (!StartsWith(key, AliasStart) || key.length() < strlen(AliasStart) + 1 ||
+					key[key.length() - 1] != ']')
+				continue;
+			std::string name = key.substr(strlen(AliasStart), key.length() - strlen(AliasStart) - 1);
+			if (own[name])
+				continue;
+			own[name] = true;
+			size_t colon = read.find(':');
+			inEffect[name] = colon == std::string::npos ? std::string() : Trimmed(read.substr(colon + 1));
+		}
+
+		std::vector<ImportEntry> entries;
+		std::vector<std::string> headings;
+		std::string over;		// a comment line over the lines in hand
+		for (size_t n = 0; n < lines.size(); n++) {
+			const std::string& written = lines[n];
+			if (written.empty()) {
+				over.clear();
+				continue;
+			}
+
+			std::string item = written;
+			bool commentedOut = false;
+			if (StartsWith(written, "//")) {
+				std::string body = CommentBody(written);
+				if (StartsWith(body, RegionEnd)) {
+					if (!headings.empty())
+						headings.pop_back();
+					over.clear();
+					continue;
+				}
+				if (StartsWith(body, RegionStart)) {
+					headings.push_back(HeadingName(body));
+					over.clear();
+					continue;
+				}
+				if (!StartsWith(body, LineStart)) {
+					if (HasWord(body))
+						over = body;
+					continue;
+				}
+				item = body;
+				commentedOut = true;
+			}
+
+			std::string read, comment;
+			SplitLine(item, read, comment);
+			if (!StartsWith(Key(read), LineStart)) {
+				over.clear();
+				continue;
+			}
+
+			ImportEntry entry;
+			entry.line = (unsigned int)n + 1;
+			entry.text = written;
+			entry.commentedOut = commentedOut;
+			entry.heading = headings.empty() ? std::string() : headings.back();
+			std::string error;
+			if (ImportLine(read, filter, inEffect, entry.imported, &error)) {
+				const std::string name = HasWord(comment) ? comment : over;
+				entry.imported.rule.name = entry.imported.part.name = name;
+			} else {
+				entry.status = ImportEntry::Refused;
+				entry.reason = error;
+			}
+			entries.push_back(entry);
+		}
+
+		RefuseUnreadable(entries, settings);
+
+		Known known(filter);
+		for (ImportEntry& entry : entries) {
+			if (entry.status == ImportEntry::Refused)
+				continue;
+			// A line commented out is never read, so it is no reason to leave out
+			// one after it.
+			int before = known.Before(entry.imported, entry.line, !entry.commentedOut);
+			if (before >= 0) {
+				entry.status = ImportEntry::AlreadyIn;
+				entry.reason = before == 0 ? "Already in the Forge" :
+					"The same as line " + std::to_string(before);
+			}
+			entry.take = entry.status == ImportEntry::Ready && !entry.commentedOut;
+		}
+		return entries;
+	}
+
+	ImportAdded AddImport(Filter& filter, const std::vector<ImportEntry>& entries, int into,
+			const std::string& unheaded, bool enabled) {
+		bool headed = into < 0 || into >= (int)filter.groups.size();
+		for (const ImportEntry& entry : entries)
+			if (entry.take && !entry.heading.empty())
+				headed = true;
+
+		ImportAdded added;
+		bool runOpen = false;
+		std::string runHeading;
+		for (const ImportEntry& entry : entries) {
+			if (!entry.take || entry.status == ImportEntry::Refused)
+				continue;
+			const bool on = enabled && !entry.commentedOut;
+			if (entry.imported.kind == Imported::IsNamePart) {
+				NamePart part = entry.imported.part;
+				part.enabled = on;
+				filter.nameParts.push_back(part);
+				added.nameParts++;
+				continue;
+			}
+
+			int group = into;
+			if (headed) {
+				if (!runOpen || entry.heading != runHeading) {
+					Group made;
+					made.name = entry.heading.empty() ? unheaded : entry.heading;
+					filter.groups.push_back(made);
+					added.newGroups++;
+					runOpen = true;
+					runHeading = entry.heading;
+				}
+				group = (int)filter.groups.size() - 1;
+			}
+			Rule rule = entry.imported.rule;
+			rule.enabled = on;
+			filter.groups[group].rules.push_back(rule);
+			if (added.firstGroup < 0)
+				added.firstGroup = group;
+			added.rules++;
+		}
+		return added;
 	}
 }
