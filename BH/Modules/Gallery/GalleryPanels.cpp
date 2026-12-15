@@ -786,6 +786,16 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	lineBox->SetCompact(true);
 	lineBox->SetWraps(4);
 
+	Fieldhook* lines = root->Add(new Fieldhook(in, "Lines", kLayoutLabel));
+	Inputhook* linesBox = lines->SetControl(new Inputhook(lines->GetControlGroup(), 0, 0, 0, "%s",
+		"// a box of lines keeps the breaks in what is pasted\n"
+		"ItemDisplay[r33]: %PURPLE%<<< %ORANGE%T1%MAP% %NAME%%PURPLE% >>>\n"
+		"\n"
+		"ItemDisplay[amu (RARE OR UNI) !ID]: %YELLOW%<<< %ORANGE%Amulet %NAME% %YELLOW%>>> %BORDER-0A%"));
+	linesBox->SetCompact(true);
+	linesBox->SetWraps(5);
+	linesBox->SetKeepsLines(true);
+
 	root->Add(new Paragraphhook(in, 0, 0, "ItemDisplay[!CLASSIC UNI ci3]: %ORANGE%T1%MAP%%LINE-68% %NAME% "
 		"is shown whole, however many lines that takes in the width it is given, and the row it is on "
 		"is as tall as they come to."));

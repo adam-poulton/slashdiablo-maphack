@@ -88,3 +88,49 @@ TEST_CASE("a caret between two lines is at the start of the second") {
 	CHECK(LastStop(lines, 1) == 8);
 	CHECK(LastStop(Lines("", 42), 0) == 0);
 }
+
+TEST_CASE("a line break ends the line it is on") {
+	CHECK(Wrapped("WW\nWW", 100) == Words{ "WW\n", "WW" });
+	CHECK(Wrapped("WW\n\nW", 100) == Words{ "WW\n", "\n", "W" });
+	CHECK(Wrapped("\n", 100) == Words{ "\n", "" });
+	// Text that ends in a break has an empty line after it, for the caret.
+	CHECK(Wrapped("WW\n", 100) == Words{ "WW\n", "" });
+	// A break is never measured: "WW WW" fills the room exactly.
+	CHECK(Wrapped("WW WW\nW", 42) == Words{ "WW WW\n", "W" });
+	CHECK(Wrapped("WW WW WW\nW", 42) == Words{ "WW WW ", "WW\n", "W" });
+	// Spaces before a break hang past the room, and the break stays with them.
+	CHECK(Wrapped("WW  \nW", 21) == Words{ "WW  \n", "W" });
+}
+
+TEST_CASE("every character of lines is on one line, whatever the room") {
+	const std::string text = "ItemDisplay[rin]: %NAME%\n\n  // Runes\nItemDisplay[r33]: WWWWWWWWWW\n";
+	for (unsigned int room = 0; room < 400; room += 7) {
+		const std::vector<TextLine> lines = Lines(text, room);
+		unsigned int at = 0;
+		for (size_t i = 0; i < lines.size(); i++) {
+			CHECK(lines[i].from == at);
+			CHECK((lines[i].length > 0 || i + 1 == lines.size()));
+			at = lines[i].End();
+		}
+		CHECK(at == text.size());
+		CHECK(lines.back().length == 0);
+	}
+}
+
+TEST_CASE("a caret on a line that breaks stops before the break") {
+	const std::vector<TextLine> lines = Lines("WW\nWW", 100);
+	REQUIRE(lines.size() == 2);
+	CHECK(LastStop(lines, 0) == 2);
+	CHECK(LineOf(lines, 2) == 0);
+	CHECK(LineOf(lines, 3) == 1);
+	CHECK(LastStop(lines, 1) == 5);
+}
+
+TEST_CASE("what is pasted into a box of lines keeps its breaks") {
+	CHECK(PastedLines("a\r\nb\rc\nd") == "a\nb\nc\nd");
+	CHECK(PastedLines("\r\n\r\n") == "\n\n");
+	CHECK(PastedLines("a\tb\x01\x7F") == "a b");
+	CHECK(PastedLines("") == "");
+	CHECK(CopiedLines("a\nb\n") == "a\r\nb\r\n");
+	CHECK(PastedLines(CopiedLines("one\n\ntwo")) == "one\n\ntwo");
+}

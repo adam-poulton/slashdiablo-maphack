@@ -43,6 +43,7 @@ Inputhook::Inputhook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	ResetSelection();
 	textPos = 0;
 	maxLines = 0;
+	keepsLines = false;
 	firstLine = 0;
 	goalX = -1;
 	linesRoom = 0;
@@ -73,6 +74,7 @@ Inputhook::Inputhook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	ResetSelection();
 	textPos = 0;
 	maxLines = 0;
+	keepsLines = false;
 	firstLine = 0;
 	goalX = -1;
 	linesRoom = 0;
@@ -239,6 +241,12 @@ void Inputhook::SetWraps(unsigned int mostLines) {
 	Unlock();
 }
 
+void Inputhook::SetKeepsLines(bool keeps) {
+	Lock();
+	keepsLines = keeps;
+	Unlock();
+}
+
 std::vector<TextLine> Inputhook::ShownLines() {
 	if (maxLines == 0) {
 		TextLine run;
@@ -284,6 +292,8 @@ void Inputhook::ShowCursorRun() {
 }
 
 unsigned int Inputhook::ShownWidth(unsigned int from, unsigned int length) {
+	if (length > 0 && text[from + length - 1] == '\n')
+		length--;
 	return (unsigned int)Texthook::GetTextSize(text.substr(from, length), GetFont()).x;
 }
 
@@ -486,8 +496,13 @@ void Inputhook::DragTo(int x, int y) {
 					 (lineTop - INPUT_SELECTION_ABOVE) : INPUT_BORDER;
 				 unsigned int below = (std::min)(lineTop + baseline + INPUT_SELECTION_BELOW,
 					 boxHeight - INPUT_BORDER);
-				 //The spaces a line breaks at can hang past the edge.
-				 unsigned int right = (std::min)(textLeft + ShownWidth(run.from, to),
+				 //The spaces a line breaks at can hang past the edge. A line break
+				 //selected is shown as a space would be, so a selection over a
+				 //blank line still joins the lines either side of it.
+				 unsigned int reach = ShownWidth(run.from, to);
+				 if (to == run.length && text[run.End() - 1] == '\n')
+					 reach += (unsigned int)Texthook::GetTextSize(" ", GetFont()).x;
+				 unsigned int right = (std::min)(textLeft + reach,
 					 GetX() + GetXSize() - INPUT_BORDER);
 				 D2GFX_DrawRectangle(textLeft + ShownWidth(run.from, from), GetY() + above,
 					 right, GetY() + below, INPUT_SELECTION_COLOR, BTNormal);
@@ -496,6 +511,8 @@ void Inputhook::DragTo(int x, int y) {
 
 		 //Draw the text in!
 		 string drawnText = text.substr(run.from, run.length);
+		 if (!drawnText.empty() && drawnText.back() == '\n')
+			 drawnText.pop_back();
 
 		 DWORD oldFont = D2WIN_SetTextSize(GetFont());
 		 wchar_t* wText = AnsiToUnicode(drawnText.c_str());
@@ -577,9 +594,14 @@ void Inputhook::DragTo(int x, int y) {
 			Unlock();
 			return false;
 		case VK_RETURN:
-			//Enter isn't text; hand it to the owner to act on.
-			if (!up && onSubmit)
+			//Enter isn't text; hand it to the owner to act on. In a box of lines
+			//it starts a new one, and Ctrl+Enter is what is handed on.
+			if (!up && keepsLines && !ctrlState) {
+				engaged = true;
+				InputText("\n");
+			} else if (!up && onSubmit) {
 				Post(onSubmit);
+			}
 		break;
 		case VK_LEFT:
 			//An arrow on its own puts the caret at that end of the selection
@@ -631,10 +653,8 @@ void Inputhook::DragTo(int x, int y) {
 
 			if (ctrlState) {
 				//Select All
-				if (key == 0x41) {
-					SetSelectionPosition(0);
-					SetSelectionLength(text.length());
-				}
+				if (key == 0x41)
+					SelectAll();
 				OpenClipboard(NULL);
 				//Paste
 				if (key == 0x56) {
@@ -646,7 +666,7 @@ void Inputhook::DragTo(int x, int y) {
 					}
 					const char* copied = (const char*)GlobalLock(pHandle);
 					if (copied)
-						InputText(PastedText(copied));
+						InputText(keepsLines ? PastedLines(copied) : PastedText(copied));
 					GlobalUnlock(pHandle);
 				}
 				//Copy & Cut
@@ -659,6 +679,8 @@ void Inputhook::DragTo(int x, int y) {
 
 					Lock();
 					string mText = text.substr(GetSelectionPosition(), GetSelectionLength());
+					if (keepsLines)
+						mText = CopiedLines(mText);
 			
 					HGLOBAL hGlobal = GlobalAlloc(GMEM_MOVEABLE, (mText.size() + 1) * sizeof(CHAR)); 
 					char* szStr = (char*)GlobalLock(hGlobal);
@@ -780,8 +802,8 @@ void Inputhook::DragTo(int x, int y) {
 			 Unlock();
 		 }
 		 if (up)
-			 Clicked();
-		 return true;
+			 Clicked();
+		 return true;
 	 } else {
 		 SetFocused(false);
 	 }

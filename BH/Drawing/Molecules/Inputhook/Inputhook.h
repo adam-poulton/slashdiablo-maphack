@@ -76,6 +76,7 @@ namespace Drawing {
 			//scrolls by whole lines past that. 0 for a box of one line, whose text
 			//runs off its edges.
 			unsigned int maxLines;
+			bool keepsLines; //The text is lines of its own, broken where it says
 			unsigned int firstLine; //The line at the top
 			int goalX; //Where along a line the up and down arrows aim for, or -1
 			std::vector<TextLine> lines; //As last broken, and what they were broken from
@@ -97,7 +98,8 @@ namespace Drawing {
 			void StepCursorTo(unsigned int stop, bool select);
 			bool OnLineKey(bool up, BYTE key, bool select);
 
-			//How wide a run of the text is drawn, in pixels.
+			//How wide a run of the text is drawn, in pixels. A line break ends the
+			//run it is in and is drawn as nothing.
 			unsigned int ShownWidth(unsigned int from, unsigned int length);
 
 			//The character boundary on screen nearest a point, as a position in the
@@ -190,6 +192,11 @@ namespace Drawing {
 			//to hold them, up to so many; past that the wheel and the cursor scroll
 			//it. For text worth seeing whole. 0 for a box of one line.
 			void SetWraps(unsigned int mostLines);
+
+			//Whether the text is lines of its own, as several lines of a file are:
+			//what is pasted keeps its line breaks, Enter starts a new line, and
+			//Ctrl+Enter is what submits. For a box that wraps.
+			void SetKeepsLines(bool keeps);
 
 			//Hint shown in place of the text while the box is empty
 			std::string GetPlaceholder() { return placeholder; };
