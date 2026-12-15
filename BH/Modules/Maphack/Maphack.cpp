@@ -31,6 +31,8 @@
 using namespace Drawing;
 
 static const char* const RevealAheadKey = "Reveal At Game Start";
+static const char* const SkipLoadingOnJoinKey = "Skip Loading Screen On Join";
+static bool skipLoadingOnJoin = true;
 
 Patch* weatherPatch = new Patch(Jump, D2COMMON, { 0x6CC56, 0x30C36 }, (int)Weather_Interception, 5);
 Patch* lightingPatch = new Patch(Call, D2CLIENT, { 0xA9A37, 0x233A7 }, (int)Lighting_Interception, 6);
@@ -435,6 +437,8 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Remove Shake", "None", false, Toggles["Remove Shake"]);
 	BH::config->ReadToggle("Dark Lava", "None", false, Toggles["Dark Lava"]);
 	BH::config->ReadToggle("Skip Loading Screen", "None", true, Toggles["Skip Loading Screen"]);
+	skipLoadingOnJoin = true;
+	BH::config->ReadBoolean(SkipLoadingOnJoinKey, skipLoadingOnJoin);
 	BH::config->ReadToggle("Display Level Names", "None", true, Toggles["Display Level Names"]);
 	BH::config->ReadToggle("Monster Resistances", "None", true, Toggles["Monster Resistances"]);
 	BH::config->ReadToggle("Monster Enchantments", "None", true, Toggles["Monster Enchantments"]);
@@ -553,7 +557,7 @@ void Maphack::ResetPatches() {
 		shakePatch->Remove();
 
 	DarkLava::Apply(Toggles["Dark Lava"].state);
-	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state);
+	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state, skipLoadingOnJoin);
 	TownReveal::Install();
 
 	//Monster Health Bar Patch
@@ -592,6 +596,9 @@ void Maphack::OnLoad() {
 	ResetPatches();*/
 	diabloDeadMessage->Install();
 	townsfolk.Install();
+	// In before the first game is joined, where the rest wait for the settings
+	// to be gone through in a game.
+	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state, skipLoadingOnJoin);
 
 	// Said rather than drawn. Where these land, how wide they are and what happens
 	// when the window is resized is the settings window's business; this only says
@@ -721,10 +728,15 @@ void Maphack::OnLoad() {
 		&Toggles["Dark Lava"],
 		"Draws the lava of the River of Flame and the Chaos Sanctuary black with a "
 		"few embers, which is easier on the eyes.");
-	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Skip Loading Screen", "Skip loading screen",
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Skip Loading Screen",
+		"Skip loading screen between acts",
 		&Toggles["Skip Loading Screen"],
 		"Keeps the game on the screen while another act loads, instead of the "
-		"loading screen. Joining a game still shows it.");
+		"loading screen.");
+	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, SkipLoadingOnJoinKey,
+		"Skip loading screen on join", &skipLoadingOnJoin,
+		"Joins a game without the loading screen, which makes the join quicker. "
+		"A join slower than half a second still shows it.");
 
 	Settings::AddToggle(GetName(), Settings::Section::VendorsNpcs, "Skip NPC Quest Messages", "Skip NPC quest messages",
 		&Toggles["Skip NPC Quest Messages"],

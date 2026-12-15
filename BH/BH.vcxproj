@@ -349,6 +349,9 @@ if defined D2Path (
     <ClCompile Include="Mustache.cpp" />
     <ClCompile Include="Patch.cpp" />
     <ClCompile Include="Modules\StashExport\StashExport.cpp" />
+    <ClCompile Include="Modules\GameLoad\GameLoad.cpp" />
+    <ClCompile Include="Modules\GameLoad\ReadCache.cpp" />
+    <ClCompile Include="Modules\GameLoad\StringIndex.cpp" />
     <ClCompile Include="Modules\NpcTalk\NpcTalk.cpp" />
     <ClCompile Include="Modules\NpcTalk\TalkMenu.cpp" />
     <ClCompile Include="Modules\QuickCast\CastHold.cpp" />
@@ -397,6 +400,7 @@ if defined D2Path (
     <ClCompile Include="Modules\AgentDriver\DrawLog.cpp" />
     <ClCompile Include="Modules\AgentDriver\FrameCapture.cpp" />
     <ClCompile Include="Modules\AgentDriver\FrameRecorder.cpp" />
+    <ClCompile Include="Modules\AgentDriver\Sampler.cpp" />
     <ClCompile Include="Modules\AgentDriver\ImportRedirect.cpp" />
     <ClCompile Include="Modules\AgentDriver\ItemDrop.cpp" />
     <ClCompile Include="Modules\Gallery\GalleryPanels.cpp" />
@@ -657,6 +661,9 @@ if defined D2Path (
     <ClInclude Include="Mustache.h" />
     <ClInclude Include="Patch.h" />
     <ClInclude Include="Modules\StashExport\StashExport.h" />
+    <ClInclude Include="Modules\GameLoad\GameLoad.h" />
+    <ClInclude Include="Modules\GameLoad\ReadCache.h" />
+    <ClInclude Include="Modules\GameLoad\StringIndex.h" />
     <ClInclude Include="Modules\NpcTalk\NpcTalk.h" />
     <ClInclude Include="Modules\NpcTalk\TalkMenu.h" />
     <ClInclude Include="Modules\QuickCast\CastHold.h" />
@@ -705,6 +712,7 @@ if defined D2Path (
     <ClInclude Include="Modules\AgentDriver\DrawLog.h" />
     <ClInclude Include="Modules\AgentDriver\FrameCapture.h" />
     <ClInclude Include="Modules\AgentDriver\FrameRecorder.h" />
+    <ClInclude Include="Modules\AgentDriver\Sampler.h" />
     <ClInclude Include="Modules\AgentDriver\ImportRedirect.h" />
     <ClInclude Include="Modules\AgentDriver\ItemDrop.h" />
     <ClInclude Include="Modules\Gallery\GalleryPanels.h" />

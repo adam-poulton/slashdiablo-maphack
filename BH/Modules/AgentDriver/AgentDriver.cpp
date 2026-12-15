@@ -25,6 +25,7 @@
 #include "DrawLog.h"
 #include "FrameCapture.h"
 #include "FrameRecorder.h"
+#include "Sampler.h"
 #include "ImportRedirect.h"
 #include "ItemDrop.h"
 
@@ -325,6 +326,8 @@ json Record(const json& body) {
 	if (!presenter)
 		return Failure("the game has presented no frame the recorder can take yet");
 	std::string error = Agent::FrameRecorder::Start(body["path"].get<std::string>(), body["limit"].get<int>());
+	if (error.empty() && body.value("samples", false))
+		error = Agent::Sampler::Start(body["path"].get<std::string>());
 	return error.empty() ? json{{"ok", true}, {"renderer", presenter}} : Failure(error);
 }
 
@@ -346,7 +349,10 @@ json Answer(const std::string& line) {
 		return Record(body);
 	if (body["cmd"] == "stop_recording") {
 		int frames = 0, dropped = 0;
+		std::string unsampled = Agent::Sampler::Stop();
 		std::string error = Agent::FrameRecorder::Stop(frames, dropped);
+		if (error.empty())
+			error = unsampled;
 		if (!error.empty())
 			return Failure(error);
 		return {{"ok", true}, {"frames", frames}, {"dropped", dropped}};
@@ -541,6 +547,7 @@ void AgentDriver::ObserveMessage(UINT message, WPARAM wParam) {
 		return;
 	keys.Observe(message, (unsigned int)wParam);
 	Agent::FrameRecorder::Observe(message, wParam);
+	Agent::Sampler::NoteGameThread(GetCurrentThreadId());
 }
 
 // --- what BH draws ------------------------------------------------------------

@@ -147,6 +147,7 @@ void BH::Initialize()
 	new ChatLink();
 	new Shop();
 	new NpcTalk();
+	new GameLoad();
 	new TownPortal();
 	new MovementMode();
 	new QuickCast();

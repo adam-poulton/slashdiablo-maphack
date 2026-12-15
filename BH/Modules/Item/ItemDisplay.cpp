@@ -317,7 +317,7 @@ void SubstituteNameVariables(UnitItemInfo *uInfo, string &name, const string &ac
 
 	// stat replacements
 	if (name.find("%STAT-") != string::npos) {
-		std::regex stat_reg("%STAT-([0-9]{1,4})%", std::regex_constants::ECMAScript);
+		static const std::regex stat_reg("%STAT-([0-9]{1,4})%", std::regex_constants::ECMAScript);
 		std::smatch stat_match;
 
 		while (std::regex_search(name, stat_match, stat_reg)) {

@@ -162,6 +162,34 @@ spans out in the report as a table.
   wait to be written is listed with `"dropped": true` and no pixels, so its
   time is kept and nothing is held up. A recording takes at most 2000 frames.
 
+### Where the time went
+
+A recording says how long the screen waited, not what the game was doing
+meanwhile. `--samples` has the driver stop the game's threads about a thousand
+times a second while it records and keep where each one was and the calls that
+led there (`BH/Modules/AgentDriver/Sampler.h`), on the recording's clock:
+
+```powershell
+python AgentHarness\bhctl.py record $id out click:500,187 --seconds 3 --samples
+python AgentHarness\samples.py out --from 199 --to 650 --tree
+```
+
+`samples.py` lists, for each thread and between two times of the recording, the
+functions the time was spent in and under, and with `--tree` the calls as a
+tree; `--focus TEXT` keeps only the samples with a function of that name in
+them. A thread that was waiting is listed under what it waited in, which is how
+a wait for a file read or for the renderer shows up.
+
+- BH's functions are named from the PDB beside `AgentRelease\BH.dll`, so read
+  the samples before building again. The game's are named by export, by
+  `BH/D2Ptrs.h`, or as `Module+RVA`.
+- The frame cap of a sandbox's D2GL (30 a second) is in every time taken there:
+  a frame presented during a load waits for it. Compare builds under the same
+  cap, and read a wait in the renderer as the cap's unless the samples show
+  otherwise.
+- The sampler stops threads, so a sampled stretch runs a little slower than an
+  unsampled one. Take times from recordings without `--samples`.
+
 ## Characters and drops
 
 A run plays a new level 1 Sorceress unless it is given a character:

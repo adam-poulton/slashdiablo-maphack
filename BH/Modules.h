@@ -16,6 +16,7 @@
 #include "Modules\ChatLink\ChatLink.h"
 #include "Modules\Shop\Shop.h"
 #include "Modules\NpcTalk\NpcTalk.h"
+#include "Modules\GameLoad\GameLoad.h"
 #include "Modules\TownPortal\TownPortal.h"
 #include "Modules\MovementMode\MovementMode.h"
 #include "Modules\QuickCast\QuickCast.h"

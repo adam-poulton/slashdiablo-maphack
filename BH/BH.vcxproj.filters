@@ -167,6 +167,9 @@
     <ClCompile Include="Patch.cpp" />
     <ClCompile Include="ItemSkills.cpp" />
     <ClCompile Include="Modules\StashExport\StashExport.cpp" />
+    <ClCompile Include="Modules\GameLoad\GameLoad.cpp" />
+    <ClCompile Include="Modules\GameLoad\ReadCache.cpp" />
+    <ClCompile Include="Modules\GameLoad\StringIndex.cpp" />
     <ClCompile Include="Modules\NpcTalk\NpcTalk.cpp" />
     <ClCompile Include="Modules\NpcTalk\TalkMenu.cpp" />
     <ClCompile Include="Modules\Tools\ToolsMenu.cpp" />
@@ -220,6 +223,7 @@
     <ClCompile Include="Modules\AgentDriver\FrameRecorder.cpp" />
     <ClCompile Include="Modules\AgentDriver\ImportRedirect.cpp" />
     <ClCompile Include="Modules\AgentDriver\ItemDrop.cpp" />
+    <ClCompile Include="Modules\AgentDriver\Sampler.cpp" />
     <ClCompile Include="TableReader.cpp" />
     <ClCompile Include="TablesFromMPQ.cpp" />
     <ClCompile Include="Task.cpp" />
@@ -453,6 +457,9 @@
     <ClInclude Include="Patch.h" />
     <ClInclude Include="ItemSkills.h" />
     <ClInclude Include="Modules\StashExport\StashExport.h" />
+    <ClInclude Include="Modules\GameLoad\GameLoad.h" />
+    <ClInclude Include="Modules\GameLoad\ReadCache.h" />
+    <ClInclude Include="Modules\GameLoad\StringIndex.h" />
     <ClInclude Include="Modules\NpcTalk\NpcTalk.h" />
     <ClInclude Include="Modules\NpcTalk\TalkMenu.h" />
     <ClInclude Include="Modules\Tools\ToolsMenu.h" />
@@ -506,6 +513,7 @@
     <ClInclude Include="Modules\AgentDriver\FrameRecorder.h" />
     <ClInclude Include="Modules\AgentDriver\ImportRedirect.h" />
     <ClInclude Include="Modules\AgentDriver\ItemDrop.h" />
+    <ClInclude Include="Modules\AgentDriver\Sampler.h" />
     <ClInclude Include="TableReader.h" />
     <ClInclude Include="TextTable.h" />
     <ClInclude Include="Task.h" />
