@@ -185,18 +185,6 @@ void MarkerListhook::SetSize(unsigned int width, unsigned int height) {
 	Unlock();
 }
 
-unsigned int MarkerListhook::GetNaturalXSize() {
-	unsigned int widest = 0;
-	Lock();
-	for (const MarkerListRow& row : rows) {
-		unsigned int text = (unsigned int)Texthook::GetTextSize(row.label, Tokens::Type::Body).x;
-		unsigned int width = TakenBeside(row) + text;
-		widest = (std::max)(widest, width);
-	}
-	Unlock();
-	return widest;
-}
-
 unsigned int MarkerListhook::GetNaturalYSize() {
 	unsigned int height = 0;
 	Lock();

@@ -318,10 +318,10 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		void SetSize(unsigned int width, unsigned int height);
 		void Resize(unsigned int width, unsigned int height) { SetSize(width, height); };
 
-		// How wide the widest row is with its marker ahead of its name, and how
-		// tall every row is together: what the list would be with room for all
-		// of it.
-		unsigned int GetNaturalXSize();
+		// As wide as the room it is given, its names cut to fit, and as tall as
+		// every row together. The layout asks several times a frame, and measuring
+		// the names of thousands of rows for it takes longer than the frame has.
+		unsigned int GetNaturalXSize() { return 0; };
 		unsigned int GetNaturalYSize();
 
 		// The marker picked, by id, -1 for none. Picking one brings it into view,
