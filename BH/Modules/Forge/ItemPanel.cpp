@@ -130,7 +130,7 @@ namespace {
 			const std::vector<ItemNames::Entry>& entries) {
 		std::string label = !rule.name.empty() ? rule.name :
 			ItemNames::Describe(entries, ConditionRows::Read(rule.condition), SaidItems,
-				ConditionForm::SkillName);
+				ConditionForm::GameNames());
 		if (rule.hide)
 			label += " - hidden";
 		return label;
@@ -179,7 +179,7 @@ namespace {
 	// What a test item is, in words.
 	std::string TestSaid(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
 		return ItemNames::Describe(entries, ConditionRows::Read(test.item), SaidItems,
-			ConditionForm::SkillName);
+			ConditionForm::GameNames());
 	}
 
 	std::string TestLabel(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
@@ -1731,7 +1731,7 @@ void ItemPanel::UpdateActions() {
 	std::string said;
 	if (editingKind == RuleKind && rule.name.empty())
 		said = ItemNames::Describe(itemEntries, ConditionRows::Read(rule.condition),
-			SaidItems, ConditionForm::SkillName);
+			SaidItems, ConditionForm::GameNames());
 	else if (editingKind == PartKind && part.name.empty())
 		said = PartLabel(part);
 	else if (editingKind == TestKind && model.testItems[editingIndex].name.empty())

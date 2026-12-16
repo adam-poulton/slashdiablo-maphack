@@ -3,6 +3,8 @@
 #include <vector>
 #include "../Item/ConditionBuilder.h"
 #include "../Item/ConditionRows.h"
+#include "../Item/ConditionStats.h"
+#include "../Item/GameStats.h"
 #include "../Item/ItemNames.h"
 #include "../../Drawing/Hook.h"
 
@@ -32,7 +34,8 @@ class FormPage;
 // writes one back, and knows nothing of what the condition belongs to.
 //
 // Items are picked by name from a list that hangs under their box while it is
-// typed in, as are the skills a stat names and the stats a sum adds.
+// typed in, as are the skills a stat names, the stats a sum adds and the game's
+// stats the filter has no word of its own for.
 class ConditionForm {
 	public:
 		// What the form is for: a condition, of lists within lists; or one item
@@ -93,8 +96,8 @@ class ConditionForm {
 		// Whether a list or the menu is open over the tab.
 		bool OverlayOpen() const;
 
-		// What the game calls a skill, or nothing where it has none.
-		static std::string SkillName(int skill);
+		// What the game says of the skills and stats a condition names by number.
+		static const ConditionStats::Names& GameNames();
 
 	private:
 		ConditionForm(const ConditionForm&);
@@ -149,12 +152,14 @@ class ConditionForm {
 			Drawing::Combohook* tab;
 			Drawing::Combohook* classes;
 			Drawing::Inputhook* skillBox;
-			Drawing::Inputhook* numberBox;
+			Drawing::Inputhook* statBox;
 			Drawing::Inputhook* sumBox;
 			Drawing::Inputhook* rawBox;
 			Drawing::Inputhook* value;
 			unsigned int kindIndex, opIndex, tabIndex, classIndex;
 			int skill;
+			int stat;							// by its number, -1 for none picked yet
+			int scale;							// how many of it the game holds for one shown
 			std::vector<std::string> sumWords;	// the stats added together, for a sum
 			std::string sumShown;				// what its box says while its list is shut
 			unsigned int paramShown;			// what the stat's row was last laid out to ask besides
@@ -163,7 +168,7 @@ class ConditionForm {
 		};
 
 		// A box whose list of names is picked from.
-		enum Target { NoTarget, WordsTarget, SkillTarget, SumTarget };
+		enum Target { NoTarget, WordsTarget, SkillTarget, SumTarget, StatTarget };
 
 		struct Skill {
 			int number;
@@ -216,13 +221,14 @@ class ConditionForm {
 
 		Drawing::Listhook* picker;
 		bool pickerOpen;
+		unsigned int pickerWidth;			// the least it is, where its box is narrower
 		int pickClicked;					// the row of it clicked and not yet acted on
 		Target target;
 		Line* targetLine;
 		Drawing::Inputhook* targetBox;
 		std::string pickerText;						// what the list was last filled for
 		std::vector<std::string> pickerWords;		// the word each row stands for, empty for none
-		std::vector<int> pickerSkills;				// or the skill, -1 for none
+		std::vector<int> pickerNumbers;				// or the skill's or stat's number, -1 for none
 
 		Line* LineOf(unsigned int tag) const;
 		void Ask(Request request, unsigned int tag);
@@ -248,6 +254,8 @@ class ConditionForm {
 		void ShowParam(Line& line);
 		static void KeepInOrder(Line& line);
 
+		static std::string SkillName(int skill);
+		static GameStats::Holder HolderOf(const Line& line);
 		void EnsureSkills();
 		std::vector<std::string>& WordsOf(Target which);
 		void ShowSummaries();

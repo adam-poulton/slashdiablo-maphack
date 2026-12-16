@@ -46,11 +46,11 @@ namespace ItemNames {
 
 	// What a condition asks, in a few words, for something that has no name of
 	// its own to go by: "Unique Thresher, Ring, ethereal, 4 sockets". most is
-	// the room its items' names are given, and skillName what the game calls a
-	// skill. Whatever the rows cannot hold is said as it is written, and no
-	// condition at all is every item.
+	// the room its items' names are given, and names what the game calls the
+	// skills and stats it asks about. Whatever the rows cannot hold is said as it
+	// is written, and no condition at all is every item.
 	std::string Describe(const std::vector<Entry>& entries, const ConditionRows::Rows& rows,
-		size_t most, const ConditionStats::SkillNamer& skillName = nullptr);
+		size_t most, const ConditionStats::Names& names = ConditionStats::Names());
 
 	// The first range in the rows that runs backwards, by the name of its row
 	// in the form, such as "Sockets 4 to 2 runs backwards", or nothing where

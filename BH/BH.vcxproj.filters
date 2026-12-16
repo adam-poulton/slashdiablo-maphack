@@ -83,6 +83,7 @@
     <ClCompile Include="Modules\Item\TestItems.cpp" />
     <ClCompile Include="Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="Modules\Item\StatHelp.cpp" />
+    <ClCompile Include="Modules\Item\GameStats.cpp" />
     <ClCompile Include="Modules\Item\DropSounds.cpp" />
     <ClCompile Include="Modules\Item\SoundPcm.cpp" />
     <ClCompile Include="Modules\Item\SoundPlayer.cpp" />
@@ -368,6 +369,7 @@
     <ClInclude Include="Modules\Item\TestItems.h" />
     <ClInclude Include="Modules\Item\LabelTokens.h" />
     <ClInclude Include="Modules\Item\StatHelp.h" />
+    <ClInclude Include="Modules\Item\GameStats.h" />
     <ClInclude Include="Modules\Item\DropSounds.h" />
     <ClInclude Include="Modules\Item\SoundPcm.h" />
     <ClInclude Include="Modules\Item\SoundPlayer.h" />
