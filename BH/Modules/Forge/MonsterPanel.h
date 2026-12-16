@@ -7,6 +7,7 @@
 #include "../Maphack/MonsterMarks.h"
 
 namespace Drawing {
+	class Buttonhook;
 	class Checkhook;
 	class Combohook;
 	class Inputhook;
@@ -71,7 +72,7 @@ class MonsterPanel : public MarkerPanel {
 		Drawing::Inputhook* maxBox;
 		FieldPairs fields;
 		Drawing::MapIconhook* editor;
-		Drawing::Texthook* addAction;
+		Drawing::Buttonhook* addAction;
 
 		// Whether the rule in hand was just made and has not been kept, and the
 		// row picked as it was made, or -1 where that is no longer the row it was.

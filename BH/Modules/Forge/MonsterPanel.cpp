@@ -20,12 +20,6 @@ using namespace MonsterMarks;
 // caption and two of them. With more it scrolls.
 #define MP_LIST_MIN_HEIGHT	(2 * MM_CAPTION_HEIGHT + 6 * MM_ROW_HEIGHT)
 
-// Under the list: what adds a rule, clear of the last row and of the foot of
-// the tab.
-#define MP_FOOTER_GAP		Tokens::Space::S
-#define MP_FOOTER_FOOT		Tokens::Space::XXS
-#define MP_ADD_INSET		2
-
 // Between a rule's name and how it draws, and between that and what it matches;
 // and the rows of a rule's editor beside those of its look where none goes next to
 // another: its name, what heads each part, and what it matches.
@@ -63,14 +57,6 @@ static_assert((int)MapIconOverride::LineUnchanged == (int)LineUnchanged &&
 	(int)MapIconOverride::LineOff == (int)LineOff &&
 	(int)MapIconOverride::LineOn == (int)LineOn,
 	"the editor's line choices are the rule's line changes");
-
-static Texthook* Action(HookGroup* group, const char* text, std::function<void()> clicked) {
-	Texthook* action = new Texthook(group, 0, 0, text);
-	action->SetColor(Tokens::Text::Action);
-	action->SetHoverColor(Tokens::Text::ActionHover);
-	action->SetOnClick(clicked);
-	return action;
-}
 
 static Inputhook* Box(HookGroup* group, unsigned int width, const char* placeholder) {
 	Inputhook* box = new Inputhook(group, 0, 0, width, "");
@@ -214,9 +200,7 @@ void MonsterPanel::BuildControls() {
 	conditionsWidth = (std::max)((std::max)((std::max)(rankWidth, difficultyWidth), modifierWidth),
 		(std::max)(levelWidth, (unsigned int)MP_INPUT_MIN));
 
-	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
-	under->SetPadding(MP_ADD_INSET, MP_FOOTER_GAP, 0, MP_FOOTER_FOOT);
-	addAction = under->Add(Action(under->GetContent(), "+ Add rule", [this]() { wantAdd = true; }));
+	addAction = AddListButton("+ Rule", [this]() { wantAdd = true; });
 
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	picker->SetOnRowClicked([this](int row) { pickClicked = row; });

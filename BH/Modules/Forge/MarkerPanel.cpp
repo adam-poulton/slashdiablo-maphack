@@ -9,6 +9,7 @@
 #include "../../Drawing/Atoms/Boxhook/Boxhook.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
 #include "../../Drawing/Layout/Foldhook.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Organisms/Colorhook/Colorhook.h"
 #include "../../Drawing/Molecules/Combohook/Combohook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
@@ -26,10 +27,16 @@ using namespace Drawing;
 // The list's share of the tab, whatever its rows come to be called: a name is
 // typed a letter at a time, and a list that widened with it would move the editor
 // it is typed in. A longer name is cut short in its row. The least holds the tabs
-// and the links of the Items tab over and under its list.
+// and the buttons of the Items tab over and under its list.
 #define MM_LIST_PERCENT		28
 #define MM_LIST_LEAST		220
 #define MM_LIST_MOST		320
+
+// The buttons under the list, clear of its last row and of the foot of the tab.
+#define MM_BUTTONS_GAP		Tokens::Space::S
+#define MM_BUTTONS_FOOT		Tokens::Space::XXS
+#define MM_BUTTON_HEIGHT	Tokens::Size::Control
+#define MM_BUTTON_GAP		Tokens::Space::S
 
 // Between how a marker is drawn and what it matches, and the lines the longest
 // of what one covers is broken into at the narrowest.
@@ -56,7 +63,8 @@ static_assert(SECTION_TEXT_TOP == MAP_ICON_ROW_TEXT_TOP,
 
 MarkerPanel::MarkerPanel(UI* ui, std::string name, Settings::Section section) :
 		UIPanel(name, ui), section(section), builtVersion(0), frame(NULL), bannerRow(NULL),
-		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL), detail(NULL),
+		banner(NULL), root(NULL), listColumn(NULL), listHead(NULL), listFoot(NULL),
+		listButtons(NULL), detail(NULL),
 		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
 		tip(NULL), shownTip(-1), confirm(NULL), menu(NULL),
 		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
@@ -127,6 +135,25 @@ void MarkerPanel::OpenMenuBy(Hook* opener, const std::vector<MenuItem>& items,
 		std::function<void(unsigned int)> picked) {
 	HideTip();
 	menu->OpenBy(opener, MM_MENU_DROP, items, picked);
+}
+
+// The row starts at the list's own edge, where the band behind its rows does,
+// and not at the text in them.
+Buttonhook* MarkerPanel::AddListButton(const char* label, std::function<void()> clicked) {
+	if (!listButtons) {
+		listButtons = listFoot->Add(new Flexhook(listFoot->GetContent(), Flexhook::Row));
+		listButtons->SetGap(MM_BUTTON_GAP);
+		listButtons->SetPadding(0, MM_BUTTONS_GAP, 0, MM_BUTTONS_FOOT);
+	}
+	Buttonhook* button = listButtons->Add(new Buttonhook(listButtons->GetContent(), 0, 0,
+		MM_BUTTON_HEIGHT, std::string(label)));
+	button->SetOnClick(clicked);
+	return button;
+}
+
+void MarkerPanel::PushListButtonsApart() {
+	if (listButtons)
+		listButtons->AddSpace(0, 1);
 }
 
 Flexhook* MarkerPanel::AddPlainRow(Flexhook* column) {

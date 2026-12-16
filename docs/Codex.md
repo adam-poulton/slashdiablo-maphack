@@ -78,7 +78,7 @@ roll thirty faster cast rate, say - use the filter button on the right of the
 search box.
 
 Clicking it drops a row of conditions under the search box. A condition is a
-stat, a comparison and a number, and the **+ Add condition** line under the last
+stat, a comparison and a number, and the **+ Condition** line under the last
 row adds another. Conditions are combined with the search and with each other,
 so every one of them has to be satisfied: `Faster Cast Rate > 20` and
 `Fire Resist > 30` finds what rolls both, not either.

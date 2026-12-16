@@ -40,13 +40,6 @@ using namespace ItemForge;
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
 
-// Under the list: what adds to it, clear of the last row and of the foot of
-// the tab.
-#define IP_FOOTER_GAP		Tokens::Space::S
-#define IP_FOOTER_FOOT		Tokens::Space::XXS
-#define IP_ADD_INSET		2
-#define IP_ADD_GAP			Tokens::Space::M
-
 #define IP_SECTION_GAP		Tokens::Space::M
 #define IP_OWN_GAP			Tokens::Space::M
 #define IP_INPUT_MIN		150
@@ -302,15 +295,15 @@ void ItemPanel::BuildControls() {
 	list->SetEmptyText(IP_SEARCH_EMPTY);
 	list->SetHasMenus(true);
 
-	line = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
-	line->SetGap(IP_ADD_GAP);
-	line->SetPadding(IP_ADD_INSET, IP_FOOTER_GAP, 0, IP_FOOTER_FOOT);
-	addRuleAction = link(line, "+ Rule", [this]() { wantAddRule = true; });
-	addGroupAction = link(line, "+ Group", [this]() { wantAddGroup = true; });
-	addTierAction = link(line, "+ Tier", [this]() { wantAddTier = true; });
-	addPartAction = link(line, "+ Name part", [this]() { wantAddPart = true; });
-	importAction = link(line, "Import", [this]() { wantImport = true; });
-	addTestAction = link(line, "+ Item", [this]() { wantAddTest = true; });
+	// What is made here starts from the left; Import, which brings in what was
+	// made in BH.cfg, stands apart at the far end.
+	addRuleAction = AddListButton("+ Rule", [this]() { wantAddRule = true; });
+	addGroupAction = AddListButton("+ Group", [this]() { wantAddGroup = true; });
+	addTierAction = AddListButton("+ Tier", [this]() { wantAddTier = true; });
+	addPartAction = AddListButton("+ Name part", [this]() { wantAddPart = true; });
+	addTestAction = AddListButton("+ Item", [this]() { wantAddTest = true; });
+	PushListButtonsApart();
+	importAction = AddListButton("Import", [this]() { wantImport = true; });
 
 	Flexhook* column = DetailColumn();
 
@@ -581,10 +574,17 @@ void ItemPanel::BuildControls() {
 			Rule::Grow());
 	}
 	Texthook* unnamed;
-	testGoRow = testRow("", &unnamed);
-	link(testGoRow, "Go to the rule", [this]() { wantGoToRule = true; });
-	testCopyRow = testRow("", &unnamed);
-	link(testCopyRow, "Copy to your items", [this]() { wantCopyTest = true; });
+	testActionsRow = testRow("", &unnamed);
+	Flexhook* actions = testActionsRow->Add(new Flexhook(testActionsRow->GetContent(), Flexhook::Row));
+	actions->SetGap(Tokens::Space::S);
+	auto button = [&](const char* text, std::function<void()> clicked) {
+		Buttonhook* made = actions->Add(new Buttonhook(actions->GetContent(), 0, 0,
+			Tokens::Size::Control, std::string(text)));
+		made->SetOnClick(clicked);
+		return made;
+	};
+	testGoAction = button("Go to the rule", [this]() { wantGoToRule = true; });
+	testCopyAction = button("Copy to your items", [this]() { wantCopyTest = true; });
 
 	// Last, so their lists are drawn over everything else in the tab.
 	form->BuildPicker();
@@ -1716,7 +1716,10 @@ void ItemPanel::DoRequests() {
 
 	if (wantImport) {
 		wantImport = false;
-		BeginImporting();
+		// Held down while its page is open, where a click would throw away
+		// what was pasted.
+		if (!importing)
+			BeginImporting();
 	}
 	if (importing)
 		DoImport();
@@ -1900,6 +1903,7 @@ void ItemPanel::AskToDeleteEditing() {
 
 void ItemPanel::UpdateActions() {
 	viewTabs->SetSelected(view);
+	importAction->SetPressed(importing);
 
 	if (problemText->GetText() != conditionProblem)
 		problemText->SetText("%s", conditionProblem.c_str());
@@ -2282,7 +2286,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	if (!built)
 		return;
 
-	Texthook* adders[] = { addRuleAction, addGroupAction, addTierAction, addPartAction,
+	Buttonhook* adders[] = { addRuleAction, addGroupAction, addTierAction, addPartAction,
 		addTestAction };
 	const unsigned int adderView[] = { RulesView, RulesView, TiersView, NamesView, TesterView };
 	for (int i = 0; i < 5; i++)
@@ -2386,10 +2390,11 @@ void ItemPanel::ShowTestPage(bool testing) {
 		for (int i = 0; i < TestLineCount; i++)
 			if (!testSaid[i].empty())
 				testPage->Add(testLines[i]);
-		if (goes)
-			testPage->Add(testGoRow);
-		if (testPick.of == TestPick::Preset)
-			testPage->Add(testCopyRow);
+		const bool copies = testPick.of == TestPick::Preset;
+		testGoAction->SetActive(goes);
+		testCopyAction->SetActive(copies);
+		if (goes || copies)
+			testPage->Add(testActionsRow);
 		testPage->EndPart();
 	}
 	testPage->End();

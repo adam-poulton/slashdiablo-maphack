@@ -246,8 +246,9 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* testLevelsRow;
 		Drawing::Flexhook* testHintRow;
 		Drawing::Flexhook* testLines[TestLineCount];
-		Drawing::Flexhook* testGoRow;
-		Drawing::Flexhook* testCopyRow;
+		Drawing::Flexhook* testActionsRow;
+		Drawing::Buttonhook* testGoAction;
+		Drawing::Buttonhook* testCopyAction;
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> testPageLabels;
 		Drawing::Texthook* testLevels;
 		Drawing::Texthook* testHint;
@@ -320,12 +321,12 @@ class ItemPanel : public MarkerPanel {
 		LookTile::Look previewLook;
 		unsigned int previewStamp;		// the model the preview was last worked out for
 
-		Drawing::Texthook* addRuleAction;
-		Drawing::Texthook* addGroupAction;
-		Drawing::Texthook* importAction;
-		Drawing::Texthook* addTierAction;
-		Drawing::Texthook* addPartAction;
-		Drawing::Texthook* addTestAction;
+		Drawing::Buttonhook* addRuleAction;
+		Drawing::Buttonhook* addGroupAction;
+		Drawing::Buttonhook* addTierAction;
+		Drawing::Buttonhook* addPartAction;
+		Drawing::Buttonhook* addTestAction;
+		Drawing::Buttonhook* importAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.

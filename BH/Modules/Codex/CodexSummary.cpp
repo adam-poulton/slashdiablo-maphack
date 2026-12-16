@@ -3,6 +3,7 @@
 #include "../../BH.h"
 #include "../Forge/ForgeWindow.h"
 #include "../Item/ItemForgeSeed.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 
 using namespace Drawing;
 
@@ -131,10 +132,9 @@ CodexSummary::CodexSummary(UITab* tab, Rows rows) : tab(tab), list(NULL), table(
 	foot->SetPadding(0, Tokens::Space::XS, 0, 0);
 	foot->SetAlign(Flex::AlignCenter);
 	foot->AddSpace(0, 1);
-	Texthook* link = foot->Add(new Texthook(foot->GetContent(), 0, 0, SUMMARY_RULE_TEXT));
-	link->SetColor(Tokens::Text::Action);
-	link->SetHoverColor(Tokens::Text::ActionHover);
-	link->SetOnClick([this]() { MakeRule(described); });
+	Buttonhook* rule = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, Tokens::Size::Control,
+		std::string(SUMMARY_RULE_TEXT)));
+	rule->SetOnClick([this]() { MakeRule(described); });
 	foot->AddSpace(0, 1);
 	foot->SetActive(false);
 

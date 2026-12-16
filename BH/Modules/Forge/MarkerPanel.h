@@ -12,6 +12,7 @@
 
 namespace Drawing {
 	class Bannerhook;
+	class Buttonhook;
 	class Dialoghook;
 	class Menuhook;
 	struct MenuItem;
@@ -108,6 +109,7 @@ class MarkerPanel : public UIPanel {
 		Drawing::Flexhook* listColumn;
 		Drawing::Flexhook* listHead;
 		Drawing::Flexhook* listFoot;
+		Drawing::Flexhook* listButtons;	// made with the first button under the list
 		Drawing::Flexhook* detail;
 
 		// A marker's part of that column: its editor, then what it matches, which
@@ -169,12 +171,17 @@ class MarkerPanel : public UIPanel {
 		// changed.
 		void Measure();
 
-		// The columns over and under the list and the column the editors are
-		// laid down, for a derived panel that lays its own controls with them,
-		// and the column the labels of all of it share.
+		// The column over the list and the column the editors are laid down,
+		// for a derived panel that lays its own controls with them, and the
+		// column the labels of all of it share.
 		Drawing::Flexhook* ListHead() { return listHead; };
-		Drawing::Flexhook* ListFoot() { return listFoot; };
 		Drawing::Flexhook* DetailColumn() { return detail; };
+
+		// A button on the row under the list, for what adds to the list: laid
+		// from the left in the order added, and after PushListButtonsApart()
+		// from the far end.
+		Drawing::Buttonhook* AddListButton(const char* label, std::function<void()> clicked);
+		void PushListButtonsApart();
 		unsigned int LabelWidth() const { return labelWidth; };
 
 		// A row of a form, added to a column: as tall as one of an editor's own

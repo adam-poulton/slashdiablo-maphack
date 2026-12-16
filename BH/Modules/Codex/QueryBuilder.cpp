@@ -131,7 +131,7 @@ QueryBuilder::QueryBuilder(UI* ui) : ui(ui), band(NULL), addRow(NULL), addLine(N
 	// there is no room for another row.
 	addRow = band->Add(new Flexhook(band->GetContent(), Flexhook::Row));
 	addRow->SetPadding(0, QB_ADD_LINE_TOP, 0, 0);
-	addLine = addRow->Add(new Texthook(addRow->GetContent(), 0, 0, "+ Add condition"));
+	addLine = addRow->Add(new Texthook(addRow->GetContent(), 0, 0, "+ Condition"));
 	addLine->SetColor(Tokens::Text::Action);
 	addLine->SetHoverColor(Tokens::Text::ActionHover);
 	addLine->SetOnClick([this]() { AddRow(); });
