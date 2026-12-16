@@ -21,7 +21,8 @@
 using namespace Drawing;
 
 // The list's rows reach this far out past the tab's margin, so the band behind
-// the one in hand does not sit against what is drawn on it.
+// the one in hand does not sit against what is drawn on it, as every list's
+// does. What is over and under the list keeps to the margin.
 #define MM_ROW_INSET		2
 
 // The list's share of the tab, whatever its rows come to be called: a name is
@@ -84,8 +85,10 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, Settings::Section section) :
 	listColumn = root->Add(new Flexhook(root->GetContent(), Flexhook::Column),
 		Rule::Fixed(MM_LIST_LEAST));
 	listHead = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
+	listHead->SetPadding(MM_ROW_INSET, 0, 0, 0);
 	list = listColumn->Add(new MarkerListhook(listColumn->GetContent(), 0, 0), Rule::Grow());
 	listFoot = listColumn->Add(new Flexhook(listColumn->GetContent(), Flexhook::Column));
+	listFoot->SetPadding(MM_ROW_INSET, 0, 0, 0);
 	root->AddSpace(MM_DIVIDER_GAP);
 	root->AddDivider();
 	root->AddSpace(MM_DIVIDER_GAP);
@@ -137,8 +140,6 @@ void MarkerPanel::OpenMenuBy(Hook* opener, const std::vector<MenuItem>& items,
 	menu->OpenBy(opener, MM_MENU_DROP, items, picked);
 }
 
-// The row starts at the list's own edge, where the band behind its rows does,
-// and not at the text in them.
 Buttonhook* MarkerPanel::AddListButton(const char* label, std::function<void()> clicked) {
 	if (!listButtons) {
 		listButtons = listFoot->Add(new Flexhook(listFoot->GetContent(), Flexhook::Row));
