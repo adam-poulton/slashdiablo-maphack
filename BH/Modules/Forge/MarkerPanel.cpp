@@ -68,7 +68,7 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, Settings::Section section) :
 		listButtons(NULL), detail(NULL),
 		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
 		tip(NULL), shownTip(-1), confirm(NULL), menu(NULL),
-		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), list(NULL) {
+		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), rowsGiven(0), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
 	frame = new Flexhook(tab, Flexhook::Column);
@@ -293,18 +293,23 @@ void MarkerPanel::EnsureMarkers() {
 }
 
 // The markers as the list shows them, under their caption where the tab has one,
-// and whatever a derived panel lists after them. Given every frame: a row shows
-// its marker as it is styled now.
+// and whatever a derived panel lists after them. Given every frame, since a row
+// shows its marker as it is styled now, but for a tab with no markers whose own
+// rows have not changed since they were given.
 void MarkerPanel::PushRows() {
-	std::vector<MarkerListRow> rows;
-	std::string caption = MarkersCaption();
-	if (!caption.empty() && !markers.empty())
-		rows.push_back(MarkerListRow::Caption(caption));
-	for (unsigned int i = 0; i < markers.size(); i++)
-		rows.push_back(MarkerListRow::Marker((int)i, markers[i].label, *markers[i].style,
-			markers[i].help));
-	AppendRows(rows);
-	list->SetRows(rows);
+	const unsigned int revision = RowsRevision();
+	if (revision == 0 || revision != rowsGiven || !markers.empty()) {
+		std::vector<MarkerListRow> rows;
+		std::string caption = MarkersCaption();
+		if (!caption.empty() && !markers.empty())
+			rows.push_back(MarkerListRow::Caption(caption));
+		for (unsigned int i = 0; i < markers.size(); i++)
+			rows.push_back(MarkerListRow::Marker((int)i, markers[i].label, *markers[i].style,
+				markers[i].help));
+		AppendRows(rows);
+		list->SetRows(rows);
+		rowsGiven = revision;
+	}
 	if (list->GetSelected() < 0)
 		list->SelectFirst();
 }

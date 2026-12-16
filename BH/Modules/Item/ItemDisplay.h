@@ -102,6 +102,10 @@ struct ItemTrace {
 	}
 };
 
+// These are for the Forge, and are what its filter makes of an item as the
+// filter is being edited: what is unsaved in it is not yet what the game judges
+// items by.
+//
 // The trace of an item that is made up: values is what each token of a label
 // stands for on it, by the token's name, with what the game calls it as NAME.
 ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
@@ -111,7 +115,8 @@ ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
 ItemTrace TraceItem(UnitItemInfo *uInfo);
 
 // Keeps the trace of the item the pointer is on, for whoever asks afterwards
-// what was last pointed at: by then the pointer has moved on.
+// what was last pointed at: by then the pointer has moved on. It is traced again
+// as the rules change, while the item is still there.
 void NoteItemPointedAt(UnitItemInfo *uInfo);
 ItemTrace LastItemPointedAt();
 void HandleUnknownItemCode(char *code, char *tag);

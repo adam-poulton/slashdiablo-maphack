@@ -166,6 +166,16 @@ namespace ItemForge {
 	// rule naming no tier or one that is not there sets its whole look.
 	void Normalize(Filter& filter);
 
+	// The same for a look, and for one of a filter's name parts, rules or the
+	// items it is tried on: the form it is given by Normalize() of the filter it
+	// is in, so one can be told to have changed without normalizing the whole
+	// filter. A rule's tier is looked for among the filter's tiers. A tier has no
+	// such one, since a tier's name turns on the names of those before it.
+	void NormalizeLook(Look& look);
+	void Normalize(NamePart& part);
+	void Normalize(const Filter& filter, Rule& rule);
+	void Normalize(TestItem& test);
+
 	// What a new install starts with: the tiers and the name parts that give an
 	// item the look the filter BH ships with gives it, and no rules or test items.
 	Filter Defaults();
@@ -223,13 +233,41 @@ namespace ItemForge {
 	};
 
 	/*
+	 * Conditions as they were read, by their text, for filters made ready one
+	 * after another that have most of their conditions in common: each reads
+	 * only those the others have not.
+	 *
+	 * A filter made ready with them shares what it reads with them and with
+	 * every other filter made ready with them, so they are all for the one
+	 * thread. Each is read against the ItemFilterSettings it was first read
+	 * against, so whoever keeps them clears them when those change. One no
+	 * filter holds any longer is let go of as the next filter is made ready.
+	 */
+	class Readings {
+		public:
+			Readings();
+			~Readings();
+
+			void Clear();
+			size_t Size() const;
+
+		private:
+			Readings(const Readings&);
+			Readings& operator=(const Readings&);
+
+			friend class Compiled;
+			struct Impl;
+			std::unique_ptr<Impl> impl;
+	};
+
+	/*
 	 * A filter made ready to judge items by.
 	 *
-	 * Reading a condition is the dear part and is done once here. A condition
-	 * that cannot be read stops what it belongs to from ever matching, and is
-	 * listed in Problems(): the older filter passes over what it cannot read and
-	 * matches on the rest, which for a rule that hides things is a rule hiding
-	 * more than was asked.
+	 * Reading a condition is the dear part and is done once here, or not at all
+	 * for one readings already holds. A condition that cannot be read stops what
+	 * it belongs to from ever matching, and is listed in Problems(): the older
+	 * filter passes over what it cannot read and matches on the rest, which for
+	 * a rule that hides things is a rule hiding more than was asked.
 	 *
 	 * Holds its own copy of the filter, so it is not tied to the one it was
 	 * made from. Not for two threads at once: judging reuses working space the
@@ -237,7 +275,8 @@ namespace ItemForge {
 	 */
 	class Compiled {
 		public:
-			Compiled(const Filter& filter, const ItemFilterSettings& settings);
+			Compiled(const Filter& filter, const ItemFilterSettings& settings,
+				Readings* readings = NULL);
 			~Compiled();
 
 			const Filter& Source() const;

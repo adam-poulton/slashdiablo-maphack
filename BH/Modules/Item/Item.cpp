@@ -173,15 +173,19 @@ void Item::LoadConfig() {
 	BH::config->ReadBoolean("Item Drop Sounds", ItemDisplay::DropSoundsEnabled());
 	// Bound each time the config is read: reading the file again forgets what
 	// was bound to it. A list the file does not hold is the list as it starts.
+	// What is read or saved is what items are judged by.
 	ForgeStore& forge = BH::itemForge->GetStore();
 	for (int i = 0; i < ItemForge::Shared::ListCount; i++) {
 		ItemForge::Shared::List list = (ItemForge::Shared::List)i;
-		forge.BindValue(ItemsTab, ItemForge::Shared::ListKey(list),
-			[list]() { return ItemDisplay::ForgeFilter().ListJson(list); },
-			[list](const std::string* stored) {
-				ItemDisplay::ForgeFilter().SetListJson(list, stored);
-			},
-			[list]() { return ItemDisplay::ForgeFilter().IsDefault(list); });
+		ForgeStore::TrackedValue value;
+		value.write = [list]() { return ItemDisplay::ForgeFilter().ListJson(list); };
+		value.read = [list](const std::string* stored) {
+			ItemDisplay::ForgeFilter().SetListJson(list, stored);
+		};
+		value.isDefault = [list]() { return ItemDisplay::ForgeFilter().IsDefault(list); };
+		value.changed = [list]() { return ItemDisplay::ForgeFilter().Changed(list); };
+		value.kept = [list]() { ItemDisplay::ForgeFilter().Keep(list); };
+		forge.BindValue(ItemsTab, ItemForge::Shared::ListKey(list), value);
 	}
 
 	ItemDisplay::UninitializeItemRules();
@@ -270,13 +274,6 @@ void Item::RegisterSettings() {
 	Settings::AddLink(GetName(), Settings::Section::ItemsFilter, "Forge item rules",
 		"Open Forge", [] { WindowModule::OpenTool("Forge", "Items"); },
 		"The rules, tiers and names are made on the Items tab of the Forge.");
-	// Not shown in the settings window, which does not list the Forge's tabs:
-	// registered so that an edit in the Forge is unsaved work and can be put back.
-	Settings::AddRecord(GetName(), Settings::Section::ForgeItems,
-		std::string(ItemsTab) + ".filter", "Filter",
-		[]() { return ItemDisplay::ForgeFilter().Json(); },
-		[](const std::string& text) { ItemDisplay::ForgeFilter().SetJson(text); },
-		"", "Advanced Item Display");
 	Settings::AddEnum(GetName(), Settings::Section::ItemsFilter, "Filter Level", "Filter level",
 		&filterLevelSetting,
 		{ "0 - None", "1 - Minimal", "2 - Moderate", "3 - Aggressive" },

@@ -107,8 +107,8 @@ namespace ItemForge {
 		return match;
 	}
 
-	Matcher::Matcher(const Filter& filter, const ItemFilterSettings& settings) :
-			compiled(filter, settings) {
+	Matcher::Matcher(const Filter& filter, const ItemFilterSettings& settings,
+			Readings* readings) : compiled(filter, settings, readings) {
 		const Filter& source = compiled.Source();
 		for (const Group& group : source.groups) {
 			looks.push_back(std::vector<Look>());

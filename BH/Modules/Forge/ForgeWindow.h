@@ -26,14 +26,14 @@ namespace MonsterMarks {
 // What is styled here is kept in the Forge's own files rather than in
 // BH_settings.cfg (see ForgeFile).
 //
-// A change is in force as soon as it is made, so it is seen on the map and on the
-// ground as it is worked on, and is written to the files only when the player
-// saves it. Until then the footer says it is unsaved and offers to save it or to
-// discard it, which puts everything back as it was last saved, and the window
-// asks which before it closes. While something just made is in hand on the tab
-// in front, the footer offers to discard or to confirm that in place of those.
-// What is unsaved as a game ends is kept as it is for the next game, still
-// unsaved.
+// A change is seen in the Forge as it is made, in its rows, its previews and the
+// Items tab's Tester, and reaches the map and the ground only once the player
+// saves it, as it is written to the files. Until then the footer says it is
+// unsaved and offers to save it or to discard it, which puts everything back as
+// it was last saved, and the window asks which before it closes. While something
+// just made is in hand on the tab in front, the footer offers to discard or to
+// confirm that in place of those. What is unsaved as a game ends is kept as it is
+// for the next game, still unsaved.
 class ForgeWindow : public WindowModule {
 	private:
 		MarkerPanel* clickables;

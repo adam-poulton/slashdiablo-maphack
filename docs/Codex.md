@@ -122,8 +122,9 @@ item rule in the Forge. Click the **+** at the end of its row, or **+ Forge rule
 under its description where the window is wide enough to show one beside the
 list. The Forge opens in front on its rules, with the new rule picked, and the
 Codex stays open behind it. `Discard` in the Forge's footer takes it out again
-and `Confirm` keeps it. Like any change in the Forge, it is written to its file
-once you click `Save changes`.
+and `Confirm` keeps it. Like any change in the Forge, it names items on the
+ground, and is written to its file, once you click `Save changes`. Until then the
+Forge's `Tester` shows what it makes of an item.
 
 * The rule asks for the item's base, and for a unique or a set piece its quality
   as well. It asks for no stats: the game does not say what an item rolled until
@@ -443,8 +444,8 @@ The selected monster can be the start of a rule on the Forge's `Monsters` tab,
 which marks it on the map. Click the **+** at the end of its row, or
 **+ Forge rule** under its description. The Forge opens in front with the new
 rule picked, and the Codex stays open behind it. `Discard` in the Forge's footer
-takes it out again and `Confirm` keeps it. Like any change in the Forge, it is
-written to its file once you click `Save changes`.
+takes it out again and `Confirm` keeps it. Like any change in the Forge, it marks
+monsters on the map, and is written to its file, once you click `Save changes`.
 
 * The rule is for that monster alone: a super unique by name, so not the
   monster it is a variant of, and any other monster in every area it is found

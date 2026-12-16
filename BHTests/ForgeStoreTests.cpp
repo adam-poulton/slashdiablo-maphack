@@ -3,6 +3,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
+#include "Modules/Forge/ForgeCodec.h"
 #include "Modules/Forge/ForgeFile.h"
 #include "Modules/Forge/ForgeStore.h"
 
@@ -560,4 +562,94 @@ TEST_CASE("A tab's own value is noticed changing, back and forth, however often 
 	CHECK_FALSE(store.HasChanges());
 	numbers.text = "[1]";
 	CHECK(store.HasChanges());
+}
+
+namespace {
+
+// A list of numbers that keeps track of its own changes, counting how often it is
+// written out.
+struct TrackedNumbers {
+	std::vector<int> now, kept;
+	int writes = 0;
+
+	void Bind(ForgeStore& store) {
+		ForgeStore::TrackedValue value;
+		value.write = [this]() {
+			writes++;
+			return ForgeCodec::Json(now).dump();
+		};
+		value.read = [this](const std::string* stored) {
+			now.clear();
+			if (stored)
+				now = ForgeCodec::Json::parse(*stored).get<std::vector<int>>();
+		};
+		value.isDefault = [this]() { return now.empty(); };
+		value.changed = [this]() { return now != kept; };
+		value.kept = [this]() { kept = now; };
+		store.BindValue("items", "groups", value);
+	}
+};
+
+}  // namespace
+
+TEST_CASE("A value that keeps track of its own changes is written out only to be saved") {
+	ForgeStore store;
+	REQUIRE(store.Load(R"({ "items": { "groups": [1, 2] } })"));
+	TrackedNumbers numbers;
+	numbers.Bind(store);
+	CHECK(numbers.now == std::vector<int>({ 1, 2 }));
+	CHECK(numbers.kept == numbers.now);
+	CHECK_FALSE(store.HasChanges());
+
+	numbers.now.push_back(3);
+	CHECK(store.HasChanges());
+	CHECK(numbers.writes == 0);
+
+	std::string text = Saved(store);
+	CHECK(numbers.writes == 1);
+	CHECK(text.find("\"groups\": [\n      1,\n      2,\n      3\n    ]") != std::string::npos);
+	store.MarkSaved(text);
+	CHECK(numbers.kept == std::vector<int>({ 1, 2, 3 }));
+	CHECK_FALSE(store.HasChanges());
+
+	// A revert reads it back from what was saved, and keeps that.
+	numbers.now = { 9 };
+	store.Revert();
+	CHECK(numbers.now == std::vector<int>({ 1, 2, 3 }));
+	CHECK(numbers.kept == numbers.now);
+	CHECK_FALSE(store.HasChanges());
+
+	// Back at its default it leaves the file.
+	numbers.now.clear();
+	CHECK(Saved(store, text).find("items") == std::string::npos);
+}
+
+TEST_CASE("What the file holds moves on as it is bound, saved or put back, and not as it is edited") {
+	ForgeStore store;
+	const unsigned int loaded = store.Revision();
+	REQUIRE(store.Load(R"({ "chests": { "locked": { "size": 3 } } })"));
+	CHECK(store.Revision() != loaded);
+
+	MapIconStyle style;
+	const unsigned int before = store.Revision();
+	store.BindStyle("chests", "locked", &style, Defaults());
+	CHECK(style.size == 3);
+	CHECK(store.Revision() != before);
+
+	// An edit, and asking about it, is no change to what the file holds.
+	const unsigned int bound = store.Revision();
+	style.size = 5;
+	CHECK(store.HasChanges());
+	std::string text = Saved(store);
+	CHECK(store.Revision() == bound);
+
+	store.MarkSaved(text);
+	const unsigned int saved = store.Revision();
+	CHECK(saved != bound);
+
+	style.size = 2;
+	CHECK(store.Revision() == saved);
+	store.Revert();
+	CHECK(style.size == 5);
+	CHECK(store.Revision() != saved);
 }

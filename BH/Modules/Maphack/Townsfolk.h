@@ -16,7 +16,10 @@ class Townsfolk {
 		TownsfolkMarks::Mark everyone;
 		TownsfolkMarks::ChangeList people;
 
-		// The automap's own copy, taken again when the changes move on.
+		// The automap's own copy of both as last saved in the Forge, taken again
+		// when the Forge's store moves on (see ForgeStore::Revision), not as the
+		// Forge edits them.
+		TownsfolkMarks::Mark drawnEveryone;
 		std::vector<TownsfolkMarks::Change> drawn;
 		unsigned int drawnRevision;
 

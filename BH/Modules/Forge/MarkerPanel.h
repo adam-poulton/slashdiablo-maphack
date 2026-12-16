@@ -136,6 +136,9 @@ class MarkerPanel : public UIPanel {
 		unsigned int detailMinWidth;
 		unsigned int minWidth, minHeight;
 
+		// The RowsRevision() the list was last given its rows at.
+		unsigned int rowsGiven;
+
 		// Adds a marker for every map icon registered since the last time, and
 		// what is attached to each. Done as it draws rather than when built, since
 		// modules register as they load and this may be built before they have.
@@ -260,6 +263,11 @@ class MarkerPanel : public UIPanel {
 
 		// Its rows, after the markers.
 		virtual void AppendRows(std::vector<MarkerListRow>& rows) {};
+
+		// For a tab with so many rows that they are not worth giving every frame,
+		// what moves on each time they change. 0, for one that does not say, is
+		// rows given every frame.
+		virtual unsigned int RowsRevision() { return 0; };
 
 		// Widens what was measured to what its own controls need: the label
 		// column it shares with the editors, the least the editor column can be,

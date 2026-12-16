@@ -132,13 +132,10 @@ namespace {
 	// The room a rule's items are given where it is said by what it asks.
 	const size_t SaidItems = 28;
 
-	// What a rule goes by in its row where it has no name: what it asks, its
-	// items by their names.
-	std::string RuleLabel(const ItemForge::Rule& rule,
-			const std::vector<ItemNames::Entry>& entries) {
-		std::string label = !rule.name.empty() ? rule.name :
-			ItemNames::Describe(entries, ConditionRows::Read(rule.condition), SaidItems,
-				ConditionForm::SkillName);
+	// What a rule goes by in its row: its name, or where it has none what it
+	// asks, which is said.
+	std::string RuleLabel(const ItemForge::Rule& rule, const std::string& said) {
+		std::string label = !rule.name.empty() ? rule.name : said;
 		if (rule.hide)
 			label += " - hidden";
 		return label;
@@ -223,7 +220,8 @@ namespace {
 
 ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		MarkerPanel(ui, name, Settings::Section::ForgeItems), shared(shared), seenRevision(0),
-		modelStamp(1), built(false), view(RulesView), importing(false), importPicked(-1),
+		modelStamp(1), built(false), view(RulesView), rowsView(ViewCount), rowsModel(0),
+		rowsTests(0), rowsItems(0), rowsRevision(1), importing(false), importPicked(-1),
 		editingKind(NoKind), editingIndex(-1), editingGroup(-1),
 		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),
 		testBoard(NULL),
@@ -235,7 +233,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		importTicks(0), importShownTicks(0), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
-		testGeneration(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
+		testGeneration(0), testFilterRevision(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
 		testShownRevision(0), previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
 		wantImport(false), wantAddTest(false), wantCopyTest(false), wantGoToRule(false), wantPlay(false),
@@ -738,16 +736,42 @@ void ItemPanel::RefreshRules() {
 	EnsureItemEntries();
 	if (labelsStamp == modelStamp && labelsFrom == itemEntriesFrom)
 		return;
+	if (labelsFrom != itemEntriesFrom)
+		conditionsSaid.clear();
 	labelsStamp = modelStamp;
 	labelsFrom = itemEntriesFrom;
 	ruleAt.clear();
 	ruleLabels.clear();
+	// Only what the rules still ask is kept.
+	std::unordered_map<std::string, std::string> said;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		for (unsigned int r = 0; r < model.groups[g].rules.size(); r++) {
+			const ItemForge::Rule& rule = model.groups[g].rules[r];
 			ruleAt.push_back({ g, r });
-			ruleLabels.push_back(RuleLabel(model.groups[g].rules[r], itemEntries));
+			if (!rule.name.empty()) {
+				ruleLabels.push_back(RuleLabel(rule, std::string()));
+				continue;
+			}
+			std::unordered_map<std::string, std::string>::iterator known =
+				said.find(rule.condition);
+			if (known == said.end())
+				known = said.insert({ rule.condition, ConditionSaid(rule.condition) }).first;
+			ruleLabels.push_back(RuleLabel(rule, known->second));
 		}
 	}
+	conditionsSaid.swap(said);
+}
+
+// What a condition asks, its items by their names.
+std::string ItemPanel::ConditionSaid(const std::string& condition) {
+	std::unordered_map<std::string, std::string>::iterator known =
+		conditionsSaid.find(condition);
+	if (known != conditionsSaid.end())
+		return known->second;
+	std::string said = ItemNames::Describe(itemEntries, ConditionRows::Read(condition),
+		SaidItems, ConditionForm::SkillName);
+	conditionsSaid[condition] = said;
+	return said;
 }
 
 int ItemPanel::FlatIndex(int inGroup, int index) const {
@@ -1075,17 +1099,7 @@ void ItemPanel::LoadRule(int inGroup, int index) {
 }
 
 void ItemPanel::CollectTier() {
-	Filter candidate = model;
-	Tier& kept = candidate.tiers[editingIndex];
-
-	// A name another tier has, or no name, is not taken: the tier keeps the one
-	// it had, and its box says so once it is left.
-	std::string typed = Trim(nameBox->GetText());
-	std::string had = kept.name;
-	if (!typed.empty() && typed != had)
-		RenameTier(candidate, had, typed);
-	ShowText(nameBox, candidate.tiers[editingIndex].name);
-
+	Tier kept = model.tiers[editingIndex];
 	kept.look.marker = tier.look.marker;
 	kept.look.label = labelBox->GetText();
 	kept.look.pingLevel = pingIndex;
@@ -1094,12 +1108,26 @@ void ItemPanel::CollectTier() {
 	kept.look.noTracking = !tracked;
 	if (soundIndex < soundValues.size())
 		kept.look.sound = soundValues[soundIndex];
+	NormalizeLook(kept.look);
 
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	// A name another tier has, or no name, is not taken: the tier keeps the one
+	// it had, and its box says so once it is left.
+	std::string typed = Trim(nameBox->GetText());
+	const std::string had = kept.name;
+	const bool renamed = !typed.empty() && typed != had;
+	// The filter is copied only once the tier has changed: it holds every rule.
+	if (renamed || !(kept == model.tiers[editingIndex])) {
+		Filter candidate = model;
+		candidate.tiers[editingIndex] = kept;
+		if (renamed)
+			RenameTier(candidate, had, typed);
+		Normalize(candidate);
+		if (candidate != model) {
+			model = candidate;
+			Commit();
+		}
 	}
+	ShowText(nameBox, model.tiers[editingIndex].name);
 	// The marker is left as the editor holds it, which is what it edits.
 	MapIconStyle marker = tier.look.marker;
 	tier = model.tiers[editingIndex];
@@ -1107,19 +1135,20 @@ void ItemPanel::CollectTier() {
 }
 
 void ItemPanel::CollectGroup() {
-	ItemForge::Group kept = model.groups[editingIndex];
-	kept.name = Trim(nameBox->GetText());
-	kept.enabled = enabled;
-
-	Filter candidate = model;
-	candidate.groups[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	const std::string name = Trim(nameBox->GetText());
+	const ItemForge::Group& now = model.groups[editingIndex];
+	if (name != now.name || enabled != now.enabled) {
+		Filter candidate = model;
+		candidate.groups[editingIndex].name = name;
+		candidate.groups[editingIndex].enabled = enabled;
+		Normalize(candidate);
+		if (candidate != model) {
+			model = candidate;
+			Commit();
+		}
 	}
-	group = model.groups[editingIndex];
-	group.rules.clear();
+	group.name = model.groups[editingIndex].name;
+	group.enabled = model.groups[editingIndex].enabled;
 }
 
 void ItemPanel::CollectPart() {
@@ -1140,12 +1169,15 @@ void ItemPanel::CollectPart() {
 	kept.text = changeIndex == Colour ?
 		(colorIndex < colors.size() ? colors[colorIndex] : std::string()) : textBox->GetText();
 
-	Filter candidate = model;
-	candidate.nameParts[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	Normalize(kept);
+	if (!(kept == model.nameParts[editingIndex])) {
+		Filter candidate = model;
+		candidate.nameParts[editingIndex] = kept;
+		Normalize(candidate);
+		if (candidate != model) {
+			model = candidate;
+			Commit();
+		}
 	}
 	part = model.nameParts[editingIndex];
 	if (asked)
@@ -1157,12 +1189,15 @@ void ItemPanel::CollectTest() {
 	kept.name = Trim(nameBox->GetText());
 	testForm->Collect(kept.item);
 
-	Filter candidate = model;
-	candidate.testItems[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	Normalize(kept);
+	if (!(kept == model.testItems[editingIndex])) {
+		Filter candidate = model;
+		candidate.testItems[editingIndex] = kept;
+		Normalize(candidate);
+		if (candidate != model) {
+			model = candidate;
+			Commit();
+		}
 	}
 }
 
@@ -1240,12 +1275,16 @@ void ItemPanel::CollectRule() {
 		kept.look = look;
 	}
 
-	Filter candidate = model;
-	candidate.groups[editingGroup].rules[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	// The filter is copied only once the rule has changed: it can hold thousands.
+	Normalize(model, kept);
+	if (kept != model.groups[editingGroup].rules[editingIndex]) {
+		Filter candidate = model;
+		candidate.groups[editingGroup].rules[editingIndex] = kept;
+		Normalize(candidate);
+		if (candidate != model) {
+			model = candidate;
+			Commit();
+		}
 	}
 	if (retiered) {
 		// The controls are filled again from what the rule now is, which is no
@@ -1927,8 +1966,7 @@ void ItemPanel::UpdateActions() {
 	// is what the box says in the place of one.
 	std::string said;
 	if (editingKind == RuleKind && rule.name.empty())
-		said = ItemNames::Describe(itemEntries, ConditionRows::Read(rule.condition),
-			SaidItems, ConditionForm::SkillName);
+		said = ConditionSaid(rule.condition);
 	else if (editingKind == PartKind && part.name.empty())
 		said = PartLabel(part);
 	else if (editingKind == TestKind && model.testItems[editingIndex].name.empty())
@@ -1996,15 +2034,16 @@ ItemPanel::TestPick ItemPanel::PickedTest(int id) const {
 	return TestPick();
 }
 
-// Works out what is made of every item, again only where the game has come to
-// judge by something else, or for the player's where one is now another item.
+// Works out what is made of every item, again only where the rules or what the
+// game judges by have changed, or for the player's where one is now another item.
 void ItemPanel::JudgeTests() {
 	const unsigned int generation = ItemVerdictsGeneration();
+	const unsigned int rules = shared->RulesRevision();
 	std::vector<std::string> own;
 	for (const TestItem& test : model.testItems)
 		own.push_back(test.item);
 	const bool afresh = presetTraces.empty() || testGeneration != generation ||
-		testsFrom != ItemAttributeMap.size();
+		testFilterRevision != rules || testsFrom != ItemAttributeMap.size();
 	if (!afresh && own == ownTested)
 		return;
 
@@ -2021,6 +2060,7 @@ void ItemPanel::JudgeTests() {
 		ownTraces.push_back(Judged(item));
 
 	testGeneration = generation;
+	testFilterRevision = rules;
 	testsFrom = ItemAttributeMap.size();
 	ownTested = own;
 	testsRevision++;
@@ -2107,7 +2147,8 @@ void ItemPanel::UpdateTester() {
 				testTrace.rule < model.groups[testTrace.group].rules.size())
 			by = &model.groups[testTrace.group].rules[testTrace.rule];
 		if (by) {
-			testSaid[TestOwner] = "Rule: " + RuleLabel(*by, itemEntries);
+			testSaid[TestOwner] = "Rule: " + RuleLabel(*by, by->name.empty() ?
+				ConditionSaid(by->condition) : std::string());
 			testSaid[TestTier] = by->hide ? std::string() : by->tier.empty() ? "None" : by->tier;
 			for (unsigned int index : testTrace.nameParts)
 				if (index < model.nameParts.size())
@@ -2188,6 +2229,23 @@ void ItemPanel::Sync() {
 	UpdateActions();
 }
 
+// Judged here as well as where the items are shown, since the list is given its
+// rows whatever is in hand.
+unsigned int ItemPanel::RowsRevision() {
+	RefreshRules();
+	if (view == TesterView)
+		JudgeTests();
+	if (view != rowsView || modelStamp != rowsModel || testsRevision != rowsTests ||
+			itemEntriesFrom != rowsItems) {
+		rowsView = view;
+		rowsModel = modelStamp;
+		rowsTests = testsRevision;
+		rowsItems = itemEntriesFrom;
+		rowsRevision++;
+	}
+	return rowsRevision;
+}
+
 void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	RefreshRules();
 	MapIconStyle none = Look().marker;
@@ -2200,9 +2258,6 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		return;
 	}
 	if (view == TesterView) {
-		// Judged here as well as where the items are shown, since the list is
-		// given its rows whatever is in hand.
-		JudgeTests();
 		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_ALL), "All items"));
 		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_POINTED), "Item last pointed at"));
 		if (!model.testItems.empty())

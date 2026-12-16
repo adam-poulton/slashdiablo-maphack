@@ -35,13 +35,15 @@ namespace ItemForge {
 	// only where the rule's look pings.
 	RuleMatch MatchFor(const Verdict& verdict, const Action* action, unsigned int pingLevel);
 
-	// A filter made ready to judge by, with the action of every rule in it.
+	// A filter made ready to judge by, with the action of every rule in it, its
+	// conditions read as Compiled reads them.
 	//
 	// A match points into this, so whatever holds one has to let go of it before
 	// this goes.
 	class Matcher {
 		public:
-			Matcher(const Filter& filter, const ItemFilterSettings& settings);
+			Matcher(const Filter& filter, const ItemFilterSettings& settings,
+				Readings* readings = NULL);
 
 			const std::vector<Problem>& Problems() const { return compiled.Problems(); }
 

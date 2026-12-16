@@ -1,4 +1,5 @@
 #include "doctest.h"
+#include <memory>
 #include <string>
 #include <vector>
 #include "Drawing/MapIcon/MapIcon.h"
@@ -554,4 +555,41 @@ TEST_CASE("Text that is not a list reads as nothing") {
 	std::vector<Group> groups(1);
 	CHECK_FALSE(GroupsFromJson("", groups));
 	CHECK(groups.empty());
+}
+
+TEST_CASE("A condition read for one filter is not read again for the next") {
+	Item ring("rin", ITEM_QUALITY_MAGIC, 30);
+	Item unique("rin", ITEM_QUALITY_UNIQUE, 30);
+	FilterContext context = {};
+
+	Filter filter;
+	filter.groups.push_back(GroupOf("Rings", { For("UNI"), For("MAG"), For("(UNI") }));
+	Readings readings;
+	std::unique_ptr<Compiled> first(new Compiled(filter, Settings(), &readings));
+	CHECK(readings.Size() == 3);
+
+	// One rule more, sharing what the first filter read, judges as one made
+	// alone does, and says the same of what cannot be read.
+	filter.groups[0].rules.insert(filter.groups[0].rules.begin(), For("MAG ILVL>50"));
+	Compiled second(filter, Settings(), &readings);
+	Compiled alone(filter, Settings());
+	CHECK(readings.Size() == 4);
+	CHECK(second.Judge(ring.facts, context).rule == alone.Judge(ring.facts, context).rule);
+	CHECK(second.Judge(unique.facts, context).rule == alone.Judge(unique.facts, context).rule);
+	REQUIRE(second.Problems().size() == 1);
+	CHECK(second.Problems()[0].index == 3);
+	CHECK(second.Problems()[0].message == alone.Problems()[0].message);
+
+	// What no filter holds any longer goes as the next is made.
+	first.reset();
+	filter.groups[0].rules.erase(filter.groups[0].rules.begin() + 1);
+	Compiled third(filter, Settings(), &readings);
+	CHECK(readings.Size() == 4);
+	{
+		Filter other;
+		other.groups.push_back(GroupOf("Junk", { For("NMAG") }));
+		Compiled replaced(other, Settings(), &readings);
+	}
+	Compiled last(filter, Settings(), &readings);
+	CHECK(readings.Size() == 4);
 }

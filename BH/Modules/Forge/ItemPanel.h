@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "ConditionForm.h"
@@ -101,6 +102,11 @@ class ItemPanel : public MarkerPanel {
 		bool built;
 
 		unsigned int view;				// a View
+		// What the list's rows were made from, and what moves on each time that
+		// changes.
+		unsigned int rowsView, rowsModel, rowsTests;
+		size_t rowsItems;
+		unsigned int rowsRevision;
 		int picked[ViewCount];			// the row each view last had picked, -1 for none
 		bool importing;					// lines are being imported, over the editor
 		int importPicked;				// the row picked as that began
@@ -257,11 +263,13 @@ class ItemPanel : public MarkerPanel {
 		std::string testSaid[TestLineCount];
 
 		// What is made of each item, by the groups that come with the Forge and
-		// for the player's, what those were, and what the game judged them by.
+		// for the player's, what those were, and what they were judged by: what
+		// the game judged by and the filter as it was.
 		std::vector<std::vector<ItemTrace>> presetTraces;
 		std::vector<ItemTrace> ownTraces;
 		std::vector<std::string> ownTested;
 		unsigned int testGeneration;
+		unsigned int testFilterRevision;
 		size_t testsFrom;
 		unsigned int testsRevision;		// moves on whenever any of that is made again
 
@@ -358,6 +366,9 @@ class ItemPanel : public MarkerPanel {
 		std::vector<std::string> ruleLabels;
 		unsigned int labelsStamp;
 		size_t labelsFrom;			// the items there were to name them by
+		// What each condition of a rule with no name asks, its items by their
+		// names, so that a rule is said again only once what it asks changes.
+		std::unordered_map<std::string, std::string> conditionsSaid;
 
 		unsigned int pingWidth, notifyWidth, tierWidth, changeWidth, colorWidth, soundWidth,
 			ownWidth;
@@ -415,6 +426,7 @@ class ItemPanel : public MarkerPanel {
 		void LoadCondition(const std::string& condition);
 		bool CollectCondition(std::string& condition);
 		void EnsureItemEntries();
+		std::string ConditionSaid(const std::string& condition);
 		TestPick PickedTest(int id) const;
 		void JudgeTests();
 		void ShowBoard();
@@ -449,6 +461,7 @@ class ItemPanel : public MarkerPanel {
 		void Sync();
 		bool ListsWithoutMarkers() { return true; };
 		void AppendRows(std::vector<MarkerListRow>& rows);
+		unsigned int RowsRevision();
 		void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
 			unsigned int& detailHeight, unsigned int& listMinHeight);
 		bool OverlayOpen() { return built && (form->OverlayOpen() || testForm->OverlayOpen()); };
