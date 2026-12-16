@@ -111,8 +111,16 @@ namespace Drawing {
 			};
 
 			bool Lays(const Child& child) const;
+
+			// What a child measures along an axis, and the least it can be drawn
+			// at. Measuring a container measures all that is in it, so neither is
+			// asked for where a rule has no use for the answer.
+			int NaturalOf(const Child& child, bool wide) const;
+			int LeastOf(const Child& child, bool wide) const;
+
 			Flex::Item ItemFor(const Child& child, bool wide) const;
 			Flex::Item TallItem(const Child& child, int inside) const;
+			Flex::Span AcrossFor(const Child& child, bool wide, int room) const;
 			Flex::Align AlignOf(const Child& child) const;
 
 			// The line of text a row's children share, as far down the row as the

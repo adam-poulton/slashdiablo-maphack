@@ -22,6 +22,23 @@ struct Item {
 		basis(basis), grow(grow), shrink(shrink), least(least), most(most) {};
 };
 
+// The item for something that says what it would like as a size or, below zero,
+// as whatever it measures, and its least as a size or, below zero, as its own.
+// Its own least is what it can be drawn down to where it gives room up, nothing
+// where it only takes what is left over, and otherwise the size it would like.
+//
+// own and smallest measure it, and are asked only where the answer is used:
+// measuring a container measures everything in it, so a size asked for and not
+// used is paid for again at every container it is inside.
+template <typename Own, typename Smallest>
+Item Measured(int basis, int grow, int shrink, int least, int most, Own own, Smallest smallest) {
+	if (basis < 0)
+		basis = own();
+	if (least < 0)
+		least = shrink > 0 ? smallest() : (grow > 0 ? 0 : basis);
+	return Item(basis, grow, shrink, least, most);
+}
+
 // Where one thing ended up: how far along, and how long.
 struct Span {
 	int at;

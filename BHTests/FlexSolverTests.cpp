@@ -149,3 +149,43 @@ TEST_CASE("An item that grows from nothing is counted at its least when lines ar
 	// And one that gives room up at the least it can be drawn at.
 	CHECK(Wrap({ Item(200, 0, 1, 80), Item(100) }, 190, 10) == std::vector<int>({ 2 }));
 }
+
+namespace {
+	// An item made from a rule, and how often the thing itself was measured for it.
+	struct Asked {
+		Item item;
+		int own, smallest;
+	};
+
+	Asked Ask(int basis, int grow, int shrink, int least) {
+		Asked asked = { Item(), 0, 0 };
+		asked.item = Measured(basis, grow, shrink, least, -1,
+			[&]() { asked.own++; return 70; }, [&]() { asked.smallest++; return 25; });
+		return asked;
+	}
+}
+
+TEST_CASE("Something with a size and a least of its rule's own is never measured") {
+	// A pane of a fixed width, and one that takes the room left over.
+	for (const Asked& asked : { Ask(120, 0, 0, -1), Ask(0, 1, 0, 0), Ask(0, 1, 0, -1), Ask(120, 0, 1, 40) }) {
+		CHECK(asked.own == 0);
+		CHECK(asked.smallest == 0);
+	}
+	CHECK(Ask(120, 0, 0, -1).item.least == 120);
+	CHECK(Ask(0, 1, 0, -1).item.least == 0);
+	CHECK(Ask(120, 0, 1, 40).item.least == 40);
+}
+
+TEST_CASE("Something as long as it measures is measured once, and for its least only to shrink") {
+	Asked kept = Ask(-1, 0, 0, -1);
+	CHECK(kept.item.basis == 70);
+	CHECK(kept.item.least == 70);
+	CHECK(kept.own == 1);
+	CHECK(kept.smallest == 0);
+
+	Asked shrinks = Ask(-1, 0, 1, -1);
+	CHECK(shrinks.item.basis == 70);
+	CHECK(shrinks.item.least == 25);
+	CHECK(shrinks.own == 1);
+	CHECK(shrinks.smallest == 1);
+}

@@ -570,8 +570,10 @@ bool ZSort (Hook* one, Hook* two) {
 void Hook::Draw(HookVisibility type) {
 	if (type != Drawing::OutOfGame) {
 		// The Z order of the hooks doesn't get changed while OOG, so there's
-		// no need to repeatedly sort them
-		Hooks.sort(ZSort);
+		// no need to repeatedly sort them. In a game it seldom does between one
+		// frame and the next, and looking costs far less than sorting.
+		if (!std::is_sorted(Hooks.begin(), Hooks.end(), ZSort))
+			Hooks.sort(ZSort);
 	}
 	for (HookIterator it = Hooks.begin(); it!=Hooks.end(); ++it)
 		if ((*it)->GetVisibility() == type || (*it)->GetVisibility() == Perm)

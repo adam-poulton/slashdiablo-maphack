@@ -139,6 +139,9 @@ class MarkerPanel : public UIPanel {
 		// The RowsRevision() the list was last given its rows at.
 		unsigned int rowsGiven;
 
+		// Whether the tab was in front as it last drew.
+		bool wasFront;
+
 		// Adds a marker for every map icon registered since the last time, and
 		// what is attached to each. Done as it draws rather than when built, since
 		// modules register as they load and this may be built before they have.

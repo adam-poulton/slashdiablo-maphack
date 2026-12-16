@@ -68,7 +68,8 @@ MarkerPanel::MarkerPanel(UI* ui, std::string name, Settings::Section section) :
 		listButtons(NULL), detail(NULL),
 		markerForm(NULL), looks(NULL), moreLooks(NULL), attachedRows(NULL),
 		tip(NULL), shownTip(-1), confirm(NULL), menu(NULL),
-		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), rowsGiven(0), list(NULL) {
+		labelWidth(0), detailMinWidth(0), minWidth(0), minHeight(0), rowsGiven(0),
+		wasFront(true), list(NULL) {
 	typedef Flexhook::Rule Rule;
 
 	frame = new Flexhook(tab, Flexhook::Column);
@@ -535,6 +536,11 @@ void MarkerPanel::OnDraw() {
 	Sync();
 	PushRows();
 	UpdateBanner();
-	Layout();
+	// Only the tab in front is seen, so only it is laid out: and once more as it
+	// goes to the back, which is when what it has open over it is put away.
+	const bool front = IsActive();
+	if (front || wasFront)
+		Layout();
+	wasFront = front;
 	UpdateTip();
 }
