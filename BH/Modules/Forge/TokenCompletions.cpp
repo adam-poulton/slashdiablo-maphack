@@ -1,57 +1,18 @@
 #include "TokenCompletions.h"
-#include <algorithm>
-#include <cstdlib>
-#include <mutex>
-#include "../Codex/StatVocabulary.h"
-#include "../Item/StatHelp.h"
-#include "../../StatDescriptions.h"
-#include "../../TableReader.h"
+#include "../Item/GameStats.h"
 
 namespace TokenCompletions {
 	namespace {
-		// Every stat ItemStatCost.txt carries, in the order of their numbers. Two
-		// can read alike, and are told apart by the number shown beside each.
-		// Worked out the first time the table and the strings that word it are
-		// both in, and kept: neither changes after that.
-		const std::vector<LabelTokens::StatEntry>& GameStats() {
-			static std::mutex lock;
-			static std::vector<LabelTokens::StatEntry> stats;
-			std::lock_guard<std::mutex> held(lock);
-			if (!stats.empty() || !StatDescriptions::IsInitialized())
-				return stats;
-
-			std::vector<std::string> names;
-			std::vector<int> numbers;
-			for (int i = 0; i < Tables::ItemStatCost.size(); i++) {
-				JSONObject* row = Tables::ItemStatCost.entryAt(i);
-				const std::string name = row ? row->getString("Stat") : std::string();
-				const std::string id = row ? row->getString("ID") : std::string();
-				if (name.empty() || id.empty())
-					continue;
-				names.push_back(name);
-				numbers.push_back(std::atoi(id.c_str()));
-			}
-			std::vector<StatVocabulary::Entry> worded = StatVocabulary::Worded(names, false);
-			for (size_t i = 0; i < worded.size(); i++)
-				stats.push_back({ numbers[i], worded[i].label, worded[i].stat,
-					StatHelp::For(worded[i].stat) });
-			std::stable_sort(stats.begin(), stats.end(),
-				[](const LabelTokens::StatEntry& one, const LabelTokens::StatEntry& two) {
-					return one.number < two.number;
-				});
-			return stats;
-		}
-
 		void AddStats(const std::string& typed, Drawing::Completions& found) {
-			for (const LabelTokens::StatEntry* stat : LabelTokens::MatchingStats(typed, GameStats())) {
+			for (const LabelTokens::StatEntry* stat : LabelTokens::MatchingStats(typed, GameStats::All())) {
 				Drawing::Completion each;
 				each.label = stat->label;
 				each.detail = std::to_string(stat->number);
 				each.insert = LabelTokens::WrittenStat(stat->number);
 				each.caret = (unsigned int)each.insert.length();
-				each.help = stat->help;
-				// The table's name, where it is not the label: it finds the stat too,
-				// and tells apart two that are described alike.
+				if (stat->help != stat->label)
+					each.help = stat->help;
+				// The table's name, where it is not the label: it finds the stat too.
 				if (stat->label != stat->stat)
 					each.help += (each.help.empty() ? "(" : " (") + stat->stat + ")";
 				found.offered.push_back(each);

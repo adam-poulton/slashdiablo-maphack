@@ -524,9 +524,15 @@ TEST_CASE("A stat's word is taken apart and put back together") {
 }
 
 TEST_CASE("A stat is shown by what it is called") {
-	ConditionStats::SkillNamer names = [](int skill) {
+	ConditionStats::Names names;
+	names.skill = [](int skill) {
 		return skill == 271 ? std::string("Lightning Sentry") : std::string();
 	};
+	names.stat = [](int stat) {
+		return stat == 7 ? std::string("Life") : stat == 60 ? std::string("Life stolen per hit") :
+			std::string();
+	};
+	names.scale = [](int stat) { return stat == 7 ? 256 : 1; };
 	CHECK(ConditionStats::Label("FCR", names) == "Faster cast rate");
 	CHECK(ConditionStats::Label("TABSK48", names) == "Assassin traps skills");
 	CHECK(ConditionStats::Label("CLSK6", names) == "Assassin skills");
@@ -535,12 +541,39 @@ TEST_CASE("A stat is shown by what it is called") {
 	CHECK(ConditionStats::Label("CHSK271", names) == "Lightning Sentry charges");
 	CHECK(ConditionStats::Label("LRES+FRES", names) ==
 		"Lightning resistance + Fire resistance");
-	CHECK(ConditionStats::Label("STAT144", names) == "Stat by number 144");
+	CHECK(ConditionStats::Label("STAT60", names) == "Life stolen per hit");
+	CHECK(ConditionStats::Label("CHARSTAT7", names) == "Life (character)");
+	CHECK(ConditionStats::Label("STAT144", names) == "Stat 144");
+	CHECK(ConditionStats::Label("CHARSTAT144", names) == "Character stat 144");
 	CHECK(ConditionStats::Label("MULTI107,36", names) == "MULTI107,36");
 
 	CHECK(ConditionStats::Describe(StatRow("FCR", '>', 19), names) == "Faster cast rate 20+");
 	CHECK(ConditionStats::Describe(StatRow("LIFE", '=', 40), names) == "Life 40");
 	CHECK(ConditionStats::Describe(StatRow("SOCK", '<', 3), names) == "Sockets under 3");
+	CHECK(ConditionStats::Describe(StatRow("STAT60", '>', 4), names) == "Life stolen per hit 5+");
+	// Life is held at 256 for each point, and is said in points.
+	CHECK(ConditionStats::Describe(StatRow("STAT7", '>', 2559), names) == "Life 10+");
+	CHECK(ConditionStats::Describe(StatRow("STAT7", '<', 2560), names) == "Life under 10");
+	CHECK(ConditionStats::Describe(StatRow("STAT7", '>', 2560), names) == "STAT7>2560");
+	CHECK(ConditionStats::Describe(StatRow("LIFE", '>', 9), names) == "Life 10+");
+}
+
+TEST_CASE("A number asked of a stat is held as the game holds it and shown as it shows it") {
+	int shown = -1;
+	for (int scale : { 1, 256 }) {
+		for (char op : { '>', '=', '<' }) {
+			for (int value : { 1, 20, 999999 }) {
+				REQUIRE(ConditionStats::Shown(op, ConditionStats::Held(op, value, scale), scale, shown));
+				CHECK(shown == value);
+			}
+		}
+	}
+	CHECK(ConditionStats::Held('>', 20, 1) == 19);
+	CHECK(ConditionStats::Held('>', 10, 256) == 2559);
+	// At least none is asked of everything, so it is at least one.
+	CHECK(ConditionStats::Held('>', 0, 1) == 0);
+	CHECK(ConditionStats::Held('>', 0, 256) == 255);
+	CHECK_FALSE(ConditionStats::Shown('=', 100, 256, shown));
 }
 
 TEST_CASE("Every stat a shipped rule asks about has a name") {
@@ -556,7 +589,7 @@ TEST_CASE("Every stat a shipped rule asks about has a name") {
 			continue;
 		for (const StatRow& row : Read(line.substr(12, closes - 12)).stats) {
 			asked++;
-			if (ConditionStats::Label(row.what, nullptr) != row.what)
+			if (ConditionStats::Label(row.what, ConditionStats::Names()) != row.what)
 				named++;
 		}
 	}
@@ -575,5 +608,5 @@ TEST_CASE("A sum is taken apart into the stats it adds") {
 	CHECK_FALSE(ConditionStats::SplitSum("", parts));
 	// Every stat that can be added has a name to be picked by.
 	for (const std::string& word : ConditionStats::SumWords())
-		CHECK(ConditionStats::Label(word, nullptr) != word);
+		CHECK(ConditionStats::Label(word, ConditionStats::Names()) != word);
 }

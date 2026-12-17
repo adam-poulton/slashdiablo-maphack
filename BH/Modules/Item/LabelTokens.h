@@ -77,6 +77,7 @@ namespace LabelTokens {
 		std::string label;
 		std::string stat;
 		std::string help;
+		std::string also;		// what else players call it, to find it by
 	};
 
 	// Whether the word being typed is a stat's token, and what is typed after
@@ -86,9 +87,10 @@ namespace LabelTokens {
 
 	// The stats what is typed after STAT- could be, best first, out of stats in
 	// the order of their numbers. Digits are the start of a stat's number, and
-	// keep that order. Anything else is found in what the stat reads as or in
-	// its name, in any case: those whose label starts with it, then those with
-	// a word that does, then the rest. All of them for nothing typed.
+	// keep that order. Anything else is found in what the stat reads as, in its
+	// name or in what else it is called, in any case: those whose label starts
+	// with it, then those with a word that does, then the rest. All of them for
+	// nothing typed.
 	std::vector<const StatEntry*> MatchingStats(const std::string& typed,
 		const std::vector<StatEntry>& stats);
 

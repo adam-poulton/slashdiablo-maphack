@@ -42,12 +42,13 @@ using ConditionBuilder::Place;
 #define CF_PICKER_DROP		5
 #define CF_PICKER_PADDING	6
 
-// The digits a stat's value can have and how many its box is wide enough for,
-// the digits a stat's number can have, and the rows of skills.txt looked through
-// for skills that have a name.
+// The widest number a stat has, which the list of them keeps a column for.
+#define CF_PICKER_NUMBER	"000"
+
+// The digits a stat's value can have and how many its box is wide enough for, and
+// the rows of skills.txt looked through for skills that have a name.
 #define CF_VALUE_DIGITS		6
 #define CF_VALUE_SHOWN		4
-#define CF_NUMBER_DIGITS	3
 #define CF_SKILL_ROWS		400
 
 namespace {
@@ -82,8 +83,8 @@ namespace {
 
 	// What the number on the end of a stat's word picks out runs on past
 	// ConditionStats::Param for these two.
-	const unsigned int SumParam = ConditionStats::NumberParam + 1;
-	const unsigned int WrittenParam = ConditionStats::NumberParam + 2;
+	const unsigned int SumParam = ConditionStats::StatParam + 1;
+	const unsigned int WrittenParam = ConditionStats::StatParam + 2;
 	const unsigned int NoParamShown = (unsigned int)-1;
 
 	// The kinds the menu offers, the commonest first: of a condition, and of an
@@ -115,7 +116,7 @@ namespace {
 	std::string SumSaid(const std::vector<std::string>& words, Inputhook* box) {
 		std::vector<std::string> names;
 		for (const std::string& word : words)
-			names.push_back(ConditionStats::Label(word, nullptr));
+			names.push_back(ConditionStats::Label(word, ConditionStats::Names()));
 		return JoinToFit(names, " + ", [box](const std::string& said) { return box->Fits(said); });
 	}
 
@@ -216,7 +217,8 @@ ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use) : tab(tab)
 		use(use), lastTag(0), emptyRow(NULL), generation(1), reveal(0), jointWidth(0),
 		labelWidth(0), choiceWidth(0), statWidth(0), minWidth(0), wanted(NoRequest), wantedOf(0),
 		wantedKind(ConditionBuilder::Written), menu(NULL), menuOf(0), entries(NULL), picker(NULL),
-		pickerOpen(false), pickClicked(-1), target(NoTarget), targetLine(NULL), targetBox(NULL) {
+		pickerOpen(false), pickerWidth(0), pickClicked(-1), target(NoTarget), targetLine(NULL),
+		targetBox(NULL) {
 	for (int kind = 0; kind < ConditionBuilder::KindCount; kind++) {
 		labelWidth = (std::max)(labelWidth, (unsigned int)Texthook::GetTextSize(
 			ConditionBuilder::KindLabel((Kind)kind), Tokens::Type::Body).x + MAP_ICON_LABEL_GAP);
@@ -252,10 +254,6 @@ ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use) : tab(tab)
 void ConditionForm::BuildPicker() {
 	picker = new Listhook(tab, 0, 0, 0, 0);
 	picker->SetOnRowClicked([this](int row) { pickClicked = row; });
-	std::vector<ListColumn> columns;
-	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
-	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
-	picker->SetColumns(columns);
 	picker->SetRowPadding(CF_PICKER_PADDING);
 	// It hangs over the rest of the editor, so it brings its own panel, and is
 	// offered a press ahead of what it covers.
@@ -264,6 +262,12 @@ void ConditionForm::BuildPicker() {
 	picker->SetActive(false);
 }
 
+const ConditionStats::Names& ConditionForm::GameNames() {
+	static const ConditionStats::Names names = { SkillName, GameStats::Label, GameStats::Scale };
+	return names;
+}
+
+// What the game calls a skill, or nothing where it has none.
 std::string ConditionForm::SkillName(int skill) {
 	// The table answers with what it was asked where it has no such skill.
 	std::string asked = std::to_string(skill);
@@ -309,9 +313,11 @@ ConditionForm::Line* ConditionForm::NewLine(bool list) {
 	line->minStep = line->maxStep = NULL;
 	line->minIndex = line->maxIndex = line->seenMin = line->seenMax = 0;
 	line->tab = line->classes = NULL;
-	line->skillBox = line->numberBox = line->sumBox = line->rawBox = line->value = NULL;
+	line->skillBox = line->statBox = line->sumBox = line->rawBox = line->value = NULL;
 	line->kindIndex = line->opIndex = line->tabIndex = line->classIndex = 0;
 	line->skill = 0;
+	line->stat = -1;
+	line->scale = 1;
 	line->sumShown = "\n";
 	line->paramShown = NoParamShown;
 	line->textBox = NULL;
@@ -426,8 +432,8 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 			Rule::Kept());
 		line->skillBox = box(stat, CF_INPUT_MIN, "Which skill", Rule::Grow(1, CF_INPUT_MIN));
 		line->skillBox->SetClearOnFocus(true);
-		line->numberBox = box(stat, NumberWidth(CF_NUMBER_DIGITS, "Number"), "Number", Rule::Kept());
-		line->numberBox->SetSelectOnFocus(true);
+		line->statBox = box(stat, CF_INPUT_MIN, "Which stat", Rule::Grow(1, CF_INPUT_MIN));
+		line->statBox->SetClearOnFocus(true);
 		line->sumBox = box(stat, CF_INPUT_MIN, "Which stats", Rule::Grow(1, CF_INPUT_MIN));
 		line->sumBox->SetClearOnFocus(true);
 		line->rawBox = box(stat, CF_INPUT_MIN, "As BH.cfg names it", Rule::Grow(1, CF_INPUT_MIN));
@@ -511,11 +517,11 @@ void ConditionForm::ShowParam(Line& line) {
 	line.paramShown = param;
 	bool written = param != ConditionStats::NoParam && param != ConditionStats::TabParam &&
 		param != ConditionStats::ClassParam && param != ConditionStats::SkillParam &&
-		param != ConditionStats::NumberParam && param != SumParam;
+		param != ConditionStats::StatParam && param != SumParam;
 	line.tab->SetActive(param == ConditionStats::TabParam);
 	line.classes->SetActive(param == ConditionStats::ClassParam);
 	line.skillBox->SetActive(param == ConditionStats::SkillParam);
-	line.numberBox->SetActive(param == ConditionStats::NumberParam);
+	line.statBox->SetActive(param == ConditionStats::StatParam);
 	line.sumBox->SetActive(param == SumParam);
 	line.rawBox->SetActive(written);
 	generation++;
@@ -525,10 +531,11 @@ void ConditionForm::ClearStat(Line& line) {
 	line.kindIndex = line.tabIndex = line.classIndex = 0;
 	line.opIndex = AtLeast;
 	line.skill = 0;
+	line.stat = -1;
+	line.scale = 1;
 	line.sumWords.clear();
 	line.sumShown = "\n";
 	line.value->Clear();
-	line.numberBox->Clear();
 	line.rawBox->Clear();
 }
 
@@ -538,6 +545,8 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 	const unsigned int asWritten = (unsigned int)ConditionStats::Kinds().size() + 1;
 	unsigned int kind = 0;
 	int param = 0;
+	int value = 0;
+	ConditionStats::Shown(row.op, row.value, 1, value);
 	if (ConditionStats::Split(row.what, kind, param)) {
 		line.kindIndex = kind;
 		switch (ConditionStats::Kinds()[kind].param) {
@@ -567,8 +576,16 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 		case ConditionStats::SkillParam:
 			line.skill = param;
 			break;
-		case ConditionStats::NumberParam:
-			WriteNumber(line.numberBox, param, -1);
+		case ConditionStats::StatParam:
+			// A number that is part way between two that can be shown is kept as it
+			// was written.
+			if (ConditionStats::Shown(row.op, row.value, GameStats::Scale(param), value)) {
+				line.stat = param;
+				line.scale = GameStats::Scale(param);
+			} else {
+				line.kindIndex = asWritten;
+				FillBox(line.rawBox, row.what);
+			}
 			break;
 		default:
 			break;
@@ -580,18 +597,12 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 		FillBox(line.rawBox, row.what);
 	}
 
-	// More than nineteen is shown as at least twenty.
-	if (row.op == '>') {
-		line.opIndex = AtLeast;
-		WriteNumber(line.value, row.value + 1, -1);
-	} else {
-		line.opIndex = row.op == '=' ? Exactly : LessThan;
-		WriteNumber(line.value, row.value, -1);
-	}
+	line.opIndex = row.op == '>' ? AtLeast : row.op == '=' ? Exactly : LessThan;
+	WriteNumber(line.value, value, -1);
 }
 
 // False for a row that does not say enough yet to be asked: no number, or no
-// stat written out.
+// stat picked or written out.
 bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 	int value = ReadNumber(line.value, CF_VALUE_DIGITS, -1);
 	if (value < 0)
@@ -599,6 +610,7 @@ bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 
 	const std::vector<ConditionStats::Kind>& kinds = ConditionStats::Kinds();
 	std::string what;
+	int scale = 1;
 	if (line.kindIndex == kinds.size()) {
 		// One stat is not a sum.
 		if (line.sumWords.size() < 2)
@@ -622,10 +634,11 @@ bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 		case ConditionStats::SkillParam:
 			param = line.skill;
 			break;
-		case ConditionStats::NumberParam:
-			param = ReadNumber(line.numberBox, CF_NUMBER_DIGITS, -1);
-			if (param < 0)
+		case ConditionStats::StatParam:
+			if (line.stat < 0)
 				return false;
+			param = line.stat;
+			scale = line.scale;
 			break;
 		default:
 			break;
@@ -635,21 +648,8 @@ bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 
 	row.what = what;
 	row.orPrevious = false;
-	switch (line.opIndex) {
-	case AtLeast:
-		// At least nothing is asked of everything, so it is at least one.
-		row.op = '>';
-		row.value = value > 0 ? value - 1 : 0;
-		break;
-	case Exactly:
-		row.op = '=';
-		row.value = value;
-		break;
-	default:
-		row.op = '<';
-		row.value = value;
-		break;
-	}
+	row.op = line.opIndex == AtLeast ? '>' : line.opIndex == Exactly ? '=' : '<';
+	row.value = ConditionStats::Held(row.op, value, scale);
 	return true;
 }
 
@@ -857,6 +857,12 @@ void ConditionForm::ShowSummaries() {
 			std::string name = SkillName(line->skill);
 			ShowText(line->skillBox, name.empty() ? "Skill " + std::to_string(line->skill) : name);
 		}
+		// So does a stat's, and it is empty until one is picked.
+		if (!(open && target == StatTarget)) {
+			std::string name = line->stat < 0 ? std::string() : GameStats::Label(line->stat);
+			ShowText(line->statBox, line->stat >= 0 && name.empty() ?
+				"Stat " + std::to_string(line->stat) : name);
+		}
 		// And a sum's box the stats it adds.
 		if (!(open && target == SumTarget)) {
 			std::string sum = SumSaid(line->sumWords, line->sumBox);
@@ -868,11 +874,34 @@ void ConditionForm::ShowSummaries() {
 	}
 }
 
+// Whose stat a row of one picked by name asks about.
+GameStats::Holder ConditionForm::HolderOf(const Line& line) {
+	const std::string word = ConditionStats::Kinds()[line.kindIndex].word;
+	return word == "CHARSTAT" ? GameStats::OfCharacter : GameStats::OfItem;
+}
+
 void ConditionForm::OpenPicker(Target which, Line* line, Inputhook* opened) {
 	pickerOpen = true;
 	target = which;
 	targetLine = line;
 	targetBox = opened;
+	// A stat has its number after its name, for whoever has that from a guide.
+	std::vector<ListColumn> columns;
+	columns.push_back(ListColumn("", CHECK_BOX_SIZE + CHECK_LABEL_GAP, 0, 0, Tokens::Text::Body));
+	columns.push_back(ListColumn("", 0, 1, 0, Tokens::Text::Action, Tokens::Text::Selected));
+	if (target == StatTarget)
+		columns.push_back(ListColumn("", TextWidth(CF_PICKER_NUMBER), 0, CF_GAP, Tokens::Text::Muted));
+	picker->SetRows(std::vector<ListRow>());
+	picker->SetColumns(columns);
+	// Stats are often told apart by how their names end, so the list has room for
+	// the longest whatever is typed.
+	pickerWidth = 0;
+	if (target == StatTarget) {
+		unsigned int widest = 0;
+		for (const LabelTokens::StatEntry* stat : GameStats::Matching(std::string(), HolderOf(*line)))
+			widest = (std::max)(widest, TextWidth(stat->label.c_str()));
+		pickerWidth = picker->GetWidthFor(columns[0].minWidth + widest + CF_GAP + columns[2].minWidth);
+	}
 	FillPicker();
 }
 
@@ -885,19 +914,19 @@ void ConditionForm::FillPicker() {
 	std::string needle = ToLower(Trim(pickerText));
 	std::vector<ListRow> listed;
 	pickerWords.clear();
-	pickerSkills.clear();
+	pickerNumbers.clear();
 
 	auto heading = [&](const char* text) {
 		listed.push_back(ListRow({ text }, true));
 		pickerWords.push_back(std::string());
-		pickerSkills.push_back(-1);
+		pickerNumbers.push_back(-1);
 	};
-	auto add = [&](const std::string& word, int skill, const std::string& name, bool ticked) {
-		ListRow row({ "", name });
+	auto add = [&](const std::string& word, int number, const std::string& name, bool ticked) {
+		ListRow row({ "", name, number < 0 ? std::string() : std::to_string(number) });
 		row.check = ticked ? 1 : 0;
 		listed.push_back(row);
 		pickerWords.push_back(word);
-		pickerSkills.push_back(skill);
+		pickerNumbers.push_back(number);
 	};
 
 	if (target == SkillTarget) {
@@ -905,11 +934,15 @@ void ConditionForm::FillPicker() {
 		for (const Skill& skill : skills)
 			if (needle.empty() || skill.search.find(needle) != std::string::npos)
 				add(std::string(), skill.number, skill.name, skill.number == targetLine->skill);
+	} else if (target == StatTarget) {
+		for (const LabelTokens::StatEntry* stat :
+				GameStats::Matching(Trim(pickerText), HolderOf(*targetLine)))
+			add(std::string(), stat->number, stat->label, stat->number == targetLine->stat);
 	} else if (target == SumTarget) {
 		// Few enough to list whole, each where it always is.
 		std::vector<std::string>& words = WordsOf(target);
 		for (const std::string& word : ConditionStats::SumWords()) {
-			std::string name = ConditionStats::Label(word, nullptr);
+			std::string name = ConditionStats::Label(word, ConditionStats::Names());
 			if (!needle.empty() && ToLower(name).find(needle) == std::string::npos)
 				continue;
 			add(word, -1, name, std::find(words.begin(), words.end(), word) != words.end());
@@ -952,12 +985,13 @@ void ConditionForm::FillPicker() {
 	}
 
 	if (listed.empty()) {
-		bool reading = target == SkillTarget ? skills.empty() : (!entries || entries->empty());
+		bool reading = target == SkillTarget ? skills.empty() :
+			target == StatTarget ? GameStats::All().empty() : (!entries || entries->empty());
 		ListRow none({ "", reading ? "Reading the game's tables" : "Nothing by that name" });
 		none.colors = { Tokens::Text::Muted, Tokens::Text::Muted };
 		listed.push_back(none);
 		pickerWords.push_back(std::string());
-		pickerSkills.push_back(-1);
+		pickerNumbers.push_back(-1);
 	}
 	// A click not yet acted on was on a row that is no longer there.
 	pickClicked = -1;
@@ -965,15 +999,23 @@ void ConditionForm::FillPicker() {
 	picker->SetScrollTop(0);
 }
 
-// An item is ticked or unticked, and any number of them can be. A skill is the
-// one skill its row asks about, so picking it is the end of picking.
+// An item is ticked or unticked, and any number of them can be. A skill or a stat
+// is the one its row asks about, so picking it is the end of picking.
 void ConditionForm::TakePick(int row) {
 	if (row < 0 || row >= (int)pickerWords.size())
 		return;
 	if (target == SkillTarget) {
-		if (pickerSkills[row] < 0)
+		if (pickerNumbers[row] < 0)
 			return;
-		targetLine->skill = pickerSkills[row];
+		targetLine->skill = pickerNumbers[row];
+		ClosePicker();
+		return;
+	}
+	if (target == StatTarget) {
+		if (pickerNumbers[row] < 0)
+			return;
+		targetLine->stat = pickerNumbers[row];
+		targetLine->scale = GameStats::Scale(targetLine->stat);
 		ClosePicker();
 		return;
 	}
@@ -1038,6 +1080,9 @@ void ConditionForm::UpdatePicker() {
 		} else if (typedIn(line->skillBox)) {
 			wanted = SkillTarget;
 			wantedBox = line->skillBox;
+		} else if (typedIn(line->statBox)) {
+			wanted = StatTarget;
+			wantedBox = line->statBox;
 		} else if (typedIn(line->sumBox)) {
 			wanted = SumTarget;
 			wantedBox = line->sumBox;
@@ -1077,13 +1122,17 @@ void ConditionForm::PlacePicker() {
 	unsigned int boxX = targetBox->GetX() - tab->GetX();
 	unsigned int boxY = targetBox->GetY() - tab->GetY();
 	unsigned int screenBelow = targetBox->GetY() + targetBox->GetYSize() + CF_PICKER_DROP;
-	picker->SetBaseX(boxX);
+	// Wider than its box where its names need it, and brought back from the tab's
+	// edge where that would take it past.
+	unsigned int width = (std::max)(targetBox->GetXSize(),
+		(std::min)(pickerWidth, tab->GetXSize()));
+	picker->SetBaseX((std::min)(boxX, tab->GetXSize() - (std::min)(width, tab->GetXSize())));
 	if (screenBelow + height + CF_PICKER_DROP > Hook::GetScreenHeight() &&
 			boxY >= height + CF_PICKER_DROP)
 		picker->SetBaseY(boxY - CF_PICKER_DROP - height);
 	else
 		picker->SetBaseY(boxY + targetBox->GetYSize() + CF_PICKER_DROP);
-	picker->SetSize(targetBox->GetXSize(), height);
+	picker->SetSize(width, height);
 }
 
 void ConditionForm::PlaceOverlays(bool shown) {

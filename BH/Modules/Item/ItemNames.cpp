@@ -121,7 +121,7 @@ namespace ItemNames {
 	}
 
 	std::string Describe(const std::vector<Entry>& entries, const ConditionRows::Rows& rows,
-			size_t most, const ConditionStats::SkillNamer& skillName) {
+			size_t most, const ConditionStats::Names& names) {
 		using namespace ConditionRows;
 
 		auto fits = [most](const std::string& names) { return names.size() <= most; };
@@ -170,7 +170,7 @@ namespace ItemNames {
 		// A run of rows each an alternative to the one before reads as one thing
 		// asked, with "or" between them.
 		for (size_t i = 0; i < rows.stats.size(); i++) {
-			std::string asked = ConditionStats::Describe(rows.stats[i], skillName);
+			std::string asked = ConditionStats::Describe(rows.stats[i], names);
 			if (rows.stats[i].orPrevious && !also.empty())
 				also.back() += " or " + asked;
 			else
