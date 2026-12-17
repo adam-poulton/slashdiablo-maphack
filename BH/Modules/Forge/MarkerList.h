@@ -269,6 +269,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		bool Searching() const { return !needle.empty(); };
 		void Reshow();
 		void Refit(unsigned int width);
+		void FitPlace(unsigned int place, unsigned int width);
 		unsigned int MaxFirst() const;
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
@@ -312,6 +313,12 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		MarkerListhook(Drawing::HookGroup* group, unsigned int x, unsigned int y);
 
 		void SetRows(const std::vector<MarkerListRow>& newRows);
+
+		// Gives one row again, the one with its id, without the others being looked
+		// at. Only what it says and how it is drawn can differ, not what it is under
+		// or what it can have done to it. It is measured here, so this is for the
+		// draw thread.
+		void SetRow(const MarkerListRow& row);
 
 		unsigned int GetXSize() { return xSize; };
 		unsigned int GetYSize() { return ySize; };

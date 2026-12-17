@@ -136,23 +136,26 @@ void MarkerListhook::Refit(unsigned int width) {
 	fitted.assign(shown.size(), std::string());
 	counts.assign(shown.size(), std::string());
 	countX.assign(shown.size(), 0);
-	for (unsigned int place = 0; place < shown.size(); place++) {
-		unsigned int index = shown[place];
-		const MarkerListRow& row = rows[index];
-		unsigned int taken = TakenBeside(row);
-		if (row.group && !IsOpen(index))
-			counts[place] = GroupCountText(ListTree::CountUnder(nodes, index));
-		unsigned int countWidth = counts[place].empty() ? 0 : UI_GROUP_COUNT_GAP +
-			(unsigned int)Texthook::GetTextSize(counts[place], Tokens::Type::Body).x;
-		taken += countWidth;
-		fitted[place] = Texthook::Fit(row.label, width > taken ? width - taken : 0,
-			Tokens::Type::Body);
-		if (!counts[place].empty())
-			countX[place] = RowLeft(row) + LabelLeft() + UI_GROUP_COUNT_GAP +
-				(unsigned int)Texthook::GetTextSize(fitted[place], Tokens::Type::Body).x;
-	}
+	for (unsigned int place = 0; place < shown.size(); place++)
+		FitPlace(place, width);
 	fittedWidth = width;
 	refit = false;
+}
+
+void MarkerListhook::FitPlace(unsigned int place, unsigned int width) {
+	unsigned int index = shown[place];
+	const MarkerListRow& row = rows[index];
+	unsigned int taken = TakenBeside(row);
+	if (row.group && !IsOpen(index))
+		counts[place] = GroupCountText(ListTree::CountUnder(nodes, index));
+	unsigned int countWidth = counts[place].empty() ? 0 : UI_GROUP_COUNT_GAP +
+		(unsigned int)Texthook::GetTextSize(counts[place], Tokens::Type::Body).x;
+	taken += countWidth;
+	fitted[place] = Texthook::Fit(row.label, width > taken ? width - taken : 0,
+		Tokens::Type::Body);
+	if (!counts[place].empty())
+		countX[place] = RowLeft(row) + LabelLeft() + UI_GROUP_COUNT_GAP +
+			(unsigned int)Texthook::GetTextSize(fitted[place], Tokens::Type::Body).x;
 }
 
 void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
@@ -170,6 +173,22 @@ void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
 		// Found among the rows there were, and found again as the list next draws.
 		lands = false;
 		Reshow();
+	}
+	Unlock();
+}
+
+void MarkerListhook::SetRow(const MarkerListRow& row) {
+	Lock();
+	const int index = IndexOf(row.id);
+	if (index >= 0 && !(rows[index] == row)) {
+		const bool refound = Searching() &&
+			ListTree::Finds(rows[index].label, needle) != ListTree::Finds(row.label, needle);
+		rows[index] = row;
+		const int place = PlaceOf(index);
+		if (refound)
+			Reshow();
+		else if (!refit && place >= 0)
+			FitPlace((unsigned int)place, fittedWidth);
 	}
 	Unlock();
 }

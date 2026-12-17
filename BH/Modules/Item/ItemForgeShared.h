@@ -35,6 +35,15 @@ namespace ItemForge {
 			// Nothing changes where this is the filter already held.
 			void Set(const Filter& filter);
 
+			// Changes one rule, as Set() of the whole filter with it changed would,
+			// without the filter being copied or read through: it can hold
+			// thousands, and a rule changes with every key pressed while it is
+			// edited. seen is the Revision() the caller's copy was taken at, and is
+			// brought up to what it is now. False, changing nothing, where the
+			// filter has changed since then or has no such rule.
+			bool SetRule(unsigned int group, unsigned int index, const Rule& rule,
+				unsigned int& seen);
+
 			// Moves on each time the filter changes, so a copy can be told from
 			// what is held without comparing the two.
 			unsigned int Revision() const;

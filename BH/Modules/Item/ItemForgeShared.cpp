@@ -33,6 +33,12 @@ namespace ItemForge {
 			}
 		}
 
+		// NULL where the filter has no such rule.
+		const Rule* RuleAt(const Filter& filter, unsigned int group, unsigned int index) {
+			return group < filter.groups.size() && index < filter.groups[group].rules.size() ?
+				&filter.groups[group].rules[index] : NULL;
+		}
+
 		// Reads one list into the filter, or puts it back as it starts.
 		void ReadList(Filter& filter, Shared::List list, const std::string* text) {
 			Filter fresh = Defaults();
@@ -93,6 +99,28 @@ namespace ItemForge {
 		std::lock_guard<std::mutex> lock(guard);
 		given = filter;
 		Settle();
+	}
+
+	bool Shared::SetRule(unsigned int group, unsigned int index, const Rule& rule,
+			unsigned int& seen) {
+		std::lock_guard<std::mutex> lock(guard);
+		if (seen != revision || !RuleAt(held, group, index))
+			return false;
+		// Both hold the same rules in the same places, in one form or the other.
+		given.groups[group].rules[index] = rule;
+		Rule settled = rule;
+		Normalize(held, settled);
+		Rule& now = held.groups[group].rules[index];
+		if (settled == now)
+			return true;
+		now = settled;
+		rulesRevision++;
+		seen = ++revision;
+
+		// The rest is looked through only where this rule is as it was kept.
+		const Rule* was = RuleAt(kept, group, index);
+		changed[Groups] = !was || *was != settled || !SameList(held, kept, Groups);
+		return true;
 	}
 
 	unsigned int Shared::Revision() const {

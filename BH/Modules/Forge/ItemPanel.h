@@ -383,6 +383,8 @@ class ItemPanel : public MarkerPanel {
 		bool ShowSilence();
 		void TakeModel();
 		void Commit();
+		void CommitRule(const ItemForge::Rule& changed);
+		MarkerListRow RuleRow(unsigned int flat) const;
 		void RefreshRules();
 		int FlatIndex(int group, int index) const;
 		int TargetGroup();

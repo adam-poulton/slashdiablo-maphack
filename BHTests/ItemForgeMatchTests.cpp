@@ -312,6 +312,77 @@ TEST_CASE("An edit is in force once it is kept, and not before") {
 	CHECK(shared.InForceRevision() == kept);
 }
 
+TEST_CASE("One rule changed is what giving the whole filter back with it changed is") {
+	Filter start = Edited();
+	start.groups[0].rules.push_back(start.groups[0].rules[0]);
+	ItemForge::Rule changed = start.groups[0].rules[1];
+	changed.name = "  Spaced  ";
+	changed.tier = "No such tier";
+	changed.look.label = "%NAME%!";
+	Filter whole = start;
+	whole.groups[0].rules[1] = changed;
+
+	Shared shared, other;
+	shared.Set(start);
+	other.Set(whole);
+	const unsigned int before = shared.Revision(), rules = shared.RulesRevision();
+	unsigned int seen = before;
+	CHECK(shared.SetRule(0, 1, changed, seen));
+	CHECK(shared.Get() == other.Get());
+	CHECK(shared.Revision() != before);
+	CHECK(seen == shared.Revision());
+	CHECK(shared.RulesRevision() != rules);
+	CHECK(shared.InForce() == Defaults());
+
+	// What is given is kept as it was given, for a list read after it.
+	std::string tiers = other.ListJson(Shared::Tiers);
+	shared.SetListJson(Shared::Tiers, &tiers);
+	CHECK(shared.Get() == other.Get());
+
+	// The same rule again is no change.
+	const unsigned int after = shared.Revision();
+	CHECK(shared.SetRule(0, 1, changed, seen));
+	CHECK(shared.Revision() == after);
+}
+
+TEST_CASE("One rule changed and put back is no longer a change") {
+	Filter start = Edited();
+	start.groups[0].rules.push_back(start.groups[0].rules[0]);
+	Shared shared;
+	shared.Set(start);
+	for (int list = 0; list < Shared::ListCount; list++)
+		shared.Keep((Shared::List)list);
+	CHECK_FALSE(shared.HasChanges());
+
+	unsigned int seen = shared.Revision();
+	ItemForge::Rule first = start.groups[0].rules[0], second = start.groups[0].rules[1];
+	first.name = "First";
+	second.name = "Second";
+	CHECK(shared.SetRule(0, 0, first, seen));
+	CHECK(shared.Changed(Shared::Groups));
+	CHECK(shared.SetRule(0, 1, second, seen));
+	CHECK(shared.SetRule(0, 1, start.groups[0].rules[1], seen));
+	CHECK(shared.Changed(Shared::Groups));
+	CHECK(shared.SetRule(0, 0, start.groups[0].rules[0], seen));
+	CHECK_FALSE(shared.HasChanges());
+}
+
+TEST_CASE("One rule is not changed in a filter that has moved on, or where there is none") {
+	Shared shared;
+	shared.Set(Edited());
+	unsigned int seen = shared.Revision();
+	ItemForge::Rule changed = Edited().groups[0].rules[0];
+	changed.name = "Changed";
+	CHECK_FALSE(shared.SetRule(0, 1, changed, seen));
+	CHECK_FALSE(shared.SetRule(1, 0, changed, seen));
+
+	shared.Set(Defaults());
+	const unsigned int stale = seen;
+	CHECK_FALSE(shared.SetRule(0, 0, changed, seen));
+	CHECK(seen == stale);
+	CHECK(shared.Get() == Defaults());
+}
+
 TEST_CASE("An edit undone by hand is no longer a change") {
 	Shared shared;
 	Filter edited = Defaults();
