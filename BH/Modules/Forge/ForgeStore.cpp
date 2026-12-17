@@ -72,7 +72,14 @@ namespace {
 		mutable std::string judgedText;
 		mutable bool judged = false, judgedChanged = false;
 
+		// For a value that keeps track of its own changes, which is asked in
+		// place of comparing what it is written as.
+		std::function<bool()> changed;
+		std::function<void()> kept;
+
 		bool Changed() const {
+			if (changed)
+				return changed();
 			if (!text)
 				return encode() != saved;
 			std::string now = text();
@@ -86,6 +93,10 @@ namespace {
 
 		// Takes the value as it is now as the one saved.
 		void Keep() {
+			if (kept) {
+				kept();
+				return;
+			}
 			saved = encode();
 			judged = false;
 		}
@@ -244,14 +255,16 @@ namespace {
 struct ForgeStore::Impl {
 	Json document;
 	std::vector<Marker> markers;
+	unsigned int revision;
 
-	Impl() : document(Json::object()) {}
+	Impl() : document(Json::object()), revision(1) {}
 
 	// A field bound again replaces the one bound before it, as a reload binds
 	// every field again.
 	void Bind(const std::string& tab, const std::string& id, Field field) {
 		field.decode(Stored(document, tab, id, field.name));
 		field.Keep();
+		revision++;
 
 		Marker* marker = NULL;
 		for (Marker& existing : markers)
@@ -279,6 +292,7 @@ ForgeStore::~ForgeStore() {
 
 bool ForgeStore::Load(const std::string& text, std::string* error) {
 	impl->markers.clear();
+	impl->revision++;
 	return Parse(text, impl->document, error);
 }
 
@@ -316,17 +330,16 @@ void ForgeStore::BindNamed(const std::string& tab, const std::string& marker,
 	impl->Bind(tab, marker, NamedField(field, value, defaultValue, names));
 }
 
-void ForgeStore::BindValue(const std::string& tab, const std::string& field,
-		std::function<std::string()> write,
-		std::function<void(const std::string*)> read,
-		std::function<bool()> isDefault) {
-	Field bound;
-	bound.name = field;
-	bound.encode = [write]() {
+// A tab's own value, given and taken as JSON text.
+static Field TextField(const std::string& name, std::function<std::string()> write,
+		std::function<void(const std::string*)> read, std::function<bool()> isDefault) {
+	Field field;
+	field.name = name;
+	field.encode = [write]() {
 		Json value = Json::parse(write(), NULL, false);
 		return value.is_discarded() ? Json() : value;
 	};
-	bound.decode = [read](const Json* stored) {
+	field.decode = [read](const Json* stored) {
 		if (!stored) {
 			read(NULL);
 			return;
@@ -334,8 +347,24 @@ void ForgeStore::BindValue(const std::string& tab, const std::string& field,
 		std::string text = stored->dump();
 		read(&text);
 	};
-	bound.isDefault = isDefault;
+	field.isDefault = isDefault;
+	return field;
+}
+
+void ForgeStore::BindValue(const std::string& tab, const std::string& field,
+		std::function<std::string()> write,
+		std::function<void(const std::string*)> read,
+		std::function<bool()> isDefault) {
+	Field bound = TextField(field, write, read, isDefault);
 	bound.text = write;
+	impl->Bind(tab, std::string(), bound);
+}
+
+void ForgeStore::BindValue(const std::string& tab, const std::string& field,
+		const TrackedValue& value) {
+	Field bound = TextField(field, value.write, value.read, value.isDefault);
+	bound.changed = value.changed;
+	bound.kept = value.kept;
 	impl->Bind(tab, std::string(), bound);
 }
 
@@ -384,6 +413,7 @@ void ForgeStore::MarkSaved(const std::string& text) {
 	for (Marker& marker : impl->markers)
 		for (Field& field : marker.fields)
 			field.Keep();
+	impl->revision++;
 }
 
 // From the document, which is the file as it was read or last written, so what
@@ -397,4 +427,9 @@ void ForgeStore::Revert() {
 			field.Keep();
 		}
 	}
+	impl->revision++;
+}
+
+unsigned int ForgeStore::Revision() const {
+	return impl->revision;
 }

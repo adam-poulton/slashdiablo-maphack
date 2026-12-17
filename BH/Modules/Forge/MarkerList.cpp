@@ -71,7 +71,7 @@ static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
 #define ML_THUMB_MIN		8
 
 MarkerListhook::MarkerListhook(HookGroup* group, unsigned int x, unsigned int y) :
-		Hook(group, x, y), fittedWidth(0), refit(true), xSize(0), ySize(0), first(0),
+		Hook(group, x, y), fittedWidth(0), xSize(0), ySize(0), first(0),
 		selected(-1), reveal(false), dragging(false), grabOffset(0), handles(false),
 		boxes(false), marks(false),
 		pressed(-1), pressX(0), pressY(0), carrying(false), carried(false), grabX(0), grabY(0), overList(false),
@@ -113,8 +113,8 @@ unsigned int MarkerListhook::TakenBeside(const MarkerListRow& row) const {
 }
 
 // Which rows are shown, from the folds or the search, and the view kept on
-// them. The names are cut to fit as the list next draws, which is the thread
-// that can measure them.
+// them. A name is cut to fit as its row next draws, which is the thread that can
+// measure it.
 void MarkerListhook::Reshow() {
 	std::vector<bool> closed(rows.size(), false), keep;
 	if (Searching()) {
@@ -127,32 +127,29 @@ void MarkerListhook::Reshow() {
 			closed[i] = rows[i].group && folded.count(rows[i].id) > 0;
 	}
 	shown = ListTree::Shown(nodes, closed, keep);
-	refit = true;
+	fits.assign(shown.size(), Fit());
 	if (first > MaxFirst())
 		first = MaxFirst();
 }
 
-void MarkerListhook::Refit(unsigned int width) {
-	fitted.assign(shown.size(), std::string());
-	counts.assign(shown.size(), std::string());
-	countX.assign(shown.size(), 0);
-	for (unsigned int place = 0; place < shown.size(); place++) {
-		unsigned int index = shown[place];
-		const MarkerListRow& row = rows[index];
-		unsigned int taken = TakenBeside(row);
-		if (row.group && !IsOpen(index))
-			counts[place] = GroupCountText(ListTree::CountUnder(nodes, index));
-		unsigned int countWidth = counts[place].empty() ? 0 : UI_GROUP_COUNT_GAP +
-			(unsigned int)Texthook::GetTextSize(counts[place], Tokens::Type::Body).x;
-		taken += countWidth;
-		fitted[place] = Texthook::Fit(row.label, width > taken ? width - taken : 0,
-			Tokens::Type::Body);
-		if (!counts[place].empty())
-			countX[place] = RowLeft(row) + LabelLeft() + UI_GROUP_COUNT_GAP +
-				(unsigned int)Texthook::GetTextSize(fitted[place], Tokens::Type::Body).x;
+const MarkerListhook::Fit& MarkerListhook::Fitted(unsigned int place) {
+	Fit& fit = fits[place];
+	if (fit.made)
+		return fit;
+	const unsigned int index = shown[place], width = fittedWidth;
+	const MarkerListRow& row = rows[index];
+	unsigned int taken = TakenBeside(row);
+	if (row.group && !IsOpen(index)) {
+		fit.count = GroupCountText(ListTree::CountUnder(nodes, index));
+		taken += UI_GROUP_COUNT_GAP +
+			(unsigned int)Texthook::GetTextSize(fit.count, Tokens::Type::Body).x;
 	}
-	fittedWidth = width;
-	refit = false;
+	fit.name = Texthook::Fit(row.label, width > taken ? width - taken : 0, Tokens::Type::Body);
+	if (!fit.count.empty())
+		fit.countX = RowLeft(row) + LabelLeft() + UI_GROUP_COUNT_GAP +
+			(unsigned int)Texthook::GetTextSize(fit.name, Tokens::Type::Body).x;
+	fit.made = true;
+	return fit;
 }
 
 void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
@@ -174,6 +171,22 @@ void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
 	Unlock();
 }
 
+void MarkerListhook::SetRow(const MarkerListRow& row) {
+	Lock();
+	const int index = IndexOf(row.id);
+	if (index >= 0 && !(rows[index] == row)) {
+		const bool refound = Searching() &&
+			ListTree::Finds(rows[index].label, needle) != ListTree::Finds(row.label, needle);
+		rows[index] = row;
+		const int place = PlaceOf(index);
+		if (refound)
+			Reshow();
+		else if (place >= 0)
+			fits[place] = Fit();
+	}
+	Unlock();
+}
+
 void MarkerListhook::SetSize(unsigned int width, unsigned int height) {
 	Lock();
 	if (width != xSize || height != ySize) {
@@ -183,18 +196,6 @@ void MarkerListhook::SetSize(unsigned int width, unsigned int height) {
 			first = MaxFirst();
 	}
 	Unlock();
-}
-
-unsigned int MarkerListhook::GetNaturalXSize() {
-	unsigned int widest = 0;
-	Lock();
-	for (const MarkerListRow& row : rows) {
-		unsigned int text = (unsigned int)Texthook::GetTextSize(row.label, Tokens::Type::Body).x;
-		unsigned int width = TakenBeside(row) + text;
-		widest = (std::max)(widest, width);
-	}
-	Unlock();
-	return widest;
 }
 
 unsigned int MarkerListhook::GetNaturalYSize() {
@@ -626,7 +627,7 @@ bool MarkerListhook::OnRightClick(bool up, unsigned int x, unsigned int y) {
 
 void MarkerListhook::StartCarry() {
 	const int place = PlaceOf(IndexOf(pressed));
-	if (place < (int)first || refit)
+	if (place < (int)first)
 		return;
 	grabX = RowCarry::GrabAlong(pressX - (int)GetX(), CopyWidth((unsigned int)place));
 	copy.PickUp((int)GetX(), RowWidth());
@@ -742,17 +743,18 @@ void MarkerListhook::DrawLanding(unsigned int width) {
 
 // To the end of the row's name, or of what a folded group says it hides.
 unsigned int MarkerListhook::CopyWidth(unsigned int place) {
-	const unsigned int end = counts[place].empty() ?
+	const Fit& fit = Fitted(place);
+	const unsigned int end = fit.count.empty() ?
 		RowLeft(rows[shown[place]]) + LabelLeft() +
-			(unsigned int)Texthook::GetTextSize(fitted[place], Tokens::Type::Body).x :
-		countX[place] + (unsigned int)Texthook::GetTextSize(counts[place], Tokens::Type::Body).x;
+			(unsigned int)Texthook::GetTextSize(fit.name, Tokens::Type::Body).x :
+		fit.countX + (unsigned int)Texthook::GetTextSize(fit.count, Tokens::Type::Body).x;
 	return (std::min)(RowWidth(), end + ML_LIST_PAD);
 }
 
 void MarkerListhook::DrawOverlay() {
 	Lock();
 	const int place = carrying ? PlaceOf(IndexOf(pressed)) : -1;
-	if (place >= 0 && !refit) {
+	if (place >= 0) {
 		RowCarry::Copy::Place at = RowCarry::InHand(grabX, grabY, CopyWidth((unsigned int)place));
 		if (overList) {
 			at.x = (int)GetX();
@@ -984,7 +986,7 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 	const MarkerListRow& row = rows[index];
 	if (row.caption) {
 		Texthook::Draw(GetX() + RowLeft(row), y + MM_CAPTION_TEXT_TOP, None, Tokens::Type::Body,
-			ML_CAPTION_COLOR, "%s", fitted[place].c_str());
+			ML_CAPTION_COLOR, "%s", Fitted(place).name.c_str());
 		return;
 	}
 
@@ -1050,11 +1052,12 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 		color = ML_ROW_OFF;
 	if (row.id == renaming)
 		return;
+	const Fit& fit = Fitted(place);
 	Texthook::Draw(left + LabelLeft(), y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
-		color, "%s", fitted[place].c_str());
-	if (!counts[place].empty())
-		Texthook::Draw(x + countX[place], y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
-			ML_COUNT_COLOR, "%s", counts[place].c_str());
+		color, "%s", fit.name.c_str());
+	if (!fit.count.empty())
+		Texthook::Draw(x + fit.countX, y + ML_ROW_TEXT_TOP, None, Tokens::Type::Body,
+			ML_COUNT_COLOR, "%s", fit.count.c_str());
 }
 
 void MarkerListhook::OnDraw() {
@@ -1078,8 +1081,10 @@ void MarkerListhook::OnDraw() {
 	}
 
 	unsigned int width = RowWidth();
-	if (refit || fittedWidth != width)
-		Refit(width);
+	if (fittedWidth != width) {
+		fittedWidth = width;
+		fits.assign(shown.size(), Fit());
+	}
 
 	if (shown.empty() && !rows.empty() && !emptyText.empty()) {
 		std::string said = Texthook::Fit(emptyText, width > 2 * ML_ROW_INSET ?

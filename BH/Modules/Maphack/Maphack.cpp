@@ -307,8 +307,8 @@ Maphack::Maphack() : Module("Maphack") {
 	lkLinesColor = 105;
 	superChestScope = ChestKind::LowerKurastOnly;
 	forgetOpenedAnchors = false;
-	drawnMonsterRevision = monsterRules.Revision() - 1;
-	drawnShrineRevision = shrineMarks.Revision() - 1;
+	drawnSuperChestScope = superChestScope;
+	drawnForgeRevision = 0;
 	experienceRangeColor = DEFAULT_EXPERIENCE_RANGE_COLOR;
 	experienceRangeOpacity = Opacity::Full;
 	roomFrontierColor = DEFAULT_ROOM_FRONTIER_COLOR;
@@ -861,7 +861,7 @@ void Maphack::ListMaps() {
 std::vector<SuperChestAnchor> Maphack::FindSuperChestAnchors(Level* level) {
 	std::vector<SuperChestAnchor> anchors;
 	bool lowerKurast = level->dwLevelNo == MAP_A3_LOWER_KURAST;
-	bool everywhere = superChestScope == ChestKind::Everywhere;
+	bool everywhere = drawnSuperChestScope == ChestKind::Everywhere;
 	if (!lowerKurast && !everywhere)
 		return anchors;
 	for (Room2* room = level->pRoom2First; room; room = room->pRoom2Next) {
@@ -939,6 +939,23 @@ void Maphack::OnDraw() {
 	}
 }
 
+// What the Forge last saved, which is all of the Forge the automap is drawn by.
+void Maphack::TakeForgeMarks() {
+	const unsigned int revision = BH::forge->GetStore().Revision();
+	if (revision == drawnForgeRevision)
+		return;
+	drawnForgeRevision = revision;
+	for (int rank = 0; rank < MonsterMarks::RankCount; rank++)
+		drawnMonsterStyles[rank] = monsterStyles[rank];
+	drawnMonsterRules = monsterRules.Get();
+	drawnMonsterAuras = MonsterMarks::AurasAsked(drawnMonsterRules);
+	for (int kind = 0; kind < ChestKind::KindCount; kind++)
+		drawnChestStyles[kind] = chestStyles[kind];
+	drawnSuperChestScope = superChestScope;
+	drawnShrineMarks = shrineMarks.Get();
+	automapDraw.forceUpdate();
+}
+
 void Maphack::OnAutomapDraw() {
 	UnitAny* player = D2CLIENT_GetPlayerUnit();
 	
@@ -949,6 +966,7 @@ void Maphack::OnAutomapDraw() {
 		lastAct = player->pAct;
 		automapDraw.forceUpdate();
 	}
+	TakeForgeMarks();
 
 	if (!IsInitialized()){
 		Drawing::Texthook::Draw(10, 70, Drawing::None, 12, Gold, "Loading MPQ Data...");
@@ -973,17 +991,8 @@ void Maphack::OnAutomapDraw() {
 		Level* level = player->pPath->pRoom1->pRoom2->pLevel;
 		if (forgetOpenedAnchors.exchange(false))
 			openedAnchors.clear();
-		if (drawnMonsterRevision != monsterRules.Revision()) {
-			drawnMonsterRevision = monsterRules.Revision();
-			drawnMonsterRules = monsterRules.Get();
-			drawnMonsterAuras = MonsterMarks::AurasAsked(drawnMonsterRules);
-		}
 		bool showChests = Toggles["Show Chests"].state;
 		bool customShrines = Toggles[ShrineMarks::CustomizeSetting].state;
-		if (drawnShrineRevision != shrineMarks.Revision()) {
-			drawnShrineRevision = shrineMarks.Revision();
-			drawnShrineMarks = shrineMarks.Get();
-		}
 		std::vector<SuperChestAnchor> anchors;
 		if (showChests)
 			anchors = FindSuperChestAnchors(level);
@@ -1027,7 +1036,7 @@ void Maphack::OnAutomapDraw() {
 								facts.auras.push_back(aura);
 					}
 					MapIconStyle style = MonsterMarks::Resolve(
-						monsterStyles[MonsterMarks::RankOf(facts)], drawnMonsterRules, facts);
+						drawnMonsterStyles[MonsterMarks::RankOf(facts)], drawnMonsterRules, facts);
 					if (!style.Draws())
 						continue;
 
@@ -1204,10 +1213,10 @@ void Maphack::OnAutomapDraw() {
 						continue;
 
 					ChestKind::Kind kind = ChestKind::Classify(facts, atAnchor,
-						(ChestKind::SuperScope)superChestScope);
+						(ChestKind::SuperScope)drawnSuperChestScope);
 					if (kind == ChestKind::NotMarked)
 						continue;
-					MapIconStyle style = chestStyles[kind];
+					MapIconStyle style = drawnChestStyles[kind];
 					if (!style.Draws())
 						continue;
 					int x = at.x, y = at.y;
@@ -1219,7 +1228,7 @@ void Maphack::OnAutomapDraw() {
 		}
 		// The super chests no live chest has been seen in the place of: in rooms
 		// not loaded yet, or that the chest has gone from.
-		MapIconStyle superStyle = chestStyles[ChestKind::SuperChest];
+		MapIconStyle superStyle = drawnChestStyles[ChestKind::SuperChest];
 		for (const SuperChestAnchor& anchor : anchors) {
 			if (anchor.matched)
 				continue;
@@ -1260,8 +1269,8 @@ void Maphack::OnSettingsChanged(const vector<string>& keys) {
 	ResetPatches();
 	// A map chosen, or the Game mode, in the middle of a game is revealed then.
 	revealedAhead = false;
-	// So a marker restyled in its window is seen on the map at once rather than
-	// when the drawing is next worked out.
+	// So a setting changed is seen on the map at once rather than when the
+	// drawing is next worked out.
 	automapDraw.forceUpdate();
 }
 

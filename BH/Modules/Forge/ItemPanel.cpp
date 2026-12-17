@@ -5,13 +5,17 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <fstream>
+#include <sstream>
 #include "../Item/DropSounds.h"
+#include "../Item/GameStats.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/Item.h"
 #include "../Item/ItemSample.h"
 #include "../Item/TestItems.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../BH.h"
+#include "../../FilterSource.h"
 #include "../../MPQInit.h"
 #include "../../StringUtil.h"
 #include "../../Drawing/Atoms/Dividerhook.h"
@@ -26,6 +30,7 @@
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Organisms/Popups.h"
+#include "../../Drawing/Organisms/Tablehook/Tablehook.h"
 #include "../../Drawing/Molecules/Tabhook/Tabhook.h"
 #include "../../Drawing/Molecules/Togglehook/Togglehook.h"
 
@@ -35,13 +40,6 @@ using namespace ItemForge;
 
 // The least the list is shown in: seven rows. With more it scrolls.
 #define IP_LIST_MIN_HEIGHT	(7 * MM_ROW_HEIGHT)
-
-// Under the list: what adds to it, clear of the last row and of the foot of
-// the tab.
-#define IP_FOOTER_GAP		Tokens::Space::S
-#define IP_FOOTER_FOOT		Tokens::Space::XXS
-#define IP_ADD_INSET		2
-#define IP_ADD_GAP			Tokens::Space::M
 
 #define IP_SECTION_GAP		Tokens::Space::M
 #define IP_OWN_GAP			Tokens::Space::M
@@ -75,8 +73,17 @@ using namespace ItemForge;
 #define IP_TEST_UNKNOWN		"\377c5No item chosen"
 
 // The lines a pasted one is shown over before it scrolls.
-#define IP_IMPORT_LINES		12
-#define IP_IMPORT_HINT		"Paste an ItemDisplay line"
+// The import page: how many lines the box for pasting shows, the group lines
+// under no heading go into, how long what is typed is left to settle before
+// it is read, and the widest a dropdown on the page is made.
+#define IP_IMPORT_LINES		5
+#define IP_IMPORT_HINT		"Paste ItemDisplay lines from BH.cfg"
+#define IP_IMPORT_GROUP		"Imported"
+#define IP_IMPORT_SETTLE	250
+#define IP_IMPORT_COMBO_MAX	300
+#define IP_IMPORT_NEW_GROUP	"A new group"
+#define IP_IMPORT_EMPTY		"Paste lines from BH.cfg, or the whole file, to see what each becomes."
+#define IP_IMPORT_NO_LINES	"None of what is pasted is an ItemDisplay line."
 
 #define IP_GROUP_SEARCH_HINT	"Search groups"
 #define IP_GROUP_SEARCH_EMPTY	"No groups match"
@@ -97,11 +104,13 @@ namespace {
 
 	// What a part of the filter with nothing in it says in the editor's place.
 	const char* const EmptyHints[] = {
-		"No rules yet. Add one, or paste a line from BH.cfg.",
+		"No rules yet. Add one, or import lines from BH.cfg.",
 		"No tiers. A rule can still set its whole look itself.",
 		"No name parts. An item is called what the game calls it.",
 		"",
 	};
+
+	const char* const ImportSources[] = { "Paste", "Filter file" };
 
 	const char* const NotifyDefaultLabel = "Item's own colour";
 	const char* const NotifyOffLabel = "Not announced";
@@ -124,13 +133,10 @@ namespace {
 	// The room a rule's items are given where it is said by what it asks.
 	const size_t SaidItems = 28;
 
-	// What a rule goes by in its row where it has no name: what it asks, its
-	// items by their names.
-	std::string RuleLabel(const ItemForge::Rule& rule,
-			const std::vector<ItemNames::Entry>& entries) {
-		std::string label = !rule.name.empty() ? rule.name :
-			ItemNames::Describe(entries, ConditionRows::Read(rule.condition), SaidItems,
-				ConditionForm::GameNames());
+	// What a rule goes by in its row: its name, or where it has none what it
+	// asks, which is said.
+	std::string RuleLabel(const ItemForge::Rule& rule, const std::string& said) {
+		std::string label = !rule.name.empty() ? rule.name : said;
 		if (rule.hide)
 			label += " - hidden";
 		return label;
@@ -215,15 +221,20 @@ namespace {
 
 ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		MarkerPanel(ui, name, Settings::Section::ForgeItems), shared(shared), seenRevision(0),
-		modelStamp(1), built(false), view(RulesView), importing(false), importPicked(-1),
+		modelStamp(1), built(false), view(RulesView), rowsView(ViewCount), rowsModel(0),
+		rowsTests(0), rowsItems(0), rowsRevision(1), importing(false), importPicked(-1),
 		editingKind(NoKind), editingIndex(-1), editingGroup(-1),
 		itemEntriesFrom(0), editPage(NULL), form(NULL), testPage(NULL), testForm(NULL),
 		testBoard(NULL),
 		ownLabel(false), ownPing(false), ownNotify(false), ownTracking(false),
-		ownSound(false), importEnabled(false), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
+		ownSound(false), importSource(FromPaste), importEnabled(true), importFileIndex(0),
+		importIntoIndex(0), importCommented(false), importReadSource(FromPaste),
+		importReadStamp(0), importTypedTick(0), importCommentedTaken(false),
+		importAnyCommented(false), importHeaded(false), importAddedTicks(0), importAddedInto(-1),
+		importTicks(0), importShownTicks(0), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
-		testGeneration(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
+		testGeneration(0), testFilterRevision(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
 		testShownRevision(0), previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
 		wantImport(false), wantAddTest(false), wantCopyTest(false), wantGoToRule(false), wantPlay(false),
@@ -283,47 +294,59 @@ void ItemPanel::BuildControls() {
 	list->SetEmptyText(IP_SEARCH_EMPTY);
 	list->SetHasMenus(true);
 
-	line = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
-	line->SetGap(IP_ADD_GAP);
-	line->SetPadding(IP_ADD_INSET, IP_FOOTER_GAP, 0, IP_FOOTER_FOOT);
-	addRuleAction = link(line, "+ Rule", [this]() { wantAddRule = true; });
-	addGroupAction = link(line, "+ Group", [this]() { wantAddGroup = true; });
-	importAction = link(line, "+ BH.cfg line", [this]() { wantImport = true; });
-	addTierAction = link(line, "+ Tier", [this]() { wantAddTier = true; });
-	addPartAction = link(line, "+ Name part", [this]() { wantAddPart = true; });
-	addTestAction = link(line, "+ Item", [this]() { wantAddTest = true; });
+	// What is made here starts from the left; Import, which brings in what was
+	// made in BH.cfg, stands apart at the far end.
+	addRuleAction = AddListButton("+ Rule", [this]() { wantAddRule = true; });
+	addGroupAction = AddListButton("+ Group", [this]() { wantAddGroup = true; });
+	addTierAction = AddListButton("+ Tier", [this]() { wantAddTier = true; });
+	addPartAction = AddListButton("+ Name part", [this]() { wantAddPart = true; });
+	addTestAction = AddListButton("+ Item", [this]() { wantAddTest = true; });
+	PushListButtonsApart();
+	importAction = AddListButton("Import", [this]() { wantImport = true; });
 
 	Flexhook* column = DetailColumn();
 
 	emptyHint = column->Add(new Emptyhook(column->GetContent(), 0, 0, ""),
 		Rule::Grow().Aligned(Flex::AlignStretch));
 
-	// A line pasted in from BH.cfg, and what is wrong with it.
-	importForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column));
-	Flexhook* importHeading = AddPlainRow(importForm);
-	importHeading->Add(new Texthook(importHeading->GetContent(), 0, 0, "From BH.cfg"))->SetColor(
-		Tokens::Text::Muted);
-	importHeading->AddSpace(Tokens::Space::M);
-	importHeading->Add(new Dividerhook(importHeading->GetContent(), false),
-		Rule::Grow().Aligned(Flex::AlignCenter));
-	line = AddFormRow(importForm, "Name");
-	importNameBox = box(line, "");
-	line->AddSpace(IP_OWN_GAP);
-	importToggle = line->Add(new Togglehook(line->GetContent(), 0, 0, &importEnabled));
-	importBox = box(AddTallRow(importForm, "Line"), IP_IMPORT_HINT);
-	importBox->SetWraps(IP_IMPORT_LINES);
-	// With no line yet, Enter on the name goes on to it.
-	importNameBox->SetOnSubmit([this]() {
-		if (Trim(importBox->GetText()).empty())
-			importBox->SetFocused(true);
-		else
-			importSubmitted = true;
-	});
+	// Lines brought in from BH.cfg: where they come from, what is done with
+	// them, what that adds, and every line with what it becomes.
+	importForm = column->Add(new Flexhook(column->GetContent(), Flexhook::Column), Rule::Grow());
+	Flexhook* importFromRow = AddFormRow(importForm, "From");
+	importSourceChoice = importFromRow->Add(new Segmentedhook(importFromRow->GetContent(), 0, 0,
+		&importSource,
+		std::vector<std::string>(ImportSources, ImportSources + 2)));
+	importLinesRow = AddTallRow(importForm, "Lines");
+	importBox = box(importLinesRow, IP_IMPORT_HINT);
+	importBox->SetWraps(IP_IMPORT_LINES, IP_IMPORT_LINES);
+	importBox->SetKeepsLines(true);
 	importBox->SetOnSubmit([this]() { importSubmitted = true; });
-	importProblemRow = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column));
-	importProblemRow->SetPadding(0, Tokens::Space::XS, 0, 0);
-	importProblemBanner = importProblemRow->Add(new Bannerhook(importProblemRow->GetContent(), 0, 0, "",
-		Bannerhook::Danger));
+	importFileRow = AddFormRow(importForm, "File");
+	importFileBox = combo(importFileRow, IP_INPUT_MIN, &importFileIndex,
+		std::vector<std::string>(1, FilterSource::Default));
+	importIntoRow = AddFormRow(importForm, "Into");
+	importIntoBox = combo(importIntoRow, IP_INPUT_MIN, &importIntoIndex,
+		std::vector<std::string>(1, IP_IMPORT_NEW_GROUP));
+	Flexhook* importOnRow = AddFormRow(importForm, "Switched on");
+	importToggle = importOnRow->Add(new Togglehook(importOnRow->GetContent(), 0, 0, &importEnabled));
+	importCommentedRow = AddFormRow(importForm, "");
+	importCommentedCheck = importCommentedRow->Add(Check(importCommentedRow->GetContent(),
+		&importCommented, "Include lines commented out"));
+	on(importCommentedCheck);
+	Flexhook* summaryRow = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column));
+	summaryRow->SetAlign(Flex::AlignStretch);
+	importSummary = summaryRow->Add(new Paragraphhook(summaryRow->GetContent(), 0, 0, "",
+		Tokens::Text::Muted));
+	importTable = importForm->Add(new Tablehook(importForm->GetContent(), 0, 0, 0, 0),
+		Rule::Grow().Aligned(Flex::AlignStretch));
+	importTable->SetColumns({
+		TableColumn("", 0).Aligned(Center),
+		TableColumn("Line", 0, 0, Tokens::Text::Muted).Aligned(Right),
+		TableColumn("Name", 80, 2),
+		TableColumn("Condition", 120, 3, Tokens::Text::Value).Wrapping(),
+		TableColumn("Becomes", 90, 2, Tokens::Text::Value).Wrapping(),
+	});
+	importTable->SetOnRowClicked([this](int row) { importClicked = row; });
 
 	// What edits the one picked. Its name and whether it is used stay where
 	// they are, over the page, which scrolls in the room the column has left.
@@ -353,7 +376,10 @@ void ItemPanel::BuildControls() {
 	// its scrollbar.
 	editPage = new FormPage(tab);
 	nameRow->SetPadding(0, 0, (int)editPage->Gutter(), 0);
-	importForm->SetPadding(0, 0, (int)editPage->Gutter(), 0);
+	summaryRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::S);
+	for (Flexhook* row : { importFromRow, importLinesRow, importFileRow, importIntoRow, importOnRow,
+			importCommentedRow })
+		row->SetPadding(0, 0, (int)editPage->Gutter(), 0);
 	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
@@ -547,10 +573,17 @@ void ItemPanel::BuildControls() {
 			Rule::Grow());
 	}
 	Texthook* unnamed;
-	testGoRow = testRow("", &unnamed);
-	link(testGoRow, "Go to the rule", [this]() { wantGoToRule = true; });
-	testCopyRow = testRow("", &unnamed);
-	link(testCopyRow, "Copy to your items", [this]() { wantCopyTest = true; });
+	testActionsRow = testRow("", &unnamed);
+	Flexhook* actions = testActionsRow->Add(new Flexhook(testActionsRow->GetContent(), Flexhook::Row));
+	actions->SetGap(Tokens::Space::S);
+	auto button = [&](const char* text, std::function<void()> clicked) {
+		Buttonhook* made = actions->Add(new Buttonhook(actions->GetContent(), 0, 0,
+			Tokens::Size::Control, std::string(text)));
+		made->SetOnClick(clicked);
+		return made;
+	};
+	testGoAction = button("Go to the rule", [this]() { wantGoToRule = true; });
+	testCopyAction = button("Copy to your items", [this]() { wantCopyTest = true; });
 
 	// Last, so their lists are drawn over everything else in the tab.
 	form->BuildPicker();
@@ -700,20 +733,84 @@ void ItemPanel::Commit() {
 	RefreshRules();
 }
 
+// Makes a change to one thing, in the model and in what is shared, as
+// ItemForge::Shared::Change() has it. The rules' labels are left as they are, for
+// whoever changes a rule to see to. Where the filter has been changed by something
+// else nothing is done, and it is taken as the tab next syncs.
+bool ItemPanel::Change(Shared::List list, const std::function<void(Filter&)>& change) {
+	if (!shared->Change(list, change, seenRevision))
+		return false;
+	change(model);
+	modelStamp++;
+	labelsStamp = modelStamp;
+	return true;
+}
+
+// The rule in hand.
+void ItemPanel::ChangeRule(const ItemForge::Rule& changed) {
+	const bool listed = RulesListed();
+	if (!Change(Shared::Groups, [&](Filter& filter) {
+				filter.groups[editingGroup].rules[editingIndex] = changed;
+			}))
+		return;
+	const int flat = FlatIndex(editingGroup, editingIndex);
+	ruleLabels[flat] = RuleLabel(changed, changed.name.empty() ?
+		ConditionSaid(changed.condition) : std::string());
+	if (listed)
+		Relist(RuleRow(flat));
+}
+
+// Whether the list has the rows of the groups and the rules as they are now.
+bool ItemPanel::RulesListed() const {
+	return view == RulesView && rowsView == view && rowsModel == modelStamp;
+}
+
+// Gives the list the one row a change has altered, where it had them all before it.
+void ItemPanel::Relist(const MarkerListRow& row) {
+	list->SetRow(row);
+	rowsModel = modelStamp;
+}
+
 void ItemPanel::RefreshRules() {
 	EnsureItemEntries();
 	if (labelsStamp == modelStamp && labelsFrom == itemEntriesFrom)
 		return;
+	if (labelsFrom != itemEntriesFrom)
+		conditionsSaid.clear();
 	labelsStamp = modelStamp;
 	labelsFrom = itemEntriesFrom;
 	ruleAt.clear();
 	ruleLabels.clear();
+	// Only what the rules still ask is kept.
+	std::unordered_map<std::string, std::string> said;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
 		for (unsigned int r = 0; r < model.groups[g].rules.size(); r++) {
+			const ItemForge::Rule& rule = model.groups[g].rules[r];
 			ruleAt.push_back({ g, r });
-			ruleLabels.push_back(RuleLabel(model.groups[g].rules[r], itemEntries));
+			if (!rule.name.empty()) {
+				ruleLabels.push_back(RuleLabel(rule, std::string()));
+				continue;
+			}
+			std::unordered_map<std::string, std::string>::iterator known =
+				said.find(rule.condition);
+			if (known == said.end())
+				known = said.insert({ rule.condition, ConditionSaid(rule.condition) }).first;
+			ruleLabels.push_back(RuleLabel(rule, known->second));
 		}
 	}
+	conditionsSaid.swap(said);
+}
+
+// What a condition asks, its items by their names.
+std::string ItemPanel::ConditionSaid(const std::string& condition) {
+	std::unordered_map<std::string, std::string>::iterator known =
+		conditionsSaid.find(condition);
+	if (known != conditionsSaid.end())
+		return known->second;
+	std::string said = ItemNames::Describe(itemEntries, ConditionRows::Read(condition),
+		SaidItems, ConditionForm::GameNames());
+	conditionsSaid[condition] = said;
+	return said;
 }
 
 int ItemPanel::FlatIndex(int inGroup, int index) const {
@@ -851,7 +948,7 @@ void ItemPanel::CloseFoldGap(int removed) {
 
 void ItemPanel::DropFocus() {
 	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, partDescriptionBox, textBox,
-		importNameBox, importBox, rawBox };
+		importBox, rawBox };
 	for (Inputhook* box : boxes)
 		box->SetFocused(false);
 	form->Close();
@@ -878,11 +975,14 @@ void ItemPanel::LoadCondition(const std::string& condition) {
 }
 
 // Every item the game has and every kind of item, by name. Listed again when
-// the game has more items than it did, which is once its tables are read.
+// the game has more items than it did, or more stats with a name, as its tables
+// are read one after another. What is said of a condition is worked out again with
+// them, as it names both.
 void ItemPanel::EnsureItemEntries() {
-	if (!itemEntries.empty() && itemEntriesFrom == ItemAttributeMap.size())
+	const size_t known = ItemAttributeMap.size() + GameStats::All().size();
+	if (!itemEntries.empty() && itemEntriesFrom == known)
 		return;
-	itemEntriesFrom = ItemAttributeMap.size();
+	itemEntriesFrom = known;
 	std::vector<std::pair<std::string, std::string>> items;
 	for (const std::pair<const std::string, ItemAttributes*>& item : ItemAttributeMap)
 		if (item.second)
@@ -1041,17 +1141,7 @@ void ItemPanel::LoadRule(int inGroup, int index) {
 }
 
 void ItemPanel::CollectTier() {
-	Filter candidate = model;
-	Tier& kept = candidate.tiers[editingIndex];
-
-	// A name another tier has, or no name, is not taken: the tier keeps the one
-	// it had, and its box says so once it is left.
-	std::string typed = Trim(nameBox->GetText());
-	std::string had = kept.name;
-	if (!typed.empty() && typed != had)
-		RenameTier(candidate, had, typed);
-	ShowText(nameBox, candidate.tiers[editingIndex].name);
-
+	Tier kept = model.tiers[editingIndex];
 	kept.look.marker = tier.look.marker;
 	kept.look.label = labelBox->GetText();
 	kept.look.pingLevel = pingIndex;
@@ -1060,12 +1150,20 @@ void ItemPanel::CollectTier() {
 	kept.look.noTracking = !tracked;
 	if (soundIndex < soundValues.size())
 		kept.look.sound = soundValues[soundIndex];
+	NormalizeLook(kept.look);
 
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
-	}
+	// A name another tier has, or no name, is not taken: the tier keeps the one
+	// it had, and its box says so once it is left.
+	std::string typed = Trim(nameBox->GetText());
+	const std::string had = kept.name;
+	const bool renamed = !typed.empty() && typed != had && !FindTier(model, typed);
+	if (renamed || !(kept == model.tiers[editingIndex]))
+		Change(Shared::Tiers, [&](Filter& filter) {
+			filter.tiers[editingIndex] = kept;
+			if (renamed)
+				RenameTier(filter, had, typed);
+		});
+	ShowText(nameBox, model.tiers[editingIndex].name);
 	// The marker is left as the editor holds it, which is what it edits.
 	MapIconStyle marker = tier.look.marker;
 	tier = model.tiers[editingIndex];
@@ -1073,19 +1171,19 @@ void ItemPanel::CollectTier() {
 }
 
 void ItemPanel::CollectGroup() {
-	ItemForge::Group kept = model.groups[editingIndex];
-	kept.name = Trim(nameBox->GetText());
-	kept.enabled = enabled;
-
-	Filter candidate = model;
-	candidate.groups[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
+	const std::string name = Trim(nameBox->GetText());
+	const ItemForge::Group& now = model.groups[editingIndex];
+	if (name != now.name || enabled != now.enabled) {
+		// Switching it changes the rows of every rule in it as well.
+		const bool alone = RulesListed() && enabled == now.enabled;
+		if (Change(Shared::Groups, [&](Filter& filter) {
+					filter.groups[editingIndex].name = name;
+					filter.groups[editingIndex].enabled = enabled;
+				}) && alone)
+			Relist(GroupRow(editingIndex));
 	}
-	group = model.groups[editingIndex];
-	group.rules.clear();
+	group.name = model.groups[editingIndex].name;
+	group.enabled = model.groups[editingIndex].enabled;
 }
 
 void ItemPanel::CollectPart() {
@@ -1106,13 +1204,10 @@ void ItemPanel::CollectPart() {
 	kept.text = changeIndex == Colour ?
 		(colorIndex < colors.size() ? colors[colorIndex] : std::string()) : textBox->GetText();
 
-	Filter candidate = model;
-	candidate.nameParts[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
-	}
+	Normalize(kept);
+	if (!(kept == model.nameParts[editingIndex]))
+		Change(Shared::NameParts,
+			[&](Filter& filter) { filter.nameParts[editingIndex] = kept; });
 	part = model.nameParts[editingIndex];
 	if (asked)
 		CheckCondition(part.condition);
@@ -1123,13 +1218,10 @@ void ItemPanel::CollectTest() {
 	kept.name = Trim(nameBox->GetText());
 	testForm->Collect(kept.item);
 
-	Filter candidate = model;
-	candidate.testItems[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
-	}
+	Normalize(kept);
+	if (!(kept == model.testItems[editingIndex]))
+		Change(Shared::TestItems,
+			[&](Filter& filter) { filter.testItems[editingIndex] = kept; });
 }
 
 void ItemPanel::CollectRule() {
@@ -1206,13 +1298,9 @@ void ItemPanel::CollectRule() {
 		kept.look = look;
 	}
 
-	Filter candidate = model;
-	candidate.groups[editingGroup].rules[editingIndex] = kept;
-	Normalize(candidate);
-	if (candidate != model) {
-		model = candidate;
-		Commit();
-	}
+	Normalize(model, kept);
+	if (kept != model.groups[editingGroup].rules[editingIndex])
+		ChangeRule(kept);
 	if (retiered) {
 		// The controls are filled again from what the rule now is, which is no
 		// less one just made.
@@ -1242,68 +1330,230 @@ void ItemPanel::CollectRule() {
 	soundBox->SetEnabled(!in || ownSound);
 }
 
-// Reads the pasted line, and says what is wrong with it where it cannot be used: it
-// is no such line, or it asks something the game could not make out.
-bool ItemPanel::ReadImport(Imported& imported) {
-	importRead = Trim(importBox->GetText());
-	importProblem.clear();
-	if (!ImportLine(importRead, model, condition_group, imported, &importProblem))
-		return false;
-	const std::string unread = WhyUnreadable(imported.kind == Imported::IsNamePart ?
-		imported.part.condition : imported.rule.condition);
-	if (!unread.empty())
-		importProblem = "Its condition cannot be read. " + unread;
-	return unread.empty();
+// Opens the import page, with a group to bring lines into that is the one in hand
+// where there is one, and the filter the game is using to read from.
+void ItemPanel::BeginImporting() {
+	DropFocus();
+	importing = true;
+	importSubmitted = importCancelled = false;
+	importPicked = list->GetSelected();
+
+	std::vector<std::string> groups(1, IP_IMPORT_NEW_GROUP);
+	for (const ItemForge::Group& group : model.groups)
+		groups.push_back(GroupLabel(group));
+	importIntoBox->SetOptions(groups);
+	importIntoBox->SetXSize((std::min)(ComboWidth(groups), (unsigned int)IP_IMPORT_COMBO_MAX));
+	const Held held = Find(importPicked);
+	importIntoIndex = held.kind == GroupKind ? held.index + 1 :
+		held.kind == RuleKind ? held.group + 1 : 0;
+
+	const std::vector<std::string> files = FilterSource::Options(BH::itemFilterSource);
+	importFileBox->SetOptions(files);
+	importFileBox->SetXSize((std::min)(ComboWidth(files), (unsigned int)IP_IMPORT_COMBO_MAX));
+	importFileIndex = (unsigned int)(std::find(files.begin(), files.end(), BH::itemFilterSource) -
+		files.begin());
+	if (importFileIndex >= files.size())
+		importFileIndex = 0;
+
+	importEnabled = true;
+	importCommented = false;
+	importEntries.clear();
+	importReadFrom.clear();
+	importTyped.clear();
+	importReadStamp = 0;
+	importTicks++;
+	wantNameFocus = true;
 }
 
-// Leaves the form as it is to be found the next time.
+// Reads the lines again wherever what they come from has changed, or the model
+// they are judged against has. What is typed is left to settle first.
+void ItemPanel::ReadImportSource() {
+	std::string from;
+	if (importSource == FromPaste) {
+		from = importBox->GetText();
+		if (from != importTyped) {
+			importTyped = from;
+			importTypedTick = GetTickCount();
+		}
+		if (!Trim(from).empty() && GetTickCount() - importTypedTick < IP_IMPORT_SETTLE)
+			return;
+	} else {
+		const std::vector<std::string> files = importFileBox->GetOptions();
+		if (importFileIndex < files.size())
+			from = files[importFileIndex];
+	}
+	if (importSource == importReadSource && from == importReadFrom && modelStamp == importReadStamp)
+		return;
+	importReadSource = importSource;
+	importReadFrom = from;
+	importReadStamp = modelStamp;
+
+	std::string text;
+	if (importSource == FromPaste) {
+		text = from;
+		importEmpty = Trim(from).empty() ? IP_IMPORT_EMPTY : IP_IMPORT_NO_LINES;
+	} else {
+		const std::string file = FilterSource::FileOf(from);
+		std::ifstream in(BH::path + file, std::ios::binary);
+		std::ostringstream read;
+		if (in)
+			read << in.rdbuf();
+		text = read.str();
+		importEmpty = in ? "No ItemDisplay lines in " + file + "." : "Could not read " + file + ".";
+	}
+	// A filter file's own ConditionGroup lines are the only ones it was written
+	// against. Pasted lines are most likely from the filter the game is using.
+	importEntries = ReadImport(text, model, importSource == FromPaste ? condition_group :
+		std::map<std::string, std::string>(), ItemDisplay::FilterSettings());
+	importAnyCommented = false;
+	for (ImportEntry& entry : importEntries) {
+		importAnyCommented |= entry.commentedOut;
+		if (entry.commentedOut && entry.status == ImportEntry::Ready)
+			entry.take = importCommented;
+	}
+	importCommentedTaken = importCommented;
+	importTicks++;
+}
+
+// The group lines with no heading go into, -1 for a new one.
+int ItemPanel::ImportInto() {
+	return importIntoIndex > 0 && importIntoIndex <= model.groups.size() ?
+		(int)importIntoIndex - 1 : -1;
+}
+
+// What a new group of lines with no heading is called: the filter file's name,
+// where they were read from one.
+std::string ItemPanel::ImportUnheaded() {
+	if (importSource != FromFile)
+		return IP_IMPORT_GROUP;
+	std::string file = FilterSource::FileOf(importReadFrom);
+	size_t slash = file.find_last_of("\\/");
+	if (slash != std::string::npos)
+		file.erase(0, slash + 1);
+	size_t dot = file.find_last_of('.');
+	if (dot != std::string::npos && dot > 0)
+		file.erase(dot);
+	return file.empty() ? std::string(IP_IMPORT_GROUP) : file;
+}
+
+// Gives the table a row for each line it shows, which are all of them but those
+// commented out while they are left out, under the headings they are under.
+void ItemPanel::ShowImportRows() {
+	if (importShownTicks == importTicks)
+		return;
+	importShownTicks = importTicks;
+
+	importShown.clear();
+	std::vector<TableRow> rows;
+	std::vector<std::string> headings;
+	bool headed = false;
+	const std::string unheaded = ImportUnheaded();
+	for (unsigned int i = 0; i < importEntries.size(); i++) {
+		const ImportEntry& entry = importEntries[i];
+		if (entry.commentedOut && !importCommented)
+			continue;
+		importShown.push_back(i);
+		const bool part = entry.imported.kind == Imported::IsNamePart;
+		const std::string& name = part ? entry.imported.part.name : entry.imported.rule.name;
+		const std::string& condition = part ? entry.imported.part.condition :
+			entry.imported.rule.condition;
+
+		TableRow row;
+		row.push_back(entry.take ? TableCell("Taken").Marked(Icons::Check).Numbered(0) :
+			TableCell().Numbered(1));
+		row.push_back(TableCell(std::to_string(entry.line)).Numbered((int)entry.line));
+		row.push_back(TableCell(entry.status == ImportEntry::Refused ? std::string() : name));
+		row.push_back(TableCell(entry.status == ImportEntry::Refused ? entry.text : condition));
+		if (entry.status == ImportEntry::Ready)
+			row.push_back(TableCell(ImportBecomes(entry)));
+		else if (entry.status == ImportEntry::Refused)
+			row.push_back(TableCell(entry.reason).Colored(Tokens::Text::Danger));
+		else
+			row.push_back(TableCell(entry.reason));
+		rows.push_back(row);
+		headings.push_back(entry.heading.empty() ? unheaded : entry.heading);
+		headed |= !entry.heading.empty();
+	}
+	importTable->SetEmptyText(importEmpty);
+	importTable->SetRows(rows, headed ? TableRows::Runs(headings) : std::vector<TableSection>());
+}
+
+// Leaves the page as it is to be found the next time, but for where the lines
+// came from.
 void ItemPanel::StopImporting() {
 	importing = false;
-	importNameBox->Clear();
-	importNameBox->SetFocused(false);
 	importBox->Clear();
 	importBox->SetFocused(false);
-	importEnabled = false;
-	importProblem.clear();
+	importEntries.clear();
+	importShown.clear();
+	importAdded = ImportAdded();
+	importReadFrom.clear();
+	importTyped.clear();
+	importHeaded = importAnyCommented = false;
+	importTicks++;
 }
 
-// A pasted line, made into a rule or a name part once it is submitted. One that was
-// refused is read again as it is put right, so that what is said of it is true of
-// what is in the box.
+// Keeps the lines read, what is taken of them and what that adds in step with the
+// page, and adds them once that is confirmed.
 void ItemPanel::DoImport() {
 	if (importCancelled) {
 		importCancelled = importSubmitted = false;
 		StopImporting();
 		return;
 	}
-	const std::string line = Trim(importBox->GetText());
-	importReady = !line.empty();
-	const bool submitted = importSubmitted && !line.empty();
-	importSubmitted = false;
-	if (line.empty())
-		importProblem.clear();
-	if (!submitted && (importProblem.empty() || line == importRead))
-		return;
 
-	Imported imported;
-	if (!ReadImport(imported) || !submitted)
-		return;
-	imported.part.name = imported.rule.name = Trim(importNameBox->GetText());
-	imported.part.enabled = imported.rule.enabled = importEnabled;
-	StopImporting();
-
-	if (imported.kind == Imported::IsNamePart) {
-		model.nameParts.push_back(imported.part);
-		Commit();
-		ShowView(NamesView);
-		int index = (int)model.nameParts.size() - 1;
-		Pick(PlaceId(index));
-		LoadPart(index);
-		return;
+	ReadImportSource();
+	if (importCommented != importCommentedTaken) {
+		importCommentedTaken = importCommented;
+		for (ImportEntry& entry : importEntries)
+			if (entry.commentedOut && entry.status == ImportEntry::Ready)
+				entry.take = importCommented;
+		importTicks++;
+	}
+	const int clicked = importClicked;
+	importClicked = -1;
+	if (clicked >= 0 && clicked < (int)importShown.size()) {
+		ImportEntry& entry = importEntries[importShown[clicked]];
+		if (entry.status == ImportEntry::Ready) {
+			entry.take = !entry.take;
+			importTicks++;
+		}
 	}
 
-	int into = TargetGroup();
-	InsertRule(imported.rule, into, (int)model.groups[into].rules.size());
+	// Worked out on a copy, so that what is said is what adding them does.
+	const int into = ImportInto();
+	if (importAddedTicks != importTicks || importAddedInto != into) {
+		importAddedTicks = importTicks;
+		importAddedInto = into;
+		Filter trial = model;
+		importAdded = AddImport(trial, importEntries, into, ImportUnheaded(), importEnabled);
+		importHeaded = false;
+		for (const ImportEntry& entry : importEntries)
+			importHeaded |= entry.take && !entry.heading.empty();
+		importSummary->SetText(importEntries.empty() ? std::string() :
+			DescribeImport(importEntries, importAdded));
+	}
+
+	const bool submitted = importSubmitted;
+	importSubmitted = false;
+	if (!submitted || !CanConfirmInHand())
+		return;
+
+	const int partsBefore = (int)model.nameParts.size();
+	const int rulesBefore = into >= 0 ? (int)model.groups[into].rules.size() : 0;
+	const ImportAdded added = AddImport(model, importEntries, into, ImportUnheaded(),
+		importEnabled);
+	Commit();
+	StopImporting();
+	if (added.rules > 0) {
+		ShowView(RulesView);
+		ClearSearch();
+		Pick(added.newGroups > 0 ? PlaceId(added.firstGroup) :
+			RuleId(FlatIndex(added.firstGroup, rulesBefore)));
+	} else {
+		ShowView(NamesView);
+		Pick(PlaceId(partsBefore));
+	}
 }
 
 // A row of the list, as something of the model in the part of the filter the list
@@ -1520,11 +1770,10 @@ void ItemPanel::DoRequests() {
 
 	if (wantImport) {
 		wantImport = false;
-		DropFocus();
-		importing = true;
-		importReady = importSubmitted = importCancelled = false;
-		importPicked = list->GetSelected();
-		wantNameFocus = true;
+		// Held down while its page is open, where a click would throw away
+		// what was pasted.
+		if (!importing)
+			BeginImporting();
 	}
 	if (importing)
 		DoImport();
@@ -1708,6 +1957,7 @@ void ItemPanel::AskToDeleteEditing() {
 
 void ItemPanel::UpdateActions() {
 	viewTabs->SetSelected(view);
+	importAction->SetPressed(importing);
 
 	if (problemText->GetText() != conditionProblem)
 		problemText->SetText("%s", conditionProblem.c_str());
@@ -1723,15 +1973,15 @@ void ItemPanel::UpdateActions() {
 		if (groupSaid->GetText() != said)
 			groupSaid->SetText("%s", said.c_str());
 	}
-	importProblemBanner->SetText(importProblem);
+	if (importing)
+		ShowImportRows();
 	emptyHint->SetText(EmptyHints[view]);
 
 	// With no name of its own a rule or a name part goes by what it does, which
 	// is what the box says in the place of one.
 	std::string said;
 	if (editingKind == RuleKind && rule.name.empty())
-		said = ItemNames::Describe(itemEntries, ConditionRows::Read(rule.condition),
-			SaidItems, ConditionForm::GameNames());
+		said = ConditionSaid(rule.condition);
 	else if (editingKind == PartKind && part.name.empty())
 		said = PartLabel(part);
 	else if (editingKind == TestKind && model.testItems[editingIndex].name.empty())
@@ -1764,7 +2014,9 @@ void ItemPanel::UpdatePreview() {
 
 	// A name part is shown at work, whether or not the item made up for it is
 	// one it would have been done to.
-	Filter shownModel = model;
+	Filter shownModel;
+	shownModel.tiers = model.tiers;
+	shownModel.nameParts = model.nameParts;
 	if (editingKind == PartKind) {
 		shownModel.nameParts[editingIndex].condition.clear();
 		shownModel.nameParts[editingIndex].enabled = true;
@@ -1799,15 +2051,16 @@ ItemPanel::TestPick ItemPanel::PickedTest(int id) const {
 	return TestPick();
 }
 
-// Works out what is made of every item, again only where the game has come to
-// judge by something else, or for the player's where one is now another item.
+// Works out what is made of every item, again only where the rules or what the
+// game judges by have changed, or for the player's where one is now another item.
 void ItemPanel::JudgeTests() {
 	const unsigned int generation = ItemVerdictsGeneration();
+	const unsigned int rules = shared->RulesRevision();
 	std::vector<std::string> own;
 	for (const TestItem& test : model.testItems)
 		own.push_back(test.item);
 	const bool afresh = presetTraces.empty() || testGeneration != generation ||
-		testsFrom != ItemAttributeMap.size();
+		testFilterRevision != rules || testsFrom != ItemAttributeMap.size();
 	if (!afresh && own == ownTested)
 		return;
 
@@ -1824,6 +2077,7 @@ void ItemPanel::JudgeTests() {
 		ownTraces.push_back(Judged(item));
 
 	testGeneration = generation;
+	testFilterRevision = rules;
 	testsFrom = ItemAttributeMap.size();
 	ownTested = own;
 	testsRevision++;
@@ -1910,7 +2164,8 @@ void ItemPanel::UpdateTester() {
 				testTrace.rule < model.groups[testTrace.group].rules.size())
 			by = &model.groups[testTrace.group].rules[testTrace.rule];
 		if (by) {
-			testSaid[TestOwner] = "Rule: " + RuleLabel(*by, itemEntries);
+			testSaid[TestOwner] = "Rule: " + RuleLabel(*by, by->name.empty() ?
+				ConditionSaid(by->condition) : std::string());
 			testSaid[TestTier] = by->hide ? std::string() : by->tier.empty() ? "None" : by->tier;
 			for (unsigned int index : testTrace.nameParts)
 				if (index < model.nameParts.size())
@@ -1991,10 +2246,25 @@ void ItemPanel::Sync() {
 	UpdateActions();
 }
 
+// Judged here as well as where the items are shown, since the list is given its
+// rows whatever is in hand.
+unsigned int ItemPanel::RowsRevision() {
+	RefreshRules();
+	if (view == TesterView)
+		JudgeTests();
+	if (view != rowsView || modelStamp != rowsModel || testsRevision != rowsTests ||
+			itemEntriesFrom != rowsItems) {
+		rowsView = view;
+		rowsModel = modelStamp;
+		rowsTests = testsRevision;
+		rowsItems = itemEntriesFrom;
+		rowsRevision++;
+	}
+	return rowsRevision;
+}
+
 void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 	RefreshRules();
-	MapIconStyle none = Look().marker;
-
 	if (view == TiersView) {
 		for (unsigned int i = 0; i < model.tiers.size(); i++)
 			listed.push_back(MarkerListRow::Marker(PlaceId((int)i), model.tiers[i].name,
@@ -2003,9 +2273,6 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		return;
 	}
 	if (view == TesterView) {
-		// Judged here as well as where the items are shown, since the list is
-		// given its rows whatever is in hand.
-		JudgeTests();
 		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_ALL), "All items"));
 		listed.push_back(MarkerListRow::Plain(TestId(IP_TEST_POINTED), "Item last pointed at"));
 		if (!model.testItems.empty())
@@ -2037,16 +2304,25 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 
 	unsigned int flat = 0;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
-		const ItemForge::Group& each = model.groups[g];
-		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled).Movable().Removable().Named(each.name));
-		for (unsigned int r = 0; r < each.rules.size(); r++, flat++) {
-			const ItemForge::Rule& in = each.rules[r];
-			listed.push_back(MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
-				in.hide ? none : Resolve(model, in).marker, in.condition)
-				.Switched(in.enabled, !each.enabled).Under(1).Movable().Removable().Named(in.name));
-		}
+		listed.push_back(GroupRow(g));
+		for (unsigned int r = 0; r < model.groups[g].rules.size(); r++, flat++)
+			listed.push_back(RuleRow(flat));
 	}
+}
+
+MarkerListRow ItemPanel::GroupRow(unsigned int index) const {
+	const ItemForge::Group& each = model.groups[index];
+	return MarkerListRow::Group(PlaceId((int)index), GroupLabel(each))
+		.Switched(each.enabled).Movable().Removable().Named(each.name);
+}
+
+// The row of a rule, by its place among them all.
+MarkerListRow ItemPanel::RuleRow(unsigned int flat) const {
+	const ItemForge::Group& in = model.groups[ruleAt[flat].first];
+	const ItemForge::Rule& each = in.rules[ruleAt[flat].second];
+	return MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
+		each.hide ? Look().marker : Resolve(model, each).marker, each.condition)
+		.Switched(each.enabled, !in.enabled).Under(1).Movable().Removable().Named(each.name);
 }
 
 void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
@@ -2089,12 +2365,12 @@ void ItemPanel::ShowExtra(int selectedId) {
 	if (!built)
 		return;
 
-	Texthook* adders[] = { addRuleAction, addGroupAction, importAction, addTierAction,
-		addPartAction, addTestAction };
-	const unsigned int adderView[] = { RulesView, RulesView, RulesView, TiersView, NamesView,
-		TesterView };
-	for (int i = 0; i < 6; i++)
+	Buttonhook* adders[] = { addRuleAction, addGroupAction, addTierAction, addPartAction,
+		addTestAction };
+	const unsigned int adderView[] = { RulesView, RulesView, TiersView, NamesView, TesterView };
+	for (int i = 0; i < 5; i++)
 		adders[i]->SetActive(adderView[i] == view);
+	importAction->SetActive(view == RulesView || view == NamesView);
 	searchRow->SetActive(view == RulesView && !model.groups.empty());
 
 	bool testing = view == TesterView && !importing;
@@ -2110,7 +2386,11 @@ void ItemPanel::ShowExtra(int selectedId) {
 		view == RulesView && model.groups.empty();
 	emptyHint->SetActive(empty && !importing);
 	importForm->SetActive(importing);
-	importProblemRow->SetActive(importing && !importProblem.empty());
+	importLinesRow->SetActive(importSource == FromPaste);
+	importFileRow->SetActive(importSource == FromFile);
+	importIntoRow->SetActive(!importHeaded);
+	importCommentedRow->SetActive(importAnyCommented);
+	importSummary->SetActive(!importEntries.empty());
 
 	// A tier is always in use, so only its name is over its page. So is the name
 	// of an item of the player's, and nothing is over the rest of the tester.
@@ -2124,9 +2404,11 @@ void ItemPanel::ShowExtra(int selectedId) {
 	// Once its form is shown, since the caret does not stay in a box that is not.
 	if (wantNameFocus) {
 		wantNameFocus = false;
-		Inputhook* box = importing ? importNameBox : nameBox;
-		box->SetFocused(true);
-		box->SelectAll();
+		Inputhook* box = !importing ? nameBox : importSource == FromPaste ? importBox : NULL;
+		if (box) {
+			box->SetFocused(true);
+			box->SelectAll();
+		}
 	}
 
 	// The preview's label is in the column the page's are, and its look is
@@ -2187,10 +2469,11 @@ void ItemPanel::ShowTestPage(bool testing) {
 		for (int i = 0; i < TestLineCount; i++)
 			if (!testSaid[i].empty())
 				testPage->Add(testLines[i]);
-		if (goes)
-			testPage->Add(testGoRow);
-		if (testPick.of == TestPick::Preset)
-			testPage->Add(testCopyRow);
+		const bool copies = testPick.of == TestPick::Preset;
+		testGoAction->SetActive(goes);
+		testCopyAction->SetActive(copies);
+		if (goes || copies)
+			testPage->Add(testActionsRow);
 		testPage->EndPart();
 	}
 	testPage->End();

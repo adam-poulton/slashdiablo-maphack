@@ -1,9 +1,8 @@
 #include "ClickablesPanel.h"
 #include <algorithm>
-#include "ForgeControls.h"
 #include "../Maphack/UnitMarks.h"
 #include "../Settings/SettingsRegistry.h"
-#include "../../Drawing/Atoms/Texthook/Texthook.h"
+#include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Organisms/Popups.h"
 
 using namespace Drawing;
@@ -12,12 +11,6 @@ using namespace ShrineMarks;
 // The least the list is shown in: the chests under their caption, the shrines'
 // caption and two of them. With more it scrolls.
 #define CP_LIST_MIN_HEIGHT	(2 * MM_CAPTION_HEIGHT + 7 * MM_ROW_HEIGHT)
-
-// Under the list: what adds a shrine, clear of the last row and of the foot of
-// the tab.
-#define CP_FOOTER_GAP		Tokens::Space::S
-#define CP_FOOTER_FOOT		Tokens::Space::XXS
-#define CP_ADD_INSET		2
 
 // Between how a shrine's marker is drawn and what the shrine does, and the rows
 // of its editor beside those of its look: what heads each part, and what it does
@@ -55,11 +48,7 @@ void ClickablesPanel::BuildControls() {
 	form->AddSpace(CP_SECTION_GAP);
 	AddPassage(does, AddSection(form, "Matches", &matchFold));
 
-	Flexhook* under = ListFoot()->Add(new Flexhook(ListFoot()->GetContent(), Flexhook::Row));
-	under->SetPadding(CP_ADD_INSET, CP_FOOTER_GAP, 0, CP_FOOTER_FOOT);
-	addAction = under->Add(ForgeControls::Link(under->GetContent(), "+ Add shrine",
-		[this]() { wantAdd = true; }));
-	addAction->SetActive(true);
+	addAction = AddListButton("+ Shrine", [this]() { wantAdd = true; });
 
 	for (const Settings::Descriptor& setting : Settings::All()) {
 		if (setting.kind == Settings::KindToggle && setting.key == CustomizeSetting) {

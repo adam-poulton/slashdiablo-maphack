@@ -61,9 +61,25 @@ class ForgeStore {
 			std::function<void(const std::string*)> read,
 			std::function<bool()> isDefault);
 
+		// A value of the tab's own that keeps track of its own changes, for one too
+		// large to be written out each time it is asked whether it changed. write,
+		// read and isDefault are as above, and only write is asked for text, which
+		// is when it is saved. changed says whether it differs from what it was
+		// read or last saved as, and kept is told once what it is now is that.
+		struct TrackedValue {
+			std::function<std::string()> write;
+			std::function<void(const std::string*)> read;
+			std::function<bool()> isDefault;
+			std::function<bool()> changed;
+			std::function<void()> kept;
+		};
+		void BindValue(const std::string& tab, const std::string& field,
+			const TrackedValue& value);
+
 		// Whether any bound value differs from what it was read or last saved as.
 		// Cheap enough to ask every frame: a tab's own value is compared again
-		// only once the text it is written as has changed.
+		// only once the text it is written as has changed, or is asked of the
+		// value itself.
 		bool HasChanges() const;
 
 		// Puts every bound value back to what it was read or last saved as.
@@ -78,6 +94,12 @@ class ForgeStore {
 
 		// Takes what SaveOnto() gave as the file, once it has been written.
 		void MarkSaved(const std::string& text);
+
+		// Moves on each time the bound values become what the file holds: as the
+		// file is loaded, as each value is bound, and on a save or a revert. What
+		// the game is drawn by is taken from the values then, so that a change made
+		// in the Forge reaches the game once it is saved and not before.
+		unsigned int Revision() const;
 
 	private:
 		struct Impl;

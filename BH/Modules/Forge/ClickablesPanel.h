@@ -5,7 +5,7 @@
 #include "../Maphack/ShrineMarks.h"
 
 namespace Drawing {
-	class Texthook;
+	class Buttonhook;
 }
 
 // The Forge's Clickables tab: the chests' markers, which are the registry's and
@@ -35,7 +35,7 @@ class ClickablesPanel : public MarkerPanel {
 		Drawing::Flexhook* form;
 		Drawing::MapIconhook* editor;
 		Passage does;
-		Drawing::Texthook* addAction;
+		Drawing::Buttonhook* addAction;
 
 		// The setting no shrine's marker is drawn without, and what it is called.
 		Toggle* drawn;

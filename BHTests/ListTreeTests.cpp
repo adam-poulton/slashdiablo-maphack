@@ -1,4 +1,5 @@
 #include "doctest.h"
+#include <random>
 #include <vector>
 #include "../BH/Drawing/ListTree.h"
 
@@ -110,4 +111,28 @@ TEST_CASE("A search is matched without its case or the spaces round it") {
 	CHECK(Finds("Zod Rune", Needle("d r")));
 	CHECK_FALSE(Finds("Amulet", Needle("ring")));
 	CHECK(Finds("Amulet", Needle("")));
+}
+
+TEST_CASE("A search keeps what it says it does, however the rows nest") {
+	std::mt19937 random(7);
+	for (int round = 0; round < 2000; round++) {
+		std::vector<Node> nodes;
+		std::vector<bool> found, expected;
+		const unsigned int count = random() % 14;
+		for (unsigned int i = 0; i < count; i++) {
+			nodes.push_back(Node(random() % 4, random() % 2 == 0));
+			found.push_back(random() % 4 == 0);
+		}
+		expected = found;
+		for (unsigned int i = 0; i < count; i++) {
+			if (!found[i])
+				continue;
+			const unsigned int end = End(nodes, i);
+			for (unsigned int under = i + 1; under < end; under++)
+				expected[under] = true;
+			for (int up = Parent(nodes, i); up >= 0; up = Parent(nodes, (unsigned int)up))
+				expected[up] = true;
+		}
+		REQUIRE(Matching(nodes, found) == expected);
+	}
 }

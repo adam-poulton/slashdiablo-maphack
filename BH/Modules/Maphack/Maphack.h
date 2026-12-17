@@ -83,13 +83,9 @@ class Maphack : public Module {
 		std::vector<MonsterMarks::Rule> legacyMonsterRules;
 
 		// How monsters are marked: the marker each starts from, and the rules,
-		// which the Forge's Monsters tab edits. The copy is the automap's own,
-		// taken again when the rules move on.
+		// which the Forge's Monsters tab edits.
 		MapIconStyle monsterStyles[MonsterMarks::RankCount];
 		MonsterMarks::RuleList monsterRules;
-		std::vector<MonsterMarks::Rule> drawnMonsterRules;
-		std::vector<unsigned int> drawnMonsterAuras;
-		unsigned int drawnMonsterRevision;
 
 		Townsfolk townsfolk;
 
@@ -102,13 +98,22 @@ class Maphack : public Module {
 		MapIconStyle chestStyles[ChestKind::KindCount];
 		unsigned int superChestScope;
 
-		// The kinds of shrine given a marker, as the window edits them, and the
-		// automap's own copy, taken again when they move on. A shrine's kind is
-		// known only from the shrine itself, so one is marked while the server
-		// has sent it and not from the level's presets.
+		// The kinds of shrine given a marker, as the window edits them. A shrine's
+		// kind is known only from the shrine itself, so one is marked while the
+		// server has sent it and not from the level's presets.
 		ShrineMarks::MarkList shrineMarks;
+
+		// The automap's own copy of how monsters, chests and shrines are marked, as
+		// last saved in the Forge: taken again when the Forge's store moves on (see
+		// ForgeStore::Revision), not as the Forge edits them.
+		MapIconStyle drawnMonsterStyles[MonsterMarks::RankCount];
+		std::vector<MonsterMarks::Rule> drawnMonsterRules;
+		std::vector<unsigned int> drawnMonsterAuras;
+		MapIconStyle drawnChestStyles[ChestKind::KindCount];
+		unsigned int drawnSuperChestScope;
 		std::vector<ShrineMarks::Mark> drawnShrineMarks;
-		unsigned int drawnShrineRevision;
+		unsigned int drawnForgeRevision;
+		void TakeForgeMarks();
 
 		// Anchors whose chest has been seen opened this game, by level and
 		// position. A preset knows nothing of whether its chest was opened, so a

@@ -19,6 +19,9 @@ namespace FilterSource {
 	// missing.
 	std::vector<std::string> Options(const std::string& selected);
 
+	// The file one of the options is read from, from the folder BH.dll is in.
+	std::string FileOf(const std::string& option);
+
 	// Reads the named filter into the config, falling back to the shipped one if
 	// it cannot be read or holds no rules. The selection is left alone either way:
 	// a file that is missing today is not a reason to forget which one was asked

@@ -1,6 +1,7 @@
 #include "ItemForge.h"
 #include <algorithm>
 #include <sstream>
+#include <unordered_map>
 #include "ConditionTree.h"
 #include "ItemFilter.h"
 
@@ -25,33 +26,6 @@ namespace ItemForge {
 		bool IsColorName(const std::string& name) {
 			const std::vector<std::string>& names = ColorNames();
 			return std::find(names.begin(), names.end(), name) != names.end();
-		}
-
-		void NormalizeLook(Look& look) {
-			MapIconStyle& marker = look.marker;
-			if (marker.icon >= MapIcon::IconCount)
-				marker.icon = MapIcon::None;
-			marker.size = (std::min)((std::max)(marker.size, MapIcon::MinSize), MapIcon::MaxSize);
-			marker.borderWidth = (std::min)((std::max)(marker.borderWidth, MapIcon::MinBorder),
-				MapIcon::MaxBorder);
-			if (marker.fillColor > MapIcon::NoColor)
-				marker.fillColor = MapIcon::NoColor;
-			if (marker.borderColor > MapIcon::NoColor)
-				marker.borderColor = MapIcon::NoColor;
-			if (marker.lineColor >= MapIcon::PaletteSize)
-				marker.lineColor = Look().marker.lineColor;
-			marker.fillOpacity = Drawing::Opacity::Snap(marker.fillOpacity,
-				MapIconStyle::IconOpacitySteps);
-			marker.borderOpacity = Drawing::Opacity::Snap(marker.borderOpacity,
-				MapIconStyle::IconOpacitySteps);
-			marker.lineOpacity = Drawing::Opacity::Snap(marker.lineOpacity,
-				MapIconStyle::LineOpacitySteps);
-
-			bool isColor = look.notify >= 0 && look.notify < (int)NotifyColors;
-			if (!isColor && look.notify != NotifyOff)
-				look.notify = NotifyDefault;
-			if (look.pingLevel > MaxPingLevel)
-				look.pingLevel = MaxPingLevel;
 		}
 
 		bool TierNamed(const std::vector<Tier>& tiers, size_t before, const std::string& name) {
@@ -214,6 +188,33 @@ namespace ItemForge {
 			plainName == other.plainName;
 	}
 
+	void NormalizeLook(Look& look) {
+		MapIconStyle& marker = look.marker;
+		if (marker.icon >= MapIcon::IconCount)
+			marker.icon = MapIcon::None;
+		marker.size = (std::min)((std::max)(marker.size, MapIcon::MinSize), MapIcon::MaxSize);
+		marker.borderWidth = (std::min)((std::max)(marker.borderWidth, MapIcon::MinBorder),
+			MapIcon::MaxBorder);
+		if (marker.fillColor > MapIcon::NoColor)
+			marker.fillColor = MapIcon::NoColor;
+		if (marker.borderColor > MapIcon::NoColor)
+			marker.borderColor = MapIcon::NoColor;
+		if (marker.lineColor >= MapIcon::PaletteSize)
+			marker.lineColor = Look().marker.lineColor;
+		marker.fillOpacity = Drawing::Opacity::Snap(marker.fillOpacity,
+			MapIconStyle::IconOpacitySteps);
+		marker.borderOpacity = Drawing::Opacity::Snap(marker.borderOpacity,
+			MapIconStyle::IconOpacitySteps);
+		marker.lineOpacity = Drawing::Opacity::Snap(marker.lineOpacity,
+			MapIconStyle::LineOpacitySteps);
+
+		bool isColor = look.notify >= 0 && look.notify < (int)NotifyColors;
+		if (!isColor && look.notify != NotifyOff)
+			look.notify = NotifyDefault;
+		if (look.pingLevel > MaxPingLevel)
+			look.pingLevel = MaxPingLevel;
+	}
+
 	void Normalize(Filter& filter) {
 		for (size_t i = 0; i < filter.tiers.size(); i++) {
 			Tier& tier = filter.tiers[i];
@@ -231,40 +232,49 @@ namespace ItemForge {
 			}
 		}
 
-		for (NamePart& part : filter.nameParts) {
-			part.name = Trimmed(part.name);
-			part.condition = Trimmed(part.condition);
-			if (part.change >= NameChangeCount)
-				part.change = Prefix;
-			if (part.change == Colour)
-				part.text = Upper(Trimmed(part.text));
-		}
+		for (NamePart& part : filter.nameParts)
+			Normalize(part);
 
 		for (Group& group : filter.groups) {
 			group.name = Trimmed(group.name);
-			for (Rule& rule : group.rules) {
-				rule.name = Trimmed(rule.name);
-				rule.condition = Trimmed(rule.condition);
-				rule.tier = Trimmed(rule.tier);
-				if (rule.tier.empty() || !FindTier(filter, rule.tier)) {
-					rule.tier.clear();
-					rule.sets = AllParts;
-				}
-				rule.sets &= AllParts;
-
-				// A part the rule takes from its tier is held as a new rule has
-				// it, so two rules that show an item alike are alike.
-				Look kept;
-				CopyParts(rule.look, rule.sets, kept);
-				NormalizeLook(kept);
-				rule.look = kept;
-			}
+			for (Rule& rule : group.rules)
+				Normalize(filter, rule);
 		}
 
-		for (TestItem& test : filter.testItems) {
-			test.name = Trimmed(test.name);
-			test.item = Trimmed(test.item);
+		for (TestItem& test : filter.testItems)
+			Normalize(test);
+	}
+
+	void Normalize(NamePart& part) {
+		part.name = Trimmed(part.name);
+		part.condition = Trimmed(part.condition);
+		if (part.change >= NameChangeCount)
+			part.change = Prefix;
+		if (part.change == Colour)
+			part.text = Upper(Trimmed(part.text));
+	}
+
+	void Normalize(const Filter& filter, Rule& rule) {
+		rule.name = Trimmed(rule.name);
+		rule.condition = Trimmed(rule.condition);
+		rule.tier = Trimmed(rule.tier);
+		if (rule.tier.empty() || !FindTier(filter, rule.tier)) {
+			rule.tier.clear();
+			rule.sets = AllParts;
 		}
+		rule.sets &= AllParts;
+
+		// A part the rule takes from its tier is held as a new rule has it, so
+		// two rules that show an item alike are alike.
+		Look kept;
+		CopyParts(rule.look, rule.sets, kept);
+		NormalizeLook(kept);
+		rule.look = kept;
+	}
+
+	void Normalize(TestItem& test) {
+		test.name = Trimmed(test.name);
+		test.item = Trimmed(test.item);
 	}
 
 	Filter Defaults() {
@@ -441,10 +451,9 @@ namespace ItemForge {
 						delete condition;
 				}
 
-				// Reads the text. False, with why, where it is not a condition the
-				// filter can judge by; it then matches nothing.
-				bool Read(const std::string& text, ItemFilterSettings settings,
-						std::string& problem) {
+				// Reads the text. False, with why in Problem(), where it is not a
+				// condition the filter can judge by; it then matches nothing.
+				bool Read(const std::string& text, ItemFilterSettings settings) {
 					ConditionTree::Node tree;
 					if (!ConditionTree::Parse(text, tree, &problem)) {
 						usable = false;
@@ -491,6 +500,9 @@ namespace ItemForge {
 					return !rule || rule->Evaluate(facts, context);
 				}
 
+				bool Usable() const { return usable; }
+				const std::string& Why() const { return problem; }
+
 			private:
 				Reading(const Reading&);
 				Reading& operator=(const Reading&);
@@ -498,9 +510,26 @@ namespace ItemForge {
 				::Rule* rule;
 				std::vector<Condition*> raw;
 				bool usable;
+				std::string problem;
 		};
 
-		typedef std::unique_ptr<Reading> ReadingPtr;
+		typedef std::shared_ptr<Reading> ReadingPtr;
+	}
+
+	struct Readings::Impl {
+		std::unordered_map<std::string, ReadingPtr> held;
+	};
+
+	Readings::Readings() : impl(new Impl()) {}
+
+	Readings::~Readings() {}
+
+	void Readings::Clear() {
+		impl->held.clear();
+	}
+
+	size_t Readings::Size() const {
+		return impl->held.size();
 	}
 
 	struct Compiled::Impl {
@@ -512,17 +541,30 @@ namespace ItemForge {
 		std::vector<ReadingPtr> nameParts;
 
 		ReadingPtr Read(const std::string& text, const ItemFilterSettings& settings,
-				Problem::Where where, unsigned int group, unsigned int index) {
-			ReadingPtr reading(new Reading());
-			std::string message;
-			if (!reading->Read(text, settings, message))
-				problems.push_back({ where, group, index, message });
+				Readings::Impl* readings, Problem::Where where, unsigned int group,
+				unsigned int index) {
+			ReadingPtr reading;
+			if (readings) {
+				std::unordered_map<std::string, ReadingPtr>::iterator held =
+					readings->held.find(text);
+				if (held != readings->held.end())
+					reading = held->second;
+			}
+			if (!reading) {
+				reading.reset(new Reading());
+				reading->Read(text, settings);
+				if (readings)
+					readings->held[text] = reading;
+			}
+			if (!reading->Usable())
+				problems.push_back({ where, group, index, reading->Why() });
 			return reading;
 		}
 	};
 
-	Compiled::Compiled(const Filter& filter, const ItemFilterSettings& settings) :
-			impl(new Impl()) {
+	Compiled::Compiled(const Filter& filter, const ItemFilterSettings& settings,
+			Readings* readings) : impl(new Impl()) {
+		Readings::Impl* kept = readings ? readings->impl.get() : NULL;
 		impl->source = filter;
 		Normalize(impl->source);
 		const Filter& source = impl->source;
@@ -532,14 +574,26 @@ namespace ItemForge {
 			impl->rules.push_back(std::vector<ReadingPtr>());
 			impl->looks.push_back(std::vector<Look>());
 			for (unsigned int r = 0; r < group.rules.size(); r++) {
-				impl->rules[g].push_back(impl->Read(group.rules[r].condition, settings,
+				impl->rules[g].push_back(impl->Read(group.rules[r].condition, settings, kept,
 					Problem::InRule, g, r));
 				impl->looks[g].push_back(Resolve(source, group.rules[r]));
 			}
 		}
 		for (unsigned int p = 0; p < source.nameParts.size(); p++)
 			impl->nameParts.push_back(impl->Read(source.nameParts[p].condition, settings,
-				Problem::InNamePart, 0, p));
+				kept, Problem::InNamePart, 0, p));
+
+		// Held by nothing but the readings, which is a reading no filter made
+		// ready with them has any use for.
+		if (kept) {
+			for (std::unordered_map<std::string, ReadingPtr>::iterator it = kept->held.begin();
+					it != kept->held.end();) {
+				if (it->second.use_count() == 1)
+					it = kept->held.erase(it);
+				else
+					++it;
+			}
+		}
 	}
 
 	Compiled::~Compiled() {}

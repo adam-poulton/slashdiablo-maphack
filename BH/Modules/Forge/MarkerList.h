@@ -207,13 +207,20 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// are what the view and the hit tests count in.
 		std::vector<unsigned int> shown;
 
-		// Parallel to shown: each name cut to the width the list was last drawn
-		// at, what a folded group says it hides, and where that is said.
-		std::vector<std::string> fitted;
-		std::vector<std::string> counts;
-		std::vector<unsigned int> countX;
+		// How a row's name is drawn: cut to the width the list was last drawn at,
+		// with what a folded group says it hides, and where that is said.
+		struct Fit {
+			bool made;
+			std::string name, count;
+			unsigned int countX;
+
+			Fit() : made(false), countX(0) {};
+		};
+
+		// Parallel to shown. Measuring thousands of names takes longer than a frame
+		// has, so each is fitted only once its row is drawn.
+		std::vector<Fit> fits;
 		unsigned int fittedWidth;
-		bool refit;
 
 		std::set<int> folded;		// groups' ids
 		std::string needle;			// what is searched for, as ListTree matches it
@@ -268,7 +275,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// All of these assume the lock is held.
 		bool Searching() const { return !needle.empty(); };
 		void Reshow();
-		void Refit(unsigned int width);
+		const Fit& Fitted(unsigned int place);
 		unsigned int MaxFirst() const;
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
@@ -313,15 +320,20 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 
 		void SetRows(const std::vector<MarkerListRow>& newRows);
 
+		// Gives one row again, the one with its id, without the others being looked
+		// at. Only what it says and how it is drawn can differ, not what it is under
+		// or what it can have done to it.
+		void SetRow(const MarkerListRow& row);
+
 		unsigned int GetXSize() { return xSize; };
 		unsigned int GetYSize() { return ySize; };
 		void SetSize(unsigned int width, unsigned int height);
 		void Resize(unsigned int width, unsigned int height) { SetSize(width, height); };
 
-		// How wide the widest row is with its marker ahead of its name, and how
-		// tall every row is together: what the list would be with room for all
-		// of it.
-		unsigned int GetNaturalXSize();
+		// As wide as the room it is given, its names cut to fit, and as tall as
+		// every row together. The layout asks several times a frame, and measuring
+		// the names of thousands of rows for it takes longer than the frame has.
+		unsigned int GetNaturalXSize() { return 0; };
 		unsigned int GetNaturalYSize();
 
 		// The marker picked, by id, -1 for none. Picking one brings it into view,

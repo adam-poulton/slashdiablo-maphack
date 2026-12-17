@@ -48,7 +48,8 @@ namespace Drawing {
 		// that are not groups themselves.
 		inline unsigned int CountUnder(const std::vector<Node>& nodes, unsigned int row) {
 			unsigned int count = 0;
-			for (unsigned int i = row + 1; i < End(nodes, row); i++)
+			const unsigned int end = End(nodes, row);
+			for (unsigned int i = row + 1; i < end; i++)
 				if (!nodes[i].group)
 					count++;
 			return count;
@@ -75,17 +76,29 @@ namespace Drawing {
 
 		// What a search keeps, given the rows it found: each of them, every group
 		// above one so that it is still seen in its place, and everything under a
-		// group that was found itself.
+		// group that was found itself. Each row is looked at a fixed number of
+		// times, as a list can hold thousands under one group.
 		inline std::vector<bool> Matching(const std::vector<Node>& nodes,
 				const std::vector<bool>& found) {
 			std::vector<bool> keep(nodes.size(), false);
-			for (unsigned int i = 0; i < nodes.size() && i < found.size(); i++) {
-				if (!found[i])
+			std::vector<int> parent(nodes.size(), -1);
+			std::vector<unsigned int> above;	// each deeper than the one before it
+			unsigned int until = 0;				// the end of the last group found
+			for (unsigned int i = 0; i < nodes.size(); i++) {
+				while (!above.empty() && nodes[above.back()].depth >= nodes[i].depth)
+					above.pop_back();
+				if (!above.empty() && nodes[above.back()].group)
+					parent[i] = (int)above.back();
+				above.push_back(i);
+
+				if (i < until)
+					keep[i] = true;
+				if (keep[i] || i >= found.size() || !found[i])
 					continue;
 				keep[i] = true;
-				for (unsigned int under = i + 1; under < End(nodes, i); under++)
-					keep[under] = true;
-				for (int up = Parent(nodes, i); up >= 0; up = Parent(nodes, (unsigned int)up))
+				until = End(nodes, i);
+				// What is above a row that is kept is kept already.
+				for (int up = parent[i]; up >= 0 && !keep[up]; up = parent[up])
 					keep[up] = true;
 			}
 			return keep;

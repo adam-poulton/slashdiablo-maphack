@@ -1,5 +1,7 @@
 #pragma once
+#include <functional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 #include "ConditionForm.h"
@@ -23,6 +25,8 @@ namespace Drawing {
 	class Emptyhook;
 	class Paragraphhook;
 	class Inputhook;
+	class Segmentedhook;
+	class Tablehook;
 	class Listhook;
 	class Tabhook;
 	class Togglehook;
@@ -54,7 +58,9 @@ namespace Drawing {
 // scrolled, is how the item comes out in a game, on an item made up to fit, as
 // the tester shows its items: its marker on the map and its label on the ground.
 //
-// A rule can also be made from a line of a BH.cfg filter, pasted in, or handed
+// Rules and name parts can also be imported from BH.cfg filter lines, pasted in
+// or read from a whole filter file, which are shown first as a table of every
+// line and what it becomes, to be ticked in and out. A rule can also be handed
 // over from another window, as the Codex does.
 //
 // A rule, a tier or a name part just made here, or a rule handed over, is one
@@ -97,8 +103,13 @@ class ItemPanel : public MarkerPanel {
 		bool built;
 
 		unsigned int view;				// a View
+		// What the list's rows were made from, and what moves on each time that
+		// changes.
+		unsigned int rowsView, rowsModel, rowsTests;
+		size_t rowsItems;
+		unsigned int rowsRevision;
 		int picked[ViewCount];			// the row each view last had picked, -1 for none
-		bool importing;					// a line is being pasted in, over the editor
+		bool importing;					// lines are being imported, over the editor
 		int importPicked;				// the row picked as that began
 
 		// What is in hand, and where it is in the model: a tier or a name part
@@ -117,7 +128,7 @@ class ItemPanel : public MarkerPanel {
 		// Every item and kind of item there is to name, for the form to offer and
 		// for saying what a rule with no name asks.
 		std::vector<ItemNames::Entry> itemEntries;
-		size_t itemEntriesFrom;				// how many items the game had when they were listed
+		size_t itemEntriesFrom;				// how many items and named stats the game had when they were listed
 
 		// The page what is picked is edited on, with the rows that say what it
 		// matches, and the tester's page: of many items together, or of what is
@@ -153,7 +164,7 @@ class ItemPanel : public MarkerPanel {
 
 		// What is laid down the editor's column, each part of it put away whole
 		// while the tab has no use for it: what to do with a list that has
-		// nothing in it, in the middle of the column, the line being pasted in,
+		// nothing in it, in the middle of the column, the lines being imported,
 		// and what edits or says the rest of the one picked. Within the last, its
 		// name, the room its page is laid in, and the preview.
 		Drawing::Emptyhook* emptyHint;
@@ -242,8 +253,9 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* testLevelsRow;
 		Drawing::Flexhook* testHintRow;
 		Drawing::Flexhook* testLines[TestLineCount];
-		Drawing::Flexhook* testGoRow;
-		Drawing::Flexhook* testCopyRow;
+		Drawing::Flexhook* testActionsRow;
+		Drawing::Buttonhook* testGoAction;
+		Drawing::Buttonhook* testCopyAction;
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> testPageLabels;
 		Drawing::Texthook* testLevels;
 		Drawing::Texthook* testHint;
@@ -252,11 +264,13 @@ class ItemPanel : public MarkerPanel {
 		std::string testSaid[TestLineCount];
 
 		// What is made of each item, by the groups that come with the Forge and
-		// for the player's, what those were, and what the game judged them by.
+		// for the player's, what those were, and what they were judged by: what
+		// the game judged by and the filter as it was.
 		std::vector<std::vector<ItemTrace>> presetTraces;
 		std::vector<ItemTrace> ownTraces;
 		std::vector<std::string> ownTested;
 		unsigned int testGeneration;
+		unsigned int testFilterRevision;
 		size_t testsFrom;
 		unsigned int testsRevision;		// moves on whenever any of that is made again
 
@@ -266,15 +280,49 @@ class ItemPanel : public MarkerPanel {
 		unsigned int testShownStamp;	// made of the items as they were last shown
 		unsigned int testShownRevision;
 
-		Drawing::Inputhook* importNameBox;
+		// The import page: where the lines come from, the text pasted or the
+		// filter file, which group rules with no heading go into, whether what
+		// comes in is switched on, whether lines commented out are taken, what
+		// that all adds, and the table of every line.
+		enum ImportSource { FromPaste, FromFile };
+		unsigned int importSource;			// an ImportSource
+		Drawing::Segmentedhook* importSourceChoice;
 		Drawing::Togglehook* importToggle;
-		Drawing::Inputhook* importBox;
-		Drawing::Flexhook* importProblemRow;
-		Drawing::Bannerhook* importProblemBanner;
-		bool importReady = false;		// there is a line to make a rule from
 		bool importEnabled;
-		std::string importProblem;		// what was wrong with the line, as last looked at,
-		std::string importRead;			// and the line it was wrong with
+		Drawing::Flexhook* importLinesRow;
+		Drawing::Inputhook* importBox;
+		Drawing::Flexhook* importFileRow;
+		Drawing::Combohook* importFileBox;
+		unsigned int importFileIndex;
+		Drawing::Flexhook* importIntoRow;
+		Drawing::Combohook* importIntoBox;
+		unsigned int importIntoIndex;
+		Drawing::Flexhook* importCommentedRow;
+		Drawing::Checkhook* importCommentedCheck;
+		bool importCommented;
+		Drawing::Paragraphhook* importSummary;
+		Drawing::Tablehook* importTable;
+		int importClicked = -1;				// the row of the table clicked
+
+		// What the lines were read from, as the source, the text or file and the
+		// model they were read against, and what was read. A text is read once
+		// it has stopped changing for a moment, since a long one takes a while.
+		std::vector<ItemForge::ImportEntry> importEntries;
+		unsigned int importReadSource;
+		std::string importReadFrom;
+		unsigned int importReadStamp;
+		std::string importTyped;
+		DWORD importTypedTick;
+		std::string importEmpty;			// what the table says with no lines
+		bool importCommentedTaken;			// as the entries were last ticked for it
+		bool importAnyCommented;			// whether any entry is commented out
+		bool importHeaded;					// whether any entry taken has a heading
+		std::vector<unsigned int> importShown;	// the entries the table has a row for
+		ItemForge::ImportAdded importAdded;	// what the entries taken add,
+		unsigned int importAddedTicks;		// as they were ticked
+		int importAddedInto;				// and into what
+		unsigned int importTicks;			// moves on whenever what is taken changes
+		unsigned int importShownTicks;		// as the table was last given its rows
 
 		// The preview, and the look it shows.
 		Drawing::Texthook* previewLabel;
@@ -282,12 +330,12 @@ class ItemPanel : public MarkerPanel {
 		LookTile::Look previewLook;
 		unsigned int previewStamp;		// the model the preview was last worked out for
 
-		Drawing::Texthook* addRuleAction;
-		Drawing::Texthook* addGroupAction;
-		Drawing::Texthook* importAction;
-		Drawing::Texthook* addTierAction;
-		Drawing::Texthook* addPartAction;
-		Drawing::Texthook* addTestAction;
+		Drawing::Buttonhook* addRuleAction;
+		Drawing::Buttonhook* addGroupAction;
+		Drawing::Buttonhook* addTierAction;
+		Drawing::Buttonhook* addPartAction;
+		Drawing::Buttonhook* addTestAction;
+		Drawing::Buttonhook* importAction;
 
 		// Asked for by a click, which is not on the thread the filter is changed
 		// on, and done as the panel next draws.
@@ -319,6 +367,9 @@ class ItemPanel : public MarkerPanel {
 		std::vector<std::string> ruleLabels;
 		unsigned int labelsStamp;
 		size_t labelsFrom;			// the items there were to name them by
+		// What each condition of a rule with no name asks, its items by their
+		// names, so that a rule is said again only once what it asks changes.
+		std::unordered_map<std::string, std::string> conditionsSaid;
 
 		unsigned int pingWidth, notifyWidth, tierWidth, changeWidth, colorWidth, soundWidth,
 			ownWidth;
@@ -333,6 +384,13 @@ class ItemPanel : public MarkerPanel {
 		bool ShowSilence();
 		void TakeModel();
 		void Commit();
+		bool Change(ItemForge::Shared::List list,
+			const std::function<void(ItemForge::Filter&)>& change);
+		void ChangeRule(const ItemForge::Rule& changed);
+		bool RulesListed() const;
+		void Relist(const MarkerListRow& row);
+		MarkerListRow GroupRow(unsigned int index) const;
+		MarkerListRow RuleRow(unsigned int flat) const;
 		void RefreshRules();
 		int FlatIndex(int group, int index) const;
 		int TargetGroup();
@@ -376,6 +434,7 @@ class ItemPanel : public MarkerPanel {
 		void LoadCondition(const std::string& condition);
 		bool CollectCondition(std::string& condition);
 		void EnsureItemEntries();
+		std::string ConditionSaid(const std::string& condition);
 		TestPick PickedTest(int id) const;
 		void JudgeTests();
 		void ShowBoard();
@@ -389,7 +448,11 @@ class ItemPanel : public MarkerPanel {
 		void CollectTest();
 		void CheckCondition(const std::string& condition);
 		void DoRequests();
-		bool ReadImport(ItemForge::Imported& imported);
+		void BeginImporting();
+		void ReadImportSource();
+		int ImportInto();
+		std::string ImportUnheaded();
+		void ShowImportRows();
 		void DoImport();
 		void StopImporting();
 		void UpdateActions();
@@ -406,6 +469,7 @@ class ItemPanel : public MarkerPanel {
 		void Sync();
 		bool ListsWithoutMarkers() { return true; };
 		void AppendRows(std::vector<MarkerListRow>& rows);
+		unsigned int RowsRevision();
 		void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
 			unsigned int& detailHeight, unsigned int& listMinHeight);
 		bool OverlayOpen() { return built && (form->OverlayOpen() || testForm->OverlayOpen()); };
@@ -420,14 +484,15 @@ class ItemPanel : public MarkerPanel {
 		// items ahead of it.
 		void AddRule(const ItemForge::Rule& rule) { handedRules.push_back(rule); };
 
-		// A rule, a tier or a name part just made, or the line a rule is being
-		// made from.
+		// A rule, a tier or a name part just made, or what an import adds.
 		std::string InHand() {
-			return importing ? "BH.cfg line" : !creating ? "" :
+			return importing ? ItemForge::ImportTitle(importAdded) : !creating ? "" :
 				editingKind == RuleKind ? "New rule" : editingKind == TierKind ? "New tier" :
 				editingKind == PartKind ? "New name part" : "";
 		};
-		bool CanConfirmInHand() { return !importing || importReady; };
+		bool CanConfirmInHand() {
+			return !importing || importAdded.rules + importAdded.nameParts > 0;
+		};
 		void DiscardInHand() { (importing ? importCancelled : createCancelled) = true; };
 		void ConfirmInHand() { (importing ? importSubmitted : createKept) = true; };
 

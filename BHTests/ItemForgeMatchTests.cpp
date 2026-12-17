@@ -1,4 +1,5 @@
 #include "doctest.h"
+#include <functional>
 #include <string>
 #include <vector>
 #include "Drawing/MapIcon/MapIcon.h"
@@ -242,8 +243,10 @@ TEST_CASE("The filter starts as a new install has it and moves on when it change
 	CHECK(shared.Get().tiers[0].look.pingLevel == 2);
 }
 
-TEST_CASE("The whole filter is one piece of text that reads back as it was") {
-	Shared shared;
+namespace {
+
+// A filter with something in each of its lists that a new install does not have.
+Filter Edited() {
 	Filter edited = Defaults();
 	Group group;
 	group.name = "Runes";
@@ -254,24 +257,210 @@ TEST_CASE("The whole filter is one piece of text that reads back as it was") {
 	rule.look.pingLevel = 2;
 	group.rules.push_back(rule);
 	edited.groups.push_back(group);
+	edited.tiers[0].look.pingLevel = 3;
 	edited.nameParts.erase(edited.nameParts.begin());
 	edited.testItems.push_back({ "My rune", "r30" });
-	shared.Set(edited);
+	Normalize(edited);
+	return edited;
+}
+
+}  // namespace
+
+TEST_CASE("Each list is a piece of text that reads back as it was") {
+	Shared shared;
+	shared.Set(Edited());
 
 	Shared other;
-	REQUIRE(other.SetJson(shared.Json()));
+	for (int list = 0; list < Shared::ListCount; list++) {
+		std::string text = shared.ListJson((Shared::List)list);
+		other.SetListJson((Shared::List)list, &text);
+	}
 	CHECK(other.Get() == shared.Get());
-	CHECK(other.Json() == shared.Json());
+	for (int list = 0; list < Shared::ListCount; list++)
+		CHECK(other.ListJson((Shared::List)list) == shared.ListJson((Shared::List)list));
+}
 
-	// Putting it back is what a revert does.
-	unsigned int revision = other.Revision();
-	REQUIRE(other.SetJson(Shared().Json()));
-	CHECK(other.Get() == Defaults());
-	CHECK(other.Revision() != revision);
+TEST_CASE("An edit is in force once it is kept, and not before") {
+	Shared shared;
+	const unsigned int inForce = shared.InForceRevision();
+	CHECK(shared.InForce() == Defaults());
+	CHECK_FALSE(shared.HasChanges());
 
-	CHECK_FALSE(other.SetJson("[]"));
-	CHECK_FALSE(other.SetJson("not json"));
-	CHECK(other.Get() == Defaults());
+	shared.Set(Edited());
+	CHECK(shared.Get() == Edited());
+	CHECK(shared.InForce() == Defaults());
+	CHECK(shared.InForceRevision() == inForce);
+	for (int list = 0; list < Shared::ListCount; list++)
+		CHECK(shared.Changed((Shared::List)list));
+	CHECK(shared.HasChanges());
+	CHECK(shared.RulesChanged());
+
+	// Kept a list at a time, as a save keeps them.
+	shared.Keep(Shared::Tiers);
+	CHECK_FALSE(shared.Changed(Shared::Tiers));
+	CHECK(shared.Changed(Shared::Groups));
+	CHECK(shared.InForceRevision() != inForce);
+	CHECK(shared.InForce().tiers == Edited().tiers);
+	CHECK(shared.InForce().groups == Defaults().groups);
+	for (int list = 0; list < Shared::ListCount; list++)
+		shared.Keep((Shared::List)list);
+	CHECK(shared.InForce() == Edited());
+	CHECK_FALSE(shared.HasChanges());
+
+	// Keeping what is in force already changes nothing.
+	const unsigned int kept = shared.InForceRevision();
+	shared.Keep(Shared::Groups);
+	CHECK(shared.InForceRevision() == kept);
+}
+
+TEST_CASE("One thing changed in place is what giving the whole filter back with it changed is") {
+	struct Edit {
+		Shared::List list;
+		std::function<void(Filter&)> change;
+	};
+	const Edit edits[] = {
+		{ Shared::Groups, [](Filter& filter) { filter.groups[0].rules[0].look.pingLevel = 4; } },
+		{ Shared::Groups, [](Filter& filter) { filter.groups[0].name = "Best runes"; } },
+		{ Shared::NameParts, [](Filter& filter) { filter.nameParts[1].text = "Changed"; } },
+		{ Shared::Tiers, [](Filter& filter) { filter.tiers[0].look.label = "%NAME%!"; } },
+		// The rules that name the tier are changed with it.
+		{ Shared::Tiers, [](Filter& filter) { RenameTier(filter, "T1", "Best"); } },
+		{ Shared::TestItems, [](Filter& filter) { filter.testItems[0].item = "r31"; } },
+	};
+	for (const Edit& edit : edits) {
+		Shared shared, other;
+		shared.Set(Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			shared.Keep((Shared::List)list);
+		other.Set(Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			other.Keep((Shared::List)list);
+
+		Filter whole = Edited();
+		edit.change(whole);
+		const unsigned int rules = other.RulesRevision(), before = shared.RulesRevision();
+		other.Set(whole);
+		unsigned int seen = shared.Revision();
+		const unsigned int was = seen;
+		CHECK(shared.Change(edit.list, edit.change, seen));
+
+		CHECK(shared.Get() == other.Get());
+		CHECK(seen == shared.Revision());
+		CHECK(seen != was);
+		CHECK((shared.RulesRevision() != before) == (other.RulesRevision() != rules));
+		CHECK(shared.InForce() == Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			CHECK(shared.Changed((Shared::List)list) == other.Changed((Shared::List)list));
+
+		// And the filter put back is no change at all.
+		shared.Set(Edited());
+		CHECK_FALSE(shared.HasChanges());
+	}
+}
+
+TEST_CASE("One thing changed and put back is no longer a change") {
+	Shared shared;
+	shared.Set(Edited());
+	for (int list = 0; list < Shared::ListCount; list++)
+		shared.Keep((Shared::List)list);
+
+	unsigned int seen = shared.Revision();
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].rules[0].name = "Named"; }, seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Best runes"; }, seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].rules[0].name.clear(); }, seen));
+	CHECK(shared.Changed(Shared::Groups));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Runes"; }, seen));
+	CHECK_FALSE(shared.HasChanges());
+}
+
+TEST_CASE("Nothing is changed in place in a filter that has moved on") {
+	Shared shared;
+	shared.Set(Edited());
+	unsigned int seen = shared.Revision();
+	shared.Set(Defaults());
+	const unsigned int stale = seen;
+	CHECK_FALSE(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Changed"; }, seen));
+	CHECK(seen == stale);
+	CHECK(shared.Get() == Defaults());
+}
+
+TEST_CASE("A change in place is made to the filter as it was read") {
+	Shared source;
+	source.Set(Edited());
+	std::string groups = source.ListJson(Shared::Groups), tiers = "[]";
+
+	// The rules name a tier there is not, so they are held with none, and that is
+	// what stays once one of them is changed.
+	Shared read;
+	read.SetListJson(Shared::Tiers, &tiers);
+	read.SetListJson(Shared::Groups, &groups);
+	CHECK(read.Get().groups[0].rules[0].tier.empty());
+	unsigned int seen = read.Revision();
+	CHECK(read.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Best runes"; }, seen));
+	read.SetListJson(Shared::Tiers, NULL);
+	CHECK(read.Get().tiers == Defaults().tiers);
+	CHECK(read.Get().groups[0].name == "Best runes");
+	CHECK(read.Get().groups[0].rules[0].tier.empty());
+}
+
+TEST_CASE("An edit undone by hand is no longer a change") {
+	Shared shared;
+	Filter edited = Defaults();
+	edited.tiers[0].look.pingLevel = 2;
+	shared.Set(edited);
+	CHECK(shared.Changed(Shared::Tiers));
+	shared.Set(Defaults());
+	CHECK_FALSE(shared.HasChanges());
+	CHECK(shared.InForce() == Defaults());
+}
+
+TEST_CASE("A change to the items the filter is tried on is no change to its rules") {
+	Shared shared;
+	const unsigned int rules = shared.RulesRevision();
+	Filter tried = Defaults();
+	tried.testItems.push_back({ "My rune", "r30" });
+	shared.Set(tried);
+	CHECK(shared.Changed(Shared::TestItems));
+	CHECK(shared.HasChanges());
+	CHECK_FALSE(shared.RulesChanged());
+	CHECK(shared.RulesRevision() == rules);
+
+	Filter retiered = tried;
+	retiered.tiers[0].look.pingLevel = 2;
+	shared.Set(retiered);
+	CHECK(shared.RulesChanged());
+	CHECK(shared.RulesRevision() != rules);
+}
+
+TEST_CASE("What is read is in force once it is kept") {
+	Shared source;
+	source.Set(Edited());
+
+	Shared read;
+	for (int list = 0; list < Shared::ListCount; list++) {
+		std::string text = source.ListJson((Shared::List)list);
+		read.SetListJson((Shared::List)list, &text);
+		read.Keep((Shared::List)list);
+	}
+	CHECK(read.InForce() == Edited());
+	CHECK_FALSE(read.HasChanges());
+
+	// Read back from the file, as a revert does, what was edited since.
+	Filter edited = read.Get();
+	edited.groups.clear();
+	read.Set(edited);
+	CHECK(read.Changed(Shared::Groups));
+	std::string groups = source.ListJson(Shared::Groups);
+	read.SetListJson(Shared::Groups, &groups);
+	read.Keep(Shared::Groups);
+	CHECK(read.Get() == Edited());
+	CHECK_FALSE(read.HasChanges());
 }
 
 TEST_CASE("The lists can be read from the file in any order") {

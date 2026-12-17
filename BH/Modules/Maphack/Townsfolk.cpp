@@ -49,7 +49,7 @@ static void __declspec(naked) MarkUnit_Interception() {
 static Patch* markUnitPatch = new Patch(Jump, D2CLIENT, { 0x61B40, 0 }, (int)MarkUnit_Interception, 5);
 
 Townsfolk::Townsfolk() : people(std::vector<Change>(TownsfolkMarks::People().size())),
-		drawn(TownsfolkMarks::People().size()), drawnRevision(people.Revision()) {
+		drawn(TownsfolkMarks::People().size()), drawnRevision(0) {
 }
 
 void Townsfolk::ReadConfig() {
@@ -107,12 +107,14 @@ bool Townsfolk::Draw(UnitAny* unit, int x, int y) {
 			!unit->pMonsterData->pMonStatsTxt->dwFlags.bInteract)
 		return false;
 
-	if (drawnRevision != people.Revision()) {
-		drawnRevision = people.Revision();
+	const unsigned int revision = BH::forge->GetStore().Revision();
+	if (drawnRevision != revision) {
+		drawnRevision = revision;
+		drawnEveryone = everyone;
 		drawn = people.Get();
 	}
 	const int person = PersonOf(unit->dwTxtFileNo);
-	const Mark mark = person >= 0 ? drawn[person].Over(everyone) : everyone;
+	const Mark mark = person >= 0 ? drawn[person].Over(drawnEveryone) : drawnEveryone;
 
 	POINT at = { x, y };
 	if (D2CLIENT_GetAutomapSize()) {

@@ -59,6 +59,11 @@ namespace FilterSource {
 		return options;
 	}
 
+	std::string FileOf(const std::string& option) {
+		return option.empty() || option.compare(Default) == 0 ? std::string(DefaultFile) :
+			FileFor(option);
+	}
+
 	// A file that parses but defines no rules is no more usable as a filter than
 	// one that is not there: whatever is in it, it is not what was asked for.
 	static bool Read(Config* config, const std::string& file) {
