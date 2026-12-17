@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -383,7 +384,12 @@ class ItemPanel : public MarkerPanel {
 		bool ShowSilence();
 		void TakeModel();
 		void Commit();
-		void CommitRule(const ItemForge::Rule& changed);
+		bool Change(ItemForge::Shared::List list,
+			const std::function<void(ItemForge::Filter&)>& change);
+		void ChangeRule(const ItemForge::Rule& changed);
+		bool RulesListed() const;
+		void Relist(const MarkerListRow& row);
+		MarkerListRow GroupRow(unsigned int index) const;
 		MarkerListRow RuleRow(unsigned int flat) const;
 		void RefreshRules();
 		int FlatIndex(int group, int index) const;

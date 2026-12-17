@@ -207,13 +207,20 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// are what the view and the hit tests count in.
 		std::vector<unsigned int> shown;
 
-		// Parallel to shown: each name cut to the width the list was last drawn
-		// at, what a folded group says it hides, and where that is said.
-		std::vector<std::string> fitted;
-		std::vector<std::string> counts;
-		std::vector<unsigned int> countX;
+		// How a row's name is drawn: cut to the width the list was last drawn at,
+		// with what a folded group says it hides, and where that is said.
+		struct Fit {
+			bool made;
+			std::string name, count;
+			unsigned int countX;
+
+			Fit() : made(false), countX(0) {};
+		};
+
+		// Parallel to shown. Measuring thousands of names takes longer than a frame
+		// has, so each is fitted only once its row is drawn.
+		std::vector<Fit> fits;
 		unsigned int fittedWidth;
-		bool refit;
 
 		std::set<int> folded;		// groups' ids
 		std::string needle;			// what is searched for, as ListTree matches it
@@ -268,8 +275,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// All of these assume the lock is held.
 		bool Searching() const { return !needle.empty(); };
 		void Reshow();
-		void Refit(unsigned int width);
-		void FitPlace(unsigned int place, unsigned int width);
+		const Fit& Fitted(unsigned int place);
 		unsigned int MaxFirst() const;
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
@@ -316,8 +322,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 
 		// Gives one row again, the one with its id, without the others being looked
 		// at. Only what it says and how it is drawn can differ, not what it is under
-		// or what it can have done to it. It is measured here, so this is for the
-		// draw thread.
+		// or what it can have done to it.
 		void SetRow(const MarkerListRow& row);
 
 		unsigned int GetXSize() { return xSize; };

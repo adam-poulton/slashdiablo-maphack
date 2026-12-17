@@ -732,24 +732,42 @@ void ItemPanel::Commit() {
 	RefreshRules();
 }
 
-// The same for the rule in hand alone, which is all that changes as it is edited.
-// Its label and its row are made again and no other's. Where the filter has been
-// changed by something else, it is taken as the tab next syncs.
-void ItemPanel::CommitRule(const ItemForge::Rule& changed) {
-	if (!shared->SetRule(editingGroup, editingIndex, changed, seenRevision))
-		return;
-	const bool listed = view == RulesView && rowsView == view && rowsModel == modelStamp;
-	model.groups[editingGroup].rules[editingIndex] = changed;
+// Makes a change to one thing, in the model and in what is shared, as
+// ItemForge::Shared::Change() has it. The rules' labels are left as they are, for
+// whoever changes a rule to see to. Where the filter has been changed by something
+// else nothing is done, and it is taken as the tab next syncs.
+bool ItemPanel::Change(Shared::List list, const std::function<void(Filter&)>& change) {
+	if (!shared->Change(list, change, seenRevision))
+		return false;
+	change(model);
 	modelStamp++;
+	labelsStamp = modelStamp;
+	return true;
+}
 
+// The rule in hand.
+void ItemPanel::ChangeRule(const ItemForge::Rule& changed) {
+	const bool listed = RulesListed();
+	if (!Change(Shared::Groups, [&](Filter& filter) {
+				filter.groups[editingGroup].rules[editingIndex] = changed;
+			}))
+		return;
 	const int flat = FlatIndex(editingGroup, editingIndex);
 	ruleLabels[flat] = RuleLabel(changed, changed.name.empty() ?
 		ConditionSaid(changed.condition) : std::string());
-	labelsStamp = modelStamp;
-	if (listed) {
-		list->SetRow(RuleRow(flat));
-		rowsModel = modelStamp;
-	}
+	if (listed)
+		Relist(RuleRow(flat));
+}
+
+// Whether the list has the rows of the groups and the rules as they are now.
+bool ItemPanel::RulesListed() const {
+	return view == RulesView && rowsView == view && rowsModel == modelStamp;
+}
+
+// Gives the list the one row a change has altered, where it had them all before it.
+void ItemPanel::Relist(const MarkerListRow& row) {
+	list->SetRow(row);
+	rowsModel = modelStamp;
 }
 
 void ItemPanel::RefreshRules() {
@@ -1134,19 +1152,13 @@ void ItemPanel::CollectTier() {
 	// it had, and its box says so once it is left.
 	std::string typed = Trim(nameBox->GetText());
 	const std::string had = kept.name;
-	const bool renamed = !typed.empty() && typed != had;
-	// The filter is copied only once the tier has changed: it holds every rule.
-	if (renamed || !(kept == model.tiers[editingIndex])) {
-		Filter candidate = model;
-		candidate.tiers[editingIndex] = kept;
-		if (renamed)
-			RenameTier(candidate, had, typed);
-		Normalize(candidate);
-		if (candidate != model) {
-			model = candidate;
-			Commit();
-		}
-	}
+	const bool renamed = !typed.empty() && typed != had && !FindTier(model, typed);
+	if (renamed || !(kept == model.tiers[editingIndex]))
+		Change(Shared::Tiers, [&](Filter& filter) {
+			filter.tiers[editingIndex] = kept;
+			if (renamed)
+				RenameTier(filter, had, typed);
+		});
 	ShowText(nameBox, model.tiers[editingIndex].name);
 	// The marker is left as the editor holds it, which is what it edits.
 	MapIconStyle marker = tier.look.marker;
@@ -1158,14 +1170,13 @@ void ItemPanel::CollectGroup() {
 	const std::string name = Trim(nameBox->GetText());
 	const ItemForge::Group& now = model.groups[editingIndex];
 	if (name != now.name || enabled != now.enabled) {
-		Filter candidate = model;
-		candidate.groups[editingIndex].name = name;
-		candidate.groups[editingIndex].enabled = enabled;
-		Normalize(candidate);
-		if (candidate != model) {
-			model = candidate;
-			Commit();
-		}
+		// Switching it changes the rows of every rule in it as well.
+		const bool alone = RulesListed() && enabled == now.enabled;
+		if (Change(Shared::Groups, [&](Filter& filter) {
+					filter.groups[editingIndex].name = name;
+					filter.groups[editingIndex].enabled = enabled;
+				}) && alone)
+			Relist(GroupRow(editingIndex));
 	}
 	group.name = model.groups[editingIndex].name;
 	group.enabled = model.groups[editingIndex].enabled;
@@ -1190,15 +1201,9 @@ void ItemPanel::CollectPart() {
 		(colorIndex < colors.size() ? colors[colorIndex] : std::string()) : textBox->GetText();
 
 	Normalize(kept);
-	if (!(kept == model.nameParts[editingIndex])) {
-		Filter candidate = model;
-		candidate.nameParts[editingIndex] = kept;
-		Normalize(candidate);
-		if (candidate != model) {
-			model = candidate;
-			Commit();
-		}
-	}
+	if (!(kept == model.nameParts[editingIndex]))
+		Change(Shared::NameParts,
+			[&](Filter& filter) { filter.nameParts[editingIndex] = kept; });
 	part = model.nameParts[editingIndex];
 	if (asked)
 		CheckCondition(part.condition);
@@ -1210,15 +1215,9 @@ void ItemPanel::CollectTest() {
 	testForm->Collect(kept.item);
 
 	Normalize(kept);
-	if (!(kept == model.testItems[editingIndex])) {
-		Filter candidate = model;
-		candidate.testItems[editingIndex] = kept;
-		Normalize(candidate);
-		if (candidate != model) {
-			model = candidate;
-			Commit();
-		}
-	}
+	if (!(kept == model.testItems[editingIndex]))
+		Change(Shared::TestItems,
+			[&](Filter& filter) { filter.testItems[editingIndex] = kept; });
 }
 
 void ItemPanel::CollectRule() {
@@ -1297,7 +1296,7 @@ void ItemPanel::CollectRule() {
 
 	Normalize(model, kept);
 	if (kept != model.groups[editingGroup].rules[editingIndex])
-		CommitRule(kept);
+		ChangeRule(kept);
 	if (retiered) {
 		// The controls are filled again from what the rule now is, which is no
 		// less one just made.
@@ -2301,12 +2300,16 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 
 	unsigned int flat = 0;
 	for (unsigned int g = 0; g < model.groups.size(); g++) {
-		const ItemForge::Group& each = model.groups[g];
-		listed.push_back(MarkerListRow::Group(PlaceId((int)g), GroupLabel(each))
-			.Switched(each.enabled).Movable().Removable().Named(each.name));
-		for (unsigned int r = 0; r < each.rules.size(); r++, flat++)
+		listed.push_back(GroupRow(g));
+		for (unsigned int r = 0; r < model.groups[g].rules.size(); r++, flat++)
 			listed.push_back(RuleRow(flat));
 	}
+}
+
+MarkerListRow ItemPanel::GroupRow(unsigned int index) const {
+	const ItemForge::Group& each = model.groups[index];
+	return MarkerListRow::Group(PlaceId((int)index), GroupLabel(each))
+		.Switched(each.enabled).Movable().Removable().Named(each.name);
 }
 
 // The row of a rule, by its place among them all.

@@ -1,4 +1,5 @@
 #include "doctest.h"
+#include <functional>
 #include <string>
 #include <vector>
 #include "Drawing/MapIcon/MapIcon.h"
@@ -312,75 +313,100 @@ TEST_CASE("An edit is in force once it is kept, and not before") {
 	CHECK(shared.InForceRevision() == kept);
 }
 
-TEST_CASE("One rule changed is what giving the whole filter back with it changed is") {
-	Filter start = Edited();
-	start.groups[0].rules.push_back(start.groups[0].rules[0]);
-	ItemForge::Rule changed = start.groups[0].rules[1];
-	changed.name = "  Spaced  ";
-	changed.tier = "No such tier";
-	changed.look.label = "%NAME%!";
-	Filter whole = start;
-	whole.groups[0].rules[1] = changed;
+TEST_CASE("One thing changed in place is what giving the whole filter back with it changed is") {
+	struct Edit {
+		Shared::List list;
+		std::function<void(Filter&)> change;
+	};
+	const Edit edits[] = {
+		{ Shared::Groups, [](Filter& filter) { filter.groups[0].rules[0].look.pingLevel = 4; } },
+		{ Shared::Groups, [](Filter& filter) { filter.groups[0].name = "Best runes"; } },
+		{ Shared::NameParts, [](Filter& filter) { filter.nameParts[1].text = "Changed"; } },
+		{ Shared::Tiers, [](Filter& filter) { filter.tiers[0].look.label = "%NAME%!"; } },
+		// The rules that name the tier are changed with it.
+		{ Shared::Tiers, [](Filter& filter) { RenameTier(filter, "T1", "Best"); } },
+		{ Shared::TestItems, [](Filter& filter) { filter.testItems[0].item = "r31"; } },
+	};
+	for (const Edit& edit : edits) {
+		Shared shared, other;
+		shared.Set(Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			shared.Keep((Shared::List)list);
+		other.Set(Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			other.Keep((Shared::List)list);
 
-	Shared shared, other;
-	shared.Set(start);
-	other.Set(whole);
-	const unsigned int before = shared.Revision(), rules = shared.RulesRevision();
-	unsigned int seen = before;
-	CHECK(shared.SetRule(0, 1, changed, seen));
-	CHECK(shared.Get() == other.Get());
-	CHECK(shared.Revision() != before);
-	CHECK(seen == shared.Revision());
-	CHECK(shared.RulesRevision() != rules);
-	CHECK(shared.InForce() == Defaults());
+		Filter whole = Edited();
+		edit.change(whole);
+		const unsigned int rules = other.RulesRevision(), before = shared.RulesRevision();
+		other.Set(whole);
+		unsigned int seen = shared.Revision();
+		const unsigned int was = seen;
+		CHECK(shared.Change(edit.list, edit.change, seen));
 
-	// What is given is kept as it was given, for a list read after it.
-	std::string tiers = other.ListJson(Shared::Tiers);
-	shared.SetListJson(Shared::Tiers, &tiers);
-	CHECK(shared.Get() == other.Get());
+		CHECK(shared.Get() == other.Get());
+		CHECK(seen == shared.Revision());
+		CHECK(seen != was);
+		CHECK((shared.RulesRevision() != before) == (other.RulesRevision() != rules));
+		CHECK(shared.InForce() == Edited());
+		for (int list = 0; list < Shared::ListCount; list++)
+			CHECK(shared.Changed((Shared::List)list) == other.Changed((Shared::List)list));
 
-	// The same rule again is no change.
-	const unsigned int after = shared.Revision();
-	CHECK(shared.SetRule(0, 1, changed, seen));
-	CHECK(shared.Revision() == after);
+		// And the filter put back is no change at all.
+		shared.Set(Edited());
+		CHECK_FALSE(shared.HasChanges());
+	}
 }
 
-TEST_CASE("One rule changed and put back is no longer a change") {
-	Filter start = Edited();
-	start.groups[0].rules.push_back(start.groups[0].rules[0]);
+TEST_CASE("One thing changed and put back is no longer a change") {
 	Shared shared;
-	shared.Set(start);
+	shared.Set(Edited());
 	for (int list = 0; list < Shared::ListCount; list++)
 		shared.Keep((Shared::List)list);
-	CHECK_FALSE(shared.HasChanges());
 
 	unsigned int seen = shared.Revision();
-	ItemForge::Rule first = start.groups[0].rules[0], second = start.groups[0].rules[1];
-	first.name = "First";
-	second.name = "Second";
-	CHECK(shared.SetRule(0, 0, first, seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].rules[0].name = "Named"; }, seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Best runes"; }, seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].rules[0].name.clear(); }, seen));
 	CHECK(shared.Changed(Shared::Groups));
-	CHECK(shared.SetRule(0, 1, second, seen));
-	CHECK(shared.SetRule(0, 1, start.groups[0].rules[1], seen));
-	CHECK(shared.Changed(Shared::Groups));
-	CHECK(shared.SetRule(0, 0, start.groups[0].rules[0], seen));
+	CHECK(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Runes"; }, seen));
 	CHECK_FALSE(shared.HasChanges());
 }
 
-TEST_CASE("One rule is not changed in a filter that has moved on, or where there is none") {
+TEST_CASE("Nothing is changed in place in a filter that has moved on") {
 	Shared shared;
 	shared.Set(Edited());
 	unsigned int seen = shared.Revision();
-	ItemForge::Rule changed = Edited().groups[0].rules[0];
-	changed.name = "Changed";
-	CHECK_FALSE(shared.SetRule(0, 1, changed, seen));
-	CHECK_FALSE(shared.SetRule(1, 0, changed, seen));
-
 	shared.Set(Defaults());
 	const unsigned int stale = seen;
-	CHECK_FALSE(shared.SetRule(0, 0, changed, seen));
+	CHECK_FALSE(shared.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Changed"; }, seen));
 	CHECK(seen == stale);
 	CHECK(shared.Get() == Defaults());
+}
+
+TEST_CASE("A change in place is made to the filter as it was read") {
+	Shared source;
+	source.Set(Edited());
+	std::string groups = source.ListJson(Shared::Groups), tiers = "[]";
+
+	// The rules name a tier there is not, so they are held with none, and that is
+	// what stays once one of them is changed.
+	Shared read;
+	read.SetListJson(Shared::Tiers, &tiers);
+	read.SetListJson(Shared::Groups, &groups);
+	CHECK(read.Get().groups[0].rules[0].tier.empty());
+	unsigned int seen = read.Revision();
+	CHECK(read.Change(Shared::Groups,
+		[](Filter& filter) { filter.groups[0].name = "Best runes"; }, seen));
+	read.SetListJson(Shared::Tiers, NULL);
+	CHECK(read.Get().tiers == Defaults().tiers);
+	CHECK(read.Get().groups[0].name == "Best runes");
+	CHECK(read.Get().groups[0].rules[0].tier.empty());
 }
 
 TEST_CASE("An edit undone by hand is no longer a change") {

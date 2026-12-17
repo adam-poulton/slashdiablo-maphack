@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <mutex>
 #include <string>
 #include "ItemForge.h"
@@ -35,13 +36,17 @@ namespace ItemForge {
 			// Nothing changes where this is the filter already held.
 			void Set(const Filter& filter);
 
-			// Changes one rule, as Set() of the whole filter with it changed would,
-			// without the filter being copied or read through: it can hold
-			// thousands, and a rule changes with every key pressed while it is
-			// edited. seen is the Revision() the caller's copy was taken at, and is
-			// brought up to what it is now. False, changing nothing, where the
-			// filter has changed since then or has no such rule.
-			bool SetRule(unsigned int group, unsigned int index, const Rule& rule,
+			// Changes one thing in place, as Set() of the whole filter with it
+			// changed would, without the filter being copied: it can hold thousands
+			// of rules, and one thing in it changes with every key pressed while it
+			// is edited. list is the one the thing is in.
+			//
+			// change is handed a filter in its one form and leaves it in that form,
+			// and is called more than once, each time with another copy of it. seen
+			// is the Revision() the caller's own copy was taken at, and is brought
+			// up to what it is now. False, with change never called, where the
+			// filter has changed since then.
+			bool Change(List list, const std::function<void(Filter&)>& change,
 				unsigned int& seen);
 
 			// Moves on each time the filter changes, so a copy can be told from
@@ -85,6 +90,7 @@ namespace ItemForge {
 			mutable std::mutex guard;
 			Filter given;			// as it was handed in, a rule's tier not yet looked for
 			Filter held;			// the same, in its one form
+			bool settled;			// the two are the same
 			Filter kept;			// each list as it was read or last kept
 			Filter inForce;			// those lists, in the one form
 			Filter defaults;
