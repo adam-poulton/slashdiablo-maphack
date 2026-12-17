@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 #include "../Item/DropSounds.h"
+#include "../Item/GameStats.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/Item.h"
 #include "../Item/ItemSample.h"
@@ -184,7 +185,7 @@ namespace {
 	// What a test item is, in words.
 	std::string TestSaid(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
 		return ItemNames::Describe(entries, ConditionRows::Read(test.item), SaidItems,
-			ConditionForm::SkillName);
+			ConditionForm::GameNames());
 	}
 
 	std::string TestLabel(const TestItem& test, const std::vector<ItemNames::Entry>& entries) {
@@ -807,7 +808,7 @@ std::string ItemPanel::ConditionSaid(const std::string& condition) {
 	if (known != conditionsSaid.end())
 		return known->second;
 	std::string said = ItemNames::Describe(itemEntries, ConditionRows::Read(condition),
-		SaidItems, ConditionForm::SkillName);
+		SaidItems, ConditionForm::GameNames());
 	conditionsSaid[condition] = said;
 	return said;
 }
@@ -974,11 +975,14 @@ void ItemPanel::LoadCondition(const std::string& condition) {
 }
 
 // Every item the game has and every kind of item, by name. Listed again when
-// the game has more items than it did, which is once its tables are read.
+// the game has more items than it did, or more stats with a name, as its tables
+// are read one after another. What is said of a condition is worked out again with
+// them, as it names both.
 void ItemPanel::EnsureItemEntries() {
-	if (!itemEntries.empty() && itemEntriesFrom == ItemAttributeMap.size())
+	const size_t known = ItemAttributeMap.size() + GameStats::All().size();
+	if (!itemEntries.empty() && itemEntriesFrom == known)
 		return;
-	itemEntriesFrom = ItemAttributeMap.size();
+	itemEntriesFrom = known;
 	std::vector<std::pair<std::string, std::string>> items;
 	for (const std::pair<const std::string, ItemAttributes*>& item : ItemAttributeMap)
 		if (item.second)

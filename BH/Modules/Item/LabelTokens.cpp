@@ -27,16 +27,18 @@ namespace LabelTokens {
 		}
 
 		// 0 where label starts with typed, 1 where a word of it does, 2 where
-		// typed is anywhere in it or in stat, and -1 where it is in neither.
+		// typed is anywhere in it, in stat or in also, and -1 where it is in none
+		// of them.
 		int StatRank(const std::string& label, const std::string& stat,
-				const std::string& typed) {
+				const std::string& also, const std::string& typed) {
 			size_t at = label.find(typed);
 			if (at == 0)
 				return 0;
 			for (; at != std::string::npos; at = label.find(typed, at + 1))
 				if (label[at - 1] == ' ')
 					return 1;
-			if (label.find(typed) != std::string::npos || stat.find(typed) != std::string::npos)
+			if (label.find(typed) != std::string::npos || stat.find(typed) != std::string::npos ||
+					also.find(typed) != std::string::npos)
 				return 2;
 			return -1;
 		}
@@ -187,7 +189,7 @@ namespace LabelTokens {
 		const std::string wanted = Upper(typed);
 		std::vector<const StatEntry*> ranked[3];
 		for (const StatEntry& each : stats) {
-			int rank = StatRank(Upper(each.label), Upper(each.stat), wanted);
+			int rank = StatRank(Upper(each.label), Upper(each.stat), Upper(each.also), wanted);
 			if (rank >= 0)
 				ranked[rank].push_back(&each);
 		}

@@ -7,7 +7,7 @@ namespace ConditionStats {
 	namespace {
 		// The words the filter reads as a number asked of an item, of the
 		// character or of the game (ItemFilter.cpp, Condition::BuildConditions).
-		const Kind Names[] = {
+		const Kind Offered[] = {
 			{ "FCR", "Faster cast rate", NoParam },
 			{ "IAS", "Increased attack speed", NoParam },
 			{ "FHR", "Faster hit recovery", NoParam },
@@ -61,8 +61,8 @@ namespace ConditionStats {
 			{ "CLVL", "Character level", NoParam },
 			{ "DIFF", "Difficulty", NoParam },
 			{ "FILTLVL", "Filter level", NoParam },
-			{ "STAT", "Stat by number", NumberParam },
-			{ "CHARSTAT", "Character stat by number", NumberParam },
+			{ "STAT", "Other item stat", StatParam },
+			{ "CHARSTAT", "Character stat", StatParam },
 		};
 
 		const Choice ClassNames[] = {
@@ -105,7 +105,7 @@ namespace ConditionStats {
 	}
 
 	const std::vector<Kind>& Kinds() {
-		static const std::vector<Kind> kinds(Names, Names + sizeof(Names) / sizeof(Names[0]));
+		static const std::vector<Kind> kinds(Offered, Offered + sizeof(Offered) / sizeof(Offered[0]));
 		return kinds;
 	}
 
@@ -185,13 +185,13 @@ namespace ConditionStats {
 		return kinds[kind].word + std::to_string(param < 0 ? 0 : param);
 	}
 
-	std::string Label(const std::string& what, const SkillNamer& skillName) {
+	std::string Label(const std::string& what, const Names& names) {
 		// A sum is said as its parts.
 		if (what.find('+') != std::string::npos) {
 			std::string said, part;
 			std::stringstream parts(what);
 			while (std::getline(parts, part, '+'))
-				said += (said.empty() ? "" : " + ") + Label(part, skillName);
+				said += (said.empty() ? "" : " + ") + Label(part, names);
 			return said;
 		}
 
@@ -202,7 +202,7 @@ namespace ConditionStats {
 		const Kind& named = Kinds()[kind];
 		switch (named.param) {
 		case SkillParam: {
-			std::string skill = skillName ? skillName(param) : std::string();
+			std::string skill = names.skill ? names.skill(param) : std::string();
 			if (skill.empty())
 				skill = "Skill " + std::to_string(param);
 			if (std::string(named.word) == "CHSK")
@@ -219,19 +219,45 @@ namespace ConditionStats {
 			const char* one = ChoiceLabel(Classes(), param);
 			return one ? std::string(one) + " skills" : "Class " + std::to_string(param) + " skills";
 		}
-		case NumberParam:
-			return std::string(named.label) + " " + std::to_string(param);
+		case StatParam: {
+			const bool character = std::string(named.word) == "CHARSTAT";
+			std::string stat = names.stat ? names.stat(param) : std::string();
+			if (stat.empty())
+				return (character ? "Character stat " : "Stat ") + std::to_string(param);
+			return character ? stat + " (character)" : stat;
+		}
 		default:
 			return named.label;
 		}
 	}
 
-	std::string Describe(const ConditionRows::StatRow& row, const SkillNamer& skillName) {
-		std::string said = Label(row.what, skillName) + " ";
+	bool Shown(char op, int value, int scale, int& shown) {
+		// More than one less is at least.
+		const int held = op == '>' ? value + 1 : value;
+		if (scale < 1 || held % scale != 0)
+			return false;
+		shown = held / scale;
+		return true;
+	}
+
+	int Held(char op, int shown, int scale) {
+		if (op == '>')
+			return (shown > 0 ? shown : 1) * scale - 1;
+		return shown * scale;
+	}
+
+	std::string Describe(const ConditionRows::StatRow& row, const Names& names) {
+		unsigned int kind = 0;
+		int param = 0, shown = 0;
+		const bool scaled = names.scale && Split(row.what, kind, param) &&
+			Kinds()[kind].param == StatParam;
+		if (!Shown(row.op, row.value, scaled ? names.scale(param) : 1, shown))
+			return row.what + row.op + std::to_string(row.value);
+		std::string said = Label(row.what, names) + " ";
 		switch (row.op) {
-		case '>': return said + std::to_string(row.value + 1) + "+";
-		case '<': return said + "under " + std::to_string(row.value);
-		default: return said + std::to_string(row.value);
+		case '>': return said + std::to_string(shown) + "+";
+		case '<': return said + "under " + std::to_string(shown);
+		default: return said + std::to_string(shown);
 		}
 	}
 }

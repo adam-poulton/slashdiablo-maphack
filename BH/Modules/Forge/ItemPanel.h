@@ -128,7 +128,7 @@ class ItemPanel : public MarkerPanel {
 		// Every item and kind of item there is to name, for the form to offer and
 		// for saying what a rule with no name asks.
 		std::vector<ItemNames::Entry> itemEntries;
-		size_t itemEntriesFrom;				// how many items the game had when they were listed
+		size_t itemEntriesFrom;				// how many items and named stats the game had when they were listed
 
 		// The page what is picked is edited on, with the rows that say what it
 		// matches, and the tester's page: of many items together, or of what is

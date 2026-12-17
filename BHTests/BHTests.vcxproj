@@ -107,6 +107,7 @@
     <ClCompile Include="ListTreeTests.cpp" />
     <ClCompile Include="LabelTokensTests.cpp" />
     <ClCompile Include="StatHelpTests.cpp" />
+    <ClCompile Include="GameStatsTests.cpp" />
     <ClCompile Include="ColumnsTests.cpp" />
     <ClCompile Include="FlexSolverTests.cpp" />
     <ClCompile Include="TableRowsTests.cpp" />
@@ -305,6 +306,8 @@
     <ClCompile Include="..\BH\Modules\Item\TestItems.cpp" />
     <ClCompile Include="..\BH\Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="..\BH\Modules\Item\StatHelp.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\GameStats.cpp" />
+    <ClCompile Include="..\BH\Modules\Codex\StatVocabulary.cpp" />
     <ClCompile Include="..\BH\Modules\Item\DropSounds.cpp" />
     <ClCompile Include="..\BH\Modules\Item\SoundPcm.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemNames.cpp" />

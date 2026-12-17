@@ -10,7 +10,7 @@ namespace Drawing {
 /*
  * What a box written in tokens offers as one is typed in it: the tokens, and
  * once a stat's token is put in, the stats it can name, by their number in
- * ItemStatCost.txt and worded as the Codex words them.
+ * ItemStatCost.txt and by the names GameStats has for them.
  */
 namespace TokenCompletions {
 	// What is offered for the text with the caret where it is.
