@@ -33,7 +33,7 @@ namespace {
 	const char* const kHudSection = "RaceHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideFar, HudBlock::SideMiddle, 3, 0 };
 	const HudStyle::Options kHudStyle = { "Race HUD", HudStyle::NamesAndFigures,
-		HudStyle::Standard };
+		HudStyle::Standard, false };
 
 	const RunModel kNoRuns;
 

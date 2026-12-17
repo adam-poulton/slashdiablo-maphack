@@ -79,6 +79,46 @@ TEST_CASE("each colour's name is drawn in it, and black's in one that can be rea
 	}
 }
 
+TEST_CASE("rainbow is the one name after the colours, and no colour of the game's") {
+	const std::vector<std::string>& names = HudStyle::RainbowColorNames();
+	const std::vector<std::string>& colors = HudStyle::ColorNames();
+	REQUIRE(names.size() == colors.size() + 1);
+	CHECK(std::vector<std::string>(names.begin(), names.end() - 1) == colors);
+	CHECK(names[HudStyle::Rainbow] == "Rainbow");
+	CHECK(HudStyle::ColorOf(HudStyle::Rainbow) == White);
+}
+
+TEST_CASE("a rainbow reads from red to purple in bands of two letters") {
+	CHECK(HudStyle::RainbowText("abcdefghijkl", 0) ==
+		"\377c1ab\377c8cd\377c9ef\377c2gh\377c3ij\377c;kl");
+	CHECK(HudStyle::RainbowText("", 3) == "");
+}
+
+TEST_CASE("a rainbow moves a letter to the right at each step, and comes round") {
+	CHECK(HudStyle::RainbowText("abcdefghijkl", 1) ==
+		"\377c;a\377c1bc\377c8de\377c9fg\377c2hi\377c3jk\377c;l");
+	CHECK(HudStyle::RainbowText("abcdefghijkl", 12) == HudStyle::RainbowText("abcdefghijkl", 0));
+	CHECK(HudStyle::RainbowText("ab", 0xFFFFFFFF).length() > 2);
+
+	CHECK(HudStyle::RainbowStep(0) == 0);
+	CHECK(HudStyle::RainbowStep(79) == 0);
+	CHECK(HudStyle::RainbowStep(80) == 1);
+}
+
+TEST_CASE("a rainbow's bands line up at the right end of lines of any length") {
+	CHECK(HudStyle::RainbowText("kl", 0) == "\377c;kl");
+	CHECK(HudStyle::RainbowText("ijkl", 0) == "\377c3ij\377c;kl");
+}
+
+TEST_CASE("a space in a rainbow takes up a letter's place and no code") {
+	CHECK(HudStyle::RainbowText("a  b", 0) == "\377c3a  \377c;b");
+}
+
+TEST_CASE("a line's own colour code wins over the rainbow from where it is") {
+	CHECK(HudStyle::RainbowText("ab\377c5cd", 0) == "\377c;ab\377c5cd");
+	CHECK(HudStyle::RainbowText("\377c5cd", 4) == "\377c5cd");
+}
+
 TEST_CASE("a background is none or a quarter, whatever the file says") {
 	for (unsigned int percent : { 0, 25, 50, 75, 100 })
 		CHECK(HudStyle::SnapBackground(percent) == percent);

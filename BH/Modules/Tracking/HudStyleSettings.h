@@ -20,6 +20,7 @@ namespace HudStyle {
 		const char* prefix;
 		Writing writing;
 		Style defaults;
+		bool rainbow;	// whether a HUD of lines offers Rainbow among its colours
 	};
 
 	// Reads the style from BH's config, from a module's LoadConfig. A size and a

@@ -39,7 +39,7 @@ namespace {
 	const char* const kHudSection = "SessionHud";
 	const HudBlock::Place kHudPlace = { HudBlock::SideMiddle, HudBlock::SideNear, 0, 3 };
 	const HudStyle::Options kHudStyle = { "Session HUD", HudStyle::NamesAndFigures,
-		HudStyle::Standard };
+		HudStyle::Standard, false };
 
 	std::string FiguresKey(int view) {
 		return std::string("Session HUD ") + HudLayout::NameOf((HudLayout::View)view) + " Figures";
