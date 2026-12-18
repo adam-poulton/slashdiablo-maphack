@@ -49,23 +49,23 @@ namespace ItemForge {
 				IsColor(action.dotColor) || IsColor(action.pxColor) || IsColor(action.lineColor);
 		}
 
-		// A line that carries on, as what it does to the name. False where it
-		// writes on both sides of the name at once, which no one name part does.
-		bool ReadNameChange(const std::string& text, NamePart& part) {
+		// A line that carries on, as what it does to the name.
+		void ReadNameChange(const std::string& text, NamePart& part) {
 			const std::string token = NameToken;
 			size_t at = text.find(token);
 			if (at == std::string::npos) {
 				part.change = Replace;
 				part.text = text;
-				return true;
+				return;
 			}
-			if (text.find(token, at + token.length()) != std::string::npos)
-				return false;
 
 			std::string before = text.substr(0, at);
 			std::string after = text.substr(at + token.length());
-			if (!before.empty() && !after.empty())
-				return false;
+			if ((!before.empty() && !after.empty()) || after.find(token) != std::string::npos) {
+				part.change = Around;
+				part.text = text;
+				return;
+			}
 
 			// A colour and nothing else ahead of the name is the name's colour.
 			if (after.empty() && before.length() > 2 && before[0] == '%' &&
@@ -76,13 +76,12 @@ namespace ItemForge {
 					if (known == color) {
 						part.change = Colour;
 						part.text = color;
-						return true;
+						return;
 					}
 				}
 			}
 			part.change = after.empty() ? Prefix : Suffix;
 			part.text = after.empty() ? before : after;
-			return true;
 		}
 
 		bool SameBut(const Look& one, const Look& other, unsigned int parts) {
@@ -136,9 +135,8 @@ namespace ItemForge {
 			if (!named) {
 				part.change = Prefix;
 				part.text.clear();
-			} else if (!ReadNameChange(label, part)) {
-				return Fail(error, "It writes on both sides of the name: "
-					"add it as two name parts, one for each side");
+			} else {
+				ReadNameChange(label, part);
 			}
 			if (described)
 				part.description = Trimmed(action.description);
@@ -533,7 +531,7 @@ namespace ItemForge {
 		if (already > 0)
 			leaves.push_back(Number(already) + " already in the Forge");
 		if (refused > 0)
-			leaves.push_back(Number(refused) + " that cannot come across");
+			leaves.push_back(Number(refused) + " with errors");
 		if (commented > 0)
 			leaves.push_back(Number(commented) + " commented out");
 		if (unticked > 0)
@@ -543,6 +541,30 @@ namespace ItemForge {
 		if (!leaves.empty())
 			text += " Leaves out " + Listed(leaves) + ".";
 		return text;
+	}
+
+	bool IsListed(const ImportEntry& entry, ImportShow show, bool commented) {
+		if (entry.commentedOut && !commented)
+			return false;
+		switch (show) {
+		case ShowNew: return entry.status == ImportEntry::Ready;
+		case ShowAlreadyIn: return entry.status == ImportEntry::AlreadyIn;
+		case ShowErrors: return entry.status == ImportEntry::Refused;
+		default: return true;
+		}
+	}
+
+	std::vector<std::string> ImportShowLabels(const std::vector<ImportEntry>& entries,
+			bool commented) {
+		static const char* const Labels[ImportShowCount] = { "All", "New", "Already in", "Errors" };
+		std::vector<std::string> labels;
+		for (int show = 0; show < ImportShowCount; show++) {
+			unsigned int listed = 0;
+			for (const ImportEntry& entry : entries)
+				listed += IsListed(entry, (ImportShow)show, commented) ? 1 : 0;
+			labels.push_back(std::string(Labels[show]) + " " + Number(listed));
+		}
+		return labels;
 	}
 
 	std::string ImportTitle(const ImportAdded& added) {

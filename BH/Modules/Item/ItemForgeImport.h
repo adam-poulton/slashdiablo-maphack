@@ -84,6 +84,22 @@ namespace ItemForge {
 	std::vector<ImportEntry> ReadImport(const std::string& text, const Filter& filter,
 		const std::map<std::string, std::string>& aliases, const ItemFilterSettings& settings);
 
+	// Which of the entries are listed, by what became of them.
+	enum ImportShow {
+		ShowAll,
+		ShowNew,
+		ShowAlreadyIn,
+		ShowErrors,
+		ImportShowCount
+	};
+
+	// Whether an entry is listed, with those commented out or without.
+	bool IsListed(const ImportEntry& entry, ImportShow show, bool commented);
+
+	// What each ImportShow is called, with how many entries it lists: "Errors 3".
+	std::vector<std::string> ImportShowLabels(const std::vector<ImportEntry>& entries,
+		bool commented);
+
 	// What adding the entries taken made of a filter.
 	struct ImportAdded {
 		unsigned int rules;
