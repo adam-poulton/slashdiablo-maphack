@@ -31,15 +31,21 @@ namespace Drawing {
 		int align;		// None, Center or Right: where its heading and its cells stand in it
 		bool sorts;		// whether a click on its heading sorts the rows by it
 		bool wraps;		// whether a line too long for it goes on to the next, or is cut short
+		unsigned int most;	// the lines one goes on for before it is cut short, 0 for any number
 
 		TableColumn(const std::string& header, unsigned int least, unsigned int weight = 0,
 				TextColor color = Tokens::Text::Body) :
 			header(header), least(least), weight(weight), color(color), align(None), sorts(false),
-			wraps(false) {};
+			wraps(false), most(0) {};
 
 		TableColumn Aligned(int where) const { TableColumn column = *this; column.align = where; return column; };
 		TableColumn Sorting() const { TableColumn column = *this; column.sorts = true; return column; };
-		TableColumn Wrapping() const { TableColumn column = *this; column.wraps = true; return column; };
+		TableColumn Wrapping(unsigned int lines = 0) const {
+			TableColumn column = *this;
+			column.wraps = true;
+			column.most = lines;
+			return column;
+		};
 	};
 
 	// One cell of a row: a line of words, or several lines one under another.
@@ -48,22 +54,26 @@ namespace Drawing {
 	// as an item's rarity is, and takes its column's otherwise. One that says a
 	// number is sorted by the number. One that is Marked() draws a mark from
 	// Icons in place of its words, which are still what it is sorted by: a tick
-	// down a column that is yes or no.
+	// down a column that is yes or no. One that is Ticked() is a tick box, which
+	// is clicked apart from the rest of its row. Its column is CHECK_BOX_SIZE wide
+	// at the least.
 	struct TableCell {
 		std::vector<std::string> lines;
 		TextColor color;	// Disabled for the column's
 		bool numbered;
 		int number;
 		int mark;			// an Icons::Kind, or -1 for the words
+		int tick;			// -1 for no box, 0 for an empty one, 1 for a ticked one
 
-		TableCell() : color(Disabled), numbered(false), number(0), mark(-1) {};
+		TableCell() : color(Disabled), numbered(false), number(0), mark(-1), tick(-1) {};
 		TableCell(const char* text) : TableCell(std::string(text)) {};
-		TableCell(const std::string& text) : color(Disabled), numbered(false), number(0), mark(-1) {
+		TableCell(const std::string& text) : color(Disabled), numbered(false), number(0), mark(-1),
+				tick(-1) {
 			if (!text.empty())
 				lines.push_back(text);
 		};
 		TableCell(const std::vector<std::string>& lines) : lines(lines), color(Disabled),
-			numbered(false), number(0), mark(-1) {};
+			numbered(false), number(0), mark(-1), tick(-1) {};
 
 		TableCell Colored(TextColor in) const { TableCell cell = *this; cell.color = in; return cell; };
 		TableCell Numbered(int by) const {
@@ -73,6 +83,7 @@ namespace Drawing {
 			return cell;
 		};
 		TableCell Marked(int icon) const { TableCell cell = *this; cell.mark = icon; return cell; };
+		TableCell Ticked(bool on) const { TableCell cell = *this; cell.tick = on ? 1 : 0; return cell; };
 	};
 
 	typedef std::vector<TableCell> TableRow;
@@ -148,7 +159,9 @@ namespace Drawing {
 			bool pressedBody;			// whether it went down among the lines
 			TableRows::Line pressedLine;	// the line it went down on, or none
 			bool pressedAction;			// whether it went down on the row's action
+			int pressedTick;			// the row whose tick box it went down on, or -1
 			std::function<void(int)> onRowClicked;
+			std::function<void(int)> onTicked;
 			std::string emptyText;
 
 			// How wide each piece of text measured, since the same words are laid
@@ -187,6 +200,10 @@ namespace Drawing {
 			// neither.
 			int HeaderAt(unsigned int x, unsigned int y);
 			int PlaceAt(unsigned int x, unsigned int y);
+
+			// The row whose tick box a point is on, or -1.
+			int TickAt(unsigned int x, unsigned int y);
+			bool HasTick(int row);
 
 			unsigned int ThumbHeight();
 			unsigned int ThumbTop();
@@ -273,6 +290,20 @@ namespace Drawing {
 			void SetRowAction(Icons::Kind icon, std::function<void(int)> handler);
 			void SetRowActionOffered(bool offered) { Lock(); rowActionOffered = offered; Unlock(); };
 
+			// What to do when a row's tick box is clicked, told which row. The box is
+			// left as it is: what ticking means, and whether it is ticked, is the
+			// caller's, who answers with SetRowTicked(). A click on a box neither
+			// picks its row nor clicks it.
+			void SetOnTicked(std::function<void(int)> handler) { Lock(); onTicked = handler; Unlock(); };
+
+			// Ticks or clears a row's box where it has one, leaving the rows, the view
+			// and what is picked as they are.
+			void SetRowTicked(int row, bool on);
+
+			// Does what a click on the box of the row picked does, as the space bar
+			// does with the keyboard on the table. False where there is no such box.
+			bool TickSelected();
+
 			// What is said in the middle of the table while it has no rows, so
 			// that a search leaving nothing does not leave headings over a blank.
 			void SetEmptyText(const std::string& text) { Lock(); emptyText = text; Unlock(); };
@@ -299,9 +330,9 @@ namespace Drawing {
 			// A stop for the Tab key. With the keyboard on it the arrows, Page Up
 			// and Down, Home and End scroll it, or move what is picked in a table
 			// that selects, where Enter and Space do what a click on the line
-			// would. ScrollKey() and SelectKey() are the same, without Enter and
-			// Space, for a panel that drives its table from wherever the keyboard
-			// is.
+			// would, or Space ticks the row's box where it has one. ScrollKey() and
+			// SelectKey() are the same, without Enter and Space, for a panel that
+			// drives its table from wherever the keyboard is.
 			bool IsFocusable() { return true; };
 			bool OnFocusKey(bool up, BYTE key);
 			bool ScrollKey(bool up, BYTE key);

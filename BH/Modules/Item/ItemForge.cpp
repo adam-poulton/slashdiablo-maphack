@@ -405,11 +405,42 @@ namespace ItemForge {
 			return part.text + name;
 		case Suffix:
 			return name + part.text;
+		case Around:
+			return WrapLabel(part.text, name);
 		case Replace:
 			return part.text;
 		default:
 			return name;
 		}
+	}
+
+	std::string CarryText(unsigned int from, unsigned int to, const std::string& text) {
+		const std::string token = NameToken;
+		if (from == to)
+			return text;
+		if (to == Colour)
+			return std::string();
+		if (from == Colour)
+			return to == Around && IsColorName(text) ? "%" + text + "%" + token :
+				to == Around ? token : std::string();
+
+		const size_t first = text.find(token);
+		if (to == Around) {
+			if (first != std::string::npos)
+				return text;
+			return from == Suffix ? token + text : text + token;
+		}
+		if (from != Around || first == std::string::npos)
+			return text;
+
+		const size_t last = text.rfind(token);
+		const std::string before = text.substr(0, first), after = text.substr(last + token.length());
+		return to == Prefix ? before : to == Suffix ? after : before + after;
+	}
+
+	bool LosesName(const NamePart& part) {
+		return part.change == Around && !part.text.empty() &&
+			part.text.find(NameToken) == std::string::npos;
 	}
 
 	std::string WrapLabel(const std::string& label, const std::string& name) {

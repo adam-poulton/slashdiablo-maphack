@@ -255,8 +255,10 @@ table->SetColumns(columns);
   `Tablehook::WidthOf` over every row it will ever hold and not only the ones
   a search leaves, so that the columns do not move as the rows change.
 - A cell is a line of text, or several. In a column that is `Wrapping()` a line
-  too long for it goes on to the next line, and elsewhere it is cut short. A row
-  is as tall as its tallest cell, and has a rule under it.
+  too long for it goes on to the next line, and elsewhere it is cut short.
+  `Wrapping(4)` cuts it short after four lines, for words of any length that are
+  shown in full somewhere else. A row is as tall as its tallest cell, and has a
+  rule under it.
 - A heading in gold is `Sorting()`: a click sorts by it upwards, again
   downwards, and a third time puts the rows back as they were given. The
   heading sorted by is white, with an arrow in the accent. A cell that is
@@ -264,6 +266,13 @@ table->SetColumns(columns);
 - A cell that is `Marked()` draws an icon in place of its words: a tick down a
   column that is yes or no. Number such cells so that the column sorts both
   ways.
+- A cell that is `Ticked()` is a tick box, in a column at least `CHECK_BOX_SIZE`
+  wide. It is clicked apart from its row: the click neither picks the row nor
+  clicks it, so a row can be read without changing what is ticked. Space ticks
+  the row picked. `SetOnTicked` is told which row, and the panel, which holds
+  what is ticked, answers with `SetRowTicked`. A row that cannot be ticked is
+  given a plain empty cell and has no box. The Forge's import page is the worked
+  example.
 - Rows lift under the mouse only once `SetOnRowClicked` is given a handler or
   the table is `SetSelects(true)`. A table that is only read does not offer to
   be clicked.

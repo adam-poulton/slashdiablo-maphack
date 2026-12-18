@@ -1,4 +1,5 @@
 #include "ItemPanel.h"
+#include "ForgeCodec.h"
 #include "ForgeControls.h"
 #include "ForgeFile.h"
 #include "TokenCompletions.h"
@@ -26,7 +27,6 @@
 #include "../../Drawing/Molecules/Buttonhook/Buttonhook.h"
 #include "../../Drawing/Molecules/Inputhook/Inputhook.h"
 #include "../../Drawing/Molecules/Noticehook.h"
-#include "../../Drawing/Molecules/Paragraphhook.h"
 #include "../../Drawing/Organisms/Listhook/Listhook.h"
 #include "../../Drawing/Organisms/MapIconhook/MapIconhook.h"
 #include "../../Drawing/Organisms/Popups.h"
@@ -85,6 +85,21 @@ using namespace ItemForge;
 #define IP_IMPORT_EMPTY		"Paste lines from BH.cfg, or the whole file, to see what each becomes."
 #define IP_IMPORT_NO_LINES	"None of what is pasted is an ItemDisplay line."
 
+// The least the table of lines is shown in, and the page under it of the one picked.
+// A line of the table goes on for so many lines of text and no more, since a row that
+// the table's least does not hold whole would be drawn past its end; the page has all
+// of it. The rows over them are as many as the page can have, with two lines of what
+// the import adds.
+#define IP_IMPORT_SUMMARY	(Tokens::Space::XS + 2 * PARAGRAPH_LINE_HEIGHT + Tokens::Space::S)
+#define IP_IMPORT_TABLE_MIN	84
+#define IP_IMPORT_CELL_MOST	4
+#define IP_IMPORT_PAGE_MIN	84
+#define IP_IMPORT_ROW_PADDING	(MAP_ICON_ROW_HEIGHT - PARAGRAPH_LINE_HEIGHT)
+#define IP_IMPORT_HEAD		(DIVIDER_WIDTH + Tokens::Space::S)
+#define IP_IMPORT_ROWS		7
+
+#define IP_PART_NAMELESS	"Without %NAME% in it, this leaves the item's name out."
+
 #define IP_GROUP_SEARCH_HINT	"Search groups"
 #define IP_GROUP_SEARCH_EMPTY	"No groups match"
 
@@ -112,6 +127,20 @@ namespace {
 
 	const char* const ImportSources[] = { "Paste", "Filter file" };
 
+	// The lines said of one picked to be looked over, in the order of ItemPanel's
+	// ImportLine.
+	const char* const ImportLineLabels[] = { "As written", "Matches", "Becomes",
+		"Description", "Problem", "Left out" };
+
+	// What the table says where none of the lines read are of the sort listed, in
+	// the order of ImportShow.
+	const char* const ImportNoneShown[ImportShowCount] = {
+		"Every line is commented out.",
+		"No new lines.",
+		"No line is already in the Forge.",
+		"No line has an error.",
+	};
+
 	const char* const NotifyDefaultLabel = "Item's own colour";
 	const char* const NotifyOffLabel = "Not announced";
 
@@ -127,7 +156,7 @@ namespace {
 	// What a name part does, in the order of ItemForge::NameChange.
 	const char* const ChangeLabels[NameChangeCount] = {
 		"Colours the name", "Goes before the name", "Goes after the name",
-		"Replaces the name",
+		"Goes around the name", "Replaces the name",
 	};
 
 	// The room a rule's items are given where it is said by what it asks.
@@ -154,6 +183,7 @@ namespace {
 			case Colour: label = "Colour " + part.text; break;
 			case Prefix: label = "Before: " + part.text; break;
 			case Suffix: label = "After: " + part.text; break;
+			case Around: label = "Around: " + part.text; break;
 			default: label = "Becomes " + part.text; break;
 			}
 		}
@@ -231,7 +261,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		importIntoIndex(0), importCommented(false), importReadSource(FromPaste),
 		importReadStamp(0), importTypedTick(0), importCommentedTaken(false),
 		importAnyCommented(false), importHeaded(false), importAddedTicks(0), importAddedInto(-1),
-		importTicks(0), importShownTicks(0), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
+		importTicks(0), ruleSetsIcon(false), ruleLine(MapIconOverride::LineUnchanged),
 		pingIndex(0), notifyIndex(0), tierIndex(0), doesIndex(0), changeIndex(Prefix),
 		colorIndex(0), soundIndex(0), soundRevision(0), tracked(true), enabled(true),
 		testGeneration(0), testFilterRevision(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
@@ -324,29 +354,59 @@ void ItemPanel::BuildControls() {
 	importFileRow = AddFormRow(importForm, "File");
 	importFileBox = combo(importFileRow, IP_INPUT_MIN, &importFileIndex,
 		std::vector<std::string>(1, FilterSource::Default));
-	importIntoRow = AddFormRow(importForm, "Into");
-	importIntoBox = combo(importIntoRow, IP_INPUT_MIN, &importIntoIndex,
+	importPairRow = AddPairRow(importForm);
+	importIntoField = AddField(importPairRow, "Into");
+	importIntoBox = combo(importIntoField, IP_INPUT_MIN, &importIntoIndex,
 		std::vector<std::string>(1, IP_IMPORT_NEW_GROUP));
-	Flexhook* importOnRow = AddFormRow(importForm, "Switched on");
-	importToggle = importOnRow->Add(new Togglehook(importOnRow->GetContent(), 0, 0, &importEnabled));
+	Flexhook* importOnField = AddField(importPairRow, "Switched on");
+	importToggle = importOnField->Add(new Togglehook(importOnField->GetContent(), 0, 0, &importEnabled));
+	importFields.Add(importPairRow, importIntoField);
+	importFields.Add(importPairRow, importOnField);
 	importCommentedRow = AddFormRow(importForm, "");
 	importCommentedCheck = importCommentedRow->Add(Check(importCommentedRow->GetContent(),
 		&importCommented, "Include lines commented out"));
 	on(importCommentedCheck);
-	Flexhook* summaryRow = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column));
+	// Two lines tall whether or not what is said takes both, so that the table stays
+	// where it is under a box being ticked.
+	Rule summaryRule;
+	summaryRule.least = IP_IMPORT_SUMMARY;
+	Flexhook* summaryRow = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column),
+		summaryRule);
 	summaryRow->SetAlign(Flex::AlignStretch);
 	importSummary = summaryRow->Add(new Paragraphhook(summaryRow->GetContent(), 0, 0, "",
 		Tokens::Text::Muted));
+	importShowRow = AddFormRow(importForm, "Show");
+	importShowChoice = importShowRow->Add(new Segmentedhook(importShowRow->GetContent(), 0, 0,
+		&importShow, ImportShowLabels(std::vector<ImportEntry>(), false)));
+	importForm->AddSpace(Tokens::Space::XS);
 	importTable = importForm->Add(new Tablehook(importForm->GetContent(), 0, 0, 0, 0),
-		Rule::Grow().Aligned(Flex::AlignStretch));
+		Rule::Grow(1, IP_IMPORT_TABLE_MIN).Aligned(Flex::AlignStretch));
 	importTable->SetColumns({
-		TableColumn("", 0).Aligned(Center),
+		TableColumn("", CHECK_BOX_SIZE).Aligned(Center),
 		TableColumn("Line", 0, 0, Tokens::Text::Muted).Aligned(Right),
 		TableColumn("Name", 80, 2),
-		TableColumn("Condition", 120, 3, Tokens::Text::Value).Wrapping(),
-		TableColumn("Becomes", 90, 2, Tokens::Text::Value).Wrapping(),
+		TableColumn("Condition", 120, 3, Tokens::Text::Value).Wrapping(IP_IMPORT_CELL_MOST),
+		TableColumn("Becomes", 90, 2, Tokens::Text::Value).Wrapping(IP_IMPORT_CELL_MOST),
 	});
-	importTable->SetOnRowClicked([this](int row) { importClicked = row; });
+	importTable->SetSelects(true);
+	importTable->SetOnTicked([this](int row) { importTicked = row; });
+
+	importDetail = importForm->Add(new Flexhook(importForm->GetContent(), Flexhook::Column));
+	importDetail->SetAlign(Flex::AlignStretch);
+	importDetail->AddDivider();
+	importDetail->AddSpace(Tokens::Space::S);
+	importDetailRegion = importDetail->Add(
+		new Flexhook(importDetail->GetContent(), Flexhook::Column), Rule::Grow());
+	importPage = new Scrollhook(tab, 0, 0, 0, 0);
+	importPage->SetActive(false);
+	HookGroup* said = importPage->GetContent();
+	for (int i = 0; i < ImportLineCount; i++) {
+		importLabels[i] = FieldLabel(said, ImportLineLabels[i]);
+		importValues[i].text = new Paragraphhook(said, 0, 0, "",
+			i == ImportWrong ? Tokens::Text::Danger : Tokens::Text::Body);
+	}
+	importTileLabel = FieldLabel(said, IP_PREVIEW_LABEL);
+	importTile = new LookTile(said);
 
 	// What edits the one picked. Its name and whether it is used stay where
 	// they are, over the page, which scrolls in the room the column has left.
@@ -377,8 +437,8 @@ void ItemPanel::BuildControls() {
 	editPage = new FormPage(tab);
 	nameRow->SetPadding(0, 0, (int)editPage->Gutter(), 0);
 	summaryRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::S);
-	for (Flexhook* row : { importFromRow, importLinesRow, importFileRow, importIntoRow, importOnRow,
-			importCommentedRow })
+	for (Flexhook* row : { importFromRow, importLinesRow, importFileRow, importPairRow,
+			importCommentedRow, importShowRow })
 		row->SetPadding(0, 0, (int)editPage->Gutter(), 0);
 	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
 	auto pageRow = [&](const char* text) {
@@ -519,6 +579,8 @@ void ItemPanel::BuildControls() {
 	textBox = TokenCompletions::OfferTokens(box(partWithRow, ""), LabelTokens::InLabel);
 	colorWidth = ComboWidth(ColorNames());
 	colorBox = combo(partWithRow, colorWidth, &colorIndex, ColorNames());
+	partNamelessRow = pageRow("");
+	label(partNamelessRow, "", Tokens::Text::Danger)->SetText("%s", IP_PART_NAMELESS);
 	partDescriptionRow = pageRow("Description");
 	partDescriptionBox = TokenCompletions::OfferTokens(
 		box(partDescriptionRow, "Added to the item's properties"),
@@ -1193,12 +1255,16 @@ void ItemPanel::CollectPart() {
 	kept.description = partDescriptionBox->GetText();
 	bool asked = CollectCondition(kept.condition);
 
-	// A colour is picked from the colours there are; anything else is written.
-	// Changing between the two starts what it is written with afresh.
+	// A colour is picked from the colours there are; anything else is written, and
+	// is carried over as far as it still says something.
 	const std::vector<std::string>& colors = ColorNames();
-	if (changeIndex != kept.change && (changeIndex == Colour || kept.change == Colour)) {
-		textBox->Clear();
-		colorIndex = 0;
+	if (changeIndex != kept.change) {
+		const std::string had = kept.change == Colour ? kept.text : textBox->GetText();
+		const std::string carried = CarryText(kept.change, changeIndex, had);
+		if (carried != textBox->GetText())
+			FillBox(textBox, carried);
+		if (changeIndex == Colour || kept.change == Colour)
+			colorIndex = 0;
 	}
 	kept.change = changeIndex;
 	kept.text = changeIndex == Colour ?
@@ -1357,10 +1423,13 @@ void ItemPanel::BeginImporting() {
 
 	importEnabled = true;
 	importCommented = false;
+	importShow = ShowAll;
+	importTicked = -1;
 	importEntries.clear();
 	importReadFrom.clear();
 	importTyped.clear();
 	importReadStamp = 0;
+	importReads++;
 	importTicks++;
 	wantNameFocus = true;
 }
@@ -1412,6 +1481,7 @@ void ItemPanel::ReadImportSource() {
 			entry.take = importCommented;
 	}
 	importCommentedTaken = importCommented;
+	importReads++;
 	importTicks++;
 }
 
@@ -1436,13 +1506,20 @@ std::string ItemPanel::ImportUnheaded() {
 	return file.empty() ? std::string(IP_IMPORT_GROUP) : file;
 }
 
-// Gives the table a row for each line it shows, which are all of them but those
-// commented out while they are left out, under the headings they are under.
+// Gives the table a row for each line it shows, which are those of the sort asked
+// for, without those commented out while they are left out, under the headings they
+// are under. The line picked stays picked while it is still one of them.
 void ItemPanel::ShowImportRows() {
-	if (importShownTicks == importTicks)
+	const bool again = importShownReads != importReads;
+	if (!again && importShownAs == importShow && importShownCommented == importCommented)
 		return;
-	importShownTicks = importTicks;
+	const int picked = again ? -1 : PickedImport();
+	importShownReads = importReads;
+	importShownAs = importShow;
+	importShownCommented = importCommented;
+	importShowChoice->SetOptions(ImportShowLabels(importEntries, importCommented));
 
+	int pickedRow = -1;
 	importShown.clear();
 	std::vector<TableRow> rows;
 	std::vector<std::string> headings;
@@ -1450,8 +1527,10 @@ void ItemPanel::ShowImportRows() {
 	const std::string unheaded = ImportUnheaded();
 	for (unsigned int i = 0; i < importEntries.size(); i++) {
 		const ImportEntry& entry = importEntries[i];
-		if (entry.commentedOut && !importCommented)
+		if (!IsListed(entry, (ImportShow)importShow, importCommented))
 			continue;
+		if ((int)i == picked)
+			pickedRow = (int)importShown.size();
 		importShown.push_back(i);
 		const bool part = entry.imported.kind == Imported::IsNamePart;
 		const std::string& name = part ? entry.imported.part.name : entry.imported.rule.name;
@@ -1459,8 +1538,8 @@ void ItemPanel::ShowImportRows() {
 			entry.imported.rule.condition;
 
 		TableRow row;
-		row.push_back(entry.take ? TableCell("Taken").Marked(Icons::Check).Numbered(0) :
-			TableCell().Numbered(1));
+		// One that cannot be taken has no box to tick.
+		row.push_back(entry.status == ImportEntry::Ready ? TableCell().Ticked(entry.take) : TableCell());
 		row.push_back(TableCell(std::to_string(entry.line)).Numbered((int)entry.line));
 		row.push_back(TableCell(entry.status == ImportEntry::Refused ? std::string() : name));
 		row.push_back(TableCell(entry.status == ImportEntry::Refused ? entry.text : condition));
@@ -1474,8 +1553,162 @@ void ItemPanel::ShowImportRows() {
 		headings.push_back(entry.heading.empty() ? unheaded : entry.heading);
 		headed |= !entry.heading.empty();
 	}
-	importTable->SetEmptyText(importEmpty);
+	importTable->SetEmptyText(importEntries.empty() ? importEmpty :
+		std::string(ImportNoneShown[importShow]));
 	importTable->SetRows(rows, headed ? TableRows::Runs(headings) : std::vector<TableSection>());
+	importTable->SetSelectedRow(pickedRow);
+}
+
+// The entry picked in the table, or -1 for none.
+int ItemPanel::PickedImport() {
+	const int row = importTable->GetSelectedRow();
+	if (row < 0 || row >= (int)importShown.size() || importShown[row] >= importEntries.size())
+		return -1;
+	return (int)importShown[row];
+}
+
+// Says what there is to say of the line picked, again only where another is picked
+// or what is taken has changed, since a name part taken changes what items are called.
+void ItemPanel::ShowImportDetail() {
+	const int picked = PickedImport();
+	if (picked == importDetailed && importDetailTicks == importTicks)
+		return;
+	if (picked != importDetailed)
+		importPage->SetScrollRow(0);
+	importDetailed = picked;
+	importDetailTicks = importTicks;
+	if (picked < 0)
+		return;
+
+	const ImportEntry& entry = importEntries[picked];
+	const bool refused = entry.status == ImportEntry::Refused;
+	const bool onPart = entry.imported.kind == Imported::IsNamePart;
+	const ItemForge::Rule& read = entry.imported.rule;
+	const NamePart& readPart = entry.imported.part;
+	std::string (&said)[ImportLineCount] = importSaid;
+	for (std::string& each : said)
+		each.clear();
+	said[ImportWritten] = entry.text;
+	if (refused) {
+		said[ImportWrong] = entry.reason;
+	} else {
+		const std::string& condition = onPart ? readPart.condition : read.condition;
+		said[ImportAsks] = ConditionSaid(condition);
+		said[ImportMakes] = ImportBecomes(entry);
+		said[ImportDescribes] = onPart ? readPart.description : read.description;
+		if (entry.status == ImportEntry::AlreadyIn)
+			said[ImportLeftOut] = entry.reason;
+	}
+
+	ItemForge::Rule shownRule;
+	Filter shownModel;
+	shownModel.tiers = model.tiers;
+	shownModel.nameParts = onPart ? model.nameParts : importParts;
+	LookTile::Look look;
+	look.color = Tokens::Text::Body;
+	look.mapped = !onPart;
+	if (!refused && onPart) {
+		if (!readPart.text.empty())
+			said[ImportMakes] += ". " + std::string(ChangeLabels[readPart.change]) + ": " + readPart.text;
+		NamePart shownPart = readPart;
+		shownPart.condition.clear();
+		shownPart.enabled = true;
+		shownModel.nameParts.push_back(shownPart);
+	} else if (!refused && !read.hide) {
+		const Look resolved = Resolve(model, read);
+		shownRule = read;
+		look.marker = resolved.marker;
+		said[ImportMakes] += ", ping level " + std::to_string(resolved.pingLevel);
+		if (resolved.notify == NotifyOff)
+			said[ImportMakes] += ", not announced";
+		else if (resolved.notify >= 0 && resolved.notify < NotifyColorCount)
+			said[ImportMakes] += ", announced in " + ForgeCodec::Lower(NotifyColorLabels[resolved.notify]);
+		if (resolved.noTracking)
+			said[ImportMakes] += ", not counted as a drop";
+	}
+
+	if (!refused && !onPart && read.hide) {
+		look.label = IP_HIDDEN_TEXT;
+	} else if (!refused) {
+		ItemSample::Sample sample(ConditionRows::Read(onPart ? readPart.condition : read.condition),
+			LookUpItem);
+		look.label = ItemSample::Show(shownModel, shownRule, sample,
+			ItemDisplay::FilterSettings()).label;
+	}
+
+	for (int i = 0; i < ImportLineCount; i++)
+		importValues[i].text->SetText(said[i]);
+	importPictured = !refused;
+	importTile->SetLook(look);
+}
+
+// Asks for the room what is said of the line picked comes to, which gives way to
+// the table's least before the table does.
+void ItemPanel::SizeImportDetail() {
+	typedef Flexhook::Rule Rule;
+	const unsigned int across = importForm->GetXSize(), gutter = importPage->GetGutterWidth();
+	const unsigned int width = across > gutter ? across - gutter : 0;
+	const unsigned int room = width > LabelWidth() ? width - LabelWidth() : 0;
+	unsigned int tall = 0;
+	for (int i = 0; i < ImportLineCount; i++) {
+		importValues[i].text->Resize(room, 0);
+		if (!importSaid[i].empty())
+			tall += IP_IMPORT_ROW_PADDING + importValues[i].text->GetLineCount() * PARAGRAPH_LINE_HEIGHT;
+	}
+	importTile->Resize(room, 0);
+	if (importPictured)
+		tall += importTile->GetYSize();
+
+	Rule rule = Rule::Fixed((int)(tall + IP_IMPORT_HEAD));
+	rule.shrink = 1;
+	rule.least = (int)((std::min)(tall, (unsigned int)IP_IMPORT_PAGE_MIN) + IP_IMPORT_HEAD);
+	importForm->SetRule(importDetail, rule.Aligned(Flex::AlignStretch));
+	importFields.Share(width);
+}
+
+// Puts the page where the room for it was laid, and gives it its rows again where
+// what is said or the width it is said in has changed. The box switches on what it
+// is given, so what it is not given is put away here.
+void ItemPanel::ShowImportPage(bool shown) {
+	importPage->SetActive(shown);
+	if (!shown)
+		return;
+	importPage->SetBaseX(importDetailRegion->GetX() - tab->GetX());
+	importPage->SetBaseY(importDetailRegion->GetY() - tab->GetY());
+	importPage->SetSize(importDetailRegion->GetXSize(), importDetailRegion->GetYSize());
+
+	const std::string key = std::to_string(importDetailed) + "/" + std::to_string(importDetailTicks) +
+		"/" + std::to_string(LabelWidth()) + "/" + std::to_string(importPage->GetXSize());
+	if (key == importPageKey)
+		return;
+	importPageKey = key;
+
+	importPage->ClearRows();
+	for (int i = 0; i < ImportLineCount; i++) {
+		Paragraphhook* text = importValues[i].text;
+		const bool said = !importSaid[i].empty();
+		importLabels[i]->SetActive(said);
+		text->SetActive(said);
+		if (!said)
+			continue;
+		importPage->AddRow(MAP_ICON_ROW_TEXT_TOP);
+		const unsigned int first = importPage->AddBanded(text, &importValues[i]);
+		importPage->AddToRow(first, importLabels[i]);
+		importPage->AddRow(IP_IMPORT_ROW_PADDING - MAP_ICON_ROW_TEXT_TOP);
+		importLabels[i]->SetBaseY(importPage->GetRowY(first));
+		text->SetBaseX(LabelWidth());
+		text->SetBaseY(importPage->GetRowY(first));
+	}
+	importTileLabel->SetActive(importPictured);
+	importTile->SetActive(importPictured);
+	if (importPictured) {
+		const unsigned int row = importPage->AddRow(importTile->GetYSize());
+		importPage->AddToRow(row, importTileLabel);
+		importPage->AddToRow(row, importTile);
+		importTileLabel->SetBaseY(importPage->GetRowY(row) + importTile->GetTextInset());
+		importTile->SetBaseX(LabelWidth());
+		importTile->SetBaseY(importPage->GetRowY(row));
+	}
 }
 
 // Leaves the page as it is to be found the next time, but for where the lines
@@ -1490,6 +1723,7 @@ void ItemPanel::StopImporting() {
 	importReadFrom.clear();
 	importTyped.clear();
 	importHeaded = importAnyCommented = false;
+	importReads++;
 	importTicks++;
 }
 
@@ -1502,6 +1736,18 @@ void ItemPanel::DoImport() {
 		return;
 	}
 
+	// Counted among the rows the table has, which are of the lines as last read.
+	const int ticked = importTicked;
+	importTicked = -1;
+	if (ticked >= 0 && ticked < (int)importShown.size() && importShownReads == importReads) {
+		ImportEntry& entry = importEntries[importShown[ticked]];
+		if (entry.status == ImportEntry::Ready) {
+			entry.take = !entry.take;
+			importTable->SetRowTicked(ticked, entry.take);
+			importTicks++;
+		}
+	}
+
 	ReadImportSource();
 	if (importCommented != importCommentedTaken) {
 		importCommentedTaken = importCommented;
@@ -1509,15 +1755,6 @@ void ItemPanel::DoImport() {
 			if (entry.commentedOut && entry.status == ImportEntry::Ready)
 				entry.take = importCommented;
 		importTicks++;
-	}
-	const int clicked = importClicked;
-	importClicked = -1;
-	if (clicked >= 0 && clicked < (int)importShown.size()) {
-		ImportEntry& entry = importEntries[importShown[clicked]];
-		if (entry.status == ImportEntry::Ready) {
-			entry.take = !entry.take;
-			importTicks++;
-		}
 	}
 
 	// Worked out on a copy, so that what is said is what adding them does.
@@ -1527,6 +1764,7 @@ void ItemPanel::DoImport() {
 		importAddedInto = into;
 		Filter trial = model;
 		importAdded = AddImport(trial, importEntries, into, ImportUnheaded(), importEnabled);
+		importParts = trial.nameParts;
 		importHeaded = false;
 		for (const ImportEntry& entry : importEntries)
 			importHeaded |= entry.take && !entry.heading.empty();
@@ -1973,8 +2211,10 @@ void ItemPanel::UpdateActions() {
 		if (groupSaid->GetText() != said)
 			groupSaid->SetText("%s", said.c_str());
 	}
-	if (importing)
+	if (importing) {
 		ShowImportRows();
+		ShowImportDetail();
+	}
 	emptyHint->SetText(EmptyHints[view]);
 
 	// With no name of its own a rule or a name part goes by what it does, which
@@ -2353,10 +2593,15 @@ void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWi
 	unsigned int fieldWidth = labelWidth + ownWidth + widest + IP_OWN_GAP + playAction->GetXSize();
 	detailMinWidth = (std::max)(detailMinWidth,
 		(std::max)((std::max)(editorWidth, fieldWidth), form->MinWidth()) + editPage->Gutter());
+	if (importShowWidth == 0)
+		importShowWidth = importShowChoice->GetXSize();
+	detailMinWidth = (std::max)(detailMinWidth, labelWidth + importShowWidth + editPage->Gutter());
 
 	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
 		IP_PAGE_ROWS * MAP_ICON_ROW_HEIGHT + IP_SECTION_GAP) + LookTile::HeightOf(LookTile::Look()));
+	detailHeight = (std::max)(detailHeight, (unsigned int)(IP_IMPORT_ROWS * MAP_ICON_ROW_HEIGHT +
+		IP_IMPORT_TABLE_MIN + IP_IMPORT_HEAD + IP_IMPORT_PAGE_MIN));
 }
 
 // Which of the tab's parts the row picked and the view have a use for.
@@ -2388,9 +2633,14 @@ void ItemPanel::ShowExtra(int selectedId) {
 	importForm->SetActive(importing);
 	importLinesRow->SetActive(importSource == FromPaste);
 	importFileRow->SetActive(importSource == FromFile);
-	importIntoRow->SetActive(!importHeaded);
+	importIntoField->SetActive(!importHeaded);
 	importCommentedRow->SetActive(importAnyCommented);
 	importSummary->SetActive(!importEntries.empty());
+	importShowRow->SetActive(!importEntries.empty());
+	const bool detailed = importing && PickedImport() >= 0;
+	importDetail->SetActive(detailed);
+	if (importing)
+		SizeImportDetail();
 
 	// A tier is always in use, so only its name is over its page. So is the name
 	// of an item of the player's, and nothing is over the rest of the tester.
@@ -2414,8 +2664,9 @@ void ItemPanel::ShowExtra(int selectedId) {
 	// The preview's label is in the column the page's are, and its look is
 	// what the page shown has made it.
 	previewForm->SetRule(previewLabel, Flexhook::Rule::Fixed((int)LabelWidth()));
-	if (editing || testing)
+	if (editing || testing || importing)
 		LayOutNow();
+	ShowImportPage(detailed);
 	ShowPage(editing);
 	ShowTestPage(testing);
 	previewTile->SetLook(previewLook);
@@ -2524,11 +2775,12 @@ void ItemPanel::ShowPage(bool editing) {
 		previewLook.mapped = onTier || onRule;
 	}
 
+	const bool nameless = onPart && LosesName(part);
 	const bool silent = editor && ShowSilence();
 	silentRow->SetActive(silent);
 	std::string key = std::to_string((int)editingKind) + (tiered ? "t" : "-") + (hides ? "h" : "-") +
-		(conditionProblem.empty() ? "-" : "p") + (silent ? "s" : "-") + "/" + std::to_string(LabelWidth()) + "/" +
-		std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
+		(conditionProblem.empty() ? "-" : "p") + (silent ? "s" : "-") + (nameless ? "n" : "-") + "/" +
+		std::to_string(LabelWidth()) + "/" + std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
 		std::to_string(editor ? editor->GetBandCount() : 0) + "/" +
 		std::to_string(editor ? editor->GetYSize() : 0);
 	bool given = editPage->Place(editing, pageRegion->GetX() - tab->GetX(),
@@ -2583,6 +2835,8 @@ void ItemPanel::ShowPage(bool editing) {
 		editPage->BeginPart(nameSection, &nameFold);
 		editPage->Add(partDoesRow);
 		editPage->Add(partWithRow);
+		if (nameless)
+			editPage->Add(partNamelessRow);
 		editPage->Add(partDescriptionRow);
 		editPage->EndPart();
 		matches();
@@ -2591,6 +2845,16 @@ void ItemPanel::ShowPage(bool editing) {
 		editPage->Add(groupRows[1]);
 	}
 	editPage->End();
+}
+
+// While lines are being imported the keys are for them, and not for the list of what
+// is there already, where picking another row would leave the page.
+bool ItemPanel::OnKey(bool up, BYTE key) {
+	if (!importing || Overlays::AnyTransient() || Inputhook::current || OverlayOpen())
+		return MarkerPanel::OnKey(up, key);
+	if (key == VK_SPACE)
+		return !up && importTable->TickSelected();
+	return importTable->SelectKey(up, key);
 }
 
 void ItemPanel::OnClose() {

@@ -887,7 +887,7 @@ unsigned int GalleryMorePanel::GetMinHeight() {
 }
 
 GalleryTablePanel::GalleryTablePanel(UI* ui) : UIPanel("Table", ui),
-	sectioned(false), shownSectioned(false), filled(false) {
+	sectioned(false), shownSectioned(false), filled(false), ticked(kTableRows, true) {
 	typedef Flexhook::Rule Rule;
 
 	root = new Flexhook(tab, Flexhook::Column);
@@ -903,6 +903,11 @@ GalleryTablePanel::GalleryTablePanel(UI* ui) : UIPanel("Table", ui),
 	table->SetSelects(true);
 	table->SetOnRowClicked([this](int row) { said->SetText("Row %d picked", row + 1); });
 	table->SetRowAction(Icons::Plus, [this](int row) { said->SetText("Row %d added", row + 1); });
+	table->SetOnTicked([this](int row) {
+		ticked[row] = !ticked[row];
+		table->SetRowTicked(row, ticked[row]);
+		said->SetText(ticked[row] ? "Row %d ticked" : "Row %d cleared", row + 1);
+	});
 }
 
 // A third of the rows to each heading, in the order they are made, so the rows
@@ -928,6 +933,7 @@ void GalleryTablePanel::PushRows() {
 				" fire damage over a second line of its own");
 
 		TableRow row;
+		row.push_back(each % 6 == 5 ? TableCell() : TableCell().Ticked(ticked[each]));
 		row.push_back(TableCell(names[each % nameCount]).Colored(each % 5 == 4 ? Tokens::Text::Value : Blue));
 		row.push_back(TableCell(places[each % placeCount]));
 		row.push_back(TableCell(gives));
@@ -947,8 +953,9 @@ void GalleryTablePanel::OnDraw() {
 		return;
 	if (!filled) {
 		std::vector<TableColumn> columns;
+		columns.push_back(TableColumn("", CHECK_BOX_SIZE));
 		columns.push_back(TableColumn("Name", kTableNameLeast).Sorting());
-		columns.push_back(TableColumn("Found on", kTableWordsLeast, 2).Sorting().Wrapping());
+		columns.push_back(TableColumn("Found on", kTableWordsLeast, 2).Sorting().Wrapping(2));
 		columns.push_back(TableColumn("Gives", kTableWordsLeast, 3).Wrapping());
 		columns.push_back(TableColumn("Cut short", kTableCutLeast, 0, Tokens::Text::Muted));
 		columns.push_back(TableColumn("Rare", 0).Aligned(Center).Sorting());

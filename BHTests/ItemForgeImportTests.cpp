@@ -129,13 +129,30 @@ TEST_CASE("A line that carries on is a name part") {
 	CHECK(imported.part.text == "%RED%+ %WHITE%H5");
 }
 
+TEST_CASE("A line that carries on and writes on both sides of the name goes around it") {
+	Imported imported = Import("ItemDisplay[ETH]: [%NAME%]%CONTINUE%");
+	REQUIRE(imported.kind == Imported::IsNamePart);
+	CHECK(imported.part.change == Around);
+	CHECK(imported.part.text == "[%NAME%]");
+	CHECK(ApplyNamePart(imported.part, "%GOLD%%NAME%") == "[%GOLD%%NAME%]");
+
+	// A colour ahead of the name is only the name's colour with nothing after it.
+	imported = Import("ItemDisplay[UNI]: %GOLD%%NAME% %RED%!%CONTINUE%");
+	CHECK(imported.part.change == Around);
+	CHECK(imported.part.text == "%GOLD%%NAME% %RED%!");
+
+	// The older filter writes the name everywhere a line says it.
+	imported = Import("ItemDisplay[UNI]: %NAME%%NAME%%CONTINUE%");
+	CHECK(imported.part.change == Around);
+	CHECK(ApplyNamePart(imported.part, "N") == "NN");
+}
+
 TEST_CASE("What the Forge has no way of saying is refused, with why") {
 	CHECK(Refused("UNI rin") == "Not an ItemDisplay line: it has to start with ItemDisplay[");
 	CHECK(Refused("ItemDisplay[UNI rin") ==
 		"Not an ItemDisplay line: its condition has to end with ]:");
 	CHECK(Refused("ItemDisplay[rvs]: %PURPLE%R1%MAP-91%%CONTINUE%").find("cannot mark the map") !=
 		std::string::npos);
-	CHECK(Refused("ItemDisplay[ETH]: [%NAME%]%CONTINUE%").find("both sides") != std::string::npos);
 }
 
 TEST_CASE("Lines pasted together are refused, a comment between them or not") {
@@ -188,8 +205,8 @@ TEST_CASE("Every shipped line comes across as a rule or a name part the Forge ca
 	}
 	gathered.groups.push_back(group);
 
-	// The few lines that carry on while marking the map or writing around the
-	// name are the only ones turned away.
+	// The few lines that carry on while marking the map are the only ones turned
+	// away.
 	CHECK(rules > 3000);
 	CHECK(parts > 40);
 	CHECK(refused < 10);
@@ -484,13 +501,13 @@ TEST_CASE("What an import would do is said in a sentence") {
 	Filter into = filter;
 	CHECK(DescribeImport(entries, AddImport(into, entries, 0, "Imported", true)) ==
 		"Adds 2 rules and 1 name part. Leaves out 1 already in the Forge, "
-		"1 that cannot come across and 1 commented out.");
+		"1 with errors and 1 commented out.");
 
 	entries[1].take = false;
 	into = filter;
 	CHECK(DescribeImport(entries, AddImport(into, entries, -1, "Imported", true)) ==
 		"Adds 1 rule in a new group and 1 name part. Leaves out 1 already in the Forge, "
-		"1 that cannot come across, 1 commented out and 1 unticked.");
+		"1 with errors, 1 commented out and 1 unticked.");
 
 	for (ImportEntry& entry : entries)
 		entry.take = false;
@@ -502,6 +519,35 @@ TEST_CASE("What an import would do is said in a sentence") {
 	many.rules = 3100;
 	many.newGroups = 14;
 	CHECK(DescribeImport(std::vector<ImportEntry>(), many) == "Adds 3,100 rules in 14 new groups.");
+}
+
+TEST_CASE("The lines listed are narrowed by what became of them") {
+	std::vector<ImportEntry> entries = Read(
+		"ItemDisplay[rin]: %NAME%\n"
+		"ItemDisplay[rin]: %NAME%\n"
+		"ItemDisplay[(UNI]: %NAME%\n"
+		"//ItemDisplay[jew]: %NAME%\n"
+		"//ItemDisplay[(SET]: %NAME%\n");
+	REQUIRE(entries.size() == 5);
+
+	auto listed = [&](ImportShow show, bool commented) {
+		std::vector<unsigned int> lines;
+		for (const ImportEntry& entry : entries)
+			if (IsListed(entry, show, commented))
+				lines.push_back(entry.line);
+		return lines;
+	};
+	typedef std::vector<unsigned int> Lines;
+	CHECK(listed(ShowAll, false) == Lines({ 1, 2, 3 }));
+	CHECK(listed(ShowAll, true) == Lines({ 1, 2, 3, 4, 5 }));
+	CHECK(listed(ShowNew, true) == Lines({ 1, 4 }));
+	CHECK(listed(ShowAlreadyIn, true) == Lines({ 2 }));
+	CHECK(listed(ShowErrors, false) == Lines({ 3 }));
+	CHECK(listed(ShowErrors, true) == Lines({ 3, 5 }));
+
+	CHECK(ImportShowLabels(entries, false) ==
+		std::vector<std::string>({ "All 3", "New 1", "Already in 1", "Errors 1" }));
+	CHECK(ImportShowLabels(std::vector<ImportEntry>(1200, entries[0]), false)[ShowAll] == "All 1,200");
 }
 
 TEST_CASE("An import is named by what it adds") {

@@ -17,6 +17,7 @@ namespace Drawing {
 			TextColor color;
 			unsigned int width;
 			std::vector<std::string> lines;		// as broken for that width
+			size_t firstShown, mostShown;
 
 			static std::vector<std::string> Break(const std::string& text, unsigned int width);
 			static unsigned int HeightOf(size_t lines);
@@ -26,6 +27,17 @@ namespace Drawing {
 				TextColor color = Tokens::Text::Body);
 
 			void SetText(const std::string& newText);
+
+			// How many lines it is broken on to, and which of them are drawn, each in
+			// the place it has with all of them: for a box the paragraph scrolls
+			// through.
+			unsigned int GetLineCount() { return (unsigned int)lines.size(); };
+			void ShowLines(unsigned int first, unsigned int count) {
+				Lock();
+				firstShown = first;
+				mostShown = count;
+				Unlock();
+			};
 
 			unsigned int GetXSize() { return width; };
 			unsigned int GetYSize() { return HeightOf(lines.size()); };
