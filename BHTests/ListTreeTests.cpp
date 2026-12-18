@@ -63,6 +63,41 @@ TEST_CASE("A folded group counts the rows it hides, at every depth, but not its 
 	CHECK(CountUnder(nodes, 2) == 0);
 }
 
+TEST_CASE("A folded group in a narrowed list counts only the rows that are left") {
+	std::vector<Node> nodes = Acts();
+	const std::vector<bool> keep = Matching(nodes, Only({ 3 }));
+	CHECK(CountUnder(nodes, 0, keep) == 1);
+	CHECK(CountUnder(nodes, 1, keep) == 1);
+	CHECK(CountUnder(nodes, 5, keep) == 0);
+}
+
+TEST_CASE("A row kept besides what was found comes with its groups and nothing else") {
+	std::vector<Node> nodes = Acts();
+	std::vector<bool> keep = Matching(nodes, Only({ 7 }));
+	Keep(nodes, keep, 3);
+	CHECK(Shown(nodes, std::vector<bool>(), keep) == std::vector<unsigned int>({ 0, 1, 3, 7 }));
+	keep = Matching(nodes, Only({}));
+	Keep(nodes, keep, 1);
+	CHECK(Shown(nodes, std::vector<bool>(), keep) == std::vector<unsigned int>({ 0, 1 }));
+}
+
+TEST_CASE("A row taken out gives way to the one after it in its group, then before it, then the group") {
+	std::vector<Node> nodes = Acts();
+	const std::vector<unsigned int> all = Shown(nodes, std::vector<bool>());
+	CHECK(Neighbour(nodes, all, 2) == 3);
+	CHECK(Neighbour(nodes, all, 3) == 2);
+	CHECK(Neighbour(nodes, all, 6) == 5);
+	CHECK(Neighbour(nodes, all, 0) == 5);
+	CHECK(Neighbour(nodes, all, 7) == 5);
+}
+
+TEST_CASE("A row taken out never gives way to one that is not shown") {
+	std::vector<Node> nodes = { Node(0, true), Node(1), Node(1), Node(1), Node(0, true) };
+	CHECK(Neighbour(nodes, { 0, 1, 3 }, 1) == 3);
+	CHECK(Neighbour(nodes, { 0, 1 }, 1) == 0);
+	CHECK(Neighbour(nodes, { 0 }, 0) == -1);
+}
+
 TEST_CASE("With nothing folded every row is shown") {
 	std::vector<unsigned int> shown = Shown(Acts(), std::vector<bool>());
 	CHECK(shown == std::vector<unsigned int>({ 0, 1, 2, 3, 4, 5, 6, 7 }));

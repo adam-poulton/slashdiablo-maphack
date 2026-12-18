@@ -10,7 +10,6 @@
 #include "../../Drawing/Atoms/Framehook/Framehook.h"
 #include "../../Drawing/Atoms/Scrollbar/Scrollbar.h"
 #include "../../Drawing/Atoms/Texthook/Texthook.h"
-#include "../../Drawing/Molecules/Checkhook/Checkhook.h"
 
 using namespace Drawing;
 
@@ -38,12 +37,19 @@ static_assert(MM_ROW_HEIGHT >= MapIcon::ChestHeight + 4,
 static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
 	"a row's sprite stands clear of its group's guide");
 
-// The columns the handles and the tick boxes stand in, in a list that has any,
-// ahead of everything but the captions however deep a row is, so that which are
-// on reads straight down the list.
-#define ML_HANDLE_COLUMN	(RowCarry::HandleInset + RowCarry::HandleSize + Tokens::Space::XXS)
-#define ML_BOX_GAP			Tokens::Space::XXS
-#define ML_BOX_COLUMN		(CHECK_BOX_SIZE + ML_BOX_GAP)
+// The column the handles stand in, in a list that has any, ahead of everything but
+// the captions however deep a row is. It is kept clear while none is drawn, so that
+// a row does not move as it is pointed at. It ends ML_HANDLE_GAP short of
+// the widest thing a row at no depth draws first. Where that is a mark it starts
+// ML_MARK_LEAD into the row's own room: the diamond and the crosses, the widest
+// shapes, cover ML_ROW_ICON_REACH either side of their centre at ML_ROW_ICON_SIZE.
+#define ML_HANDLE_GAP		Tokens::Space::XXS
+#define ML_HANDLE_COLUMN	(RowCarry::HandleInset + RowCarry::HandleSize + ML_HANDLE_GAP)
+#define ML_ROW_ICON_REACH	8
+#define ML_MARK_LEAD		(ML_ROW_ICON_CENTRE - ML_ROW_ICON_REACH)
+static_assert(ML_ROW_NONE_HALF <= ML_ROW_ICON_REACH && UI_GROUP_MARKER_SIZE / 2 <= ML_ROW_ICON_REACH &&
+	MapIcon::ChestWidth / 2 + 1 <= ML_ROW_ICON_REACH,
+	"no mark reaches further ahead of its column's centre than the widest shape");
 
 // What a double click may wander between its two presses, either way.
 #define ML_DOUBLE_REACH		4
@@ -71,9 +77,9 @@ static_assert(UI_GROUP_NEST_STEP > MapIcon::ChestWidth / 2 + 1,
 #define ML_THUMB_MIN		8
 
 MarkerListhook::MarkerListhook(HookGroup* group, unsigned int x, unsigned int y) :
-		Hook(group, x, y), fittedWidth(0), xSize(0), ySize(0), first(0),
+		Hook(group, x, y), fittedWidth(0), showing(ShowAll), staying(-1), foundCount(0), xSize(0), ySize(0), first(0),
 		selected(-1), reveal(false), dragging(false), grabOffset(0), handles(false),
-		boxes(false), marks(false),
+		marks(false),
 		pressed(-1), pressX(0), pressY(0), carrying(false), carried(false), grabX(0), grabY(0), overList(false),
 		scrolledAt(0), lands(false), landing(), hasMoved(false), moved(),
 		pressedPart(OnRow), pressedOn(-1), toSwitch(-1), toRemove(-1),
@@ -91,15 +97,14 @@ unsigned int MarkerListhook::RowHeight(const MarkerListRow& row) {
 	return row.caption ? MM_CAPTION_HEIGHT : MM_ROW_HEIGHT;
 }
 
-unsigned int MarkerListhook::BoxLeft() const {
-	return ML_ROW_INSET + (handles ? ML_HANDLE_COLUMN : 0);
-}
-
-// Where what a row draws starts, past the band's inset, the handles, the boxes and
-// the step for each group it is under.
+// Where what a row draws starts, past the band's inset or the handles, and the step
+// for each group it is under. Past the handles it is as near them as leaves the gap
+// ahead of the first thing drawn, which a mark's lead or a name's inset is part of.
 unsigned int MarkerListhook::RowLeft(const MarkerListRow& row) const {
-	return (row.caption ? ML_ROW_INSET : BoxLeft() + (boxes ? ML_BOX_COLUMN : 0)) +
-		row.depth * UI_GROUP_NEST_STEP;
+	unsigned int left = ML_ROW_INSET;
+	if (handles && !row.caption)
+		left = ML_HANDLE_COLUMN - (marks ? ML_MARK_LEAD : ML_PLAIN_LABEL_LEFT);
+	return left + row.depth * UI_GROUP_NEST_STEP;
 }
 
 unsigned int MarkerListhook::LabelLeft() const {
@@ -112,21 +117,35 @@ unsigned int MarkerListhook::TakenBeside(const MarkerListRow& row) const {
 		(row.removable ? RowAction::Width : ML_LIST_PAD);
 }
 
-// Which rows are shown, from the folds or the search, and the view kept on
-// them. A name is cut to fit as its row next draws, which is the thread that can
+// Which rows are shown, from the folds, the search and what the list is narrowed
+// to, and the view kept on them. A name is cut to fit as its row next draws, which is the thread that can
 // measure it.
 void MarkerListhook::Reshow() {
-	std::vector<bool> closed(rows.size(), false), keep;
-	if (Searching()) {
+	std::vector<bool> closed(rows.size(), false);
+	kept.clear();
+	if (Narrowed()) {
 		std::vector<bool> found(rows.size(), false);
 		for (unsigned int i = 0; i < rows.size(); i++)
 			found[i] = !rows[i].caption && ListTree::Finds(rows[i].label, needle);
-		keep = ListTree::Matching(nodes, found);
-	} else {
+		kept = ListTree::Matching(nodes, found);
+		if (showing != ShowAll) {
+			for (unsigned int i = 0; i < rows.size(); i++)
+				found[i] = kept[i] && !rows[i].caption && !rows[i].group &&
+					rows[i].InUse() == (showing == ShowInUse);
+			kept = ListTree::Matching(nodes, found);
+		}
+	}
+	foundCount = 0;
+	for (unsigned int i = 0; i < rows.size(); i++)
+		if (!rows[i].caption && !rows[i].group && (kept.empty() || kept[i]))
+			foundCount++;
+	const int stays = Narrowed() ? IndexOf(staying) : -1;
+	if (stays >= 0)
+		ListTree::Keep(nodes, kept, (unsigned int)stays);
+	if (!Searching())
 		for (unsigned int i = 0; i < rows.size(); i++)
 			closed[i] = rows[i].group && folded.count(rows[i].id) > 0;
-	}
-	shown = ListTree::Shown(nodes, closed, keep);
+	shown = ListTree::Shown(nodes, closed, kept);
 	fits.assign(shown.size(), Fit());
 	if (first > MaxFirst())
 		first = MaxFirst();
@@ -140,7 +159,7 @@ const MarkerListhook::Fit& MarkerListhook::Fitted(unsigned int place) {
 	const MarkerListRow& row = rows[index];
 	unsigned int taken = TakenBeside(row);
 	if (row.group && !IsOpen(index)) {
-		fit.count = GroupCountText(ListTree::CountUnder(nodes, index));
+		fit.count = GroupCountText(ListTree::CountUnder(nodes, index, kept));
 		taken += UI_GROUP_COUNT_GAP +
 			(unsigned int)Texthook::GetTextSize(fit.count, Tokens::Type::Body).x;
 	}
@@ -157,11 +176,10 @@ void MarkerListhook::SetRows(const std::vector<MarkerListRow>& newRows) {
 	if (!(newRows == rows)) {
 		rows = newRows;
 		nodes.clear();
-		handles = boxes = marks = false;
+		handles = marks = false;
 		for (const MarkerListRow& row : rows) {
 			nodes.push_back(ListTree::Node(row.depth, row.group));
 			handles |= row.movable;
-			boxes |= row.state != MarkerListRow::Unstated;
 			marks |= !row.caption && (row.group || !row.plain);
 		}
 		// Found among the rows there were, and found again as the list next draws.
@@ -175,8 +193,9 @@ void MarkerListhook::SetRow(const MarkerListRow& row) {
 	Lock();
 	const int index = IndexOf(row.id);
 	if (index >= 0 && !(rows[index] == row)) {
-		const bool refound = Searching() &&
-			ListTree::Finds(rows[index].label, needle) != ListTree::Finds(row.label, needle);
+		const bool refound = (Searching() &&
+			ListTree::Finds(rows[index].label, needle) != ListTree::Finds(row.label, needle)) ||
+			(showing != ShowAll && rows[index].InUse() != row.InUse());
 		rows[index] = row;
 		const int place = PlaceOf(index);
 		if (refound)
@@ -272,15 +291,16 @@ int MarkerListhook::PlaceAt(unsigned int x, unsigned int y) {
 	return -1;
 }
 
-// Each part answers in the whole of the column it stands in. A group's fold marker
+// Each part answers in the whole of the column it stands in, and the handle out to
+// the edge of the list, as it is small and is all there is to drag by. A group's fold marker
 // takes no click while a search holds every group open.
 MarkerListhook::Part MarkerListhook::PartAt(unsigned int index, unsigned int x) {
 	const MarkerListRow& row = rows[index];
 	if (row.caption)
 		return OnRow;
-	const unsigned int box = GetX() + BoxLeft(), left = GetX() + RowLeft(row);
-	if (row.state != MarkerListRow::Unstated && x + ML_BOX_GAP >= box && x < box + ML_BOX_COLUMN)
-		return OnBox;
+	const unsigned int left = GetX() + RowLeft(row);
+	if (row.movable && !Narrowed() && x < GetX() + ML_HANDLE_COLUMN)
+		return OnHandle;
 	if (row.removable && row.id == selected && x + RowAction::Width >= GetX() + RowWidth())
 		return OnCross;
 	if (row.group && !Searching() && x >= left && x < left + ML_ROW_LABEL_LEFT)
@@ -431,7 +451,7 @@ void MarkerListhook::StepIn() {
 }
 
 std::vector<ListDrag::Landing> MarkerListhook::LandingsOf(unsigned int index) const {
-	if (Searching() || index >= rows.size() || !rows[index].movable)
+	if (Narrowed() || index >= rows.size() || !rows[index].movable)
 		return {};
 	std::vector<bool> movable;
 	for (const MarkerListRow& row : rows)
@@ -658,7 +678,7 @@ void MarkerListhook::FollowCarry() {
 	if (pressed < 0)
 		return;
 	const int index = IndexOf(pressed);
-	if (index < 0 || Searching()) {
+	if (index < 0 || Narrowed()) {
 		EndCarry();
 		return;
 	}
@@ -788,6 +808,7 @@ void MarkerListhook::SetSearch(const std::string& typed) {
 	std::string next = ListTree::Needle(typed);
 	if (next != needle) {
 		needle = next;
+		staying = -1;
 		first = 0;
 		Reshow();
 		reveal = true;
@@ -801,14 +822,41 @@ void MarkerListhook::SetEmptyText(const std::string& text) {
 	Unlock();
 }
 
-unsigned int MarkerListhook::GetFoundCount() {
-	unsigned int count = 0;
+void MarkerListhook::SetShowing(Showing next) {
 	Lock();
-	for (unsigned int index : shown)
-		if (!rows[index].caption && !rows[index].group)
-			count++;
+	if (next != showing) {
+		showing = next;
+		staying = -1;
+		first = 0;
+		Reshow();
+		reveal = true;
+	}
+	Unlock();
+}
+
+void MarkerListhook::KeepShown(int id) {
+	Lock();
+	if (Narrowed()) {
+		staying = id;
+		Reshow();
+	}
+	Unlock();
+}
+
+unsigned int MarkerListhook::GetFoundCount() {
+	Lock();
+	const unsigned int count = foundCount;
 	Unlock();
 	return count;
+}
+
+int MarkerListhook::GetNeighbour(int id) {
+	Lock();
+	const int index = IndexOf(id);
+	const int to = index < 0 ? -1 : ListTree::Neighbour(nodes, shown, (unsigned int)index);
+	const int found = to < 0 ? -1 : rows[to].id;
+	Unlock();
+	return found;
 }
 
 bool MarkerListhook::IsRenaming() {
@@ -913,7 +961,8 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		return false;
 	}
 	// The press is taken so the release comes back here, where the pick or the
-	// fold is made. A box or a cross is clicked only where it was pressed too.
+	// fold is made, on the row that was pressed. A cross is clicked only where it
+	// was pressed too.
 	const unsigned int index = shown[place];
 	const MarkerListRow& row = rows[index];
 	const Part part = PartAt(index, x);
@@ -922,7 +971,7 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		carried = false;
 		pressedPart = part;
 		pressedOn = row.id;
-		pressed = row.movable && !Searching() && part == OnRow ? row.id : -1;
+		pressed = part == OnHandle ? row.id : -1;
 		const unsigned int now = GetTickCount();
 		doubled = row.nameable && part == OnRow && row.id == clickedOn &&
 			now - clickedAt <= GetDoubleClickTime() &&
@@ -932,14 +981,16 @@ bool MarkerListhook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		clickedAt = now;
 		pressX = (int)x;
 		pressY = (int)y;
-	} else if (pressedPart == OnBox || pressedPart == OnCross) {
-		if (part == pressedPart && row.id == pressedOn)
-			(part == OnBox ? toSwitch : toRemove) = row.id;
+	} else if (row.id != pressedOn) {
+		// Let go of over another row, which was not clicked.
+	} else if (pressedPart == OnCross) {
+		if (part == OnCross)
+			toRemove = row.id;
 	} else if (part == OnMarker) {
 		Fold(index, IsOpen(index));
 	} else if (!row.caption) {
 		selected = row.id;
-		if (doubled && row.id == pressedOn)
+		if (doubled)
 			toRename = row.id;
 	}
 	Unlock();
@@ -1011,14 +1062,10 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 	const MarkerListRow& row = rows[index];
 	unsigned int left = x + RowLeft(row);
 	const bool picked = look == Chosen || look == InHand;
-	if (row.movable && !Searching())
-		RowCarry::DrawHandle(x, y, MM_ROW_HEIGHT, look == InHand ? Tokens::Fill::Lit :
-			picked || hovered ? Tokens::Fill::Mark : Tokens::Fill::Edge);
-
-	if (row.state != MarkerListRow::Unstated)
-		Checkhook::DrawBox(x + BoxLeft(), y + (MM_ROW_HEIGHT - CHECK_BOX_SIZE) / 2,
-			row.state == MarkerListRow::On, look != LeftBehind && (!row.muted || picked),
-			hovered && over == OnBox);
+	const bool held = look == InHand || (row.id == pressed && look != LeftBehind);
+	if (row.movable && !Narrowed() && (held || hovered))
+		RowCarry::DrawHandle(x, y, MM_ROW_HEIGHT,
+			held || over == OnHandle ? Tokens::Fill::Lit : Tokens::Fill::Mark);
 
 	int iconX = (int)left + ML_ROW_ICON_CENTRE;
 	int centreY = (int)y + MM_ROW_HEIGHT / 2;
@@ -1044,7 +1091,7 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 		color = ML_ROW_OFF;
 	else if (picked)
 		color = ML_ROW_SELECTED;
-	else if (hovered && over != OnBox)
+	else if (hovered)
 		color = row.group ? ML_GROUP_HOVER : ML_ROW_HOVER;
 	else if (row.state == MarkerListRow::Off || row.muted)
 		color = ML_ROW_OFF;
@@ -1069,6 +1116,10 @@ void MarkerListhook::OnDraw() {
 	}
 	Lock();
 	FollowCarry();
+	if (staying >= 0 && staying != selected) {
+		staying = -1;
+		Reshow();
+	}
 	if (reveal)
 		Reveal();
 	FollowRename();

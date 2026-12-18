@@ -102,6 +102,7 @@
     <ClCompile Include="Modules\Maphack\Maphack.cpp" />
     <ClCompile Include="Modules\Maphack\ChestKind.cpp" />
     <ClCompile Include="Modules\Maphack\ShrineKind.cpp" />
+    <ClCompile Include="Modules\Maphack\MissileKind.cpp" />
     <ClCompile Include="Modules\Maphack\ShrineMarks.cpp" />
     <ClCompile Include="Modules\Maphack\DarkLava.cpp" />
     <ClCompile Include="Modules\Maphack\LavaTiles.cpp" />
@@ -390,6 +391,7 @@
     <ClInclude Include="Modules\Maphack\Maphack.h" />
     <ClInclude Include="Modules\Maphack\ChestKind.h" />
     <ClInclude Include="Modules\Maphack\ShrineKind.h" />
+    <ClInclude Include="Modules\Maphack\MissileKind.h" />
     <ClInclude Include="Modules\Maphack\ShrineMarks.h" />
     <ClInclude Include="Modules\Maphack\DarkLava.h" />
     <ClInclude Include="Modules\Maphack\LavaTiles.h" />
