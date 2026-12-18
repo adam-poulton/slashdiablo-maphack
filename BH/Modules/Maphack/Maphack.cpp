@@ -18,6 +18,7 @@
 #include "../ScreenInfo/ScreenInfo.h"
 #include "../Session/Session.h"
 #include "RoomFrontier.h"
+#include "MissileKind.h"
 #include "DarkLava.h"
 #include "LoadingScreen.h"
 #include "TownReveal.h"
@@ -201,6 +202,21 @@ static void DrawMarker(const MapIconStyle& style, int x, int y, POINT player) {
 // Whose a missile is, as the "Missile Color" and "Missile Opacity" settings name
 // it in brackets.
 static const char* const MissileRelations[] = { "Player", "Neutral", "Party", "Hostile" };
+
+// The size of a row and where CollideType is in it, as D2Common compiles
+// missiles.txt (0x7E199 and 0x7DE6F).
+static_assert(sizeof(MissilesTxt) == 0x1A4 && offsetof(MissilesTxt, nCollideType) == 0x183,
+	"MissilesTxt does not match the compiled table");
+
+// Whether a missile unit is spent, by its flags and its row of missiles.txt. A
+// unit the table has no row for is taken to be a missile in flight.
+static bool IsSpentMissile(const UnitAny* unit) {
+	const sgptDataTable* tables = *p_D2COMMON_sgptDataTable;
+	if (!tables || !tables->pMissilesTxt || unit->dwTxtFileNo >= tables->dwMissilesRecs)
+		return false;
+	return MissileKind::IsSpent((unit->dwFlags & UNITFLAG_DEAD) != 0,
+		tables->pMissilesTxt[unit->dwTxtFileNo].nCollideType);
+}
 
 // The ring is taken as points on a circle in world space and projected one at a
 // time, so it carries the automap's isometric squash at either zoom. It is drawn
@@ -1097,6 +1113,8 @@ void Maphack::OnAutomapDraw() {
 					});
 				}
 				else if (unit->dwType == UNIT_MISSILE && Toggles["Show Missiles"].state) {
+					if (IsSpentMissile(unit))
+						continue;
 					// Me, neutral, partied and hostile, counted from 1 in the
 					// order MissileRelations names them.
 					int relation = GetRelation(unit);
