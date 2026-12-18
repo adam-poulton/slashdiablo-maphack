@@ -54,8 +54,10 @@ namespace Drawing {
 // page says how its item looks, where each part of the look is the tier's
 // unless the rule is ticked as having its own, and then what the rule matches:
 // a list of the things asked, added to one at a time, which is also there as
-// the text it is written as. Fields that fit side by side are laid so, and one
-// under the other where the tab is narrow. Under the page, however far it is
+// the text it is written as. A name part says what it is done to in the same
+// list, and an item of the tester's what it is: each is a ConditionForm. Fields
+// that fit side by side are laid so, and one under the other where the tab is
+// narrow. Under the page, however far it is
 // scrolled, is how the item comes out in a game, on an item made up to fit, as
 // the tester shows its items: its marker on the map and its label on the ground.
 //
@@ -125,8 +127,6 @@ class ItemPanel : public MarkerPanel {
 		ItemForge::Group group;			// without its rules
 		ItemForge::NamePart part;
 
-		std::string conditionProblem;
-
 		// Every item and kind of item there is to name, for the form to offer and
 		// for saying what a rule with no name asks.
 		std::vector<ItemNames::Entry> itemEntries;
@@ -192,8 +192,7 @@ class ItemPanel : public MarkerPanel {
 
 		// The rows of the page, of which whatever is picked is given those it
 		// has a use for: what heads each part of it, a rule's look or a tier's,
-		// what a name part does, what a group holds, and the condition as it is
-		// written with what is wrong with it.
+		// what a name part does and what a group holds.
 		Drawing::Fold nameFold;
 		Drawing::Fold testItemFold, testVerdictFold;
 		Drawing::Flexhook* lookSection;
@@ -211,15 +210,12 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* partWithRow;
 		Drawing::Flexhook* partDescriptionRow;
 		Drawing::Flexhook* groupRows[2];
-		Drawing::Flexhook* asTextRow;
-		Drawing::Flexhook* problemRow;
 
 		// Each label of the page with the row it starts, which is given the
 		// column every label shares; and the fields of the rows that hold two.
 		std::vector<std::pair<Drawing::Flexhook*, Drawing::Texthook*>> pageLabels;
 		FieldPairs fields;
 
-		Drawing::Texthook* problemText;
 		Drawing::Texthook* silentText;
 		Drawing::Texthook* groupSaid;
 
@@ -246,8 +242,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Inputhook* textBox;
 		Drawing::Combohook* colorBox;
 		Drawing::Flexhook* partNamelessRow;		// says that the text leaves the name out
-
-		Drawing::Inputhook* rawBox;				// the condition as it is written
 
 		// The rows of the tester's page, with the labels that start them, which
 		// share a column as the other page's do.
@@ -471,8 +465,6 @@ class ItemPanel : public MarkerPanel {
 		void LoadGroup(int index);
 		void LoadPart(int index);
 		void LoadTest(int index);
-		void LoadCondition(const std::string& condition);
-		bool CollectCondition(std::string& condition);
 		void EnsureItemEntries();
 		std::string ConditionSaid(const std::string& condition);
 		TestPick PickedTest(int id) const;
@@ -486,7 +478,6 @@ class ItemPanel : public MarkerPanel {
 		void CollectGroup();
 		void CollectPart();
 		void CollectTest();
-		void CheckCondition(const std::string& condition);
 		void DoRequests();
 		void BeginImporting();
 		void ReadImportSource();

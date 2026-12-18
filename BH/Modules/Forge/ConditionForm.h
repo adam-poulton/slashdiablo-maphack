@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 #include "../Item/ConditionBuilder.h"
@@ -29,23 +30,44 @@ class FormPage;
 // and a link at the foot of a list adds to it. A piece of a condition that no
 // kind holds is a row of its own, kept as it is written.
 //
+// Under the rows is the condition as the filter writes it, in a box it can be
+// typed or pasted into, which the rows then follow; and under that, what is
+// wrong with it where something is.
+//
 // The rows are the form's own, made in a page it is given and handed to that
 // page among the owner's other rows. The form is filled from a condition and
-// writes one back, and knows nothing of what the condition belongs to.
+// writes one back, and knows nothing of what the condition belongs to. It is
+// drawn and laid out the one way wherever it is: an owner says only what its
+// menus offer.
 //
 // Items are picked by name from a list that hangs under their box while it is
 // typed in, as are the skills a stat names, the stats a sum adds and the game's
 // stats the filter has no word of its own for.
 class ConditionForm {
 	public:
-		// What the form is for: a condition, of lists within lists; or one item
-		// described, by at most one thing of each kind that says what an item is
-		// and by as many stats as it has.
-		enum Use { Asks, Describes };
+		// What the form's menus and links add to a condition. A condition that
+		// holds something they do not offer is shown as any other is.
+		struct Offer {
+			std::vector<ConditionBuilder::Kind> kinds;	// in the order the menu lists them
+			bool alternatives;		// one thing asked in place of another: or, and a list in a list
+			bool once;				// a kind the list already has is not added again, bar a stat
+			const char* empty;		// what the page says while nothing is asked
+			const char* emptyText;	// and what the box for the text says
+		};
+
+		// Everything there is to ask, for a condition something is matched by.
+		static Offer Condition();
+
+		// What says what an item is, for a condition one item is made up to fit:
+		// one thing of each kind and as many stats as it has, with no alternatives.
+		static Offer OneItem();
+
+		// What is wrong with a condition as whoever uses it reads it, or nothing.
+		typedef std::function<std::string(const std::string& condition)> Checker;
 
 		// Built on the thread that can measure text. The list the pickers share
 		// is made in the tab, and the rows in the page.
-		ConditionForm(Drawing::HookGroup* tab, FormPage* page, Use use);
+		ConditionForm(Drawing::HookGroup* tab, FormPage* page, const Offer& offer, Checker checker);
 
 		// Makes the list the pickers share. Called once everything else in the
 		// tab has been made, so the list is drawn over all of it.
@@ -57,14 +79,18 @@ class ConditionForm {
 		// to fill in asks nothing until it has been.
 		void AddRow(ConditionBuilder::Kind kind);
 
-		// Writes the condition the rows now amount to, where they ask something
-		// other than they did when they were last loaded or collected. A
-		// condition that is only looked at is left as it was written.
+		// Reads back what is asked, and answers whether that has changed. While
+		// the text is being typed it is the condition, and the rows follow it.
+		// Otherwise the rows are, and they write it again only where they ask
+		// something other than they did when last loaded or collected, so a
+		// condition that was pasted in is not put in the rows' order just for
+		// being looked at.
 		bool Collect(std::string& condition);
 
-		// The rows as they are now, as rows of the old form: for making up an
-		// item that fits them.
-		ConditionRows::Rows Rows();
+		// What is wrong with the condition last loaded or collected: what the
+		// checker says of it, or a range of it that runs backwards. Empty where
+		// nothing is.
+		const std::string& Problem() const { return problem; };
 
 		// Called every frame: does what was clicked for, and keeps the lists
 		// under the boxes that open them in step with what is typed. entries is
@@ -82,8 +108,8 @@ class ConditionForm {
 		// Changes whenever the rows have to be given to the page again.
 		std::string LayoutKey() const { return std::to_string(generation); };
 
-		// Gives the page the rows, their labels in a column so wide. Between the
-		// page's Place() and End().
+		// Gives the page the rows, then the text and what is wrong with it, their
+		// labels in a column so wide. Between the page's Place() and End().
 		void AddRows(unsigned int labelWidth);
 
 		// Called every frame once the page is laid out: puts the open list under
@@ -120,7 +146,8 @@ class ConditionForm {
 			std::vector<Drawing::Inputhook*> boxes;
 
 			// A term's: the word that joins it to the row over it, and the tag of
-			// the list whose word that is; and what puts something beside it.
+			// the list whose word that is; and what puts something beside it,
+			// where alternatives are offered.
 			Drawing::Texthook* joint;
 			unsigned int joins;
 			bool joinsAll;
@@ -178,7 +205,8 @@ class ConditionForm {
 
 		Drawing::HookGroup* tab;
 		FormPage* page;
-		Use use;
+		Offer offer;
+		Checker checker;
 
 		// How the condition is put together, each node with the tag of its row.
 		// What a term asks is in its row's controls, and is read from them.
@@ -189,6 +217,16 @@ class ConditionForm {
 		ConditionBuilder::Node loaded;		// what the rows asked when last loaded or collected
 		unsigned int generation;
 		unsigned int reveal;				// the row brought into view as the rows are next given
+
+		// The condition as it is written, and what is wrong with it. Each row
+		// starts with a label, which is given the column the page's labels share.
+		Drawing::Flexhook* asTextRow;
+		Drawing::Texthook* asTextLabel;
+		Drawing::Inputhook* asTextBox;
+		Drawing::Flexhook* problemRow;
+		Drawing::Texthook* problemLabel;
+		Drawing::Texthook* problemText;
+		std::string problem;
 
 		unsigned int jointWidth;			// the column the words that join rows are in
 		unsigned int labelWidth;
@@ -238,6 +276,9 @@ class ConditionForm {
 		void Free(Line* line);
 		void GiveRows(ConditionBuilder::Node& node);
 		void DropRows();
+		void LoadRows(const std::string& condition);
+		void CloseRows();
+		void FindProblem(const std::string& condition);
 		void LoadTerm(Line& line, const ConditionBuilder::Node& node);
 		ConditionBuilder::Node ReadTerm(Line& line);
 		void ReadTerms(ConditionBuilder::Node& node);
