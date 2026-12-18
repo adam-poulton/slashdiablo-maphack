@@ -7,7 +7,7 @@ using namespace Drawing;
 
 Paragraphhook::Paragraphhook(HookGroup* group, unsigned int x, unsigned int y,
 		const std::string& text, TextColor color) :
-	Hook(group, x, y), text(text), color(color), width(0) {}
+	Hook(group, x, y), text(text), color(color), width(0), firstShown(0), mostShown(~(size_t)0) {}
 
 // On spaces, and through a word that is wider than a line by itself, as the
 // tokens of a filter's line run together can be.
@@ -68,7 +68,7 @@ void Paragraphhook::OnDraw() {
 	if (!IsActive())
 		return;
 	Lock();
-	for (size_t i = 0; i < lines.size(); i++)
+	for (size_t i = firstShown; i < lines.size() && i - firstShown < mostShown; i++)
 		Texthook::Draw(GetX(), GetY() + (unsigned int)i * PARAGRAPH_LINE_HEIGHT, None, PARAGRAPH_FONT,
 			color, "%s", lines[i].c_str());
 	Unlock();

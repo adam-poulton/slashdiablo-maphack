@@ -7,6 +7,7 @@
 #include "../../Atoms/Texthook/Texthook.h"
 #include "../../Atoms/Texthook/TextMetrics.h"
 #include "../../GroupStyle.h"
+#include "../../Molecules/Checkhook/Checkhook.h"
 #include "../../RowAction.h"
 
 using namespace Drawing;
@@ -46,7 +47,7 @@ Tablehook::Tablehook(HookVisibility visibility, unsigned int x, unsigned int y, 
 	Hook(visibility, x, y), foldingSuspended(false), xSize(xSize), ySize(ySize), scrollTop(0),
 	selects(false), hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close),
 	draggingThumb(false), thumbGrabOffset(0), pressedHeader(-1), pressedBody(false),
-	pressedAction(false) {
+	pressedAction(false), pressedTick(-1) {
 }
 
 Tablehook::Tablehook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize,
@@ -54,7 +55,7 @@ Tablehook::Tablehook(HookGroup* group, unsigned int x, unsigned int y, unsigned 
 	Hook(group, x, y), foldingSuspended(false), xSize(xSize), ySize(ySize), scrollTop(0),
 	selects(false), hasRowAction(false), rowActionOffered(true), rowActionIcon(Icons::Close),
 	draggingThumb(false), thumbGrabOffset(0), pressedHeader(-1), pressedBody(false),
-	pressedAction(false) {
+	pressedAction(false), pressedTick(-1) {
 }
 
 unsigned int Tablehook::Measure(const std::string& text) {
@@ -136,7 +137,7 @@ void Tablehook::LayRow(unsigned int row) {
 	unsigned int lines = 1;
 	for (unsigned int c = 0; c < columns.size() && c < rows[row].size(); c++) {
 		const TableCell& cell = rows[row][c];
-		if (cell.mark >= 0)
+		if (cell.mark >= 0 || cell.tick >= 0)
 			continue;
 		const unsigned int width = (unsigned int)spans[c].size;
 		for (const std::string& line : cell.lines) {
@@ -150,7 +151,15 @@ void Tablehook::LayRow(unsigned int row) {
 			}
 			// A word longer than the column is the one thing wrapping leaves
 			// too long, so each piece is cut as well.
-			for (const std::string& piece : Texthook::Wrap(line, width, TABLE_FONT))
+			std::vector<std::string> pieces = Texthook::Wrap(line, width, TABLE_FONT);
+			const unsigned int most = columns[c].most;
+			if (most > 0 && pieces.size() > most) {
+				// With what would have been on the next line it is too long, and so is
+				// cut with the mark that says there is more.
+				pieces[most - 1] += " " + pieces[most];
+				pieces.resize(most);
+			}
+			for (const std::string& piece : pieces)
 				cells[c].push_back(Measure(piece) <= width ? piece : Texthook::Fit(piece, width, TABLE_FONT));
 		}
 		lines = (std::max)(lines, (unsigned int)cells[c].size());
@@ -239,9 +248,13 @@ void Tablehook::SetFoldingSuspended(bool suspend) {
 	Unlock();
 }
 
+// A row picked that can be seen is still seen at the new size, as where picking it
+// opens something under the table.
 void Tablehook::SetSize(unsigned int newXSize, unsigned int newYSize) {
 	Lock();
 	const bool widthChanged = newXSize != xSize;
+	const int picked = TableRows::PlaceOf(lines, selected);
+	const bool inView = picked >= (int)scrollTop && picked < (int)GetLastVisibleRow();
 	xSize = newXSize;
 	ySize = newYSize;
 	if (widthChanged) {
@@ -249,6 +262,8 @@ void Tablehook::SetSize(unsigned int newXSize, unsigned int newYSize) {
 		LayRows();
 	}
 	ClampScroll();
+	if (inView)
+		RevealSelected();
 	Unlock();
 }
 
@@ -272,6 +287,7 @@ void Tablehook::SetRows(const std::vector<TableRow>& newRows,
 	selected = TableRows::Line();
 	pressedLine = TableRows::Line();
 	pressedAction = false;
+	pressedTick = -1;
 	if (wasSectioned != !sections.empty())
 		LayColumns();
 	LayRows();
@@ -286,6 +302,36 @@ void Tablehook::SetRowAction(Icons::Kind icon, std::function<void(int)> handler)
 	LayColumns();
 	LayRows();
 	Unlock();
+}
+
+void Tablehook::SetRowTicked(int row, bool on) {
+	Lock();
+	if (row >= 0 && row < (int)rows.size())
+		for (TableCell& cell : rows[row])
+			if (cell.tick >= 0)
+				cell.tick = on ? 1 : 0;
+	Unlock();
+}
+
+bool Tablehook::HasTick(int row) {
+	if (row < 0 || row >= (int)rows.size())
+		return false;
+	for (const TableCell& cell : rows[row])
+		if (cell.tick >= 0)
+			return true;
+	return false;
+}
+
+bool Tablehook::TickSelected() {
+	Lock();
+	const int row = selected.row;
+	const bool ticks = HasTick(row) && onTicked;
+	if (ticks) {
+		std::function<void(int)> told = onTicked;
+		Post([told, row]() { told(row); });
+	}
+	Unlock();
+	return ticks;
 }
 
 // The rows are read from the top in their new order: where the view was says
@@ -439,6 +485,8 @@ bool Tablehook::OnFocusKey(bool up, BYTE key) {
 		return SelectKey(up, key);
 	if (up)
 		return true;
+	if (key == VK_SPACE && TickSelected())
+		return true;
 
 	Lock();
 	const TableRows::Line line = selected;
@@ -497,6 +545,22 @@ int Tablehook::PlaceAt(unsigned int x, unsigned int y) {
 	return TableRows::At(heights, scrollTop, VisibleRows(), (int)(y - top));
 }
 
+// The whole height of the row answers, and half of the gap either side of the
+// box's column.
+int Tablehook::TickAt(unsigned int x, unsigned int y) {
+	const int place = PlaceAt(x, y);
+	const int row = place >= 0 ? lines[place].row : -1;
+	if (row < 0)
+		return -1;
+	const int along = (int)(x - GetX());
+	for (unsigned int c = 0; c < spans.size() && c < rows[row].size(); c++) {
+		if (rows[row][c].tick >= 0 && along >= spans[c].at - TABLE_COLUMN_GAP / 2 &&
+				along < spans[c].at + spans[c].size + TABLE_COLUMN_GAP / 2)
+			return row;
+	}
+	return -1;
+}
+
 // The whole height of the row answers, at its far end, so that the mark is
 // easier to hit than it is large.
 bool Tablehook::InRowAction(unsigned int x, unsigned int y) {
@@ -540,11 +604,13 @@ bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 	const int header = pressedHeader;
 	const TableRows::Line line = pressedLine;
 	const bool body = pressedBody, onAction = pressedAction;
+	const int onTick = pressedTick;
 	if (up) {
 		pressedHeader = -1;
 		pressedLine = TableRows::Line();
 		pressedBody = false;
 		pressedAction = false;
+		pressedTick = -1;
 	}
 	if (up && draggingThumb) {
 		Lock();
@@ -577,7 +643,8 @@ bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 		pressedHeader = HeaderAt(x, y);
 		pressedBody = y >= GetY() + HeaderHeight();
 		pressedAction = InRowAction(x, y);
-		const int place = pressedAction ? -1 : PlaceAt(x, y);
+		pressedTick = pressedAction ? -1 : TickAt(x, y);
+		const int place = pressedAction || pressedTick >= 0 ? -1 : PlaceAt(x, y);
 		pressedLine = place >= 0 ? lines[place] : TableRows::Line();
 		Unlock();
 		return true;
@@ -597,6 +664,11 @@ bool Tablehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 			std::function<void(int)> told = onRowAction;
 			const int row = selected.row;
 			Post([told, row]() { told(row); });
+		}
+	} else if (onTick >= 0) {
+		if (TickAt(x, y) == onTick && onTicked) {
+			std::function<void(int)> told = onTicked;
+			Post([told, onTick]() { told(onTick); });
 		}
 	} else if (place < 0) {
 		// The room under the last row is still the table's, and a click there
@@ -691,6 +763,13 @@ void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, 
 	const int align = columns[column].align;
 	const unsigned int top = y + TABLE_ROW_PADDING;
 
+	if (cell.tick >= 0) {
+		const unsigned int x = GetX() + span.at + (span.size - CHECK_BOX_SIZE) / 2;
+		const bool pointed = lit && IsHovered() &&
+			TickAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY()) == (int)row;
+		Checkhook::DrawBox(x, top, cell.tick > 0, true, pointed);
+		return;
+	}
 	if (cell.mark >= 0) {
 		unsigned int x = GetX() + span.at;
 		if (align == Right)
@@ -759,6 +838,7 @@ void Tablehook::OnDraw() {
 		pressedLine = TableRows::Line();
 		pressedBody = false;
 		pressedAction = false;
+		pressedTick = -1;
 		return;
 	}
 
