@@ -47,15 +47,15 @@ struct MarkerListRow {
 	bool plain;
 
 	// Whether what the row stands for is switched on or off, for a row of
-	// something that is. A tick box ahead of the row says so and is what switches
-	// it, and the name of one that is off is dimmed. A row is also dimmed, its box
-	// with it, where what it belongs to is off, whatever it is set to itself.
+	// something that is. The name of one that is off is dimmed, and so is one
+	// where what it belongs to is off, whatever it is set to itself.
 	enum State { Unstated, On, Off };
 	State state;
 	bool muted;
 
 	// The order of what it stands for is the user's, so it can be carried to
-	// another place among the ones beside it, or into another group.
+	// another place among the ones beside it, or into another group, by the handle
+	// that is ahead of it while it is pointed at.
 	bool movable;
 
 	// It can be taken out, by the cross at its end while it is the one picked.
@@ -81,6 +81,9 @@ struct MarkerListRow {
 		row.muted = underSomethingOff;
 		return row;
 	};
+
+	// Whether it is on, and so is what it belongs to.
+	bool InUse() const { return state == On && !muted; };
 
 	// The same row, under so many groups.
 	MarkerListRow Under(unsigned int groups) const {
@@ -176,18 +179,24 @@ struct MarkerListMove {
 //
 // A search leaves the rows whose names hold it, with the groups they are in and
 // whatever is under a group whose name holds it. While there is one every group
-// is open, and the folds come back once it is cleared.
+// is open, and the folds come back once it is cleared. The list can also be
+// narrowed to the rows that are on, or to those that are not, with the groups
+// they are in, which fold as they do otherwise. One the owner says to keep stays
+// among them until another is picked or the list is narrowed some other way, so a
+// row does not go from under whoever switches it.
 //
-// A list with rows that can be moved has a handle ahead of each, and one held and
-// dragged is carried: the row stays in its place, dimmed, and a copy the list is
-// seen through follows the mouse. A line is drawn where it would land, at the
+// A row that can be moved has a handle ahead of it while the mouse is on the row.
+// One dragged by its handle is carried: the row stays in its place, dimmed, and a
+// copy the list is seen through follows the mouse. A line is drawn where it would land, at the
 // depth it would have there, or a group that is folded is edged where it would go
 // into that. What is under a group goes with it. The rows stay where they are
-// until whoever owns them has moved it and given them again. While there is a
-// search there is nothing to carry a row among, so none can be.
+// until whoever owns them has moved it and given them again. A list that is
+// searched or narrowed does not show all a row would be carried among, so none can
+// be.
 //
-// A row's tick box and its cross are asked after in the same way: the list
-// changes nothing itself, and says which row was to be switched or taken out.
+// A row's cross, and the keys that switch the row picked or take it out, are asked
+// after in the same way: the list changes nothing itself, and says which row was to
+// be switched or taken out.
 //
 // A double click on the name of a row that can be renamed puts a box over it, with
 // the name in it selected. Enter or a click anywhere else keeps what is typed, for
@@ -199,6 +208,10 @@ struct MarkerListMove {
 // when they differ. A list with more rows than room scrolls by whole rows, with
 // the bar every scrolling thing here draws.
 class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
+	public:
+		// Which rows the list is narrowed to, by whether each is in use.
+		enum Showing { ShowAll, ShowInUse, ShowNotInUse };
+
 	private:
 		std::vector<MarkerListRow> rows;
 		std::vector<Drawing::ListTree::Node> nodes;	// parallel to rows
@@ -225,6 +238,10 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		std::set<int> folded;		// groups' ids
 		std::string needle;			// what is searched for, as ListTree matches it
 		std::string emptyText;		// said where a search leaves no row
+		Showing showing;
+		int staying;				// the id of a row kept whatever the list is narrowed to, or -1
+		std::vector<bool> kept;		// parallel to rows while the list is narrowed, or empty
+		unsigned int foundCount;
 
 		unsigned int xSize, ySize;
 		unsigned int first;			// the place in shown drawn at the top
@@ -234,7 +251,6 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		int grabOffset;
 
 		bool handles;				// some row can be moved
-		bool boxes;					// some row can be switched
 		bool marks;					// something stands ahead of some row's name
 		int pressed;				// the id of the row held by the mouse, or -1
 		int pressX, pressY;
@@ -250,7 +266,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		MarkerListMove moved;
 
 		// What of a row is under the mouse, and what the press now held was on.
-		enum Part { OnRow, OnMarker, OnBox, OnCross };
+		enum Part { OnRow, OnHandle, OnMarker, OnCross };
 		Part pressedPart;
 		int pressedOn;				// the id of its row, or -1
 		int toSwitch, toRemove;		// the id of the row asked for and not yet taken, or -1
@@ -274,13 +290,13 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 
 		// All of these assume the lock is held.
 		bool Searching() const { return !needle.empty(); };
+		bool Narrowed() const { return Searching() || showing != ShowAll; };
 		void Reshow();
 		const Fit& Fitted(unsigned int place);
 		unsigned int MaxFirst() const;
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
 		unsigned int RowWidth() const;
-		unsigned int BoxLeft() const;
 		unsigned int RowLeft(const MarkerListRow& row) const;
 		unsigned int LabelLeft() const;
 		unsigned int TakenBeside(const MarkerListRow& row) const;
@@ -362,12 +378,13 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// moves what the row stands for and gives the rows again.
 		bool TakeMove(MarkerListMove& move);
 
-		// What the space bar and Delete do to the row picked: the same as a click
-		// on its box and on its cross. False for a row with none.
+		// What the space bar and Delete do to the row picked: switch it, and the same
+		// as a click on its cross. False for a row that is neither on nor off, and for
+		// one with no cross.
 		bool SwitchPicked();
 		bool RemovePicked();
 
-		// The last row whose box was clicked, and the last whose cross was, once.
+		// The last row to be switched, and the last to be taken out, once.
 		bool TakeSwitch(int& id);
 		bool TakeRemove(int& id);
 
@@ -398,8 +415,16 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		void SetSearch(const std::string& typed);
 		void SetEmptyText(const std::string& text);
 
-		// How many rows other than groups and captions the search leaves.
+		void SetShowing(Showing next);
+		void KeepShown(int id);
+
+		// How many rows other than groups and captions the search and the narrowing
+		// leave, those in a folded group among them.
 		unsigned int GetFoundCount();
+
+		// The row to pick once the one with the id is taken out, or -1 for none:
+		// ListTree::Neighbour of the rows shown.
+		int GetNeighbour(int id);
 
 		// The row under the mouse, as an index into the rows as given, captions
 		// included; -1 for none. And where a row is on screen, false for one that

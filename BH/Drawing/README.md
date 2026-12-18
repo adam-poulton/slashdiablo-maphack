@@ -228,6 +228,12 @@ or from a search: a search keeps the rows that hold it, the groups they are
 in, and everything under a group that holds it, and holds every group open
 until it is cleared. It is pure, and tested.
 
+The Forge's rules are also narrowed by whether they are in use, with
+`MarkerListhook::SetShowing`. That leaves the rules that are and the groups they
+are in, which fold as ever and count what is left in them. A row that is switched
+while it is picked stays until another is, which the panel asks for with
+`KeepShown`, and one taken out gives way to one that is shown (`GetNeighbour`).
+
 ## Tables
 
 A `Tablehook` is for rows that are read across and compared with one another:
@@ -342,7 +348,11 @@ names the other lists a row can be let go of over.
 - A list with headings can be `DropsAnywhere`, as the Race window's is of the
   splits there are to add. Its headings are not carried.
 
-The Forge's list, whose groups nest, carries the rows given as `Movable()`. Its
+The Forge's list, whose groups nest, carries the rows given as `Movable()`. A row is
+dragged by its handle only, which is drawn while the mouse is on the row and lit
+while it is on the handle. The handle's column is kept clear the rest of the time,
+so no name moves, and answers from the edge of the list. There are no handles while
+the list is searched or narrowed, as the rows between are not all there. Its
 line is stepped in as the row would be, and a folded group the row would go into
 is edged instead. A row goes to any group as deep as its own, and a group takes
 what is under it along, which is part of the placeholder. The panel asks
@@ -351,11 +361,10 @@ what is under it along, which is part of the placeholder. The panel asks
 - A row given as `Removable()` has the same cross while it is the one picked, and
   `Delete` does what the cross does. The panel asks `TakeRemove`, and where what
   goes with it cannot be had back it asks in a dialog first.
-- A row given as `Switched()` has a tick box ahead of it, which a click or the
-  space bar turns without opening the row. The boxes stand in one column however
-  deep the rows are. The name of a row that is off is dimmed, and one whose group
-  is off is dimmed with its box and keeps what it is set to. The panel asks
-  `TakeSwitch`.
+- A row given as `Switched()` is turned on and off by the space bar. The name of a
+  row that is off is dimmed, and so is one whose group is off, which keeps what it is
+  set to. Nothing on the row switches it: the panel has a switch beside the name of
+  the one picked. The panel asks `TakeSwitch`.
 - A row given as `Named()` is renamed in a box over its name, on a double click or
   by `Rename`. Enter or a click elsewhere keeps what is typed and Escape leaves it.
   The panel asks `TakeRename`.

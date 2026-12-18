@@ -451,20 +451,6 @@ void GalleryListsPanel::OnDraw() {
 		nested->SetSelected(move.id);
 	}
 	int id;
-	if (nested->TakeSwitch(id)) {
-		for (MarkerListRow& row : tree)
-			if (row.id == id)
-				row.state = row.state == MarkerListRow::On ? MarkerListRow::Off : MarkerListRow::On;
-		const MarkerListRow* off = NULL;	// the group that is off the rows now come under
-		for (MarkerListRow& row : tree) {
-			if (off && row.depth <= off->depth)
-				off = NULL;
-			row.muted = off != NULL;
-			if (!off && row.group && row.state == MarkerListRow::Off)
-				off = &row;
-		}
-		nested->SetRows(tree);
-	}
 	if (nested->TakeRemove(id)) {
 		const auto row = std::find_if(tree.begin(), tree.end(),
 			[id](const MarkerListRow& each) { return each.id == id; });

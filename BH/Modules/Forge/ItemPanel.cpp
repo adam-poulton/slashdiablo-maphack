@@ -115,6 +115,10 @@ namespace {
 	// In the order of ItemPanel's views.
 	const char* const ViewLabels[] = { "Rules", "Tiers", "Names", "Tester" };
 
+	// In the order of MarkerListhook::Showing. A rule in a group that is off is not
+	// enabled, whatever its own switch is set to.
+	const char* const ShowingLabels[] = { "All", "Enabled", "Disabled" };
+
 	const char* const TestLineLabels[] = { "Item", "Decided by", "Tier", "Name parts", "On map" };
 
 	// What a part of the filter with nothing in it says in the editor's place.
@@ -321,6 +325,10 @@ void ItemPanel::BuildControls() {
 	searchRow = AddPlainRow(ListHead());
 	searchBox = box(searchRow, IP_SEARCH_HINT);
 	searchBox->SetSelectOnFocus(true);
+	showingRow = AddPlainRow(ListHead());
+	Segmentedhook* showingChoice = showingRow->Add(new Segmentedhook(showingRow->GetContent(), 0, 0,
+		&showing, std::vector<std::string>(ShowingLabels, ShowingLabels + 3)), Rule::Grow());
+	showingChoice->SetFill(true);
 	list->SetEmptyText(IP_SEARCH_EMPTY);
 	list->SetHasMenus(true);
 
@@ -811,6 +819,8 @@ bool ItemPanel::Change(Shared::List list, const std::function<void(Filter&)>& ch
 // The rule in hand.
 void ItemPanel::ChangeRule(const ItemForge::Rule& changed) {
 	const bool listed = RulesListed();
+	if (changed.enabled != model.groups[editingGroup].rules[editingIndex].enabled)
+		list->KeepShown(list->GetSelected());
 	if (!Change(Shared::Groups, [&](Filter& filter) {
 				filter.groups[editingGroup].rules[editingIndex] = changed;
 			}))
@@ -902,7 +912,7 @@ void ItemPanel::InsertRule(const ItemForge::Rule& added, int group, int index) {
 	std::vector<ItemForge::Rule>& into = model.groups[group].rules;
 	into.insert(into.begin() + index, added);
 	Commit();
-	ClearSearch();
+	ShowEveryRule();
 	Pick(RuleId(FlatIndex(group, index)));
 	LoadRule(group, index);
 }
@@ -984,8 +994,11 @@ void ItemPanel::Pick(int id) {
 	list->SetSelected(id);
 }
 
-// For a row that has to be seen, as one just added is, whatever was searched for.
-void ItemPanel::ClearSearch() {
+// For a row that has to be seen, as one just added is, whatever was searched for
+// and whichever rules were shown.
+void ItemPanel::ShowEveryRule() {
+	showing = MarkerListhook::ShowAll;
+	list->SetShowing(MarkerListhook::ShowAll);
 	searchBox->Clear();
 	searchBox->SetFocused(false);
 	list->SetSearch(std::string());
@@ -1238,6 +1251,8 @@ void ItemPanel::CollectGroup() {
 	if (name != now.name || enabled != now.enabled) {
 		// Switching it changes the rows of every rule in it as well.
 		const bool alone = RulesListed() && enabled == now.enabled;
+		if (enabled != now.enabled)
+			list->KeepShown(list->GetSelected());
 		if (Change(Shared::Groups, [&](Filter& filter) {
 					filter.groups[editingIndex].name = name;
 					filter.groups[editingIndex].enabled = enabled;
@@ -1785,7 +1800,7 @@ void ItemPanel::DoImport() {
 	StopImporting();
 	if (added.rules > 0) {
 		ShowView(RulesView);
-		ClearSearch();
+		ShowEveryRule();
 		Pick(added.newGroups > 0 ? PlaceId(added.firstGroup) :
 			RuleId(FlatIndex(added.firstGroup, rulesBefore)));
 	} else {
@@ -1820,14 +1835,16 @@ bool* ItemPanel::SwitchOf(const Held& held) {
 		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].enabled : NULL;
 }
 
-// What is in hand has its own switch, which is turned along with the box.
+// What is in hand has its own switch, which is turned along with it.
 void ItemPanel::DoSwitch(const Held& held) {
 	bool* on = SwitchOf(held);
 	if (!on)
 		return;
 	*on = !*on;
-	if (IsInHand(held))
+	if (IsInHand(held)) {
 		enabled = *on;
+		list->KeepShown(list->GetSelected());
+	}
 	Commit();
 }
 
@@ -1938,6 +1955,7 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 		LoadNothing();
 	}
 	Pick(kind == RuleKind ? RuleId(FlatIndex(toGroup, at)) : PlaceId(at));
+	list->KeepShown(list->GetSelected());
 }
 
 void ItemPanel::DoRequests() {
@@ -2001,7 +2019,7 @@ void ItemPanel::DoRequests() {
 		int flat = FlatIndex((int)testTrace.group, (int)testTrace.rule);
 		if (testTrace.judged && testTrace.forge && flat >= 0) {
 			ShowView(RulesView);
-			ClearSearch();
+			ShowEveryRule();
 			Pick(RuleId(flat));
 		}
 	}
@@ -2068,7 +2086,7 @@ void ItemPanel::DoRequests() {
 		added.name = IP_NEW_GROUP_NAME;
 		model.groups.push_back(added);
 		Commit();
-		ClearSearch();
+		ShowEveryRule();
 		int index = (int)model.groups.size() - 1;
 		Pick(PlaceId(index));
 		LoadGroup(index);
@@ -2119,22 +2137,26 @@ void ItemPanel::DoRequests() {
 			LoadNothing();
 			Pick(next >= 0 ? PlaceId(next) : TestId(IP_TEST_ALL));
 		} else if (editingKind == GroupKind) {
-			model.groups.erase(model.groups.begin() + editingIndex);
+			const int removed = editingIndex;
+			const Held next = Find(list->GetNeighbour(PlaceId(removed)));
+			model.groups.erase(model.groups.begin() + removed);
 			Commit();
-			CloseFoldGap(editingIndex);
-			int next = (std::min)(editingIndex, (int)model.groups.size() - 1);
+			CloseFoldGap(removed);
 			LoadNothing();
-			Pick(next >= 0 ? PlaceId(next) : -1);
+			Pick(next.kind != GroupKind ? -1 : PlaceId(next.index - (next.index > removed ? 1 : 0)));
 		} else if (editingKind == RuleKind) {
-			int inGroup = editingGroup;
+			const int inGroup = editingGroup, removed = editingIndex;
+			const Held next = Find(list->GetNeighbour(RuleId(FlatIndex(inGroup, removed))));
 			std::vector<ItemForge::Rule>& from = model.groups[inGroup].rules;
-			from.erase(from.begin() + editingIndex);
+			from.erase(from.begin() + removed);
 			Commit();
-			// The rule that took its place, or the one before it, or with none
-			// left in the group the group itself.
-			int next = (std::min)(editingIndex, (int)model.groups[inGroup].rules.size() - 1);
 			LoadNothing();
-			Pick(next >= 0 ? RuleId(FlatIndex(inGroup, next)) : PlaceId(inGroup));
+			if (next.kind == RuleKind) {
+				Pick(RuleId(FlatIndex(inGroup, next.index - (next.index > removed ? 1 : 0))));
+			} else {
+				Pick(PlaceId(inGroup));
+				list->KeepShown(PlaceId(inGroup));
+			}
 		}
 	}
 }
@@ -2445,6 +2467,7 @@ void ItemPanel::Sync() {
 	DoRequests();
 	bool switched = view != viewBefore;
 	list->SetSearch(view == RulesView ? searchBox->GetText() : std::string());
+	list->SetShowing(view == RulesView ? (MarkerListhook::Showing)showing : MarkerListhook::ShowAll);
 
 	const int selected = list->GetSelected();
 	const Held held = Find(selected);
@@ -2561,7 +2584,7 @@ MarkerListRow ItemPanel::RuleRow(unsigned int flat) const {
 	const ItemForge::Group& in = model.groups[ruleAt[flat].first];
 	const ItemForge::Rule& each = in.rules[ruleAt[flat].second];
 	return MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
-		each.hide ? Look().marker : Resolve(model, each).marker, each.condition)
+		each.hide ? Look().marker : Resolve(model, each).marker)
 		.Switched(each.enabled, !in.enabled).Under(1).Movable().Removable().Named(each.name);
 }
 
@@ -2616,7 +2639,8 @@ void ItemPanel::ShowExtra(int selectedId) {
 	for (int i = 0; i < 5; i++)
 		adders[i]->SetActive(adderView[i] == view);
 	importAction->SetActive(view == RulesView || view == NamesView);
-	searchRow->SetActive(view == RulesView && !model.groups.empty());
+	for (Flexhook* row : { searchRow, showingRow })
+		row->SetActive(view == RulesView && !model.groups.empty());
 
 	bool testing = view == TesterView && !importing;
 	bool onTest = testing && editingKind == TestKind;
@@ -2866,7 +2890,7 @@ void ItemPanel::OnClose() {
 }
 
 // Why none of the filter is being used, then what is wrong with the one in hand,
-// then what a search found.
+// then how many rules a search and the choice of which to show leave.
 std::string ItemPanel::GetStatus() {
 	std::string status = MarkerPanel::GetStatus();
 	if (!status.empty())
@@ -2880,7 +2904,8 @@ std::string ItemPanel::GetStatus() {
 
 	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
 		return "Matches nothing: " + conditionProblem;
-	if (built && view == RulesView && !ListTree::Needle(searchBox->GetText()).empty())
+	if (built && view == RulesView && (showing != MarkerListhook::ShowAll ||
+			!ListTree::Needle(searchBox->GetText()).empty()))
 		return std::to_string(list->GetFoundCount()) + " of " +
 			std::to_string(ruleAt.size()) + " rules match";
 	return std::string();

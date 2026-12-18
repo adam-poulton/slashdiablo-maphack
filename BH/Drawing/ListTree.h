@@ -45,12 +45,13 @@ namespace Drawing {
 		}
 
 		// What a folded group hides, counted as the rows under it, however deep,
-		// that are not groups themselves.
-		inline unsigned int CountUnder(const std::vector<Node>& nodes, unsigned int row) {
+		// that are not groups themselves. With keep given, only those it keeps.
+		inline unsigned int CountUnder(const std::vector<Node>& nodes, unsigned int row,
+				const std::vector<bool>& keep = std::vector<bool>()) {
 			unsigned int count = 0;
 			const unsigned int end = End(nodes, row);
 			for (unsigned int i = row + 1; i < end; i++)
-				if (!nodes[i].group)
+				if (!nodes[i].group && (keep.empty() || (i < keep.size() && keep[i])))
 					count++;
 			return count;
 		}
@@ -102,6 +103,30 @@ namespace Drawing {
 					keep[up] = true;
 			}
 			return keep;
+		}
+
+		// Keeps one more row, with every group above it.
+		inline void Keep(const std::vector<Node>& nodes, std::vector<bool>& keep, unsigned int row) {
+			for (int each = (int)row; each >= 0 && each < (int)keep.size();
+					each = Parent(nodes, (unsigned int)each))
+				keep[each] = true;
+		}
+
+		// The row to go to from one that is taken out: the next one shown in the same
+		// group, or with none after it the one before, or with none at all the group,
+		// which is -1 for a row under none.
+		inline int Neighbour(const std::vector<Node>& nodes, const std::vector<unsigned int>& shown,
+				unsigned int row) {
+			const int parent = Parent(nodes, row);
+			int before = -1;
+			for (unsigned int each : shown) {
+				if (each == row || Parent(nodes, each) != parent)
+					continue;
+				if (each > row)
+					return (int)each;
+				before = (int)each;
+			}
+			return before >= 0 ? before : parent;
 		}
 
 		// A search as it is matched: without the spaces around it, and in lower
