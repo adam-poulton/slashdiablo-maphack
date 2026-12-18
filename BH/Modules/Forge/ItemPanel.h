@@ -10,6 +10,8 @@
 #include "LookTile.h"
 #include "MarkerPanel.h"
 #include "TestBoard.h"
+#include "../../Drawing/Molecules/Paragraphhook.h"
+#include "../../Drawing/Organisms/Scrollhook/Scrollhook.h"
 #include "../Item/ConditionRows.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/ItemForge.h"
@@ -23,7 +25,6 @@ namespace Drawing {
 	class Checkhook;
 	class Combohook;
 	class Emptyhook;
-	class Paragraphhook;
 	class Inputhook;
 	class Segmentedhook;
 	class Tablehook;
@@ -60,8 +61,9 @@ namespace Drawing {
 //
 // Rules and name parts can also be imported from BH.cfg filter lines, pasted in
 // or read from a whole filter file, which are shown first as a table of every
-// line and what it becomes, to be ticked in and out. A rule can also be handed
-// over from another window, as the Codex does.
+// line and what it becomes. A line is ticked in and out by its box and by nothing
+// else; a click on the rest of its row shows it in full under the table. A rule
+// can also be handed over from another window, as the Codex does.
 //
 // A rule, a tier or a name part just made here, or a rule handed over, is one
 // the window's footer offers to discard, which takes it back out along with a
@@ -245,6 +247,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Combohook* changeBox;
 		Drawing::Inputhook* textBox;
 		Drawing::Combohook* colorBox;
+		Drawing::Flexhook* partNamelessRow;		// says that the text leaves the name out
 
 		Drawing::Inputhook* rawBox;				// the condition as it is written
 
@@ -296,15 +299,49 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* importFileRow;
 		Drawing::Combohook* importFileBox;
 		unsigned int importFileIndex;
-		Drawing::Flexhook* importIntoRow;
+		Drawing::Flexhook* importPairRow;		// where the lines go, and whether they are on
+		FieldPairs importFields;
+		Drawing::Flexhook* importIntoField;
 		Drawing::Combohook* importIntoBox;
 		unsigned int importIntoIndex;
 		Drawing::Flexhook* importCommentedRow;
 		Drawing::Checkhook* importCommentedCheck;
 		bool importCommented;
 		Drawing::Paragraphhook* importSummary;
+		Drawing::Flexhook* importShowRow;
+		Drawing::Segmentedhook* importShowChoice;
+		unsigned int importShow = 0;		// an ItemForge::ImportShow
+		unsigned int importShowWidth = 0;
 		Drawing::Tablehook* importTable;
-		int importClicked = -1;				// the row of the table clicked
+		int importTicked = -1;				// the row of the table whose box was clicked
+
+		// The line picked in the table, in full, on a page under the table that is as
+		// tall as it needs to be while there is the room, and scrolls where there is
+		// not: as it is written, what it asks, what it becomes, what is wrong with it,
+		// and how it looks in a game.
+		enum ImportLine { ImportWritten, ImportAsks, ImportMakes, ImportDescribes, ImportWrong,
+			ImportLeftOut, ImportLineCount };
+		Drawing::Flexhook* importDetail;
+		Drawing::Flexhook* importDetailRegion;	// the room the page is placed in
+		// A paragraph as the page scrolls through it, a line at a time, since the line
+		// as it is written can be taller than the page.
+		struct ImportValue : public Drawing::Banded {
+			Drawing::Paragraphhook* text = NULL;
+			unsigned int GetBandCount() { return text->GetLineCount(); };
+			unsigned int GetBandHeight(unsigned int) { return PARAGRAPH_LINE_HEIGHT; };
+			void ShowBands(unsigned int first, unsigned int count) { text->ShowLines(first, count); };
+		};
+		Drawing::Scrollhook* importPage = NULL;
+		std::string importPageKey;				// what its rows were last given for
+		Drawing::Texthook* importLabels[ImportLineCount];
+		ImportValue importValues[ImportLineCount];
+		std::string importSaid[ImportLineCount];
+		Drawing::Texthook* importTileLabel;
+		LookTile* importTile;
+		bool importPictured = false;		// whether there is a look to show of it
+		int importDetailed = -1;			// the entry it shows, -1 for none,
+		unsigned int importDetailTicks = 0;	// and what was taken then
+		std::vector<ItemForge::NamePart> importParts;	// the name parts there are once those taken are added
 
 		// What the lines were read from, as the source, the text or file and the
 		// model they were read against, and what was read. A text is read once
@@ -324,7 +361,10 @@ class ItemPanel : public MarkerPanel {
 		unsigned int importAddedTicks;		// as they were ticked
 		int importAddedInto;				// and into what
 		unsigned int importTicks;			// moves on whenever what is taken changes
-		unsigned int importShownTicks;		// as the table was last given its rows
+		unsigned int importReads = 0;		// moves on whenever the entries are read again
+		unsigned int importShownReads = 0;	// as the table was last given its rows,
+		unsigned int importShownAs = 0;		// and which of them it was given
+		bool importShownCommented = false;
 
 		// The preview, and the look it shows.
 		Drawing::Texthook* previewLabel;
@@ -455,6 +495,10 @@ class ItemPanel : public MarkerPanel {
 		int ImportInto();
 		std::string ImportUnheaded();
 		void ShowImportRows();
+		int PickedImport();
+		void ShowImportDetail();
+		void SizeImportDetail();
+		void ShowImportPage(bool shown);
 		void DoImport();
 		void StopImporting();
 		void UpdateActions();
@@ -499,5 +543,6 @@ class ItemPanel : public MarkerPanel {
 		void ConfirmInHand() { (importing ? importSubmitted : createKept) = true; };
 
 		void OnClose();
+		bool OnKey(bool up, BYTE key);
 		std::string GetStatus();
 };

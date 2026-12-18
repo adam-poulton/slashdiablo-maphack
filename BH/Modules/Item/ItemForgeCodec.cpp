@@ -8,7 +8,7 @@ typedef ForgeCodec::Json Json;
 namespace ItemForge {
 	namespace {
 		const char* const ChangeKeys[NameChangeCount] = {
-			"colour", "prefix", "suffix", "replace"
+			"colour", "prefix", "suffix", "around", "replace"
 		};
 
 		const char* const LineDrawn = "drawn";

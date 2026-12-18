@@ -36,10 +36,10 @@ namespace {
 	// nothing behind it until that is asked for.
 	const HudStyle::Options kMeterStyle = { "Experience Meter", HudStyle::Lines,
 		{ HudStyle::SizeSmall, Tokens::Text::Body, Tokens::Text::Body, 0,
-			HudStyle::StandardBackground, HudStyle::StandardBorder, false } };
+			HudStyle::StandardBackground, HudStyle::StandardBorder, false }, false };
 	const HudStyle::Options kAutomapStyle = { "Automap Info", HudStyle::Lines,
 		{ HudStyle::SizeMedium, Gold, Gold, 0, HudStyle::StandardBackground,
-			HudStyle::StandardBorder, false } };
+			HudStyle::StandardBorder, false }, true };
 
 	HudStyle::Style meterStyle = kMeterStyle.defaults;
 	HudStyle::Style automapStyle = kAutomapStyle.defaults;

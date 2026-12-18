@@ -1,4 +1,5 @@
 #include "HudStyle.h"
+#include <algorithm>
 #include "../../Drawing/Atoms/Texthook/TextMetrics.h"
 #include "../../Drawing/MapIcon/MapIcon.h"
 #include "../../Drawing/Molecules/Sliderhook/SliderRange.h"
@@ -35,6 +36,20 @@ namespace {
 	const int kGroupGap = 14;
 	const int kSectionGap = 3;
 	const int kPadding = 4;
+
+	// What begins a colour code, which is this and a character that names a
+	// TextColor.
+	const char* const kColorCode = "\377c";
+	char CodeOf(TextColor color) {
+		return (char)('0' + color);
+	}
+
+	// A rainbow's bands from the right end of the text leftwards, so that it reads
+	// from red to purple, and how it moves.
+	const TextColor kRainbowBands[] = { Purple, Blue, Green, Yellow, Orange, Red };
+	const size_t kRainbowBandCount = sizeof(kRainbowBands) / sizeof(kRainbowBands[0]);
+	const size_t kRainbowBandLetters = 2;
+	const unsigned long long kRainbowStepMs = 80;
 }
 
 namespace HudStyle {
@@ -50,6 +65,38 @@ const std::vector<std::string>& ColorNames() {
 		"Yellow", "Dark green", "Purple",
 	};
 	return names;
+}
+
+const std::vector<std::string>& RainbowColorNames() {
+	static const std::vector<std::string> names = [] {
+		std::vector<std::string> each = ColorNames();
+		each.push_back("Rainbow");
+		return each;
+	}();
+	return names;
+}
+
+std::string RainbowText(const std::string& text, unsigned int step) {
+	const size_t end = (std::min)(text.find(kColorCode), text.length());
+	const size_t period = kRainbowBandCount * kRainbowBandLetters;
+
+	std::string colored;
+	TextColor current = Disabled;
+	for (size_t at = 0; at < end; at++) {
+		const size_t letter = (end - 1 - at + step % period) % period;
+		const TextColor band = kRainbowBands[letter / kRainbowBandLetters];
+		if (text[at] != ' ' && band != current) {
+			colored += kColorCode;
+			colored += CodeOf(band);
+			current = band;
+		}
+		colored += text[at];
+	}
+	return colored + text.substr(end);
+}
+
+unsigned int RainbowStep(unsigned long long milliseconds) {
+	return (unsigned int)(milliseconds / kRainbowStepMs);
 }
 
 const std::vector<TextColor>& OptionColors() {

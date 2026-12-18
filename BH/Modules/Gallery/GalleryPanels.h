@@ -131,11 +131,12 @@ class GalleryMorePanel : public UIPanel {
 		unsigned int GetMinHeight();
 };
 
-// A table: headings that sort, words that wrap in their column, a cell of two
-// lines, a column of ticks and one of figures, and more rows than fit so that
-// it scrolls. Its rows are picked, the one picked has an action at its end, and
-// what was last done is said under it. The tick box puts the rows under headings
-// that fold.
+// A table: headings that sort, words that wrap in their column, one of them for
+// two lines at the most, a cell of two lines, a column of ticks and one of
+// figures, and more rows than fit so that it scrolls. Its rows are picked, the one
+// picked has an action at its end, and what was last done is said under it. Most
+// rows have a tick box, which is clicked apart from its row. The tick box over the
+// table puts the rows under headings that fold.
 class GalleryTablePanel : public UIPanel {
 	private:
 		Drawing::Flexhook* root;
@@ -144,6 +145,7 @@ class GalleryTablePanel : public UIPanel {
 		bool sectioned;
 		bool shownSectioned;	// what the rows were last pushed as
 		bool filled;
+		std::vector<bool> ticked;	// by row
 
 		void PushRows();
 

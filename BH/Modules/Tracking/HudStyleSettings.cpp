@@ -17,6 +17,10 @@ namespace {
 	std::string KeyOf(const HudStyle::Options& options, const char* what) {
 		return std::string(options.prefix) + " " + what;
 	}
+
+	const std::vector<std::string>& LineColorNames(const HudStyle::Options& options) {
+		return options.rainbow ? HudStyle::RainbowColorNames() : HudStyle::ColorNames();
+	}
 }
 
 namespace HudStyle {
@@ -32,8 +36,8 @@ void Read(const Options& options, Style& style) {
 		BH::config->ReadNamed(KeyOf(options, kFigureColor), style.valueColor, ColorNames(),
 			options.defaults.valueColor);
 	} else {
-		BH::config->ReadNamed(KeyOf(options, kTextColor), style.valueColor, ColorNames(),
-			options.defaults.valueColor);
+		BH::config->ReadNamed(KeyOf(options, kTextColor), style.valueColor,
+			LineColorNames(options), options.defaults.valueColor);
 	}
 	BH::config->ReadInt(KeyOf(options, kBackground), style.background,
 		options.defaults.background);
@@ -64,8 +68,9 @@ void Register(const Options& options, const std::string& owner, Settings::Sectio
 			OptionColors());
 	} else {
 		Settings::AddEnum(owner, section, KeyOf(options, kTextColor), "Text color",
-			&style.valueColor, ColorNames(), "The color of the text.", whole,
-			OptionColors());
+			&style.valueColor, LineColorNames(options), options.rainbow ?
+			"The color of the text. Rainbow runs the game's colors along it." :
+			"The color of the text.", whole, OptionColors());
 	}
 	Settings::AddSlider(owner, section, KeyOf(options, kBackground), "Background opacity",
 		&style.background, 0, BackgroundMax, BackgroundStep, "%",

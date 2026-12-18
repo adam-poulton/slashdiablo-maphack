@@ -274,6 +274,39 @@ TEST_CASE("A name part that replaces the name leaves nothing of what came before
 	CHECK(ApplyNamePart(NamePartFor("", Colour, "PUCE"), "%NAME%") == "%NAME%");
 }
 
+TEST_CASE("A name part that goes around the name writes on both sides of it") {
+	NamePart around = NamePartFor("", Around, "%RED%<< %NAME% %RED%>>");
+	CHECK(ApplyNamePart(around, "%GOLD%%NAME%") == "%RED%<< %GOLD%%NAME% %RED%>>");
+	CHECK_FALSE(LosesName(around));
+
+	around.text.clear();
+	CHECK(ApplyNamePart(around, "%NAME%") == "%NAME%");
+	CHECK_FALSE(LosesName(around));
+
+	around.text = "<< >>";
+	CHECK(LosesName(around));
+	CHECK_FALSE(LosesName(NamePartFor("", Replace, "H5")));
+}
+
+TEST_CASE("What a name part says is carried to what it is turned to") {
+	CHECK(CarryText(Prefix, Around, "Eth ") == "Eth %NAME%");
+	CHECK(CarryText(Suffix, Around, " (4)") == "%NAME% (4)");
+	CHECK(CarryText(Prefix, Around, "") == "%NAME%");
+	CHECK(CarryText(Replace, Around, "[%NAME%]") == "[%NAME%]");
+	CHECK(CarryText(Colour, Around, "GOLD") == "%GOLD%%NAME%");
+	CHECK(CarryText(Colour, Around, "") == "%NAME%");
+
+	CHECK(CarryText(Around, Prefix, "<< %NAME% >>") == "<< ");
+	CHECK(CarryText(Around, Suffix, "<< %NAME% >>") == " >>");
+	CHECK(CarryText(Around, Replace, "<%NAME%>") == "<>");
+	CHECK(CarryText(Around, Colour, "<%NAME%>").empty());
+
+	CHECK(CarryText(Prefix, Suffix, "Eth") == "Eth");
+	CHECK(CarryText(Around, Around, "<%NAME%>") == "<%NAME%>");
+	CHECK(CarryText(Colour, Prefix, "GOLD").empty());
+	CHECK(CarryText(Prefix, Colour, "Eth").empty());
+}
+
 TEST_CASE("A label that never says the name is the whole of what the item is called") {
 	CHECK(WrapLabel("Token of Absolution", "%GOLD%%NAME%") == "Token of Absolution");
 	CHECK(WrapLabel("%NAME% x %NAME%", "N") == "N x N");
@@ -479,6 +512,7 @@ TEST_CASE("The lists are written to the file and read back as they were") {
 	filter.groups[1].enabled = false;
 	filter.nameParts[0].enabled = false;
 	filter.nameParts[1].description = "%GRAY%A gem";
+	filter.nameParts.push_back(NamePartFor("ETH", Around, "[%NAME%]"));
 	Normalize(filter);
 
 	Filter read;

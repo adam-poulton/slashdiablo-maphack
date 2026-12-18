@@ -42,6 +42,9 @@ namespace Drawing {
 			unsigned int GetChosen();
 			void SetChosen(unsigned int option);
 
+			// The same choices said another way, as where each has a count after it.
+			void SetOptions(const std::vector<std::string>& newOptions) { Lock(); options = newOptions; Unlock(); };
+
 			bool IsFocusable() { return true; };
 			bool OnFocusKey(bool up, BYTE key);
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);

@@ -116,6 +116,7 @@ namespace ItemForge {
 		Colour,		// text is a colour's name, which the name is then written in
 		Prefix,		// text goes in front
 		Suffix,		// text goes after
+		Around,		// text goes round it, with %NAME% in it where the name goes
 		Replace,	// text is the name
 		NameChangeCount
 	};
@@ -203,6 +204,17 @@ namespace ItemForge {
 	// The name with one part's change made to it. A colour that is not one of
 	// ColorNames() changes nothing.
 	std::string ApplyNamePart(const NamePart& part, const std::string& name);
+
+	// What a part's text becomes as the part is turned from one change to another,
+	// so that what was written is kept where it still says something: text ahead of
+	// the name, after it or in its place is put round it by adding %NAME% to it, and
+	// text round it leaves the side the new change writes on. A colour's name is no
+	// text, so to or from one nothing is kept, but for a colour put round the name.
+	std::string CarryText(unsigned int from, unsigned int to, const std::string& text);
+
+	// Whether a part is written round the name and never says where the name goes,
+	// which leaves the name out.
+	bool LosesName(const NamePart& part);
 
 	// A label written around a name: the name wherever the label says %NAME%.
 	// A label that never says it is the whole of what the item is called.
