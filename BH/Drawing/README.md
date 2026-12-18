@@ -354,9 +354,8 @@ what is under it along, which is part of the placeholder. The panel asks
   goes with it cannot be had back it asks in a dialog first.
 - A row given as `Switched()` is turned on and off by the space bar. The name of a
   row that is off is dimmed, and so is one whose group is off, which keeps what it is
-  set to. One that is `Boxed()` as well has a tick box ahead of it, which a click
-  turns without opening the row, and which is dimmed with a group that is off. The
-  boxes stand in one column however deep the rows are. The panel asks `TakeSwitch`.
+  set to. Nothing on the row switches it: the panel has a switch beside the name of
+  the one picked. The panel asks `TakeSwitch`.
 - A row given as `Named()` is renamed in a box over its name, on a double click or
   by `Rename`. Enter or a click elsewhere keeps what is typed and Escape leaves it.
   The panel asks `TakeRename`.

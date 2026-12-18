@@ -2320,7 +2320,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 		for (unsigned int i = 0; i < model.nameParts.size(); i++)
 			listed.push_back(MarkerListRow::Plain(PlaceId((int)i),
 				PartLabel(model.nameParts[i]), model.nameParts[i].condition)
-				.Switched(model.nameParts[i].enabled).Boxed().Movable().Removable()
+				.Switched(model.nameParts[i].enabled).Movable().Removable()
 				.Named(model.nameParts[i].name));
 		return;
 	}

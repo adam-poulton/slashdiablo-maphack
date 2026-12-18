@@ -53,9 +53,6 @@ struct MarkerListRow {
 	State state;
 	bool muted;
 
-	// A tick box ahead of the row says how it is set, and is clicked to switch it.
-	bool boxed;
-
 	// The order of what it stands for is the user's, so it can be carried to
 	// another place among the ones beside it, or into another group, by the handle
 	// that is ahead of it while it is pointed at.
@@ -75,20 +72,13 @@ struct MarkerListRow {
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
 	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
-		state(Unstated), muted(false), boxed(false), movable(false), removable(false), nameable(false) {};
+		state(Unstated), muted(false), movable(false), removable(false), nameable(false) {};
 
 	// The same row, saying how it is set.
 	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
 		MarkerListRow row = *this;
 		row.state = on ? On : Off;
 		row.muted = underSomethingOff;
-		return row;
-	};
-
-	// The same row, with a box to switch it by.
-	MarkerListRow Boxed() const {
-		MarkerListRow row = *this;
-		row.boxed = true;
 		return row;
 	};
 
@@ -160,7 +150,7 @@ struct MarkerListRow {
 	bool operator==(const MarkerListRow& other) const {
 		return caption == other.caption && group == other.group && depth == other.depth &&
 			id == other.id && plain == other.plain && state == other.state &&
-			muted == other.muted && boxed == other.boxed && movable == other.movable && removable == other.removable &&
+			muted == other.muted && movable == other.movable && removable == other.removable &&
 			nameable == other.nameable && name == other.name &&
 			label == other.label && help == other.help && style == other.style;
 	};
@@ -204,8 +194,9 @@ struct MarkerListMove {
 // searched or narrowed does not show all a row would be carried among, so none can
 // be.
 //
-// A row's tick box and its cross are asked after in the same way: the list
-// changes nothing itself, and says which row was to be switched or taken out.
+// A row's cross, and the keys that switch the row picked or take it out, are asked
+// after in the same way: the list changes nothing itself, and says which row was to
+// be switched or taken out.
 //
 // A double click on the name of a row that can be renamed puts a box over it, with
 // the name in it selected. Enter or a click anywhere else keeps what is typed, for
@@ -260,7 +251,6 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		int grabOffset;
 
 		bool handles;				// some row can be moved
-		bool boxes;					// some row has a box
 		bool marks;					// something stands ahead of some row's name
 		int pressed;				// the id of the row held by the mouse, or -1
 		int pressX, pressY;
@@ -276,7 +266,7 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		MarkerListMove moved;
 
 		// What of a row is under the mouse, and what the press now held was on.
-		enum Part { OnRow, OnHandle, OnMarker, OnBox, OnCross };
+		enum Part { OnRow, OnHandle, OnMarker, OnCross };
 		Part pressedPart;
 		int pressedOn;				// the id of its row, or -1
 		int toSwitch, toRemove;		// the id of the row asked for and not yet taken, or -1
@@ -307,7 +297,6 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		unsigned int VisibleCount() const;
 		bool Scrolls() const { return MaxFirst() > 0; };
 		unsigned int RowWidth() const;
-		unsigned int BoxLeft() const;
 		unsigned int RowLeft(const MarkerListRow& row) const;
 		unsigned int LabelLeft() const;
 		unsigned int TakenBeside(const MarkerListRow& row) const;
@@ -389,12 +378,13 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// moves what the row stands for and gives the rows again.
 		bool TakeMove(MarkerListMove& move);
 
-		// What the space bar and Delete do to the row picked: the same as a click
-		// on its box and on its cross. False for a row with none.
+		// What the space bar and Delete do to the row picked: switch it, and the same
+		// as a click on its cross. False for a row that is neither on nor off, and for
+		// one with no cross.
 		bool SwitchPicked();
 		bool RemovePicked();
 
-		// The last row whose box was clicked, and the last whose cross was, once.
+		// The last row to be switched, and the last to be taken out, once.
 		bool TakeSwitch(int& id);
 		bool TakeRemove(int& id);
 
