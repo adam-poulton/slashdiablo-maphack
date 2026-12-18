@@ -2,6 +2,7 @@
 #include <string>
 #include <vector>
 #include "../Hook.h"
+#include "Tabhook/TabLayout.h"
 
 namespace Drawing {
 	// The square a radio's mark is drawn in, and the space between it and the
@@ -52,8 +53,12 @@ namespace Drawing {
 	// to four short options, where a dropdown would hide them.
 	class Segmentedhook : public Choicehook {
 		private:
-			// Where each option starts, and after the last where the bar ends.
-			std::vector<unsigned int> Edges();
+			unsigned int width;		// what the options fill, or 0 for no more than they need
+			bool fill;
+
+			// What an option draws in its segment: its mark and its word.
+			std::vector<unsigned int> Contents();
+			std::vector<TabSpan> Spans();
 
 		protected:
 			int OptionAt(unsigned int x, unsigned int y);
@@ -64,7 +69,13 @@ namespace Drawing {
 			Segmentedhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int* value,
 				const std::vector<std::string>& options);
 
+			// Whether the options take up the width the bar is given between them, as
+			// the tabs of a strip do, for a bar in line with others as wide as it.
+			void SetFill(bool newFill) { Lock(); fill = newFill; Unlock(); };
+			void Resize(unsigned int newWidth, unsigned int height) { Lock(); width = newWidth; Unlock(); };
+
 			unsigned int GetXSize();
+			unsigned int GetNaturalXSize();
 			unsigned int GetYSize() { return Tokens::Size::Control; };
 			unsigned int GetTextInset();
 			bool MarksOwnFocus() { return true; };

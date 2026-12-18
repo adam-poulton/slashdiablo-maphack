@@ -416,15 +416,15 @@ void GalleryListsPanel::Fill() {
 	}
 	ticked->SetRows(ticks);
 
-	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable().Removable());
-	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable().Removable());
-	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Under(2).Movable().Removable());
-	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Boxed().Movable().Removable());
+	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Boxed().Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Boxed().Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Boxed().Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Boxed().Under(1).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Boxed().Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(6, "Gheed's Fortune").Switched(true).Boxed().Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Group(7, "Runes").Switched(false).Boxed().Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(kPickedRule, "High runes").Switched(true, true).Boxed().Under(1).Movable().Removable());
 	nested->SetRows(tree);
 	nested->SetFolded(kFoldedGroup, true);
 	nested->SetSelected(kPickedRule);

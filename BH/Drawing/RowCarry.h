@@ -10,8 +10,8 @@
 
 namespace Drawing {
 	// What a row that can be held and carried to another place looks and feels
-	// like, shared by every list that has them: a handle ahead of it, which is
-	// there to be seen rather than to be hit, and while one is carried, the row
+	// like, shared by every list that has them: a handle ahead of it, which says it
+	// can be held, and while one is carried, the row
 	// left where it was as a placeholder, a copy of it in the mouse's hand that
 	// the list is seen through, and a line where it would land.
 	namespace RowCarry {

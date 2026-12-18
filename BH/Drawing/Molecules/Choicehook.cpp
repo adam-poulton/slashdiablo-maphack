@@ -96,22 +96,28 @@ bool Choicehook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 }
 
 Segmentedhook::Segmentedhook(HookGroup* group, unsigned int x, unsigned int y, unsigned int* value,
-		const std::vector<std::string>& options) : Choicehook(group, x, y, value, options) {}
+		const std::vector<std::string>& options) :
+	Choicehook(group, x, y, value, options), width(0), fill(false) {}
 
-std::vector<unsigned int> Segmentedhook::Edges() {
-	std::vector<unsigned int> edges;
-	unsigned int at = 0;
-	for (const std::string& option : options) {
-		edges.push_back(at);
-		at += SEGMENT_MARK_SIZE + SEGMENT_LABEL_GAP +
-			(unsigned int)Texthook::GetTextSize(option, CHOICE_FONT).x + 2 * Tokens::Size::PadBox;
-	}
-	edges.push_back(at);
-	return edges;
+std::vector<unsigned int> Segmentedhook::Contents() {
+	std::vector<unsigned int> contents;
+	for (const std::string& option : options)
+		contents.push_back(SEGMENT_MARK_SIZE + SEGMENT_LABEL_GAP +
+			(unsigned int)Texthook::GetTextSize(option, CHOICE_FONT).x);
+	return contents;
+}
+
+std::vector<TabSpan> Segmentedhook::Spans() {
+	return LayTabs(Contents(), std::vector<bool>(), Tokens::Size::PadBox, fill ? width : 0);
 }
 
 unsigned int Segmentedhook::GetXSize() {
-	return Edges().back();
+	return fill && width > 0 ? width : GetNaturalXSize();
+}
+
+unsigned int Segmentedhook::GetNaturalXSize() {
+	const std::vector<TabSpan> spans = LayTabs(Contents(), std::vector<bool>(), Tokens::Size::PadBox, 0);
+	return spans.empty() ? 0 : spans.back().x + spans.back().width;
 }
 
 unsigned int Segmentedhook::GetTextInset() {
@@ -121,11 +127,7 @@ unsigned int Segmentedhook::GetTextInset() {
 int Segmentedhook::OptionAt(unsigned int x, unsigned int y) {
 	if (x < GetX() || y < GetY() || y >= GetY() + GetYSize())
 		return -1;
-	const std::vector<unsigned int> edges = Edges();
-	for (size_t i = 0; i + 1 < edges.size(); i++)
-		if (x - GetX() >= edges[i] && x - GetX() < edges[i + 1])
-			return (int)i;
-	return -1;
+	return TabAt(Spans(), x - GetX());
 }
 
 void Segmentedhook::OnDraw() {
@@ -133,25 +135,27 @@ void Segmentedhook::OnDraw() {
 		return;
 	Lock();
 	const unsigned int x = GetX(), y = GetY(), height = GetYSize();
-	const std::vector<unsigned int> edges = Edges();
+	const std::vector<unsigned int> contents = Contents();
+	const std::vector<TabSpan> spans = Spans();
+	const unsigned int across = spans.empty() ? 0 : spans.back().x + spans.back().width;
 	const bool enabled = IsEnabled();
 	const int hovered = Hovered();
 	const unsigned int chosen = GetChosen();
 
-	Boxhook::Draw(x, y, edges.back(), height, Tokens::Fill::Base, BTNormal);
-	for (size_t i = 0; i + 1 < edges.size(); i++) {
-		const unsigned int left = x + edges[i], width = edges[i + 1] - edges[i];
+	Boxhook::Draw(x, y, across, height, Tokens::Fill::Base, BTNormal);
+	for (size_t i = 0; i < spans.size(); i++) {
+		const unsigned int left = x + spans[i].x, span = spans[i].width;
 		TextColor tone = Tokens::Text::Action;
 		if (i == chosen) {
-			Boxhook::Draw(left, y, width, height, Tokens::Fill::Band, BTNormal);
+			Boxhook::Draw(left, y, span, height, Tokens::Fill::Band, BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
-			Boxhook::Draw(left, y, width, height, Tokens::Fill::Hover, BTNormal);
+			Boxhook::Draw(left, y, span, height, Tokens::Fill::Hover, BTNormal);
 			tone = Tokens::Text::ActionHover;
 		}
 		if (!enabled)
 			tone = Tokens::Text::Disabled;
-		const unsigned int mark = left + Tokens::Size::PadBox;
+		const unsigned int mark = left + (span > contents[i] ? (span - contents[i]) / 2 : 0);
 		DrawMark(mark, y + (height - SEGMENT_MARK_SIZE) / 2, SEGMENT_MARK_SIZE, i == chosen,
 			(int)i == hovered);
 		Texthook::Draw(mark + SEGMENT_MARK_SIZE + SEGMENT_LABEL_GAP, y + GetTextInset(), None, CHOICE_FONT,
@@ -160,7 +164,7 @@ void Segmentedhook::OnDraw() {
 		if (i > 0)
 			Boxhook::Draw(left, y, 1, height, Tokens::Fill::Edge, BTNormal);
 	}
-	Framehook::DrawEdge(x, y, edges.back(), height,
+	Framehook::DrawEdge(x, y, across, height,
 		!enabled ? Tokens::Fill::Rule : (IsFocusMarked() ? Tokens::Fill::Accent : Tokens::Fill::Edge));
 	Unlock();
 }
