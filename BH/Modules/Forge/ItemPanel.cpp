@@ -241,6 +241,19 @@ namespace {
 		return TraceSample(sample.Facts(), context, sample.Values());
 	}
 
+	// Reads a condition the way the game will, to say what is wrong with it where
+	// something is.
+	std::string WhyUnreadable(const std::string& condition) {
+		Filter one;
+		ItemForge::Group holder;
+		ItemForge::Rule asked;
+		asked.condition = condition;
+		holder.rules.push_back(asked);
+		one.groups.push_back(holder);
+		Compiled compiled(one, ItemDisplay::FilterSettings());
+		return compiled.Problems().empty() ? std::string() : compiled.Problems()[0].message;
+	}
+
 	TestCard CardOf(int id, const std::string& name, const ItemTrace& trace) {
 		TestCard card;
 		card.id = id;
@@ -600,13 +613,8 @@ void ItemPanel::BuildControls() {
 	groupRows[1] = editPage->MakeRow();
 	label(groupRows[1], "Switching the group off switches them all off.", Tokens::Text::Muted);
 
-	// What it matches: the things asked, which are the form's own rows, then
-	// the same as it is written, and what is wrong with it.
-	form = new ConditionForm(tab, editPage, ConditionForm::Asks);
-	asTextRow = pageRow("As text");
-	rawBox = box(asTextRow, "Every item");
-	problemRow = pageRow("");
-	problemText = label(problemRow, "", Tokens::Text::Danger);
+	// What it matches, which is the form's own rows.
+	form = new ConditionForm(tab, editPage, ConditionForm::Condition(), WhyUnreadable);
 
 	// What the one in hand comes to in a game, at the foot of the column
 	// however far the page is scrolled, as the tester shows its items: in the
@@ -623,7 +631,7 @@ void ItemPanel::BuildControls() {
 	// about it, a line for each thing there is to say.
 	testPage = new FormPage(tab);
 	testBoard = new TestBoard(testPage, [this](int id) { wantTest = id; });
-	testForm = new ConditionForm(tab, testPage, ConditionForm::Describes);
+	testForm = new ConditionForm(tab, testPage, ConditionForm::OneItem(), WhyUnreadable);
 	auto testRow = [&](const char* text, Texthook** name) {
 		Flexhook* row = testPage->MakeRow();
 		*name = label(row, text, Tokens::Text::Label);
@@ -1023,7 +1031,7 @@ void ItemPanel::CloseFoldGap(int removed) {
 
 void ItemPanel::DropFocus() {
 	Inputhook* boxes[] = { nameBox, labelBox, descriptionBox, partDescriptionBox, textBox,
-		importBox, rawBox };
+		importBox };
 	for (Inputhook* box : boxes)
 		box->SetFocused(false);
 	form->Close();
@@ -1037,16 +1045,7 @@ void ItemPanel::LoadNothing() {
 	editingKind = NoKind;
 	editingIndex = editingGroup = -1;
 	previewStamp = 0;
-	conditionProblem.clear();
 	editPage->ToTop();
-}
-
-// Fills the rows that say what something matches from its condition, and the
-// box that holds it as it is written.
-void ItemPanel::LoadCondition(const std::string& condition) {
-	form->Load(condition);
-	FillBox(rawBox, condition);
-	CheckCondition(condition);
 }
 
 // Every item the game has and every kind of item, by name. Listed again when
@@ -1063,46 +1062,6 @@ void ItemPanel::EnsureItemEntries() {
 		if (item.second)
 			items.push_back({ item.first, item.second->name });
 	itemEntries = ItemNames::Build(items);
-}
-
-// Reads back what the one in hand matches. While it is being written out, what
-// is written is the condition and the rows follow it. Otherwise the rows are,
-// and they write it again only when one of them has changed, so a condition
-// that was pasted in is not put in the rows' order just for being looked at.
-bool ItemPanel::CollectCondition(std::string& condition) {
-	if (rawBox->IsFocused()) {
-		std::string typed = Trim(rawBox->GetText());
-		if (typed == condition)
-			return false;
-		condition = typed;
-		form->Load(condition);
-		editPage->Reveal(asTextRow);
-		return true;
-	}
-	bool asked = form->Collect(condition);
-	ShowText(rawBox, condition);
-	return asked;
-}
-
-// Reads a condition the way the game will, to say what is wrong with it where
-// something is.
-static std::string WhyUnreadable(const std::string& condition) {
-	Filter one;
-	ItemForge::Group holder;
-	ItemForge::Rule asked;
-	asked.condition = condition;
-	holder.rules.push_back(asked);
-	one.groups.push_back(holder);
-	Compiled compiled(one, ItemDisplay::FilterSettings());
-	return compiled.Problems().empty() ? std::string() : compiled.Problems()[0].message;
-}
-
-// Where the game can read a condition, a range that runs backwards is what is
-// wrong with it.
-void ItemPanel::CheckCondition(const std::string& condition) {
-	conditionProblem = WhyUnreadable(condition);
-	if (conditionProblem.empty())
-		conditionProblem = ItemNames::Backwards(ConditionRows::Read(condition));
 }
 
 // Writes a look into the controls that show one, for the parts named: all of
@@ -1163,7 +1122,7 @@ void ItemPanel::LoadPart(int index) {
 	for (unsigned int i = 0; i < colors.size(); i++)
 		if (part.change == Colour && colors[i] == part.text)
 			colorIndex = i;
-	LoadCondition(part.condition);
+	form->Load(part.condition);
 }
 
 // One that names no item yet is given the row to name one on.
@@ -1190,7 +1149,7 @@ void ItemPanel::LoadRule(int inGroup, int index) {
 	doesIndex = rule.hide ? 1 : 0;
 	FillBox(nameBox, rule.name);
 	FillBox(descriptionBox, rule.description);
-	LoadCondition(rule.condition);
+	form->Load(rule.condition);
 
 	FillTierOptions();
 	tierIndex = 0;
@@ -1268,7 +1227,7 @@ void ItemPanel::CollectPart() {
 	kept.name = Trim(nameBox->GetText());
 	kept.enabled = enabled;
 	kept.description = partDescriptionBox->GetText();
-	bool asked = CollectCondition(kept.condition);
+	form->Collect(kept.condition);
 
 	// A colour is picked from the colours there are; anything else is written, and
 	// is carried over as far as it still says something.
@@ -1290,8 +1249,6 @@ void ItemPanel::CollectPart() {
 		Change(Shared::NameParts,
 			[&](Filter& filter) { filter.nameParts[editingIndex] = kept; });
 	part = model.nameParts[editingIndex];
-	if (asked)
-		CheckCondition(part.condition);
 }
 
 void ItemPanel::CollectTest() {
@@ -1311,7 +1268,7 @@ void ItemPanel::CollectRule() {
 	kept.enabled = enabled;
 	kept.hide = doesIndex == 1;
 	kept.description = descriptionBox->GetText();
-	bool asked = CollectCondition(kept.condition);
+	form->Collect(kept.condition);
 
 	std::string chosen = tierIndex > 0 && tierIndex <= model.tiers.size() ?
 		model.tiers[tierIndex - 1].name : std::string();
@@ -1390,8 +1347,6 @@ void ItemPanel::CollectRule() {
 		creating = made;
 	} else {
 		rule = model.groups[editingGroup].rules[editingIndex];
-		if (asked)
-			CheckCondition(rule.condition);
 	}
 
 	// What the rule leaves to its tier follows the tier, and cannot be set.
@@ -2219,9 +2174,6 @@ void ItemPanel::UpdateActions() {
 	viewTabs->SetSelected(view);
 	importAction->SetPressed(importing);
 
-	if (problemText->GetText() != conditionProblem)
-		problemText->SetText("%s", conditionProblem.c_str());
-
 	if (editingKind == GroupKind) {
 		const std::vector<ItemForge::Rule>& held = model.groups[editingIndex].rules;
 		size_t used = 0;
@@ -2803,7 +2755,7 @@ void ItemPanel::ShowPage(bool editing) {
 	const bool silent = editor && ShowSilence();
 	silentRow->SetActive(silent);
 	std::string key = std::to_string((int)editingKind) + (tiered ? "t" : "-") + (hides ? "h" : "-") +
-		(conditionProblem.empty() ? "-" : "p") + (silent ? "s" : "-") + (nameless ? "n" : "-") + "/" +
+		(silent ? "s" : "-") + (nameless ? "n" : "-") + "/" +
 		std::to_string(LabelWidth()) + "/" + std::to_string(lookWidth) + "/" + form->LayoutKey() + "/" +
 		std::to_string(editor ? editor->GetBandCount() : 0) + "/" +
 		std::to_string(editor ? editor->GetYSize() : 0);
@@ -2834,9 +2786,6 @@ void ItemPanel::ShowPage(bool editing) {
 		editPage->AddGap(IP_SECTION_GAP);
 		editPage->BeginPart(matchSection, &matchFold);
 		form->AddRows(LabelWidth());
-		editPage->Add(asTextRow);
-		if (!conditionProblem.empty())
-			editPage->Add(problemRow);
 		editPage->EndPart();
 	};
 
@@ -2902,8 +2851,10 @@ std::string ItemPanel::GetStatus() {
 	if (importing)
 		return std::string();
 
-	if (!conditionProblem.empty() && editingKind != NoKind && editingKind != TierKind)
-		return "Matches nothing: " + conditionProblem;
+	if (built && (editingKind == RuleKind || editingKind == PartKind) && !form->Problem().empty())
+		return "Matches nothing: " + form->Problem();
+	if (built && editingKind == TestKind && !testForm->Problem().empty())
+		return "Fits no item: " + testForm->Problem();
 	if (built && view == RulesView && (showing != MarkerListhook::ShowAll ||
 			!ListTree::Needle(searchBox->GetText()).empty()))
 		return std::to_string(list->GetFoundCount()) + " of " +
