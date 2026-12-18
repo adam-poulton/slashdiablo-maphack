@@ -16,7 +16,7 @@ namespace HudStyle {
 	struct Style {
 		unsigned int textSize;		// a TextSize
 		unsigned int labelColor;	// a TextColor: what names a figure
-		unsigned int valueColor;	// a TextColor: the figure
+		unsigned int valueColor;	// a TextColor, or Rainbow: the figure
 		unsigned int background;	// percent opaque, in quarters, 0 for none
 		unsigned int backgroundColor;	// an index into the palette
 		unsigned int borderColor;		// likewise: round the background, as opaque as it
@@ -40,6 +40,21 @@ namespace HudStyle {
 	// which is four past Purple with numbers between that TextColor has no name
 	// for.
 	const std::vector<std::string>& ColorNames();
+
+	// Not a colour of the game's: text whose letters are each in one of them, in
+	// bands that move along it. It is the number after the last of ColorNames(),
+	// and its name is after theirs in RainbowColorNames(), for a HUD that offers it.
+	constexpr unsigned int Rainbow = Purple + 1;
+	const std::vector<std::string>& RainbowColorNames();
+
+	// The text with the game's colour codes in it that draw it as a rainbow, the
+	// bands a letter further right at each step. They are counted from the right
+	// end, so they line up down lines that stand against a right edge. A line's own
+	// colour code wins from where it is.
+	std::string RainbowText(const std::string& text, unsigned int step);
+
+	// The step the bands are at now, the same for everything drawn in a frame.
+	unsigned int RainbowStep(unsigned long long milliseconds);
 
 	// What each colour's name is drawn in: the colour itself, except for black,
 	// which cannot be read on a window's black panel and is drawn in what a name

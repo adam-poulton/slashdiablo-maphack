@@ -144,9 +144,11 @@ void PlacedHud::DrawBlock(const Block& block, int x, int y, const HudStyle::Styl
 	}
 	const unsigned int font = HudStyle::FontOf(style.textSize, style.minimapFont);
 	const int textTop = y + HudStyle::TextDropOf(style.textSize, style.minimapFont);
+	const unsigned int step = HudStyle::RainbowStep(GetTickCount64());
 	for (const Placed& cell : block.cells) {
+		const bool rainbow = cell.tone == ToneValue && style.valueColor == HudStyle::Rainbow;
 		Texthook::Draw(x + cell.at.x, textTop + cell.at.y, None, font, ColorOf(cell.tone, style),
-			"%s", cell.text.c_str());
+			"%s", rainbow ? HudStyle::RainbowText(cell.text, step).c_str() : cell.text.c_str());
 	}
 }
 

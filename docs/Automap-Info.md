@@ -38,7 +38,8 @@ Automap Info Minimap Font: True
   the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The lines are spaced to suit.
 * **Text color** - `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`,
-  `Tan`, `Orange`, `Yellow`, `Dark green` or `Purple`.
+  `Tan`, `Orange`, `Yellow`, `Dark green`, `Purple` or `Rainbow`. `Rainbow` runs red,
+  orange, yellow, green, blue and purple along each line, always moving.
 * **Background opacity** - how solid the panel behind the lines and its border
   are: 0, 25, 50, 75 or 100 percent, where 0 is no panel at all.
 * **Background color** and **Border color** - the colors of the panel and of the
