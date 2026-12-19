@@ -56,8 +56,10 @@ enum class Section {
 	RaceHud,
 	RaceKeys,
 
-	ToolsCodex,
-	ToolsForge,
+	CodexImages,
+	CodexKeys,
+
+	ForgeKeys,
 
 	LobbyAccounts,
 	LobbyCreating,
@@ -131,8 +133,10 @@ inline const Place* Table() {
 		{ Section::RaceHud,				"Tools", "Race", "HUD" },
 		{ Section::RaceKeys,			"Tools", "Race", "Keys" },
 
-		{ Section::ToolsCodex,			"Tools", "Codex and Forge", "Codex" },
-		{ Section::ToolsForge,			"Tools", "Codex and Forge", "Forge" },
+		{ Section::CodexImages,			"Tools", "Codex", "Images" },
+		{ Section::CodexKeys,			"Tools", "Codex", "Keys" },
+
+		{ Section::ForgeKeys,			"Tools", "Forge", "Keys" },
 
 		{ Section::LobbyAccounts,		"BH", "Lobby", "Accounts" },
 		{ Section::LobbyCreating,		"BH", "Lobby", "Creating a game" },

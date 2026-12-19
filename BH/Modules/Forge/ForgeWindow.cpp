@@ -21,7 +21,7 @@ using namespace Drawing;
 void ForgeWindow::OnLoad() {
 	LoadConfig();
 
-	RegisterToggleKey(Settings::Section::ToolsForge, "Forge window",
+	RegisterToggleKey(Settings::Section::ForgeKeys, "Forge window",
 		"Opens the Forge, where the rules items are shown by are made, and how chests, "
 		"shrines, monsters and townsfolk are marked on the map is styled. Bound to "
 		"nothing, it is still reached by typing .forge in chat.");
