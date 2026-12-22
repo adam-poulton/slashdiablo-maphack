@@ -221,8 +221,8 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	narrow->SetArrow(false);
 	Put(narrow, kOnX2, row);
 
-	// With nothing chosen, with more chosen than the box has room to name, and
-	// with what is chosen said by name.
+	// With nothing chosen, with more chosen than the box has room to name and a
+	// search box over its list, and with what is chosen said by name.
 	Caption(++row, "Multiselect");
 	const std::vector<std::string> bases = { "Amulet", "Belt", "Boots", "Circlet", "Gloves", "Helm",
 		"Ring", "Shield" };
@@ -231,6 +231,8 @@ GalleryControlsPanel::GalleryControlsPanel(UI* ui) : UIPanel("Controls", ui),
 	for (unsigned int each = 0; each < 3; each++) {
 		MultiCombohook* multi = new MultiCombohook(tab, 0, 0, kBoxWidth, bases, "Any base type");
 		multi->SetMaxVisible(6);
+		if (multiX[each] == kOnX2)
+			multi->SetSearchable();
 		multi->SetChosen(picked[each]);
 		multi->SetEnabled(multiX[each] != kOffX);
 		Put(multi, multiX[each], row);

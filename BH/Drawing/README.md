@@ -306,7 +306,9 @@ shut each other out is a `Segmentedhook`. Any number of many is a
 open until it is clicked away from, and whose box says what is chosen, by name
 while that fits and then by how many. Its placeholder is what choosing nothing
 means, as in `Any base type`. The panel reads `GetChosen()` as it draws and
-fills the table again when that has changed.
+fills the table again when that has changed. One with more options than are
+worth scrolling through is given `SetSearchable()`: its list opens with the caret
+in a search box over the rows, and what is already chosen first.
 
 `TableRows.h` is the arithmetic under it: the order a column puts the rows in,
 the sections a label for each row makes, the lines a table is left with once

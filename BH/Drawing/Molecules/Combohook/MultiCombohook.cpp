@@ -2,15 +2,64 @@
 #include <algorithm>
 #include "../Checkhook/Checkhook.h"
 #include "../../Atoms/Texthook/Texthook.h"
+#include "../../ListTree.h"
 
 using namespace Drawing;
+
+// What the list says where a search finds none of its options.
+#define MULTI_COMBO_NONE	"No matches"
+
+unsigned int MultiComboContent::GetX() {
+	return box->GetListX();
+}
+
+unsigned int MultiComboContent::GetY() {
+	return box->GetListY();
+}
+
+unsigned int MultiComboContent::GetXSize() {
+	return box->GetListWidth();
+}
+
+unsigned int MultiComboContent::GetYSize() {
+	return box->GetListHeight();
+}
+
+bool MultiComboContent::IsActive() {
+	return box->IsActive() && box->IsListOpen();
+}
+
+HookVisibility MultiComboContent::GetVisibility() {
+	return box->GetScreen();
+}
+
+HookGroup* MultiComboContent::GetWindow() {
+	return box->GetGroup() ? box->GetGroup()->GetWindow() : NULL;
+}
 
 MultiCombohook::MultiCombohook(HookGroup* group, unsigned int x, unsigned int y, unsigned int xSize,
 		std::vector<std::string> options, std::string placeholder) :
 	Combohook(group, x, y, xSize, NULL, options),
 	chosen(options.size(), false),
 	placeholder(placeholder),
-	cursor(-1) {}
+	cursor(-1),
+	content(NULL),
+	search(NULL),
+	pressedSearch(false),
+	wasMarked(false) {}
+
+MultiCombohook::~MultiCombohook() {
+	delete search;
+	delete content;
+}
+
+void MultiCombohook::SetSearchable() {
+	if (search)
+		return;
+	content = new MultiComboContent(this);
+	search = new Inputhook(content, MULTI_COMBO_SEARCH_PAD, MULTI_COMBO_SEARCH_PAD, 0, "");
+	search->SetPlaceholder("Search");
+}
 
 void MultiCombohook::SetOptions(const std::vector<std::string>& newOptions) {
 	Lock();
@@ -48,9 +97,64 @@ void MultiCombohook::Toggle(unsigned int index) {
 	Unlock();
 }
 
+// What was searched for is left selected, so that typing starts the next search.
 bool MultiCombohook::Choose(unsigned int index) {
 	Toggle(index);
+	if (search)
+		search->SelectAll();
 	return false;
+}
+
+bool MultiCombohook::IsMarked(unsigned int index) {
+	return cursor >= 0 && cursor < (int)RowCount() && OptionOfRow(cursor) == index;
+}
+
+unsigned int MultiCombohook::HeaderHeight() {
+	return search ? search->GetYSize() + 2 * MULTI_COMBO_SEARCH_PAD : 0;
+}
+
+void MultiCombohook::OnOpened() {
+	cursor = -1;
+	if (!search)
+		return;
+	order = GetChosen();
+	for (unsigned int index = 0; index < chosen.size(); index++) {
+		if (!chosen[index])
+			order.push_back(index);
+	}
+	pressedSearch = false;
+	wasMarked = IsFocusMarked();
+	search->SetXSize(GetListWidth() - 2 * MULTI_COMBO_SEARCH_PAD);
+	search->Clear();
+	search->SetFocused(true);
+	Find();
+}
+
+// The keyboard goes back to the box, unless it has already gone elsewhere.
+void MultiCombohook::OnShut() {
+	cursor = -1;
+	if (search && search->IsFocused())
+		Hook::SetFocus(this, wasMarked);
+}
+
+// With something typed, the keyboard is on the first option it finds.
+void MultiCombohook::Find() {
+	needle = ListTree::Needle(search->GetText());
+	std::vector<unsigned int> found;
+	for (unsigned int index : order) {
+		if (index < GetOptionCount() && ListTree::Finds(OptionText(index), needle))
+			found.push_back(index);
+	}
+	List(found);
+	cursor = needle.empty() || found.empty() ? -1 : 0;
+}
+
+void MultiCombohook::StepCursor(int step) {
+	const int count = (int)RowCount();
+	if (count == 0)
+		return;
+	cursor = cursor < 0 ? 0 : (std::min)((std::max)(cursor + step, 0), count - 1);
+	Reveal((unsigned int)cursor);
 }
 
 unsigned int MultiCombohook::OptionExtra() {
@@ -66,13 +170,12 @@ unsigned int MultiCombohook::GetNaturalXSize() {
 }
 
 std::string MultiCombohook::Summary(unsigned int room) {
-	const std::vector<std::string> options = GetOptions();
 	std::string named;
 	unsigned int count = 0;
-	for (unsigned int index = 0; index < chosen.size() && index < options.size(); index++) {
+	for (unsigned int index = 0; index < chosen.size() && index < GetOptionCount(); index++) {
 		if (!chosen[index])
 			continue;
-		named += (count++ > 0 ? ", " : "") + options[index];
+		named += (count++ > 0 ? ", " : "") + OptionText(index);
 	}
 	if (count == 0)
 		return placeholder;
@@ -96,24 +199,74 @@ void MultiCombohook::DrawOption(unsigned int index, unsigned int x, unsigned int
 	Checkhook::DrawBox(x + COMBO_PADDING_X, y + (tall > CHECK_BOX_SIZE ? (tall - CHECK_BOX_SIZE) / 2 : 0),
 		index < chosen.size() && chosen[index], true, false);
 	Texthook::Draw(x + COMBO_PADDING_X + OptionExtra(), y + GetTextInset(), None, GetFont(), color,
-		"%s", GetOptions().at(index).c_str());
+		"%s", OptionText(index).c_str());
 }
 
 bool MultiCombohook::OnFocusKey(bool up, BYTE key) {
-	const int count = (int)GetOptionCount();
 	if (key == VK_UP || key == VK_DOWN) {
-		if (up || count == 0)
+		if (up || GetOptionCount() == 0)
 			return true;
 		if (!IsOpen())
 			Hook::OnFocusKey(false, VK_RETURN);
-		cursor = cursor < 0 ? 0 : (std::min)((std::max)(cursor + (key == VK_UP ? -1 : 1), 0), count - 1);
-		Reveal((unsigned int)cursor);
+		StepCursor(key == VK_UP ? -1 : 1);
 		return true;
 	}
 	if ((key == VK_RETURN || key == VK_SPACE) && IsOpen() && cursor >= 0) {
 		if (!up)
-			Toggle((unsigned int)cursor);
+			Choose(OptionOfRow(cursor));
 		return true;
 	}
 	return Hook::OnFocusKey(up, key);
+}
+
+bool MultiCombohook::OnKey(bool up, BYTE key, LPARAM lParam) {
+	if (!search || !IsOpen())
+		return false;
+	switch (key) {
+		// Moves on from the box itself, so the list shuts first.
+		case VK_TAB:
+			if (!up)
+				DismissOverlay();
+			return false;
+		case VK_UP:
+		case VK_DOWN:
+			if (!up)
+				StepCursor(key == VK_UP ? -1 : 1);
+			return true;
+		case VK_RETURN:
+			if (!up && cursor >= 0)
+				Choose(OptionOfRow(cursor));
+			return true;
+		default:
+			break;
+	}
+	const bool typed = search->OnKey(up, key, lParam);
+	if (ListTree::Needle(search->GetText()) != needle)
+		Find();
+	// An empty box has no use for these, and nor has anything behind the list.
+	return typed || key == VK_LEFT || key == VK_RIGHT;
+}
+
+bool MultiCombohook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
+	if (search && IsOpen()) {
+		if (!up)
+			pressedSearch = search->InRange(x, y);
+		if (pressedSearch) {
+			search->OnLeftClick(up, x, y);
+			if (up)
+				pressedSearch = false;
+			return true;
+		}
+	}
+	return Combohook::OnLeftClick(up, x, y);
+}
+
+void MultiCombohook::DrawOverlay() {
+	Combohook::DrawOverlay();
+	if (!search || !IsOpen())
+		return;
+	search->OnDraw();
+	if (RowCount() == 0)
+		Texthook::Draw(GetListX() + COMBO_PADDING_X, GetListY() + HeaderHeight() + GetTextInset(), None,
+			GetFont(), Tokens::Text::Muted, "%s", MULTI_COMBO_NONE);
 }
