@@ -149,11 +149,11 @@ StatsDisplay::StatsDisplay(std::string name) {
 	// used.
 	Settings::AddKey(GetName(), Settings::Section::ScreenCharacterStats, "Character Stats",
 		"Character stats", &statsKey,
-		"Opens the panel of breakpoints, resistances and damage for your character.");
+		"Opens a panel with your breakpoints, resistances and damage.");
 	Settings::AddSlider(GetName(), Settings::Section::ScreenCharacterStats, "Character Stats Background Opacity",
-		"Character stats opacity", &background, 0, HudStyle::BackgroundMax,
+		"Background opacity", &background, 0, HudStyle::BackgroundMax,
 		HudStyle::BackgroundStep, "%",
-		"How solid the panel behind your character's stats is. At 0% there is none.");
+		"How solid the stats panel's background is. 0% removes it.");
 
 	display = this;
 }

@@ -43,15 +43,12 @@ void __declspec(naked) ClickTarget_Interception()
 void MovementMode::OnLoad() {
 	LoadConfig();
 
-	Settings::AddKey(GetName(), Settings::Section::ControlsMovement, "Movement Mode", "Movement mode", &moveKey,
-		"Hold it and left click to walk to where you click, whatever is under the "
-		"cursor: nothing there is attacked, talked to, opened or picked up, and "
-		"Shift does not hold you in place. The right button is unchanged.");
+	Settings::AddKey(GetName(), Settings::Section::ControlsMovement, "Movement Mode", "Walk only", &moveKey,
+		"Hold this key and left click to walk without attacking, talking or picking anything up.");
 	Settings::AddBool(GetName(), Settings::Section::ControlsMovement, "Movement Mode Teleport",
-		"Movement mode while teleporting", &teleportToCursor,
-		"With Teleport on the right button, a right click teleports to where the "
-		"cursor is, whatever is under it, so a chest or a shrine passing under the "
-		"cursor does not stop you while the button is held. Needs no key.");
+		"Teleport past objects", &teleportToCursor,
+		"Teleport always goes to your cursor, even with a chest, shrine or monster under it. "
+		"Works with Teleport on the right button.");
 }
 
 void MovementMode::OnUnload() {

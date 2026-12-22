@@ -22,9 +22,9 @@ Patch* listRefresh = new Patch(Call, D2MULTI, { 0xDF4E, 0x121EE }, (int)D2MULTI_
 void Gamefilter::OnLoad() {
 	Settings::AddBool(GetName(), Settings::Section::LobbyGameList, "Show Difficulty", "Show difficulty",
 		&bools["Show Difficulty"],
-		"Shows each game's difficulty in the game list.");
-	Settings::AddBool(GetName(), Settings::Section::LobbyGameList, "Show Gameserver", "Show gameserver",
-		&bools["Show Gameserver"], "Shows which server a game is on in the game list.");
+		"Shows N, NM or H beside each game, for Normal, Nightmare or Hell.");
+	Settings::AddBool(GetName(), Settings::Section::LobbyGameList, "Show Gameserver", "Show game server",
+		&bools["Show Gameserver"], "Shows which server each game is on.");
 
 	if (!D2CLIENT_GetPlayerUnit()) {
 		createGameBox->Install();

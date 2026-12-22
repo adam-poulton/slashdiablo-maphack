@@ -81,7 +81,6 @@ namespace {
 const char* const Session::KeptKey = "Session History Kept";
 Session* Session::instance = NULL;
 bool Session::enabled = true;
-bool Session::keepHistory = true;
 unsigned int Session::sessionsKept = kDefaultKept;
 bool Session::hudOn = true;
 unsigned int Session::hudView = HudLayout::ViewLine;
@@ -108,34 +107,26 @@ void Session::OnLoad() {
 
 	Settings::AddBool(GetName(), Settings::Section::SessionTracker, "Session Tracker",
 		"Session tracker", &enabled,
-		"Keeps track of a sitting on a character: time played, games, experience "
-		"and how fast it is coming, and deaths.");
-	Settings::AddBool(GetName(), Settings::Section::SessionTracker, "Keep Session History",
-		"Keep session history", &keepHistory,
-		"Writes each session to a file of its own in BH\\sessions, beside the settings. "
-		"The session window lists them beside the one being played.",
-		"Session Tracker");
+		"Tracks your play session: time, games, experience and deaths.");
 	Settings::AddChoice(GetName(), Settings::Section::SessionTracker, KeptKey,
-		"Sessions kept", &sessionsKept, SessionRows::KeepNames(), SessionIndex::KeepChoices(),
-		"How many sessions are kept. Past that the oldest are deleted as a new one is "
-		"started. Unlimited keeps them all.", "Keep Session History");
+		"Past sessions to keep", &sessionsKept, SessionRows::KeepNames(), SessionIndex::KeepChoices(),
+		"Saves your sessions so you can look back at them in the Session window. The oldest "
+		"are deleted first.", "Session Tracker");
 	Settings::AddBool(GetName(), Settings::Section::SessionHud, "Session HUD",
 		"Session HUD", &hudOn,
-		"Shows the session's figures over the game. It takes no clicks: type "
-		".hud move, or use Position HUD, to place it.",
+		"Shows your session stats on screen while you play. Use Move HUD to place it.",
 		"Session Tracker");
 	std::vector<std::string> views;
 	for (int view = 0; view < HudLayout::ViewCount; view++)
 		views.push_back(HudLayout::NameOf((HudLayout::View)view));
 	Settings::AddEnum(GetName(), Settings::Section::SessionHud, "Session HUD View",
-		"HUD view", &hudView, views,
-		"Line is one line, Compact has two figures to a row, and Full has one to a row "
-		"with its name in full. What each shows is picked on the HUD tab of the session "
-		"window.", "Session HUD");
+		"HUD layout", &hudView, views,
+		"Line is a single line, Compact fits two stats per row, and Full gives each its own "
+		"row. Choose the stats in the Session window.", "Session HUD");
 	HudStyle::Register(kHudStyle, GetName(), Settings::Section::SessionHud, "Session HUD", hudStyle);
-	Settings::AddLink(GetName(), Settings::Section::SessionHud, "HUD figures",
+	Settings::AddLink(GetName(), Settings::Section::SessionHud, "HUD stats",
 		"Open Session", [] { WindowModule::OpenTool("Session", "HUD"); },
-		"What each view of the HUD shows is picked on the HUD tab of the Session window.");
+		"Choose which stats each layout shows.");
 
 	for (int view = 0; view < HudLayout::ViewCount; view++) {
 		Settings::AddRecord(GetName(), Settings::Section::SessionHudFigures, FiguresKey(view),
@@ -145,18 +136,17 @@ void Session::OnLoad() {
 	}
 
 	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session HUD Cycle View",
-		"Cycle HUD view", &cycleViewKey, "Steps the session HUD on to its next view.");
+		"Next HUD layout", &cycleViewKey, "Switches the session HUD to its next layout.");
 	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session HUD Position",
-		"Position HUD", &placeHudKey,
-		"Lets the session HUD be dragged to where you want it, and again to finish.");
+		"Move HUD", &placeHudKey,
+		"Press to drag the session HUD where you want it, then press again to finish.");
 	Settings::AddKey(GetName(), Settings::Section::SessionKeys, "Session New",
-		"New session", &newSessionKey,
-		"Ends the session and starts another from the game you are in.");
+		"Start new session", &newSessionKey,
+		"Ends this session and starts a new one from your current game.");
 }
 
 void Session::LoadConfig() {
 	BH::config->ReadBoolean("Session Tracker", enabled);
-	BH::config->ReadBoolean("Keep Session History", keepHistory);
 	BH::config->ReadInt(KeptKey, sessionsKept, kDefaultKept);
 	sessionsKept = SessionIndex::KeepChoiceFor(sessionsKept);
 	BH::config->ReadBoolean("Session HUD", hudOn);
@@ -376,7 +366,7 @@ unsigned long long Session::NowOf(const Live& session, unsigned long long tick) 
 }
 
 void Session::Write(Live& session) {
-	if (!keepHistory || session.shown || session.unwritable ||
+	if (sessionsKept == SessionIndex::KeepNone || session.shown || session.unwritable ||
 			session.written == session.log.size())
 		return;
 
@@ -511,7 +501,7 @@ bool Session::ReadHistory(const std::function<void(const HistoryView&)>& reader)
 
 	// The log of the session being played counts towards those kept.
 	const SessionRows::Saved saved = { (unsigned int)(self->history->Entries().size() +
-		self->historyPending + playing.size()), keepHistory, sessionsKept };
+		self->historyPending + playing.size()), sessionsKept };
 	const HistoryView view = { self->history->Entries(),
 		self->current ? &self->current->model.Header() : NULL,
 		self->viewed ? self->viewedFile : std::string(), self->historyPending, saved };
@@ -561,8 +551,8 @@ std::set<std::string> Session::OpenLogs() const {
 
 void Session::Prune() {
 	// The folder is looked over again at once where logs have gone from it.
-	if (history && keepHistory && sessionsKept > 0 &&
-			history->Prune(sessionsKept, OpenLogs()) > 0)
+	if (history && sessionsKept != SessionIndex::KeepAll &&
+			sessionsKept != SessionIndex::KeepNone && history->Prune(sessionsKept, OpenLogs()) > 0)
 		historyCheckedAt = 0;
 }
 

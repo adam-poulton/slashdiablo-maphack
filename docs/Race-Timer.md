@@ -31,8 +31,8 @@ Everything the buttons do can be done from chat or a hotkey:
 | Command | Hotkey | What it does |
 | --- | --- | --- |
 | `.run start` | `Start run` | Starts a run on the route picked, in place of any being timed |
-| `.run stop` | `Stop run` | Gives the run up |
-| `.run split` | `Split` | Marks the split the run is on as reached |
+| `.run stop` | `Abandon run` | Gives the run up |
+| `.run split` | `Mark split` | Marks the split the run is on as reached |
 | `.run undo` | `Undo split` | Takes back the split last reached |
 | `.run skip` | `Skip split` | Passes over the split the run is on |
 | `.route <name>` | | Picks a route, by its id or its name. With no name it lists them |
@@ -54,9 +54,9 @@ The HUD takes no clicks. Clicking, dragging or scrolling on it does what it
 would have done had the HUD not been there, so it cannot be moved or changed by
 accident in a fight. To change it you ask:
 
-* `.race hud splits` or `.race hud line` picks a view, as do the `HUD view`
-  setting and the `Cycle HUD view` hotkey.
-* `.race hud move`, the `Position HUD` hotkey or the `Position HUD` button in the
+* `.race hud splits` or `.race hud line` picks a view, as do the `HUD layout`
+  setting and the `Next HUD layout` hotkey.
+* `.race hud move`, the `Move HUD` hotkey or the `Move HUD` button in the
   race window lets you place it. The window goes out of the way until you are
   done. The HUD is outlined: drag it anywhere, turn the
   mouse wheel over it to step through its views, and press Escape when done.
@@ -200,7 +200,7 @@ A best belongs to the splits it was run on. Change a route's splits and its
 best is no longer compared with; the first run on the changed route starts its
 bests over. Renaming a route changes nothing.
 
-`Compare runs on` picks the clock: `Time in game`, the one chosen to begin
+`Time runs by` picks the clock: `Time in game`, the one chosen to begin
 with, leaves out time spent between games, which is how the leaderboards time
 a run. `Real time` counts everything since the run began. Both are always kept,
 so changing the setting loses nothing.
@@ -238,14 +238,14 @@ Race Compare Clock: 1
 * **Race timer** - turns the timer on. With it off no run is timed, the HUD is
   not drawn and the variables above are empty.
 * **Race HUD** - shows the HUD while there is a run to show.
-* **HUD view** - `Line` (0) or `Splits` (1).
+* **HUD layout** - `Line` (0) or `Splits` (1).
 * **Appearance** - the row the next six are under, which shows the HUD's text
   and panel as they will be drawn and follows each change. Click it, or press
   Enter or the right arrow on it, to open them under it. They start put away
   whenever the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
   with it.
-* **Name color** and **Figure color** - the colors of what names a figure and of
+* **Label color** and **Number color** - the colors of what names a figure and of
   the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
   `Orange`, `Yellow`, `Dark green` or `Purple`. Being ahead, behind or at
   your fastest stays in green, red and gold.
@@ -254,15 +254,14 @@ Race Compare Clock: 1
 * **Background color** and **Border color** - the colors of the panel and of the
   line round it, as numbers in the game's palette. Click one in the settings
   window to pick it from all of them.
-* **Start a run with a new character** - times a run on the route picked from
+* **Start with a new character** - times a run on the route picked from
   a new character's first game. It is the box under the splits in the race
   window.
-* **Route** - the id of the route runs are timed on: the one picked in the race
-  window. Where it names no route, the first one is picked.
-* **Compare runs on** - `Real time` (0) or `Time in game` (1).
+* **Time runs by** - `Real time` (0) or `Time in game` (1).
 
 `Open Race` beside `Routes and splits` opens the race window, where routes are
-made and picked.
+made and picked. The one picked is kept as `Race Route`, by its id. Where that names
+no route, the first one is picked.
 
 And the hotkeys, under `Keys` on the same page, none of them bound until you
 bind them:

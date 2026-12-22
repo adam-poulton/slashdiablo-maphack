@@ -14,15 +14,15 @@ bool IsPaletteColor(int color) {
 }  // namespace
 
 unsigned int BackdropColor(const std::vector<const Action*>& mapActions,
-		ColorSource source, unsigned int fixed) {
-	if (source == ColorFixed || mapActions.empty())
-		return fixed;
+		unsigned int fallback) {
+	if (mapActions.empty())
+		return fallback;
 	const Action* first = mapActions[0];
 	if (IsPaletteColor(first->borderColor))
 		return first->borderColor;
 	if (IsPaletteColor(first->colorOnMap))
 		return first->colorOnMap;
-	return fixed;
+	return fallback;
 }
 
 std::string AnnounceLine(const std::string& npc, const std::string& singular,

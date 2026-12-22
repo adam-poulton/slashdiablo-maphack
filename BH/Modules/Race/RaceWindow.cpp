@@ -14,9 +14,8 @@ void RaceWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Section::RaceKeys, "Race window",
-		"Opens the race window: the routes there are to time a run on, and the "
-		"run being timed. "
-		"Bound to nothing, it is still reached by typing .race in chat.");
+		"Opens the Race window, where you pick routes and see the current run. You can also "
+		"type .race in chat.");
 
 	CreateTool("Race", "Race", RACE_WINDOW_WIDTH, RACE_WINDOW_HEIGHT);
 	panel = new RacePanel(GetUI());

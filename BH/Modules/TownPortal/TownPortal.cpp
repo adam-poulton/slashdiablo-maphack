@@ -16,20 +16,16 @@
 Patch* portalCheckPatch = new Patch(Call, D2CLIENT, { 0x1AB81, 0 }, (int)TownPortal::CheckPortal, 5);
 
 bool TownPortal::shorten;
-unsigned int TownPortal::delay;
 PortalDelay::Clock TownPortal::clock;
 std::atomic<bool> TownPortal::joined(false);
 
 void TownPortal::OnLoad() {
 	shorten = false;
-	delay = DEFAULT_PORTAL_DELAY;
 	LoadConfig();
 
-	Settings::AddSlider(GetName(), Settings::Section::ControlsBelt, "Portal Reentry Delay",
-		"Portal re-entry delay", &delay, MIN_PORTAL_DELAY, MAX_PORTAL_DELAY, STEP_PORTAL_DELAY, " ms",
-		"How long after taking a town portal before you can take one again. "
-		"Off leaves the game's own wait.",
-		"", &shorten);
+	Settings::AddBool(GetName(), Settings::Section::ControlsBelt, "Shorten Portal Reentry Delay",
+		"Take town portals again sooner", &shorten,
+		"Lets you take another town portal after half a second instead of the game's longer wait.");
 }
 
 void TownPortal::OnUnload() {
@@ -38,11 +34,6 @@ void TownPortal::OnUnload() {
 
 void TownPortal::LoadConfig() {
 	BH::config->ReadBoolean("Shorten Portal Reentry Delay", shorten);
-	BH::config->ReadInt("Portal Reentry Delay", delay, DEFAULT_PORTAL_DELAY);
-	if (delay < MIN_PORTAL_DELAY)
-		delay = MIN_PORTAL_DELAY;
-	if (delay > MAX_PORTAL_DELAY)
-		delay = MAX_PORTAL_DELAY;
 	ApplyPatch();
 }
 
@@ -86,5 +77,5 @@ int __stdcall TownPortal::CheckPortal(UnitAny* pUnit, DWORD nState) {
 	int state = D2COMMON_GetUnitState(pUnit, nState);
 	if (!state || nState != STATE_JUST_PORTALED || pUnit != D2CLIENT_GetPlayerUnit())
 		return state;
-	return clock.Refuses(true, GetTickCount(), delay) ? state : 0;
+	return clock.Refuses(true, GetTickCount(), SHORT_PORTAL_DELAY) ? state : 0;
 }

@@ -461,7 +461,7 @@ form folding, the copy of a row fitting itself to the list it is carried over. C
 does not fade. Everything else answers on the frame the input arrives.
 `Toward` is for where it is sent, and `Follow` for where its place has moved
 to, as a tab's does while its window is resized, so a resize is never seen as
-a slide. `Animate interface` in the settings turns all of it off, and a `Tween` then
+a slide. `Window animations` in the settings turns all of it off, and a `Tween` then
 jumps.
 
 ## Windows and panels

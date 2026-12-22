@@ -520,24 +520,20 @@ void QuickCast::OnLoad() {
 
 	Settings::AddToggle(GetName(), Settings::Section::ControlsSkills, "Quick Cast Keys",
 		"Quick cast with skill keys", &keys,
-		"A skill's hotkey uses the skill at the cursor, and goes on using it for as "
-		"long as the key is held, as fast as the skill allows. A skill on the left "
-		"button is used standing still, as with Shift held.");
+		"Pressing a skill's hotkey uses it right away at your cursor. Hold the key to keep "
+		"using it. Left-button skills are used standing still.");
 	Settings::AddToggle(GetName(), Settings::Section::ControlsSkills, "Quick Cast Mouse",
 		"Quick cast with mouse buttons", &mouse,
-		"A held mouse button goes on using its skill on what is under the cursor, "
-		"and takes a new target when its own dies, where the game waits for another "
-		"click. A hold of the left button that began as a walk stays a walk.");
+		"Hold a mouse button to keep attacking. When your target dies, the next one under the "
+		"cursor is attacked without another click.");
 	Settings::AddBool(GetName(), Settings::Section::ControlsSkills, "Quick Cast Corpses",
 		"Quick cast finds corpses", &corpses,
-		"With either quick cast on, a skill that needs a corpse, such as Corpse "
-		"Explosion, Raise Skeleton or Find Item, is used on the corpse under the "
-		"cursor, or else on the nearest one within ten yards of it.");
+		"Skills that need a corpse, such as Corpse Explosion or Find Item, use the one "
+		"nearest your cursor. Needs a quick cast option above.");
 	Settings::AddBool(GetName(), Settings::Section::ControlsSkills, "Quick Cast Allies",
-		"Quick cast buffs allies", &allies,
-		"With either quick cast on, a held Enchant goes to the ally nearest the "
-		"cursor that is without it, within twenty yards and yourself included, and "
-		"once all have it goes round them again to renew it.");
+		"Quick cast Enchant on allies", &allies,
+		"Hold Enchant to cast it on yourself and nearby allies in turn, starting with those "
+		"who don't have it. Needs a quick cast option above.");
 }
 
 void QuickCast::OnUnload() {

@@ -56,11 +56,6 @@ void Store::Keep(const Key& key, const void* bytes, size_t length) {
 	held += cost;
 }
 
-void Store::Resize(size_t bytes) {
-	capacity = bytes;
-	LetGoDownTo(capacity);
-}
-
 void Store::LetGoDownTo(size_t bytes) {
 	while (held > bytes) {
 		held -= Cost(reads.back());

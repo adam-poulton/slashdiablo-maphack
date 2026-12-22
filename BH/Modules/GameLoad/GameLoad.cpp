@@ -1,6 +1,4 @@
 #include "GameLoad.h"
-#include <algorithm>
-#include <iterator>
 #include <mutex>
 #include <new>
 #include "ReadCache.h"
@@ -23,22 +21,19 @@
 #define FOG_STORM_READ			0x251E8
 #define STORM_READ				-289
 
-// What the reads kept may come to, in megabytes. A game started in a town
-// reads about thirty before it settles, and a visit to every waypoint of the
+// The most the reads kept may come to, in bytes. A game started in a town reads
+// about thirty megabytes before it settles, and a visit to every waypoint of the
 // five acts brings it to about eighty.
-static const char* const ReadsHeldKey = "Game Files Kept";
-static const unsigned int ReadsHeldChoices[] = { 64, 96 };
+static const size_t ReadsHeld = 64 * 1024 * 1024;
 
-// Both switches are read where the game's code is stood in for, which is on
-// whichever thread the game looks a string up or reads a file from.
-static bool indexStrings = true;
-static bool keepReads = true;
-static unsigned int readsHeld = ReadsHeldChoices[0];
+// Read where the game's code is stood in for, which is on whichever thread the
+// game looks a string up or reads a file from.
+static bool fasterLoading = true;
 
 static StringIndex::Cache indexes;
 static std::mutex indexesLock;
 
-static ReadCache::Store reads(ReadsHeldChoices[0] * 1024 * 1024);
+static ReadCache::Store reads(ReadsHeld);
 static std::mutex readsLock;
 
 // A file as Storm 1.13c holds one open, as far as where its next read starts.
@@ -52,7 +47,7 @@ struct StormFile {
 
 static WORD __stdcall FindString_Interception(void* table, const wchar_t** strings,
 		const char* key, const wchar_t** text) {
-	if (!indexStrings)
+	if (!fasterLoading)
 		return D2LANG_FindStringByKey(table, strings, key, text);
 
 	const StringIndex::Header* head = (const StringIndex::Header*)table;
@@ -104,7 +99,7 @@ static BOOL __stdcall Read_Interception(HANDLE file, void* buffer, DWORD count, 
 		void* overlapped, DWORD priority, DWORD unused) {
 	// A read that is answered later is Storm's alone.
 	ReadCache::Key key;
-	if (!keepReads || overlapped || !buffer || !count || !ReadOf(file, count, key))
+	if (!fasterLoading || overlapped || !buffer || !count || !ReadOf(file, count, key))
 		return STORM_ReadFile(file, buffer, count, read, overlapped, priority, unused);
 
 	bool kept = false;
@@ -138,12 +133,12 @@ static BOOL __stdcall Read_Interception(HANDLE file, void* buffer, DWORD count, 
 	return done;
 }
 
-// Brings what is kept into line with the settings.
-static void HoldReads() {
+// Lets go of what is kept once nothing is to be.
+static void ApplySetting() {
+	if (fasterLoading)
+		return;
 	std::lock_guard<std::mutex> guard(readsLock);
-	reads.Resize((size_t)readsHeld * 1024 * 1024);
-	if (!keepReads)
-		reads.Clear();
+	reads.Clear();
 }
 
 static Patch* findStringPatches[] = {
@@ -171,25 +166,11 @@ static bool ReadsThroughStorm() {
 
 void GameLoad::OnLoad() {
 	LoadConfig();
-	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Keep Game Files In Memory",
-		"Keep game files in memory", &keepReads,
-		"Keeps what the game reads from its archives, so that the next game, act or "
-		"area to ask for it gets it without the archive being read and unpacked "
-		"again. Off leaves every read to the game.");
-	Settings::AddChoice(GetName(), Settings::Section::LobbyJoining, ReadsHeldKey,
-		"Memory for game files", &readsHeld, { "64 MB", "96 MB" },
-		std::vector<unsigned int>(std::begin(ReadsHeldChoices), std::end(ReadsHeldChoices)),
-		"The most that is kept. Past it, what was used longest ago is let go. 64 MB "
-		"is more than a session in one or two acts uses. A session that goes through "
-		"all five uses more than 64 MB.",
-		"Keep Game Files In Memory");
-	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Index Game Text",
-		"Faster text lookups", &indexStrings,
-		"Finds the game's text through an index rather than by the search the game "
-		"makes, which it repeats thousands of times as every game loads. Off leaves "
-		"each lookup to the game.");
+	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Faster Loading",
+		"Faster loading", &fasterLoading,
+		"Makes games and areas load faster. Only turn it off if the game crashes while loading.");
 
-	// In once and for the session, with each switch read where its patch runs:
+	// In once and for the session, with the switch read where each patch runs:
 	// a string is looked up and a file read from wherever the game wants one,
 	// so there is no moment at which this code is known to be idle.
 	if (D2Version::GetGameVersionID() != VERSION_113c)
@@ -204,18 +185,13 @@ void GameLoad::OnLoad() {
 }
 
 void GameLoad::LoadConfig() {
-	indexStrings = true;
-	keepReads = true;
-	BH::config->ReadBoolean("Index Game Text", indexStrings);
-	BH::config->ReadBoolean("Keep Game Files In Memory", keepReads);
-	BH::config->ReadInt(ReadsHeldKey, readsHeld, ReadsHeldChoices[0]);
-	if (std::find(std::begin(ReadsHeldChoices), std::end(ReadsHeldChoices), readsHeld) == std::end(ReadsHeldChoices))
-		readsHeld = ReadsHeldChoices[0];
-	HoldReads();
+	fasterLoading = true;
+	BH::config->ReadBoolean("Faster Loading", fasterLoading);
+	ApplySetting();
 }
 
 void GameLoad::OnSettingsChanged(const vector<string>& keys) {
-	HoldReads();
+	ApplySetting();
 }
 
 void GameLoad::OnUnload() {

@@ -68,11 +68,11 @@ TEST_CASE("A rule's action carries its marker and what the older filter's carrie
 	CHECK(action.noTracking);
 	CHECK(action.stopProcessing);
 	// The shop tints what it highlights with a rule's colour.
-	CHECK(ShopHighlights::BackdropColor({ &action }, ShopHighlights::ColorFromRule, 0x20) == 0x9B);
+	CHECK(ShopHighlights::BackdropColor({ &action }, 0x20) == 0x9B);
 
 	look.marker.borderColor = MapIcon::NoColor;
 	action = ActionFor(look);
-	CHECK(ShopHighlights::BackdropColor({ &action }, ShopHighlights::ColorFromRule, 0x20) == 0x60);
+	CHECK(ShopHighlights::BackdropColor({ &action }, 0x20) == 0x60);
 
 	look.notify = NotifyOff;
 	CHECK(ActionFor(look).notifyColor == DEAD_COLOR);

@@ -110,19 +110,19 @@ int RowOfSession(const std::vector<Row>& sessions, const std::string& file);
 // The logs there are, and how many of them are kept before the oldest goes.
 struct Saved {
 	unsigned int count;			// that of the session being played among them
-	bool keeping;				// sessions are being written to logs
-	unsigned int limit;			// or 0, which is to keep them all
+	unsigned int limit;			// one of SessionIndex::KeepChoices()
 };
 
 // Whether there are more than are kept, as after the limit is lowered. They are
 // there until the next session is started.
 bool OverLimit(const Saved& saved);
 
-// "38 saved", or how many the next session deletes where there are too many.
+// "38 saved", or how many the next session deletes where there are too many. Where
+// none are kept it says that the session being played is not one of them.
 std::string SavedText(const Saved& saved);
 
-// The limits to choose from, as SessionIndex::KeepChoices() has them: "Latest 200",
-// and "Unlimited".
+// The limits to choose from, as SessionIndex::KeepChoices() has them: "None",
+// "Latest 200", and "Unlimited".
 std::vector<std::string> KeepNames();
 
 // What kind of run a game is, by its name: the name without the number it ends

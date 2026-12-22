@@ -173,7 +173,7 @@ HudPanel::HudPanel(UI* ui) : UIPanel("HUD", ui), view(HudLayout::ViewCount),
 	head->Add(new Togglehook(head->GetContent(), 0, 0, Session::HudSwitch()));
 	head->AddSpace(kPartGap);
 	position = head->Add(new Buttonhook(head->GetContent(), 0, 0, Tokens::Size::ControlTall,
-		std::string("Position HUD")));
+		std::string("Move HUD")));
 	position->SetOnClick([]() { Session::RequestHudPlacing(true); });
 	root->AddSpace(kHeadGap);
 
@@ -216,9 +216,9 @@ HudPanel::HudPanel(UI* ui) : UIPanel("HUD", ui), view(HudLayout::ViewCount),
 		return made;
 	};
 	sizeBox = combo("Text size", &style.textSize, HudStyle::SizeNames());
-	nameBox = combo("Name color", &style.labelColor, HudStyle::ColorNames());
+	nameBox = combo("Label color", &style.labelColor, HudStyle::ColorNames());
 	nameBox->SetOptionColors(HudStyle::OptionColors());
-	figureBox = combo("Figure color", &style.valueColor, HudStyle::ColorNames());
+	figureBox = combo("Number color", &style.valueColor, HudStyle::ColorNames());
 	figureBox->SetOptionColors(HudStyle::OptionColors());
 	Flexhook* line = AddLook("Background");
 	line->Add(new Sliderhook(line->GetContent(), 0, 0, kSeed, &style.background, 0, 100, 25, "%"),

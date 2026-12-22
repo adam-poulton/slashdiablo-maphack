@@ -1,6 +1,5 @@
 #include "GambleMarks.h"
 #include <algorithm>
-#include <cctype>
 
 namespace GambleMarks {
 
@@ -57,30 +56,8 @@ TierFamilies FamiliesOf(const std::vector<BaseUpgrades>& bases) {
 	return families;
 }
 
-std::vector<std::string> Parse(const std::string& text) {
-	std::vector<std::string> marks;
-	std::string code;
-	for (unsigned int i = 0; i <= text.size(); i++) {
-		char c = (i < text.size()) ? text[i] : ',';
-		if (c == ',' || isspace((unsigned char)c)) {
-			if (!code.empty() && std::find(marks.begin(), marks.end(), code) == marks.end())
-				marks.push_back(code);
-			code.clear();
-		} else {
-			code += (char)tolower((unsigned char)c);
-		}
-	}
-	return marks;
-}
-
-std::string Format(const std::vector<std::string>& marks) {
-	std::string text;
-	for (unsigned int i = 0; i < marks.size(); i++) {
-		if (i > 0)
-			text += ", ";
-		text += marks[i];
-	}
-	return text;
+std::set<std::string> Offered(const std::vector<std::string>& listed, const TierFamilies& families) {
+	return Expand(listed, true, families);
 }
 
 void Toggle(std::vector<std::string>& marks, const std::string& code,

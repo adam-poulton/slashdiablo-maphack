@@ -1,4 +1,5 @@
 #include "Bnet.h"
+#include "GameName.h"
 #include "../Settings/SettingsRegistry.h"
 #include "../../D2Ptrs.h"
 #include "../../D2Version.h"
@@ -17,9 +18,8 @@
 unsigned int Bnet::failToJoinChoice;
 unsigned int Bnet::failToJoin;
 unsigned int Bnet::joinNotice;
-bool* Bnet::showLastGame;
+unsigned int Bnet::nameFill = GameName::NextGame;
 bool* Bnet::showLastPass;
-bool* Bnet::nextInstead;
 bool* Bnet::keepDesc;
 bool* Bnet::overrideFailToJoin;
 bool* Bnet::overrideJoinNotice;
@@ -30,7 +30,6 @@ std::string Bnet::lastDesc;
 std::string Bnet::defaultName;
 std::string Bnet::defaultPass;
 std::string Bnet::defaultDesc;
-std::regex Bnet::reg = std::regex("^(.*?)(\\d+)$");
 
 // Fog checks a critical section before every lock it takes, on every Windows
 // since NT: the debug record non-null, aligned and naming the section back, the
@@ -72,29 +71,26 @@ static bool stormThrottleLifted = false;
 void Bnet::OnLoad() {
 	// Its own settings, said by itself. They used to be drawn by AutoTele's tab,
 	// which reached them through a pointer BH published for the purpose.
-	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Last Game", "Autofill last game",
-		&bools["Autofill Last Game"],
-		"Puts the last game name back in the box when you go to make a game.");
-	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Next Game", "Autofill next game",
-		&bools["Autofill Next Game"],
-		"Fills in the next name in the sequence rather than the last one used.");
-	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Last Password", "Autofill last password",
-		&bools["Autofill Last Password"], "Puts the last password back in the box.");
-	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Description", "Autofill description",
-		&bools["Autofill Description"], "Keeps the game description between games.");
+	Settings::AddEnum(GetName(), Settings::Section::LobbyCreating, "Autofill Game Name", "Fill in game name",
+		&nameFill, GameName::Names(),
+		"Next game adds one to your last game's number, so Baal1 becomes Baal2.");
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Last Password", "Fill in last password",
+		&bools["Autofill Last Password"], "Enters your last game's password for you.");
+	Settings::AddBool(GetName(), Settings::Section::LobbyCreating, "Autofill Description", "Fill in last description",
+		&bools["Autofill Description"], "Enters your last game's description for you.");
 
 	// What the boxes are filled with when there is no previous game to fall back
 	// on. The name and the password are capped at what the game accepts; the
 	// description is left uncapped.
 	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Game Name", "Default game name",
 		&defaultName, 15,
-		"Filled into the game name box when there is no last game to put back.");
+		"Entered for you when there is no last game name to use.");
 	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Password", "Default password",
 		&defaultPass, 15,
-		"Filled into the password box when there is no last game to put back.");
+		"Entered for you when you have no last game.");
 	Settings::AddText(GetName(), Settings::Section::LobbyCreating, "Default Description", "Default description",
 		&defaultDesc, 0,
-		"Filled into the description box when there is no last one to put back.");
+		"Entered for you when there is no last description to use.");
 
 	// Held before the sliders are registered, since a slider is given the bool
 	// itself rather than the key of one.
@@ -107,32 +103,26 @@ void Bnet::OnLoad() {
 	// The switch on each of these decides whether the patch behind it is installed
 	// at all, so off leaves the bytes it stands in as the client shipped them. See
 	// ApplyOptionalPatches for why these two can be written after load.
-	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Fail To Join", "Fail to join after",
-		&failToJoinChoice, MIN_FAIL_TO_JOIN, MAX_FAIL_TO_JOIN, STEP_FAIL_TO_JOIN, " ms",
-		"How long to wait for a game to open before the client says it failed to join. "
-		"Off leaves the client's own wait in place, untouched.",
+	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Fail To Join", "Give up joining after",
+		&failToJoinChoice, MIN_FAIL_TO_JOIN, MAX_FAIL_TO_JOIN, STEP_FAIL_TO_JOIN,
+		Drawing::SliderUnit::Seconds(),
+		"How long to wait for a game to open before saying it failed to join. The game "
+		"normally waits 30 seconds.",
 		"", overrideFailToJoin);
-	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Join Notice", "Hold failed to join for",
+	Settings::AddSlider(GetName(), Settings::Section::LobbyJoining, "Join Notice", "Failed to join message",
 		&joinNotice, MIN_JOIN_NOTICE, MAX_JOIN_NOTICE, STEP_JOIN_NOTICE, " frames",
-		"How long the failed to join notice is displayed, in frames. "
-		"Off leaves the client's own length in place, untouched.",
+		"How long the message stays on screen. Lower lets you try again sooner.",
 		"", overrideJoinNotice);
 
 	quickSaveAndExit = &bools["Quick Save And Exit"];
 	*quickSaveAndExit = true;
 	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Quick Save And Exit",
 		"Quick save and exit", quickSaveAndExit,
-		"Lifts the cap on how fast the game reads its archives, which is what save "
-		"and exit spends its time waiting out. Takes effect on the next game.");
+		"Removes the pause when you save and exit, which is longest in large areas. Takes "
+		"effect in your next game.");
 
-	showLastGame = &bools["Autofill Last Game"];
-	*showLastGame = true;
-	
 	showLastPass = &bools["Autofill Last Password"];
 	*showLastPass = true;
-
-	nextInstead = &bools["Autofill Next Game"];
-	*nextInstead = true;
 
 	keepDesc = &bools["Autofill Description"];
 	*keepDesc = true;
@@ -144,9 +134,12 @@ void Bnet::OnLoad() {
 }
 
 void Bnet::LoadConfig() {
-	BH::config->ReadBoolean("Autofill Last Game", *showLastGame);
+	static const char* const kLastGame = "Autofill Last Game";
+	static const char* const kNextGame = "Autofill Next Game";
+	BH::config->ReadNamed("Autofill Game Name", nameFill, GameName::Names(),
+		GameName::FromSwitches(!BH::config->Has(kLastGame) || BH::config->IsOn(kLastGame),
+			!BH::config->Has(kNextGame) || BH::config->IsOn(kNextGame)));
 	BH::config->ReadBoolean("Autofill Last Password", *showLastPass);
-	BH::config->ReadBoolean("Autofill Next Game", *nextInstead);
 	BH::config->ReadBoolean("Autofill Description", *keepDesc);
 	BH::config->ReadBoolean("Override Fail To Join", *overrideFailToJoin);
 	BH::config->ReadBoolean("Override Join Notice", *overrideJoinNotice);
@@ -327,39 +320,6 @@ void Bnet::OnGameJoin() {
 		lastDesc = "";
 }
 
-void Bnet::OnGameExit() {
-	if (*nextInstead) {
-		std::smatch match;
-		if (std::regex_search(Bnet::lastName, match, Bnet::reg) && match.size() == 3) {
-			std::string name = match.format("$1");
-			if (name.length() != 0) {
-				int count = atoi(match.format("$2").c_str());
-
-				//Restart at 1 if the next number would exceed the max game name length of 15
-				if (lastName.length() == 15) {
-					int maxCountLength = 15 - name.length();
-					int countLength = 1;
-					int tempCount = count + 1;
-					while (tempCount > 9) {
-						countLength++;
-						tempCount /= 10;
-					}
-					if (countLength > maxCountLength) {
-						count = 1;
-					} else {
-						count++;
-					}
-				} else {
-					count++;
-				}
-				char buffer[16];
-				sprintf_s(buffer, sizeof(buffer), "%s%d", name.c_str(), count);
-				lastName = std::string(buffer);
-			}
-		}
-	}
-}
-
 VOID __fastcall Bnet::FOG10251Patch(DWORD lpCriticalSection, char nLine) {
 	return;
 }
@@ -373,8 +333,9 @@ DWORD __stdcall Bnet::BnetLobbyAdBlockPatch(DWORD a1) {
 // gets one is a box that cannot be typed in.
 VOID __fastcall Bnet::NextGamePatch(Control* box, BOOL (__stdcall *FunCallBack)(Control*, DWORD, DWORD)) {
 	// Fall back to the configured default when there is no previous game name
-	const bool useLast = (*Bnet::showLastGame || *Bnet::nextInstead) && Bnet::lastName.size() > 0;
-	const std::string& name = useLast ? Bnet::lastName : Bnet::defaultName;
+	std::string name = Bnet::defaultName;
+	if (Bnet::nameFill != GameName::Nothing && Bnet::lastName.size() > 0)
+		name = Bnet::nameFill == GameName::NextGame ? GameName::After(Bnet::lastName) : Bnet::lastName;
 
 	if (name.size() > 0) {
 		wchar_t *wszLastGameName = AnsiToUnicode(name.c_str());

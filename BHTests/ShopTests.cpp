@@ -7,9 +7,8 @@
 
 /*
  * What a trade window is made to say about its items: which bases a gamble
- * window's marks light up, how the marks are read and written as a setting,
- * which colour a shop item the filter marks is drawn in, and the chat line
- * naming what is on offer.
+ * window's marks light up, which bases can be marked, which colour a shop item
+ * the filter marks is drawn in, and the chat line naming what is on offer.
  */
 
 using GambleMarks::BaseUpgrades;
@@ -75,26 +74,10 @@ TEST_CASE("a code the tables do not have is kept and matches only itself") {
 	CHECK(lit == std::set<std::string>({ "zzz" }));
 }
 
-TEST_CASE("the marks text is split on commas and spaces, lowercased and deduplicated") {
-	CHECK(GambleMarks::Parse(" CI0 ,cap,, rin  ci0,Cap ") == Codes({ "ci0", "cap", "rin" }));
-}
-
-TEST_CASE("empty marks text is no marks") {
-	CHECK(GambleMarks::Parse("").empty());
-	CHECK(GambleMarks::Parse(" , ,").empty());
-}
-
-TEST_CASE("unknown codes survive being read and written") {
-	std::vector<std::string> marks = GambleMarks::Parse("ci0, nonsense");
-	CHECK(marks == Codes({ "ci0", "nonsense" }));
-	CHECK(GambleMarks::Format(marks) == "ci0, nonsense");
-}
-
-TEST_CASE("marks are written comma separated and read back the same") {
-	std::vector<std::string> marks = Codes({ "ci0", "cap", "rin" });
-	CHECK(GambleMarks::Format(marks) == "ci0, cap, rin");
-	CHECK(GambleMarks::Parse(GambleMarks::Format(marks)) == marks);
-	CHECK(GambleMarks::Format({}) == "");
+TEST_CASE("a gamble window can show every tier of what its table lists") {
+	CHECK(GambleMarks::Offered(Codes({ "cap", "rin" }), Headgear()) ==
+		std::set<std::string>({ "cap", "rin", "uap", "xap" }));
+	CHECK(GambleMarks::Offered({}, Headgear()).empty());
 }
 
 TEST_CASE("toggling marks a base and toggling it again unmarks it") {
@@ -132,23 +115,20 @@ TEST_CASE("the backdrop takes the first map action's border colour") {
 	Action first = MapAction(0x0A, 0x20);
 	Action second = MapAction(0x97, 0x97);
 	std::vector<const Action*> actions = { &first, &second };
-	CHECK(ShopHighlights::BackdropColor(actions, ShopHighlights::ColorFromRule, 0x84) == 0x0A);
+	CHECK(ShopHighlights::BackdropColor(actions, 0x84) == 0x0A);
 }
 
-TEST_CASE("the backdrop falls back to the map colour, then to the fixed colour") {
+TEST_CASE("the backdrop falls back to the map colour, then to the fallback") {
 	Action mapOnly = MapAction(UNDEFINED_COLOR, 0x20);
-	CHECK(ShopHighlights::BackdropColor({ &mapOnly }, ShopHighlights::ColorFromRule, 0x84) == 0x20);
+	CHECK(ShopHighlights::BackdropColor({ &mapOnly }, 0x84) == 0x20);
 
 	Action neither = MapAction(UNDEFINED_COLOR, UNDEFINED_COLOR);
-	CHECK(ShopHighlights::BackdropColor({ &neither }, ShopHighlights::ColorFromRule, 0x84) == 0x84);
+	CHECK(ShopHighlights::BackdropColor({ &neither }, 0x84) == 0x84);
 
 	Action dead = MapAction(DEAD_COLOR, DEAD_COLOR);
-	CHECK(ShopHighlights::BackdropColor({ &dead }, ShopHighlights::ColorFromRule, 0x84) == 0x84);
-}
+	CHECK(ShopHighlights::BackdropColor({ &dead }, 0x84) == 0x84);
 
-TEST_CASE("the fixed colour wins when the setting asks for it") {
-	Action rule = MapAction(0x0A, 0x20);
-	CHECK(ShopHighlights::BackdropColor({ &rule }, ShopHighlights::ColorFixed, 0x84) == 0x84);
+	CHECK(ShopHighlights::BackdropColor({}, 0x84) == 0x84);
 }
 
 TEST_CASE("the announcement names every match up to five") {

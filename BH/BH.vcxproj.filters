@@ -353,9 +353,11 @@
     <ClInclude Include="Modules\Accounts\LoginScreen.h" />
     <ClInclude Include="Modules\AutoTele\AutoTele.h" />
     <ClInclude Include="Modules\Bnet\Bnet.h" />
+    <ClInclude Include="Modules\Bnet\GameName.h" />
     <ClInclude Include="Modules\ChatColor\ChatColor.h" />
     <ClInclude Include="Modules\Gamefilter\Gamefilter.h" />
     <ClInclude Include="Modules\Item\Item.h" />
+    <ClInclude Include="Modules\Item\ItemAnnounce.h" />
     <ClInclude Include="Modules\Item\ItemDisplay.h" />
     <ClInclude Include="Modules\Item\ConditionTree.h" />
     <ClInclude Include="Modules\Item\ConditionBuilder.h" />

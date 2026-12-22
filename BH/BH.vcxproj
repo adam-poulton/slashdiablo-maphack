@@ -519,6 +519,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Accounts\LoginScreen.h" />
     <ClInclude Include="Modules\AutoTele\AutoTele.h" />
     <ClInclude Include="Modules\Bnet\Bnet.h" />
+    <ClInclude Include="Modules\Bnet\GameName.h" />
     <ClInclude Include="Modules\ChatColor\ChatColor.h" />
     <ClInclude Include="Modules\ChatLink\ChatLink.h" />
     <ClInclude Include="Modules\ChatLink\ItemLink.h" />
@@ -571,6 +572,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Forge\FieldPairs.h" />
     <ClInclude Include="Modules\Forge\ForgeControls.h" />
     <ClInclude Include="Modules\Forge\FormPage.h" />
+    <ClInclude Include="Modules\Item\ItemAnnounce.h" />
     <ClInclude Include="Modules\Item\ItemDisplay.h" />
     <ClInclude Include="Modules\ItemMover\ItemMover.h" />
     <ClInclude Include="Modules\ItemMover\ItemGrid.h" />

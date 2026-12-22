@@ -648,30 +648,32 @@ TEST_CASE("the session being played stays where no other matches, without the he
 }
 
 TEST_CASE("how many sessions are saved is said, whatever the limit") {
-	CHECK(SavedText({ 38, true, 200 }) == "38 saved");
-	CHECK(SavedText({ 200, true, 200 }) == "200 saved");
-	CHECK(SavedText({ 1200, true, 0 }) == "1,200 saved");
-	CHECK_FALSE(OverLimit({ 200, true, 200 }));
-	CHECK_FALSE(OverLimit({ 1200, true, 0 }));
+	CHECK(SavedText({ 38, 200 }) == "38 saved");
+	CHECK(SavedText({ 200, 200 }) == "200 saved");
+	CHECK(SavedText({ 1200, SessionIndex::KeepAll }) == "1,200 saved");
+	CHECK_FALSE(OverLimit({ 200, 200 }));
+	CHECK_FALSE(OverLimit({ 1200, SessionIndex::KeepAll }));
 }
 
 TEST_CASE("more sessions than are kept are said to go with the next, which is one more") {
-	CHECK(OverLimit({ 200, true, 50 }));
-	CHECK(SavedText({ 200, true, 50 }) == "Next session deletes 151");
+	CHECK(OverLimit({ 200, 50 }));
+	CHECK(SavedText({ 200, 50 }) == "Next session deletes 151");
 }
 
-TEST_CASE("with history off nothing is deleted, however many there are") {
-	CHECK_FALSE(OverLimit({ 200, false, 50 }));
-	CHECK(SavedText({ 200, false, 50 }) == "200 saved, history is off");
+TEST_CASE("where none are kept those there are stay, however many") {
+	CHECK_FALSE(OverLimit({ 200, SessionIndex::KeepNone }));
+	CHECK(SavedText({ 200, SessionIndex::KeepNone }) == "200 saved, not saving more");
 }
 
-TEST_CASE("every limit has a name, and the last is none") {
+TEST_CASE("every limit has a name, from none kept to no limit") {
 	const std::vector<std::string> names = KeepNames();
 	REQUIRE(names.size() == SessionIndex::KeepChoices().size());
-	CHECK(names.front() == "Latest 25");
+	CHECK(names.front() == "None");
+	CHECK(SessionIndex::KeepChoices().front() == SessionIndex::KeepNone);
+	CHECK(names[1] == "Latest 25");
 	CHECK(names[names.size() - 2] == "Latest 1,000");
 	CHECK(names.back() == "Unlimited");
-	CHECK(SessionIndex::KeepChoices().back() == 0);
+	CHECK(SessionIndex::KeepChoices().back() == SessionIndex::KeepAll);
 }
 
 TEST_CASE("a session's key is its log, and the session being played has none") {

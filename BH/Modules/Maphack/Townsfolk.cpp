@@ -76,11 +76,12 @@ void Townsfolk::Register(const std::string& owner) {
 	const std::string key = std::string(Tab) + "." + EveryoneId;
 	Settings::AddMapIcon(owner, Settings::Section::ForgeTownsfolk, key, "All townsfolk",
 		&everyone.style, MapIconOptions(UnitMarks::Icons(), true, true),
-		"Everyone who can be talked to, in the towns and out of them.");
+		"Everyone you can talk to, in town or out.");
 	Settings::AddBool(owner, Settings::Section::ForgeTownsfolk, key + ".name", "Show name",
-		&everyone.named);
+		&everyone.named, "Shows their names on the automap.");
 	Settings::AddEnum(owner, Settings::Section::ForgeTownsfolk, key + ".nameColor", "Name color",
-		&everyone.nameColor, HudStyle::ColorNames(), "", "", HudStyle::OptionColors());
+		&everyone.nameColor, HudStyle::ColorNames(), "Color of their names.", "",
+		HudStyle::OptionColors());
 	Settings::AddRecord(owner, Settings::Section::ForgeTownsfolk,
 		std::string(Tab) + "." + PeopleField, "People",
 		[this]() { return people.Json(); },

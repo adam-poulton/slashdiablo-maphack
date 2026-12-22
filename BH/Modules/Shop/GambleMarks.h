@@ -24,14 +24,9 @@ struct BaseUpgrades {
 typedef std::map<std::string, std::vector<std::string>> TierFamilies;
 TierFamilies FamiliesOf(const std::vector<BaseUpgrades>& bases);
 
-// The codes in a marks setting: split on commas and whitespace, lowercased,
-// with repeats dropped, in the order first written. Whether a code names a base
-// the game has is not asked, so a code it does not have is kept and simply
-// never matches anything.
-std::vector<std::string> Parse(const std::string& text);
-
-// The setting a list of marks is written back as.
-std::string Format(const std::vector<std::string>& marks);
+// Every base a gamble window can show, from the codes Gamble.txt lists: the game
+// picks one of those, and then may put a higher tier of it in its place.
+std::set<std::string> Offered(const std::vector<std::string>& listed, const TierFamilies& families);
 
 // Marks the code, or unmarks it where it is already marked. With tiers, a code
 // counts as marked when any tier of its base is, and unmarking it takes the

@@ -105,28 +105,29 @@ namespace Settings {
 
 	void AddSet(std::string owner, Section section, std::string key,
 			std::string label, std::string* value, std::string unset,
-			std::vector<std::string> options, std::vector<unsigned int> values,
-			std::string help, std::string parent) {
+			std::vector<std::string> options, std::vector<std::string> values,
+			std::string help, std::string parent, bool searchable) {
 		Descriptor descriptor = Common(KindSet, owner, section, key, label, help, parent);
 		descriptor.textValue = value;
 		descriptor.unset = unset;
 		descriptor.options = options;
-		descriptor.optionValues = values;
+		descriptor.setValues = values;
+		descriptor.searchable = searchable;
 		Add(descriptor);
 	}
 
 	void SetChoices(std::string owner, std::string key,
-			std::vector<std::string> options, std::vector<unsigned int> values) {
+			std::vector<std::string> options, std::vector<std::string> values) {
 		std::vector<Descriptor>& all = Store();
 		for (unsigned int i = 0; i < all.size(); i++) {
 			if (all[i].kind != KindSet)
 				continue;
 			if (all[i].owner.compare(owner) != 0 || all[i].key.compare(key) != 0)
 				continue;
-			if (all[i].options == options && all[i].optionValues == values)
+			if (all[i].options == options && all[i].setValues == values)
 				return;
 			all[i].options = options;
-			all[i].optionValues = values;
+			all[i].setValues = values;
 			VersionRef()++;
 			return;
 		}
@@ -154,7 +155,7 @@ namespace Settings {
 
 	void AddSlider(std::string owner, Section section, std::string key,
 			std::string label, unsigned int* value, unsigned int min,
-			unsigned int max, unsigned int step, std::string unit,
+			unsigned int max, unsigned int step, Drawing::SliderUnit unit,
 			std::string help, std::string parent, bool* onOff) {
 		Descriptor descriptor = Common(KindSlider, owner, section, key, label, help, parent);
 		descriptor.intValue = value;

@@ -323,6 +323,10 @@ TEST_CASE("a number of logs to keep that is not offered is the next that keeps a
 	CHECK(SessionIndex::KeepChoiceFor(200) == 200);
 	CHECK(SessionIndex::KeepChoiceFor(1) == 25);
 	CHECK(SessionIndex::KeepChoiceFor(201) == 500);
-	CHECK(SessionIndex::KeepChoiceFor(1001) == 0);
-	CHECK(SessionIndex::KeepChoiceFor(0) == 0);
+	CHECK(SessionIndex::KeepChoiceFor(1001) == SessionIndex::KeepAll);
+	CHECK(SessionIndex::KeepChoiceFor(SessionIndex::KeepAll) == SessionIndex::KeepAll);
+}
+
+TEST_CASE("keeping no logs is a choice of its own, and not a number of them") {
+	CHECK(SessionIndex::KeepChoiceFor(SessionIndex::KeepNone) == SessionIndex::KeepNone);
 }

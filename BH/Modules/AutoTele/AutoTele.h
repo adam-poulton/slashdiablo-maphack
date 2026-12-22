@@ -20,8 +20,8 @@ class AutoTele : public Module {
 		unsigned int NextKey, OtherKey, WPKey, PrevKey;
 		// Zeroed so the arrays are never read before the config is, and given their
 		// real values when it is. One of each per line the module draws.
-		unsigned int Colors[6] = {};
-		unsigned int Opacities[6] = {};
+		unsigned int Colors[5] = {};
+		unsigned int Opacities[5] = {};
 
 		int Try;
 		POINT End;

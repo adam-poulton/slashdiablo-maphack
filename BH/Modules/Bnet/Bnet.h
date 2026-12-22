@@ -1,6 +1,6 @@
 #pragma once
 #include "../Module.h"
-#include <regex>
+#include <string>
 
 // The join wait, in milliseconds, and what one notch of its slider moves. The
 // floor is the point below which the wait is shorter than loading into a game
@@ -42,13 +42,13 @@ struct Control;
 class Bnet : public Module {
 	private:
 		std::map<string, bool> bools;
-		static bool* showLastGame;
 		static bool* showLastPass;
-		static bool* nextInstead;
 		static bool* keepDesc;
 		static bool* overrideFailToJoin;
 		static bool* overrideJoinNotice;
 		static bool* quickSaveAndExit;
+		// What fills the game name box, a GameName::Fill.
+		static unsigned int nameFill;
 		static unsigned int failToJoinChoice;
 		static unsigned int failToJoin;
 		static unsigned int joinNotice;
@@ -58,7 +58,6 @@ class Bnet : public Module {
 		static std::string defaultName;
 		static std::string defaultPass;
 		static std::string defaultDesc;
-		static std::regex reg;
 
 	public:
 
@@ -70,7 +69,6 @@ class Bnet : public Module {
 		void OnSettingsChanged(const vector<string>& keys);
 
 		void OnGameJoin();
-		void OnGameExit();
 
 		void InstallPatches();
 		void RemovePatches();

@@ -11,6 +11,7 @@
 #include "../Forge/ForgeFile.h"
 #include "../../BH.h"
 #include "../../Drawing.h"
+#include "../Item/ItemAnnounce.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/ItemFactsLive.h"
 #include "../Item/Item.h"
@@ -32,8 +33,7 @@
 using namespace Drawing;
 
 static const char* const RevealAheadKey = "Reveal At Game Start";
-static const char* const SkipLoadingOnJoinKey = "Skip Loading Screen On Join";
-static bool skipLoadingOnJoin = true;
+static bool skipLoadingScreens = true;
 
 Patch* weatherPatch = new Patch(Jump, D2COMMON, { 0x6CC56, 0x30C36 }, (int)Weather_Interception, 5);
 Patch* lightingPatch = new Patch(Call, D2CLIENT, { 0xA9A37, 0x233A7 }, (int)Lighting_Interception, 6);
@@ -89,10 +89,10 @@ static const struct {
 	const char* label;
 	const char* help;
 } ChestMarkers[ChestKind::KindCount] = {
-	{ "chest", "Regular chests", "Chests that open with a click." },
+	{ "chest", "Regular chests", "Chests you can open without a key." },
 	{ "locked", "Locked chests", "Chests that need a key." },
-	{ "super", "Super chests", "Lower Kurast's hut chests, and if chosen, every other super chest and sparkly chest." },
-	{ "container", "Containers", "Whatever is opened for loot that is not a chest: barrels, urns, jars, baskets, caskets, corpses, racks and stashes." },
+	{ "super", "Super chests", "The chests in Lower Kurast's huts. Can also mark every other super chest and sparkly chest." },
+	{ "container", "Containers", "Barrels, urns, corpses, racks and anything else you can loot that isn't a chest." },
 	{ "trapped", "Trapped", "Anything trapped, and exploding barrels." },
 };
 
@@ -142,10 +142,10 @@ static const struct {
 	const char* label;
 	const char* help;
 } MonsterMarkers[MonsterMarks::RankCount] = {
-	{ "normal", "Normal", "Monsters that are not a champion, a boss or a boss's minion." },
-	{ "minion", "Minion", "The monsters a boss leads." },
+	{ "normal", "Normal", "Ordinary monsters." },
+	{ "minion", "Minion", "The pack that follows a boss." },
 	{ "champion", "Champion", "Champions of every kind." },
-	{ "boss", "Boss", "Unique monsters, the super uniques among them." },
+	{ "boss", "Boss", "Unique and super unique monsters." },
 };
 
 static std::string MonsterMarkerKey(MonsterMarks::Rank rank) {
@@ -202,6 +202,19 @@ static void DrawMarker(const MapIconStyle& style, int x, int y, POINT player) {
 // Whose a missile is, as the "Missile Color" and "Missile Opacity" settings name
 // it in brackets.
 static const char* const MissileRelations[] = { "Player", "Neutral", "Party", "Hostile" };
+
+// What the color of each is called in the settings window, in the same order.
+static const struct {
+	const char* label;
+	const char* help;
+} MissileColorText[] = {
+	{ "Yours", "Color of shots from you and your summons." },
+	{ "Other players", "Color of shots from players outside your party who are not hostile." },
+	{ "Party", "Color of shots from your party." },
+	{ "Enemies", "Color of shots from monsters and hostile players." },
+};
+static_assert(_countof(MissileColorText) == _countof(MissileRelations),
+	"a label and a tooltip for every relation");
 
 // The size of a row and where CollideType is in it, as D2Common compiles
 // missiles.txt (0x7E199 and 0x7DE6F).
@@ -452,9 +465,8 @@ void Maphack::ReadConfig() {
 	BH::config->ReadToggle("Infravision", "None", true, Toggles["Infravision"]);
 	BH::config->ReadToggle("Remove Shake", "None", false, Toggles["Remove Shake"]);
 	BH::config->ReadToggle("Dark Lava", "None", false, Toggles["Dark Lava"]);
-	BH::config->ReadToggle("Skip Loading Screen", "None", true, Toggles["Skip Loading Screen"]);
-	skipLoadingOnJoin = true;
-	BH::config->ReadBoolean(SkipLoadingOnJoinKey, skipLoadingOnJoin);
+	skipLoadingScreens = true;
+	BH::config->ReadBoolean("Skip Loading Screens", skipLoadingScreens);
 	BH::config->ReadToggle("Display Level Names", "None", true, Toggles["Display Level Names"]);
 	BH::config->ReadToggle("Monster Resistances", "None", true, Toggles["Monster Resistances"]);
 	BH::config->ReadToggle("Monster Enchantments", "None", true, Toggles["Monster Enchantments"]);
@@ -573,7 +585,7 @@ void Maphack::ResetPatches() {
 		shakePatch->Remove();
 
 	DarkLava::Apply(Toggles["Dark Lava"].state);
-	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state, skipLoadingOnJoin);
+	LoadingScreen::Apply(skipLoadingScreens);
 	TownReveal::Install();
 
 	//Monster Health Bar Patch
@@ -614,79 +626,76 @@ void Maphack::OnLoad() {
 	townsfolk.Install();
 	// In before the first game is joined, where the rest wait for the settings
 	// to be gone through in a game.
-	LoadingScreen::Apply(Toggles["Skip Loading Screen"].state, skipLoadingOnJoin);
+	LoadingScreen::Apply(skipLoadingScreens);
 
 	// Said rather than drawn. Where these land, how wide they are and what happens
 	// when the window is resized is the settings window's business; this only says
 	// what the settings are and which of them depend on which.
-	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Reveal Map", "Auto reveal map",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Reveal Map", "Reveal the map",
 		&Toggles["Auto Reveal"],
-		"Reveals each area as you enter it, as far as the reveal mode allows.");
-	Settings::AddEnum(GetName(), Settings::Section::AutomapReveal, "Reveal Mode", "Auto reveal mode", &revealType,
-		{ "Game", "Act", "Level" },
-		"Level reveals the area you are in. Act reveals the whole map you are on: a town "
-		"with its wilderness, or a dungeon as you enter it. Game also reveals every act's "
-		"town and wilderness when the game starts.");
+		"Fills in the automap for you, without having to explore.");
+	Settings::AddEnum(GetName(), Settings::Section::AutomapReveal, "Reveal Mode", "How much to reveal", &revealType,
+		{ "Every act", "Whole act", "Current area" },
+		"Current area reveals only where you are. Whole act adds the rest of its town and "
+		"wilderness. Every act does that for all acts when the game starts.");
 	Settings::AddSet(GetName(), Settings::Section::AutomapReveal, RevealAheadKey, "Reveal at game start",
-		&revealAhead, "None", std::vector<std::string>(), std::vector<unsigned int>(),
-		"Areas to reveal when the game starts, not when you get there. Everything else is "
-		"revealed as you enter it.");
+		&revealAhead, "None", std::vector<std::string>(), std::vector<std::string>(),
+		"Extra areas to reveal as soon as a game starts, before you go there.");
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Monsters", "Show monsters",
 		&Toggles["Show Monsters"],
-		"Marks monsters on the automap. How each is marked is set in the Forge.");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Enchantments", "Enchantments",
+		"Shows monsters on the automap. Choose how they look in the Forge.");
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Enchantments", "Boss enchantments",
 		&Toggles["Monster Enchantments"],
-		"Names the enchantments a champion or boss is carrying.", "Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Curses", "Cursed",
-		&Toggles["Monster Curses"], "Shows monsters that are cursed, and may replace your shrine buff.",
+		"Puts a letter above bosses on the automap: M for mana burn, or a red, yellow or blue "
+		"E for fire, lightning or cold enchanted.", "Show Monsters");
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Curses", "Cursed bosses",
+		&Toggles["Monster Curses"],
+		"Puts a purple C above bosses with the Cursed modifier. Their hits can curse you, "
+		"which replaces your shrine bonus.",
 		"Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Monster Resistances", "Resistances",
-		&Toggles["Monster Resistances"],
-		"Shows what a monster resists or is immune to.", "Show Monsters");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Normal Monsters", "Normal monsters",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapMonsters, "Show Normal Monsters", "Include normal monsters",
 		&Toggles["Show Normal Monsters"],
-		"Marks ordinary monsters as well as the ones worth stopping for.",
+		"Shows ordinary monsters too. Turn off to see only minions, champions and bosses.",
 		"Show Monsters");
 	Settings::AddLink(GetName(), Settings::Section::AutomapMonsters, "Monster markers",
 		"Open Forge", [] { WindowModule::OpenTool("Forge", "Monsters"); },
-		"How each rank of monster is marked, and the rules for particular monsters, "
-		"are set on the Monsters tab of the Forge.");
+		"Choose the icon, color and line for each type of monster, or make rules for specific ones.");
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapRanges, "Show Experience Range", "Experience range",
 		&Toggles["Show Experience Range"],
-		"Rings your icon at the distance a monster's death has to be within for "
-		"the party to share its experience.");
+		"Draws a ring around you on the automap. You get experience from monsters that die inside it.");
 	Settings::AddColor(GetName(), Settings::Section::AutomapRanges, "Experience Range Color", "Range color",
-		&experienceRangeColor, "", "Show Experience Range", MapIcon::Square,
+		&experienceRangeColor, "Color of the experience ring.", "Show Experience Range", MapIcon::Square,
 		Settings::ColorOpacity(&experienceRangeOpacity, Opacity::Smooth));
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapRanges, "Show Active Area Range", "Active area range",
 		&Toggles["Show Active Area Range"],
-		"Marks the active area on the map where monsters and items are known.");
+		"Outlines the part of the map the game has loaded around you. Monsters and items "
+		"beyond it can't be shown yet.");
 	Settings::AddColor(GetName(), Settings::Section::AutomapRanges, "Active Area Range Color", "Range color",
-		&roomFrontierColor, "", "Show Active Area Range", MapIcon::Square,
+		&roomFrontierColor,
+		"Color of the loaded area's outline.", "Show Active Area Range", MapIcon::Square,
 		Settings::ColorOpacity(&roomFrontierOpacity, Opacity::Smooth));
 
 	Settings::AddToggle(GetName(), Settings::Section::AutomapMissiles, "Show Missiles", "Show missiles",
-		&Toggles["Show Missiles"], "Marks missiles in flight on the automap.");
+		&Toggles["Show Missiles"], "Shows arrows, spells and other shots in flight on the automap.");
 	Settings::AddToggle(GetName(), Settings::Section::AutomapObjects, "Show Chests", "Show chests",
 		&Toggles["Show Chests"],
-		"Marks chests and other containers. How each kind is marked is set in the "
-		"Forge.");
+		"Shows chests, barrels and other things you can loot on the automap. Choose how they "
+		"look in the Forge.");
 	Settings::AddToggle(GetName(), Settings::Section::AutomapObjects, ShrineMarks::CustomizeSetting,
-		"Customize shrines", &Toggles[ShrineMarks::CustomizeSetting],
-		"Marks the shrines you choose with your own markers. Pick which ones in the "
-		"Forge.");
-	Settings::AddLink(GetName(), Settings::Section::AutomapObjects, "Chest and shrine markers",
+		"Custom shrine markers", &Toggles[ShrineMarks::CustomizeSetting],
+		"Marks nearby shrines on the automap with icons you pick in the Forge. None are "
+		"marked until you add them there.");
+	Settings::AddLink(GetName(), Settings::Section::AutomapObjects, "Chest markers",
 		"Open Forge", [] { WindowModule::OpenTool("Forge", "Clickables"); },
-		"How each kind of chest is marked, and which shrines have markers of their "
-		"own, are set on the Clickables tab of the Forge.");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Display Level Names", "Level names",
-		&Toggles["Display Level Names"], "Names each level on the automap.");
-	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Show Automap On Join", "Show automap on join",
+		"Choose the icon and color for each type of chest.");
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Display Level Names", "Area names",
+		&Toggles["Display Level Names"], "Labels exits on the automap with the area they lead to.");
+	Settings::AddToggle(GetName(), Settings::Section::AutomapReveal, "Show Automap On Join", "Open automap when joining",
 		&Toggles["Show Automap On Join"],
-		"Opens the automap as you enter a game rather than waiting to be asked.");
+		"Opens the automap as soon as you enter a game.");
 
 	for (int kind = 0; kind < ChestKind::KindCount; kind++)
 		Settings::AddMapIcon(GetName(), Settings::Section::ForgeClickables,
@@ -694,8 +703,8 @@ void Maphack::OnLoad() {
 			&chestStyles[kind], MapIconOptions(ChestIcons(), true, true),
 			ChestMarkers[kind].help, "Show Chests");
 	Settings::AddEnum(GetName(), Settings::Section::ForgeClickables,
-		ChestMarkerKey(ChestKind::SuperChest) + ".scope", "Marked in", &superChestScope,
-		SuperChestScopeLabels, "", ChestMarkerKey(ChestKind::SuperChest));
+		ChestMarkerKey(ChestKind::SuperChest) + ".scope", "Mark super chests in", &superChestScope,
+		SuperChestScopeLabels, "Only Lower Kurast, or every area.", ChestMarkerKey(ChestKind::SuperChest));
 
 	Settings::AddRecord(GetName(), Settings::Section::ForgeClickables,
 		std::string(ShrineTab) + "." + ShrineMarksField, "Shrines",
@@ -704,11 +713,10 @@ void Maphack::OnLoad() {
 		"", ShrineMarks::CustomizeSetting);
 
 	Settings::AddSlider(GetName(), Settings::Section::AutomapPerformance, "Minimap Max Ghost",
-		"Minimap ghost frames", &automapDraw.maxGhost,
+		"Automap refresh", &automapDraw.maxGhost,
 		MIN_MINIMAP_GHOST, MAX_MINIMAP_GHOST, STEP_MINIMAP_GHOST, "",
-		"How many frames the automap drawing is reused before it is worked out "
-		"again. Higher costs less to draw and lets what is on the automap lag "
-		"further behind where it actually is.");
+		"How many frames pass between automap updates. Lower looks smoother, higher can help "
+		"a slow computer.");
 
 	for (int rank = 0; rank < MonsterMarks::RankCount; rank++)
 		Settings::AddMapIcon(GetName(), Settings::Section::ForgeMonsters,
@@ -723,40 +731,40 @@ void Maphack::OnLoad() {
 
 	townsfolk.Register(GetName());
 
-	for (const char* relation : MissileRelations)
+	for (int i = 0; i < (int)_countof(MissileRelations); i++) {
+		const char* relation = MissileRelations[i];
 		Settings::AddColor(GetName(), Settings::Section::AutomapMissiles,
-			std::string("Missile Color: ") + relation, relation, &missileColors[relation], "",
-			"Show Missiles", MapIcon::Square,
+			std::string("Missile Color: ") + relation, MissileColorText[i].label,
+			&missileColors[relation], MissileColorText[i].help, "Show Missiles", MapIcon::Square,
 			Settings::ColorOpacity(&missileOpacities[relation], Opacity::Quarters));
+	}
+
+	Settings::AddToggle(GetName(), Settings::Section::ScreenOverlays, "Monster Resistances",
+		"Monster resistances and life", &Toggles["Monster Resistances"],
+		"Adds resistances and remaining life to the name you see when you point at a monster.");
 
 	// The scene rather than the automap over it: these change what the game draws
 	// whether the automap is open or not.
 	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Force Light Radius", "Light radius",
 		&Toggles["Force Light Radius"],
-		"Lights the whole screen instead of only what your character can see.");
+		"Removes the darkness around your character so you can see the whole screen.");
 	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Infravision", "Infravision",
-		&Toggles["Infravision"], "Lights monsters up as infravision does.");
+		&Toggles["Infravision"],
+		"Shows monsters, players and items the game would hide because a wall blocks your view.");
 	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Remove Weather", "Remove weather",
-		&Toggles["Remove Weather"], "Stops rain and snow being drawn.");
-	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Remove Shake", "Remove shake",
-		&Toggles["Remove Shake"], "Stops the screen shaking.");
+		&Toggles["Remove Weather"], "Turns off rain and snow.");
+	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Remove Shake", "Stop screen shake",
+		&Toggles["Remove Shake"], "Keeps the screen still during effects that would shake it.");
 	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Dark Lava", "Dark lava",
 		&Toggles["Dark Lava"],
-		"Draws the lava of the River of Flame and the Chaos Sanctuary black with a "
-		"few embers, which is easier on the eyes.");
-	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Skip Loading Screen",
-		"Skip loading screen between acts",
-		&Toggles["Skip Loading Screen"],
-		"Keeps the game on the screen while another act loads, instead of the "
-		"loading screen.");
-	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, SkipLoadingOnJoinKey,
-		"Skip loading screen on join", &skipLoadingOnJoin,
-		"Joins a game without the loading screen, which makes the join quicker. "
-		"A join slower than half a second still shows it.");
+		"Darkens the lava in the River of Flame and the Chaos Sanctuary, which is easier on the eyes.");
+	Settings::AddBool(GetName(), Settings::Section::ScreenScene, "Skip Loading Screens",
+		"Skip loading screens", &skipLoadingScreens,
+		"Goes straight into the next act or game with no loading screen. Slow joins still show it.");
 
-	Settings::AddToggle(GetName(), Settings::Section::VendorsNpcs, "Skip NPC Quest Messages", "Skip NPC quest messages",
+	Settings::AddToggle(GetName(), Settings::Section::VendorsNpcs, "Skip NPC Quest Messages", "Skip quest speeches",
 		&Toggles["Skip NPC Quest Messages"],
-		"Skips the speeches an NPC gives when a quest turns over.");
+		"Skips the speeches NPCs give about quests.");
 
 }
 
@@ -864,10 +872,10 @@ void Maphack::ListMaps() {
 	maps = RevealPlan::Maps(levels);
 
 	std::vector<std::string> names;
-	std::vector<unsigned int> values;
+	std::vector<std::string> values;
 	for (const RevealPlan::Map& map : maps) {
 		names.push_back(map.name);
-		values.push_back((unsigned int)map.level);
+		values.push_back(std::to_string(map.level));
 	}
 	Settings::SetChoices(GetName(), RevealAheadKey, names, values);
 }
@@ -918,34 +926,28 @@ void Maphack::OnDraw() {
 				LiveItem live(unit);
 				UnitItemInfo &uInfo = live.Unit();
 				if (live.Known()) {
-					// Every rule that has a say about the map has a colour to say
-					// it with, so there is nothing here to tell apart, and the
-					// list already ends at the rule that asked to stop.
-					for (const Action *action : GetItemMapActions(&uInfo)) {
-						// Skip notification if ping level requirement not met
-						if (action->pingLevel > Item::GetPingLevel()) continue;
+					const RuleMatch match = GetItemMatch(&uInfo);
+					if (match.showOnMap)
 						unit->dwFlags |= UNITFLAG_REVEALED;
-						if ((*BH::MiscToggles2)["Item Detailed Notifications"].state
-						  && ((*BH::MiscToggles2)["Item Close Notifications"].state || (dwFlags & ITEMFLAG_NEW))
-						  && action->notifyColor != DEAD_COLOR) {
-							std::string itemName = GetItemName(unit);
-							size_t start_pos = 0;
-							while ((start_pos = itemName.find('\n', start_pos)) != std::string::npos) {
-								itemName.replace(start_pos, 1, " - ");
-								start_pos += 3;
-							}
-							PrintText(ItemColorFromQuality(unit->pItemData->dwQuality), "%s", itemName.c_str());
-							if (!action->noTracking && !IsTown(GetPlayerArea()) && action->pingLevel <= Item::GetTrackerPingLevel()) {
+					// A rule can mark an item and have nothing said about it.
+					if (match.showOnMap && match.color != DEAD_COLOR) {
+						std::string itemName = GetItemName(unit);
+						size_t start_pos = 0;
+						while ((start_pos = itemName.find('\n', start_pos)) != std::string::npos) {
+							itemName.replace(start_pos, 1, " - ");
+							start_pos += 3;
+						}
+						const int color = match.color == UNDEFINED_COLOR ?
+							ItemColorFromQuality(unit->pItemData->dwQuality) : match.color;
+						if (ItemAnnounce::Announces(Item::GetAnnounced(), (dwFlags & ITEMFLAG_NEW) != 0))
+							PrintText(color, "%s", itemName.c_str());
+						// Kept whether or not it is said in chat.
+						if (!match.noTracking && !IsTown(GetPlayerArea())) {
+							const unsigned int tier = match.pingLevel < 0 ? 0 : match.pingLevel;
+							if (tier <= Item::GetTrackerPingLevel())
 								ScreenInfo::AddDrop(unit);
-							}
-							if (!action->noTracking && !IsTown(GetPlayerArea())) {
-								Session::NoteDrop({ unit->dwUnitId, itemName, uInfo.itemCode,
-									unit->pItemData->dwQuality,
-									(unsigned int)ItemColorFromQuality(unit->pItemData->dwQuality),
-									action->pingLevel, GetPlayerArea() });
-							}
-							//PrintText(ItemColorFromQuality(unit->pItemData->dwQuality), "%s %x", itemName.c_str(), dwFlags);
-							break;
+							Session::NoteDrop({ unit->dwUnitId, itemName, uInfo.itemCode,
+								unit->pItemData->dwQuality, (unsigned int)color, tier, GetPlayerArea() });
 						}
 					}
 				}
@@ -1407,7 +1409,7 @@ void Maphack::OnGamePacketRecv(BYTE *packet, bool *block) {
 // the level the player is in.
 void Maphack::RevealAhead(Level* current) {
 	const int acts = (*p_D2CLIENT_ExpCharFlag) ? 5 : 4;
-	const std::vector<RevealPlan::Stop> stops = RevealPlan::Ahead(Settings::Set::Read(revealAhead),
+	const std::vector<RevealPlan::Stop> stops = RevealPlan::Ahead(Settings::Set::ReadNumbers(revealAhead),
 		maps, revealType == MaphackRevealGame, acts, current->dwLevelNo, LayerOfLevel);
 
 	for (size_t at = 0; at < stops.size();) {

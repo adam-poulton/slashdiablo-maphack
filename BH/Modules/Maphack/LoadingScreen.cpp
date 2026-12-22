@@ -17,9 +17,6 @@ namespace LoadingScreen {
 
 namespace {
 
-bool skipInGame = false;
-bool holdBackOnJoin = false;
-
 // The load under way: whether one is, whether it started in a game, and when
 // its first frame came up, by GetTickCount.
 bool loading = false;
@@ -35,7 +32,7 @@ bool Suspend() {
 		inGame = !*p_D2CLIENT_LoadingScreenCell;
 		started = GetTickCount();
 	}
-	if (inGame ? !skipInGame : !holdBackOnJoin || GetTickCount() - started >= JoinHeldBack)
+	if (!inGame && GetTickCount() - started >= JoinHeldBack)
 		return false;
 
 	// The game's next frame frees the art, and freeing it is what sets the new
@@ -53,10 +50,8 @@ bool Suspend() {
 
 }
 
-void Apply(bool inGameLoads, bool joins) {
-	skipInGame = inGameLoads;
-	holdBackOnJoin = joins;
-	if (skipInGame || holdBackOnJoin)
+void Apply(bool skip) {
+	if (skip)
 		loadingFramePatch->Install();
 	else
 		loadingFramePatch->Remove();

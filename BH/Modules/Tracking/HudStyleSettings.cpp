@@ -55,30 +55,30 @@ void Register(const Options& options, const std::string& owner, Settings::Sectio
 	const bool figures = (options.writing == NamesAndFigures);
 	const std::string whole = KeyOf(options, kAppearance);
 	Settings::AddHudStyle(owner, section, whole, "Appearance", &style, figures,
-		"How large the text is, what it is colored, and the panel behind it.", parent);
+		"The text size, colors and background.", parent);
 
 	Settings::AddEnum(owner, section, KeyOf(options, kTextSize), "Text size",
-		&style.textSize, SizeNames(), "How large the text is drawn.", whole);
+		&style.textSize, SizeNames(), "How large the text is.", whole);
 	if (figures) {
-		Settings::AddEnum(owner, section, KeyOf(options, kNameColor), "Name color",
-			&style.labelColor, ColorNames(), "The color of what names each figure.",
+		Settings::AddEnum(owner, section, KeyOf(options, kNameColor), "Label color",
+			&style.labelColor, ColorNames(), "Color of the labels beside the numbers.",
 			whole, OptionColors());
-		Settings::AddEnum(owner, section, KeyOf(options, kFigureColor), "Figure color",
-			&style.valueColor, ColorNames(), "The color of the figures.", whole,
+		Settings::AddEnum(owner, section, KeyOf(options, kFigureColor), "Number color",
+			&style.valueColor, ColorNames(), "Color of the numbers.", whole,
 			OptionColors());
 	} else {
 		Settings::AddEnum(owner, section, KeyOf(options, kTextColor), "Text color",
 			&style.valueColor, LineColorNames(options), options.rainbow ?
-			"The color of the text. Rainbow runs the game's colors along it." :
-			"The color of the text.", whole, OptionColors());
+			"Color of the text. Rainbow moves through several colors." :
+			"Color of the text.", whole, OptionColors());
 	}
 	Settings::AddSlider(owner, section, KeyOf(options, kBackground), "Background opacity",
 		&style.background, 0, BackgroundMax, BackgroundStep, "%",
-		"How solid the panel behind the text and its border are. At 0% there is none.", whole);
+		"How solid the background behind the text is. 0% removes it.", whole);
 	Settings::AddColor(owner, section, KeyOf(options, kBackgroundColor), "Background color",
-		&style.backgroundColor, "The color of the panel behind the text.", whole);
+		&style.backgroundColor, "Color of the background behind the text.", whole);
 	Settings::AddColor(owner, section, KeyOf(options, kBorderColor), "Border color",
-		&style.borderColor, "The color of the line round the panel behind the text.", whole);
+		&style.borderColor, "Color of the outline around the background.", whole);
 }
 
 }

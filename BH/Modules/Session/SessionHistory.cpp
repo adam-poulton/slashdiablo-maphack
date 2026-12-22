@@ -120,16 +120,18 @@ bool Read(const std::string& text, std::vector<Entry>& entries) {
 }
 
 const std::vector<unsigned int>& KeepChoices() {
-	static const std::vector<unsigned int> choices = { 25, 50, 100, 200, 500, 1000, 0 };
+	static const std::vector<unsigned int> choices = { KeepNone, 25, 50, 100, 200, 500, 1000, KeepAll };
 	return choices;
 }
 
 unsigned int KeepChoiceFor(unsigned int asked) {
+	if (asked == KeepAll || asked == KeepNone)
+		return asked;
 	for (unsigned int choice : KeepChoices()) {
-		if (asked > 0 && choice >= asked)
+		if (choice != KeepNone && choice >= asked)
 			return choice;
 	}
-	return 0;
+	return KeepAll;
 }
 
 std::vector<std::string> Expired(std::vector<std::string> logs, unsigned int keep,

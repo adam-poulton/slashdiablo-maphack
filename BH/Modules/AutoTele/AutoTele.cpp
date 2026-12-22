@@ -13,46 +13,52 @@ int CS[] = {392, 394, 396, 255};
 
 using namespace Drawing;
 
-// The lines the module draws, in the order of Colors and Opacities: each one's
-// config keys, its label, and the palette index it starts as. The first is the
-// path itself; the rest mark where a teleport would land.
+// The lines the module draws, in the order of Vectors, Colors and Opacities: each
+// one's config keys, its label, the palette index it starts as, and what its color
+// is of.
 static const struct {
 	const char* colorKey;
 	const char* opacityKey;
 	const char* label;
 	unsigned int color;
+	const char* help;
 } PathLines[] = {
-	{ "Path Color", "Path Opacity", "Path", 0x61 },
-	{ "Next Color", "Next Opacity", "Next", 0x97 },
-	{ "Other Color", "Other Opacity", "Other", 0x0A },
-	{ "WP Color", "WP Opacity", "Waypoint", 0x84 },
-	{ "Prev Color", "Prev Opacity", "Previous", 0x5B },
-	{ "Other Extra Color", "Other Extra Opacity", "Other extra", 0xA8 },
+	{ "Next Color", "Next Opacity", "Next area", 0x97,
+		"Color of the line to the way onward." },
+	{ "Other Color", "Other Opacity", "Side area or quest", 0x0A,
+		"Color of the line to a side dungeon, quest spot or boss in this area." },
+	{ "WP Color", "WP Opacity", "Waypoint", 0x84,
+		"Color of the line to the waypoint." },
+	{ "Prev Color", "Prev Opacity", "Previous area", 0x5B,
+		"Color of the line back the way you came." },
+	{ "Other Extra Color", "Other Extra Opacity", "Second side area", 0xA8,
+		"Color of the second line in areas with two side dungeons, such as the Cold Plains." },
 };
 
 void AutoTele::OnLoad() {
 	LoadConfig();
 
 
-	Settings::AddToggle(GetName(), Settings::Section::AutomapPaths, "Draw Destination", "Draw paths",
+	Settings::AddToggle(GetName(), Settings::Section::AutomapPaths, "Draw Destination", "Lines to exits and waypoints",
 		&Toggles["Draw Destination"],
-		"Draws paths from your character to destinations on the map.");
+		"Draws straight lines on the automap from you to the next area, the waypoint and "
+		"other places worth finding.");
 	for (int line = 0; line < (int)_countof(PathLines); line++)
 		Settings::AddColor(GetName(), Settings::Section::AutomapPaths, PathLines[line].colorKey,
-			PathLines[line].label, &Colors[line], "", "Draw Destination", MapIcon::Cross,
+			PathLines[line].label, &Colors[line], PathLines[line].help, "Draw Destination", MapIcon::Cross,
 			Settings::ColorOpacity(&Opacities[line], Opacity::Smooth));
 
 	// Written across the screen by ScreenInfo, not weighed against an item filter,
 	// which is why it is among the overlays and not the item settings.
 	Settings::AddToggle(GetName(), Settings::Section::ScreenOverlays, "Quest Drop Warning", "Quest drop warning",
 		&Toggles["Quest Drop Warning"],
-		"Warns you when the current act boss quest drop is active.");
+		"Warns you while the quest to kill Mephisto, Diablo or Baal is active in your act, so "
+		"you know the boss will give its quest drop.");
 }
 
 void AutoTele::LoadConfig() {
 	BH::config->ReadToggle("CP to cave", "None", false, Toggles["CP to cave"]);
 	BH::config->ReadToggle("Display Messages", "None", true, Toggles["Display Messages"]);
-	BH::config->ReadToggle("Draw Path", "None", true, Toggles["Draw Path"]);
 	BH::config->ReadToggle("Draw Destination", "None", true, Toggles["Draw Destination"]);
 	BH::config->ReadToggle("Fast Teleport", "None", true, Toggles["Fast Teleport"]);
 	BH::config->ReadToggle("Quest Drop Warning", "None", false, Toggles["Quest Drop Warning"]);
@@ -61,8 +67,9 @@ void AutoTele::LoadConfig() {
 	BH::config->ReadKey("Other Tele", "VK_NUMPAD1", OtherKey);
 	BH::config->ReadKey("Waypoint Tele", "VK_NUMPAD2", WPKey);
 	BH::config->ReadKey("Prev Tele", "VK_NUMPAD3", PrevKey);
-	static_assert(_countof(PathLines) == _countof(Colors) &&
-		_countof(PathLines) == _countof(Opacities), "a colour and an opacity for every line");
+	static_assert(_countof(PathLines) == _countof(Vectors) &&
+		_countof(PathLines) == _countof(Colors) &&
+		_countof(PathLines) == _countof(Opacities), "a place, a color and an opacity for every line");
 	for (int line = 0; line < (int)_countof(PathLines); line++) {
 		BH::config->ReadInt(PathLines[line].colorKey, Colors[line], PathLines[line].color);
 		BH::config->ReadInt(PathLines[line].opacityKey, Opacities[line], Opacity::Full);
@@ -78,26 +85,13 @@ void AutoTele::OnAutomapDraw() {
 	POINT MyPos, Pos;
 	Drawing::Hook::ScreenToAutomap(&MyPos, D2CLIENT_GetUnitX(D2CLIENT_GetPlayerUnit()), D2CLIENT_GetUnitY(D2CLIENT_GetPlayerUnit()));
 	//Drawing::Texthook::Draw(10, 10, 0, 13, Drawing::Orange, "%d, %d", D2CLIENT_GetUnitX(D2CLIENT_GetPlayerUnit()), D2CLIENT_GetUnitY(D2CLIENT_GetPlayerUnit()));
-	if(TPath.GetSize() && Toggles["Draw Path"].state) {
-		CArrayEx <POINT, POINT> DrawPath;
-		DrawPath.Add(MyPos, 1);
-		for(int i = 0;i<TPath.GetSize();i++) {
-			Drawing::Hook::ScreenToAutomap(&Pos, TPath.ElementAt(i).x, TPath.ElementAt(i).y);
-			DrawPath.Add(Pos, 1);
-		}
-		for(int i = 0;i<(DrawPath.GetSize()-1);i++) {
-			Drawing::Linehook::Draw(DrawPath.ElementAt(i).x,DrawPath.ElementAt(i).y,DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0], Opacities[0]);
-			Drawing::Crosshook::Draw(DrawPath.ElementAt(i+1).x, DrawPath.ElementAt(i+1).y, Colors[0], Opacities[0]);
-		}
-	}
-
 	if(Toggles["Draw Destination"].state) {
 		for(int i = 0;i<5;i++) {
 			if(Vectors[i].x && Vectors[i].y) {
 				Drawing::Hook::ScreenToAutomap(&Pos, Vectors[i].x, Vectors[i].y);
-				Drawing::Linehook::Draw(MyPos.x, MyPos.y, Pos.x, Pos.y, Colors[i+1], Opacities[i+1]);
+				Drawing::Linehook::Draw(MyPos.x, MyPos.y, Pos.x, Pos.y, Colors[i], Opacities[i]);
 				//PrintText(1, "player x %d player y %d", MyPos.x, MyPos.y);
-				Drawing::Crosshook::Draw(Pos.x, Pos.y, Colors[i+1], Opacities[i+1]);
+				Drawing::Crosshook::Draw(Pos.x, Pos.y, Colors[i], Opacities[i]);
 			}
 		}
 	}

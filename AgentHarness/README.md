@@ -265,7 +265,7 @@ exits with the worst result.
     {"check": "the window opens", "drawn": {"window": "Settings"}},
     {"do": [{"click": {"text": "Items"}}, "wait:0.5", "move:900,560"]},
     {"check": "a setting is named at the left of its row, its binding at the right",
-     "drawn": {"text": "Not set", "row_of": {"text": "Hide redundant scrolls"}, "right_of": {"text": "Hide redundant scrolls"}}}
+     "drawn": {"text": "Not set", "row_of": {"text": "Hide gold when full"}, "right_of": {"text": "Hide gold when full"}}}
   ]
 }
 ```
@@ -350,7 +350,7 @@ do not change by themselves: a clock in it would, and so would what BH draws on
 the map under the window, which is somewhere else on every map: a scenario
 with a baseline switches those off, with `"Session HUD": "False"`,
 `"Show Automap On Join": "False, None"`, `"Display Level Names": "False, None"`
-and `"Draw Path": "False, None"` in its `settings`.
+and `"Draw Destination": "False, None"` in its `settings`.
 
 A baseline is for a change that is meant to leave what a window draws alone:
 a refactor of how it is laid out or built. Write a scenario that opens the
@@ -382,7 +382,7 @@ out of that log. Its fields say what the item is:
 Its relations say where the item is against others. Each takes a selector of
 its own, and holds when at least one other item that selector picks stands
 that way to the item. A list of selectors holds when each of them does, as in
-`"column_of": [{"text": "Draw paths"}, {"text": "Not set"}]` for a band
+`"column_of": [{"text": "Paths"}, {"text": "Not set"}]` for a band
 across both; a key given twice in one object is refused, since JSON would keep
 only the last.
 

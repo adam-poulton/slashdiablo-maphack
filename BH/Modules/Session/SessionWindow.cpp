@@ -15,9 +15,8 @@ void SessionWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Section::SessionKeys, "Session window",
-		"Opens the session window: what this sitting has come to, its games, and "
-		"the sessions before it. "
-		"Bound to nothing, it is still reached by typing .session in chat.");
+		"Opens the Session window, with this session's stats, its games and your past "
+		"sessions. You can also type .session in chat.");
 
 	CreateTool("Session", "Session", SESSION_WINDOW_WIDTH, SESSION_WINDOW_HEIGHT);
 	// One box for whatever is shown, saying what it searches.
