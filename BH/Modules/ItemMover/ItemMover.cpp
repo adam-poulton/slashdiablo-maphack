@@ -9,8 +9,6 @@
 #include "../../D2Ptrs.h"
 #include "../../D2Stubs.h"
 #include "../../D2Helpers.h"
-#include "../ScreenInfo/ScreenInfo.h"
-#include "../Session/Session.h"
 #include "ItemGrid.h"
 
 // This module was inspired by the RedVex plugin "Item Mover", written by kaiks.
@@ -501,21 +499,22 @@ void ItemMover::OnLoad() {
 	LoadConfig();
 
 	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Healing Potion", "Use healing potion",
-		&HealKey, "Drinks the smallest healing potion you are carrying.");
+		&HealKey, "Drinks your smallest healing potion, from your belt or inventory.");
 	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Mana Potion", "Use mana potion",
-		&ManaKey, "Drinks the smallest mana potion you are carrying.");
-	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Rejuv Potion", "Use rejuv potion",
-		&JuvKey, "Drinks the smallest rejuvenation potion you are carrying.");
-	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use TP Tome", "Quick town portal", &TpKey,
-		"Opens a town portal from the tome in your inventory.");
+		&ManaKey, "Drinks your smallest mana potion, from your belt or inventory.");
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use Rejuv Potion", "Use rejuvenation potion",
+		&JuvKey, "Drinks your smallest rejuvenation potion, from your belt or inventory.");
+	Settings::AddKey(GetName(), Settings::Section::ControlsBelt, "Use TP Tome", "Open town portal", &TpKey,
+		"Opens a town portal using the tome in your inventory.");
 
 	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
-		"- Shift-leftclick identifies an item if there is an ID tome in your inventory.");
+		"Shift + left click: identify an item, if you have an identify tome.");
 	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
-		"- Shift-rightclick moves an item between the stash or an open cube and your inventory.");
-	Settings::AddNote(GetName(), Settings::Section::ControlsClicks, "- Ctrl-rightclick moves an item to the ground.");
+		"Shift + right click: move an item between your inventory and the stash or open cube.");
 	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
-		"- Ctrl-shift-rightclick moves an item into the cube without opening it.");
+		"Ctrl + right click: drop an item on the ground.");
+	Settings::AddNote(GetName(), Settings::Section::ControlsClicks,
+		"Ctrl + Shift + right click: put an item in the cube without opening it.");
 
 }
 
@@ -695,40 +694,6 @@ void ItemMover::OnGamePacketRecv(BYTE* packet, bool* block) {
 					if (blocked) {
 						*block = true;
 						//PrintText(1, "Blocking item: %s, %s, %d", item.name.c_str(), item.code, item.amount);
-					}
-					//PrintText(1, "Item on ground: %s, %s, %s, %X", item.name.c_str(), item.code, item.attrs->category.c_str(), item.attrs->flags);
-					if(!blocked && showOnMap && !(*BH::MiscToggles2)["Item Detailed Notifications"].state) {
-						if (!noTracking && !IsTown(GetPlayerArea()) && (unsigned)pingLevel <= Item::GetTrackerPingLevel()) {
-							ScreenInfo::AddDrop(item.name.c_str(), item.x, item.y);
-						}
-						if (color == UNDEFINED_COLOR) {
-							color = ItemColorFromQuality(item.quality);
-						}
-						if (!noTracking && !IsTown(GetPlayerArea())) {
-							// A rule that pings without announcing has no colour to
-							// announce in, so the item's own stands for it.
-							Session::NoteDrop({ item.id, item.name, item.code, item.quality,
-								(unsigned int)(color == DEAD_COLOR ? ItemColorFromQuality(item.quality) : color),
-								(unsigned int)(pingLevel < 0 ? 0 : pingLevel), item.areaId });
-						}
-						if ((*BH::MiscToggles2)["Item Drop Notifications"].state &&
-								item.action == ITEM_ACTION_NEW_GROUND &&
-								color != DEAD_COLOR
-							 ) {
-							PrintText(color, "%s%s",
-									item.name.c_str(),
-									(*BH::MiscToggles2)["Verbose Notifications"].state ? " \377c5drop" : ""
-									);
-						}
-						if ((*BH::MiscToggles2)["Item Close Notifications"].state &&
-								item.action == ITEM_ACTION_OLD_GROUND &&
-								color != DEAD_COLOR
-							 ) {
-							PrintText(color, "%s%s",
-									item.name.c_str(),
-									(*BH::MiscToggles2)["Verbose Notifications"].state ? " \377c5close" : ""
-									);
-						}
 					}
 				}
 			}

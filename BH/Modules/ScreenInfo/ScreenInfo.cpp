@@ -257,32 +257,31 @@ void ScreenInfo::OnLoad() {
 	
 	Settings::AddToggle(GetName(), Settings::Section::ScreenExperience, "Experience Meter",
 		"Experience meter", &Toggles["Experience Meter"],
-		"Shows how far through the level the character is, what this game has "
-		"added to that, and experience per second.");
+		"Shows your progress to the next level, how much this game has added, and experience per second.");
 	Settings::AddSlider(GetName(), Settings::Section::ScreenExperience, "Experience Meter Precision",
-		"Decimals", &expPrecision,
+		"Decimal places", &expPrecision,
 		MIN_EXP_PRECISION, MAX_EXP_PRECISION, STEP_EXP_PRECISION, "",
-		"How many decimal places the experience meter writes its percentages to.",
+		"How precise the percentages are. More decimals help at high levels, where each kill "
+		"adds very little.",
 		"Experience Meter");
 	HudStyle::Register(kMeterStyle, GetName(), Settings::Section::ScreenExperience, "Experience Meter",
 		meterStyle);
 
 	Settings::AddBool(GetName(), Settings::Section::ScreenOverlays, "Buff Timers",
 		"Buff timers", &buffTimersOn,
-		"Counts down on a buff's icon how long it has left. A curse counts down "
-		"in gray, as it can be lifted early. A war cry from another barbarian is "
-		"a guess at their points until one like it has been seen to run out.");
+		"Counts down the time left on your buffs and curses. Curses are gray because they can "
+		"end early. Times for another Barbarian's war cries are estimates.");
 
 	Settings::AddBool(GetName(), Settings::Section::AutomapText, "Automap Info Customize",
 		"Customize automap text", &automapCustomized,
-		"Draws the lines on the automap with the settings below. Off, they are plain "
-		"gold text, which D2GL's minimap draws in its own way.");
+		"Lets you change the size, color and background of the info text on the automap. Off "
+		"keeps it plain gold.");
 	HudStyle::Register(kAutomapStyle, GetName(), Settings::Section::AutomapText,
 		"Automap Info Customize", automapStyle);
 	Settings::AddBool(GetName(), Settings::Section::AutomapText, "Automap Info Minimap Font",
-		"D2GL minimap font", &automapMinimapFont,
-		"With D2GL's minimap and HD text on, writes the lines in the small capitals "
-		"of the minimap's clock.", "Automap Info Customize");
+		"Match the D2GL minimap font", &automapMinimapFont,
+		"Uses the same lettering as the clock on D2GL's minimap. Only applies if you play "
+		"with D2GL and its HD text.", "Automap Info Customize");
 
 	bhText = new Texthook(OutOfGame, 795, 6, "%s", About::Lines()[0].c_str());
 	bhText->SetAlignment(Right);

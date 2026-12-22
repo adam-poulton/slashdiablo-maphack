@@ -45,15 +45,13 @@ void CodexWindow::OnLoad() {
 
 	Settings::AddBool(GetName(), Settings::Section::CodexImages, CODEX_IMAGES_KEY,
 		"Show item images", &showItemImages,
-		"Shows a picture of the item over its description in the Codex, for uniques, "
-		"set items and bases.");
+		"Shows a picture of each unique, set item and base in the Codex.");
 	Settings::AddBool(GetName(), Settings::Section::CodexImages, CODEX_MONSTERS_KEY,
 		"Show monster images", &showMonsterImages,
-		"Shows a monster standing, as the game draws it, over its description in the "
-		"Codex.");
+		"Shows a picture of each monster in the Codex.");
 
 	RegisterToggleKey(Settings::Section::CodexKeys, "Codex window",
-		"Opens the codex of runewords, uniques, sets, recipes, bases, affixes, monsters and areas.");
+		"Opens the Codex, where you can look up items, runewords, recipes, monsters and areas.");
 
 	CreateTool("Codex", "Codex", CODEX_WINDOW_WIDTH, CODEX_WINDOW_HEIGHT);
 

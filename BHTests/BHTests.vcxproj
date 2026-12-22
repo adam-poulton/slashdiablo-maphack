@@ -144,6 +144,8 @@
     <ClCompile Include="MonsterMarksTests.cpp" />
     <ClCompile Include="MissileKindTests.cpp" />
     <ClCompile Include="TownsfolkMarksTests.cpp" />
+    <ClCompile Include="GameNameTests.cpp" />
+    <ClCompile Include="ItemAnnounceTests.cpp" />
     <ClCompile Include="ItemGridTests.cpp" />
     <ClCompile Include="ItemLinkTests.cpp" />
     <ClCompile Include="LinkDescribeTests.cpp" />

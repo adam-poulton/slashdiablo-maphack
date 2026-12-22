@@ -7,14 +7,13 @@
 
 using namespace Drawing;
 
-// What the two constructors share. The range is not part of it: it has no default
-// of its own, so each constructor builds it in its initialiser list.
-void Sliderhook::Init(unsigned int width, unsigned int* target,
-		const std::string& suffix) {
+// What the two constructors share. The range and the unit are not part of it: they
+// have no default of their own, so each constructor builds them in its initialiser
+// list.
+void Sliderhook::Init(unsigned int width, unsigned int* target) {
 	xSize = width;
 	value = target;
 	onOff = NULL;
-	unit = suffix;
 	dragging = false;
 	SetFont(Tokens::Type::Body);
 	Snap();
@@ -22,16 +21,16 @@ void Sliderhook::Init(unsigned int width, unsigned int* target,
 
 Sliderhook::Sliderhook(HookVisibility visibility, unsigned int x, unsigned int y,
 		unsigned int xSize, unsigned int* value, unsigned int min,
-		unsigned int max, unsigned int step, std::string unit)
-	: Hook(visibility, x, y), range(min, max, step) {
-		Init(xSize, value, unit);
+		unsigned int max, unsigned int step, SliderUnit unit)
+	: Hook(visibility, x, y), range(min, max, step), unit(unit) {
+		Init(xSize, value);
 }
 
 Sliderhook::Sliderhook(HookGroup* group, unsigned int x, unsigned int y,
 		unsigned int xSize, unsigned int* value, unsigned int min,
-		unsigned int max, unsigned int step, std::string unit)
-	: Hook(group, x, y), range(min, max, step) {
-		Init(xSize, value, unit);
+		unsigned int max, unsigned int step, SliderUnit unit)
+	: Hook(group, x, y), range(min, max, step), unit(unit) {
+		Init(xSize, value);
 }
 
 void Sliderhook::SetSwitch(bool* state) {
@@ -72,9 +71,7 @@ void Sliderhook::Step(int steps) {
 }
 
 std::string Sliderhook::Readout(unsigned int raw) const {
-	char text[32];
-	sprintf_s(text, sizeof(text), "%u%s", raw, unit.c_str());
-	return std::string(text);
+	return unit.Write(raw);
 }
 
 // The widest thing the readout will ever say, so the rail keeps its width as the

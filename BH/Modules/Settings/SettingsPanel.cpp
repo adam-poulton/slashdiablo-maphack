@@ -835,6 +835,8 @@ void SettingsPanel::BuildSection(HookGroup* content, const std::string& page,
 				row.control = new MultiCombohook(on, 0, 0, SETTINGS_ENUM_WIDTH,
 					setting->options, setting->unset);
 				((MultiCombohook*)row.control)->SetMaxVisible(SETTINGS_SET_SHOWN);
+				if (setting->searchable)
+					((MultiCombohook*)row.control)->SetSearchable();
 				controlRule = Rule::Fixed(SETTINGS_ENUM_WIDTH);
 				break;
 
@@ -1584,7 +1586,7 @@ void SettingsPanel::SyncSets() {
 
 		std::string& text = *row.setting->textValue;
 		if (!row.setShown || text.compare(row.setText) != 0) {
-			row.setChosen = Settings::Set::Chosen(text, row.setting->optionValues);
+			row.setChosen = Settings::Set::Chosen(text, row.setting->setValues);
 			box->SetChosen(row.setChosen);
 			row.setShown = true;
 		} else {
@@ -1592,7 +1594,7 @@ void SettingsPanel::SyncSets() {
 			if (chosen == row.setChosen)
 				continue;
 			row.setChosen = chosen;
-			text = Settings::Set::Choose(text, chosen, row.setting->optionValues);
+			text = Settings::Set::Choose(text, chosen, row.setting->setValues);
 		}
 		row.setText = text;
 	}

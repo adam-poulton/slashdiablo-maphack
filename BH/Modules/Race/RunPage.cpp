@@ -131,7 +131,7 @@ RunPage::RunPage(HookGroup* group) : shown(true), deleting(false), hasRoute(fals
 	autoBox->SetOnClick([this]() { autoClicked = true; });
 	foot->AddSpace(kButtonGap, 1);
 	position = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight,
-		std::string("Position HUD")));
+		std::string("Move HUD")));
 	position->SetOnClick([]() { Race::RequestHudPlacing(true); });
 	foot->AddSpace(kButtonGap);
 	stop = foot->Add(new Buttonhook(foot->GetContent(), 0, 0, kButtonHeight, "Stop"));

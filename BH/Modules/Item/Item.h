@@ -68,6 +68,7 @@ class Item : public Module {
 		static unsigned int filterSourceSetting;
 		static unsigned int filterLevelSetting;
 		static unsigned int pingLevelSetting;
+		static unsigned int announcedSetting;	// one of ItemAnnounce::Which
 		static int trackerPingLevelSetting;
 		static int statRangeColor;
 		static unsigned int scrollVisibilityThreshold;
@@ -111,6 +112,7 @@ class Item : public Module {
 
 		static unsigned int GetFilterLevel() { return filterLevelSetting; }
 		static unsigned int GetPingLevel() { return pingLevelSetting; }
+		static unsigned int GetAnnounced() { return announcedSetting; }
 		static unsigned int GetTrackerPingLevel() {
 			return (trackerPingLevelSetting >= 0) ?
 				(unsigned int)trackerPingLevelSetting : pingLevelSetting;

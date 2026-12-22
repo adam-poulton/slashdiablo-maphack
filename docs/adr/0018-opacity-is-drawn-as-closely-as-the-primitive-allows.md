@@ -56,8 +56,8 @@ colour can be drawn at.
 
 Most colours default to full opacity, and at full opacity every call reaches the
 game as it did before opacity existed: a line keeps the `-1` BH always passed,
-and a box keeps the mode it was drawn in. The shop highlight and the gamble mark
-default to 25%, because they tint a backdrop the game draws a quarter opaque.
+and a box keeps the mode it was drawn in. The gamble mark defaults to 25%, because
+it tints a backdrop the game draws a quarter opaque.
 
 ## The opacity is kept beside the colour, not in it
 

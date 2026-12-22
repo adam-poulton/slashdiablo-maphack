@@ -292,6 +292,7 @@ Table Tables::Weapons;
 Table Tables::Armor;
 Table Tables::Misc;
 Table Tables::Colors;
+Table Tables::Gamble;
 
 Table Strings;
 Table Expansion;

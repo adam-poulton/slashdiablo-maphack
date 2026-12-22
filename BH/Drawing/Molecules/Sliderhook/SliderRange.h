@@ -1,6 +1,34 @@
 #pragma once
+#include <string>
 
 namespace Drawing {
+	// How a slider's value is written: the number, and what it is a number of. A
+	// value kept in a finer unit than is worth reading is written in a coarser
+	// one, to so many decimal places, and is still kept in the finer.
+	struct SliderUnit {
+		std::string suffix;
+		unsigned int per;		// how many of the value make one of the unit
+		unsigned int places;	// decimal places written
+
+		SliderUnit(const char* suffix) : suffix(suffix), per(1), places(0) {};
+		SliderUnit(const std::string& suffix, unsigned int per, unsigned int places) :
+			suffix(suffix), per(per > 0 ? per : 1), places(places) {};
+
+		// Milliseconds, written as seconds to a tenth.
+		static SliderUnit Seconds() { return SliderUnit(" s", 1000, 1); };
+
+		std::string Write(unsigned int value) const {
+			std::string text = std::to_string(value / per);
+			unsigned int rest = value % per;
+			for (unsigned int place = 0; place < places; place++) {
+				rest *= 10;
+				text += (place == 0 ? "." : "") + std::to_string(rest / per);
+				rest %= per;
+			}
+			return text + suffix;
+		}
+	};
+
 	// The values a slider will take: the ends of its range, the step between them,
 	// and the arithmetic that gets from a value to a position on the rail and back.
 	//

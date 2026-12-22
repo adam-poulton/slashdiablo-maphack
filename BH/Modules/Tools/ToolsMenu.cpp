@@ -41,13 +41,11 @@ void ToolsMenu::OnLoad() {
 
 	Settings::AddBool(GetName(), Settings::Section::InterfaceWindows, TOOLS_BUTTON_KEY,
 		"Show Tools button", &showButton,
-		"Keeps a button on screen that opens the menu of BH's tools when ctrl+clicked. "
-		"Off, the menu is still opened by its hotkey, below, and each tool by its own.");
+		"Shows a button on screen that opens the tools menu when you Ctrl + click it.");
 
 	Settings::AddKey(GetName(), Settings::Section::InterfaceWindows, TOOLS_MENU_KEY, "Tools menu",
 		&menuKey,
-		"Opens the menu of BH's tools, as ctrl+clicking the Tools button does. The "
-		"arrows move through it and Enter opens the tool they are on.");
+		"Opens the menu of BH's tools: Codex, Forge, Race and Session.");
 
 	bar = new UI("Tools", TOOLS_CONFIG_KEY, 0, 0);
 	bar->SetOnBarOpened([this]() { wantOpen = true; });

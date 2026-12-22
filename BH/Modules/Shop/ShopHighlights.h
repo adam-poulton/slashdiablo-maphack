@@ -8,17 +8,10 @@ struct Action;
 // so it can be tested with no client running.
 namespace ShopHighlights {
 
-// Where the backdrop of an item the rules mark on the map takes its colour from.
-enum ColorSource {
-	ColorFromRule,
-	ColorFixed,
-};
-
-// The palette colour for an item's backdrop: from the rule, the first map
-// action's border colour, else its map colour; and the fixed colour where the
-// setting asks for it or the rule names neither.
+// The palette colour for an item's backdrop: the first map action's border
+// colour, else its map colour, else the fallback where the rule names neither.
 unsigned int BackdropColor(const std::vector<const Action*>& mapActions,
-	ColorSource source, unsigned int fixed);
+	unsigned int fallback);
 
 // How many names an announcement lists before it says how many more there are.
 const unsigned int ANNOUNCE_NAMES = 5;

@@ -45,7 +45,7 @@ Automap Info Minimap Font: True
 * **Background color** and **Border color** - the colors of the panel and of the
   line round it, as numbers in the game's palette. Click one in the settings
   window to pick it from all of them.
-* **D2GL minimap font** - with D2GL's minimap and HD text on, the lines are in the
+* **Match the D2GL minimap font** - with D2GL's minimap and HD text on, the lines are in the
   small capitals of the minimap's clock. Off, they are in the game's own font, as
   they always are without the minimap or HD text.
 

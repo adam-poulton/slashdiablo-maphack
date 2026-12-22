@@ -33,8 +33,13 @@ Entry Summarise(const std::string& file, unsigned long long size,
 std::string Write(const std::vector<Entry>& entries);
 bool Read(const std::string& text, std::vector<Entry>& entries);
 
-// How many logs can be asked to be kept, fewest first, and last 0, which is to
-// keep them all.
+// The two choices that are not a number of logs: to keep them all, and to write
+// none. Writing none deletes none of those there are.
+const unsigned int KeepAll = 0;
+const unsigned int KeepNone = (unsigned int)-1;
+
+// How many logs can be asked to be kept: KeepNone, the numbers with the fewest
+// first, and KeepAll.
 const std::vector<unsigned int>& KeepChoices();
 
 // The choice for any number asked for: the first that keeps as many.

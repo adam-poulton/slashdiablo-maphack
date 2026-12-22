@@ -14,24 +14,21 @@ void SettingsWindow::OnLoad() {
 	LoadConfig();
 
 	Settings::AddKey(GetName(), Settings::Section::InterfaceConfig, "Reload Config",
-		"Reload config", &reloadConfig,
-		"Reads the settings and the item filter again and applies whatever changed, "
-		"without restarting the game.");
+		"Reload settings and filter", &reloadConfig,
+		"Applies changes you made to the settings or filter files, without restarting the game.");
 	Settings::AddBool(GetName(), Settings::Section::InterfaceConfig,
-		"Ctrl+R Reload Config", "Ctrl-R also reloads", &legacyReloadConfigHotkey,
-		"A second binding to reload the config.", "Reload Config");
+		"Ctrl+R Reload Config", "Ctrl + R also reloads", &legacyReloadConfigHotkey,
+		"Lets Ctrl + R reload too, as well as the key above.", "Reload Config");
 
 	Settings::AddBool(GetName(), Settings::Section::InterfaceWindows,
-		"Fade Unfocused Windows", "Fade unfocused windows", &fadeUnfocusedWindows,
-		"Draws a BH window see-through while it does not have focus, so the game "
-		"shows behind it. Off, every open window stays solid.");
+		"Fade Unfocused Windows", "Fade inactive windows", &fadeUnfocusedWindows,
+		"Makes BH's windows see-through while you aren't using them.");
 	Settings::AddBool(GetName(), Settings::Section::InterfaceWindows,
-		"Animate Interface", "Animate interface", &animateInterface,
-		"Plays animations in BH's windows and menus.");
+		"Animate Interface", "Window animations", &animateInterface,
+		"Animates BH's windows and menus.");
 
 	RegisterToggleKey(Settings::Section::InterfaceWindows, "Settings window",
-		"Opens this window. Bound to nothing, it is still reached by typing "
-		".settings in chat.");
+		"Opens this window. You can also type .settings in chat.");
 
 	// "Settings" rather than the version string. The title bar says which window
 	// this is, which matters now there is more than one of them; the version is a

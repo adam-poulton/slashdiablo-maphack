@@ -5,6 +5,7 @@
 #include "../../Config.h"
 #include "../../Constants.h"
 #include "../../Drawing/MapIcon/MapIconStyle.h"
+#include "../../Drawing/Molecules/Sliderhook/SliderRange.h"
 #include "SettingsLayout.h"
 
 namespace HudStyle {
@@ -62,12 +63,14 @@ namespace Settings {
 		std::string* textValue;				// KindText, KindSet
 		std::vector<std::string> options;	// KindEnum, KindSet
 		std::vector<TextColor> optionColors;	// KindEnum, what each is written in, empty for the usual
-		std::vector<unsigned int> optionValues;	// KindEnum, the value of each, empty for its place in the list; KindSet, the value of each
+		std::vector<unsigned int> optionValues;	// KindEnum, the value of each, empty for its place in the list
+		std::vector<std::string> setValues;	// KindSet, the value of each option, in lower case
+		bool searchable;					// KindSet, whether its list has a search box
 		std::string unset;					// KindSet, what its box says while nothing is chosen
 		unsigned int numberMax;				// KindNumber/KindSlider ceiling, 0 for none
 		unsigned int numberMin;				// KindSlider floor
 		unsigned int numberStep;			// KindSlider, what one notch moves
-		std::string unit;					// KindSlider, written after the value
+		Drawing::SliderUnit unit;			// KindSlider, how the value is written
 		unsigned int textMax;				// KindText, characters, 0 for no limit
 		MapIcon::Icon swatch;				// KindColor, what the colour is shown as
 		unsigned int* opacityValue;			// KindColor, NULL for a colour drawn only opaque
@@ -82,8 +85,8 @@ namespace Settings {
 		std::function<void()> open;			// KindLink
 
 		Descriptor() : section(Section::Count), kind(KindBool), boolValue(NULL), toggleValue(NULL),
-			intValue(NULL), textValue(NULL), numberMax(0), numberMin(0),
-			numberStep(1), textMax(0), swatch(MapIcon::Square),
+			intValue(NULL), textValue(NULL), searchable(false), numberMax(0), numberMin(0),
+			numberStep(1), unit(""), textMax(0), swatch(MapIcon::Square),
 			opacityValue(NULL), opacitySteps(Drawing::Opacity::Smooth),
 			styleValue(NULL), hudStyle(NULL), hudFigures(true) {};
 	};
@@ -146,15 +149,16 @@ namespace Settings {
 	// writes it, in the string the module reads its config into. `unset` is what
 	// the box says while nothing is chosen. The options can be given later with
 	// SetChoices, for ones not known until the game's tables are read; a value in
-	// the line that no option has is kept.
+	// the line that no option has is kept. A list too long to scroll through is
+	// searchable.
 	void AddSet(std::string owner, Section section, std::string key,
 		std::string label, std::string* value, std::string unset,
-		std::vector<std::string> options, std::vector<unsigned int> values,
-		std::string help = "", std::string parent = "");
+		std::vector<std::string> options, std::vector<std::string> values,
+		std::string help = "", std::string parent = "", bool searchable = false);
 
 	// Replaces what a registered set offers. The value is left where it is.
 	void SetChoices(std::string owner, std::string key,
-		std::vector<std::string> options, std::vector<unsigned int> values);
+		std::vector<std::string> options, std::vector<std::string> values);
 
 	// The swatch is what the colour is shown as beside its name: the shape it
 	// colours on the map where it colours one, so it is seen as it will be drawn,
@@ -186,7 +190,8 @@ namespace Settings {
 	// stopping below the top of the range.
 	//
 	// The unit is written after the value, so the number on screen says what it
-	// is without the label having to carry it.
+	// is without the label having to carry it. SliderUnit::Seconds() is for a
+	// value kept in milliseconds.
 	//
 	// A slider can carry a switch: a bool holding whether the setting applies at
 	// all, with the rail inert and the readout saying Off while it is off. That is
@@ -197,7 +202,7 @@ namespace Settings {
 	// the registry only draws it.
 	void AddSlider(std::string owner, Section section, std::string key,
 		std::string label, unsigned int* value, unsigned int min,
-		unsigned int max, unsigned int step, std::string unit = "",
+		unsigned int max, unsigned int step, Drawing::SliderUnit unit = "",
 		std::string help = "", std::string parent = "",
 		bool* onOff = NULL);
 

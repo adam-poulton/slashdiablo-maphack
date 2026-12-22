@@ -17,8 +17,8 @@ struct UnitAny;
 class Shop : public Module {
 public:
 	Shop() : Module("Shop"), npcId(0), npcKind(0), contentsKey(0),
-		contentsChangedAt(0), announced(false), familiesBuilt(false),
-		pendingMark(false), pendingClear(false), refreshNpcId(0), refreshTab(0),
+		contentsChangedAt(0), announced(false), basesRead(false),
+		pendingMark(false), pendingClear(false), refreshNpcId(0),
 		automapHidden(false), automapWasOn(0), panelsOpen(0), panelsClosed(0),
 		keepingPanels(false), pendingRefresh(false), buttonHeld(false), refreshBusy(false),
 		windowDown(false), awaitingTalk(0), talkAnswered(false) {};
@@ -30,6 +30,7 @@ public:
 
 	void OnLoop();
 	void OnDraw();
+	void OnOOGDraw();
 	void OnGameExit();
 	void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 	void OnLeftClick(bool up, unsigned int x, unsigned int y, bool* block);
@@ -45,9 +46,6 @@ private:
 	// Settings.
 	bool shortenBuyCooldown;
 	Toggle highlights;
-	unsigned int highlightSource;
-	unsigned int highlightColor;
-	unsigned int highlightOpacity;
 	bool markTabs;
 	bool announceMatches;
 	unsigned int markKey;
@@ -59,7 +57,6 @@ private:
 	std::string marksText;
 	Toggle refresh;
 	bool refreshButton;
-	bool keepTab;
 
 	// The window open now, and what was last worked out about it.
 	DWORD npcId;
@@ -73,12 +70,11 @@ private:
 	std::vector<std::string> marks;
 	std::set<std::string> markedCodes;
 	GambleMarks::TierFamilies families;
-	bool familiesBuilt;
+	bool basesRead;
 
-	// The gamble window being refreshed: its NPC, and the tab it had selected.
+	// The gamble window being refreshed, and its NPC.
 	GambleRefresh::Machine refresher;
 	DWORD refreshNpcId;
-	BYTE refreshTab;
 	bool automapHidden;
 	DWORD automapWasOn;
 	// The side panels open before a refresh took the window down, and as taking
@@ -115,7 +111,7 @@ private:
 	void ApplyPendingKeys();
 	void MarkHovered();
 	void MarksChanged(bool writeText);
-	void BuildFamilies();
+	void ReadBases();
 
 	void EndUnansweredTrade();
 	void FollowWindow();

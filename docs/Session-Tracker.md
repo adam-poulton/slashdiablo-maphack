@@ -44,9 +44,9 @@ The HUD takes no clicks. Clicking, dragging or scrolling on it does what it
 would have done had the HUD not been there, so it cannot be moved or changed by
 accident in a fight. To change it you ask:
 
-* `.hud line`, `.hud compact` or `.hud full` picks a view, as do the `HUD view`
-  setting and the `Cycle HUD view` hotkey.
-* `.hud move`, the `Position HUD` hotkey or the `Position HUD` button on the
+* `.hud line`, `.hud compact` or `.hud full` picks a view, as do the `HUD layout`
+  setting and the `Next HUD layout` hotkey.
+* `.hud move`, the `Move HUD` hotkey or the `Move HUD` button on the
   `HUD` tab of the session window lets you place it. The HUD is outlined: drag it anywhere, turn the
   mouse wheel over it to step through its views, and press Escape when done. The
   session window gets out of the way meanwhile and comes back after.
@@ -160,7 +160,7 @@ whose it is, when it began, and four tabs.
 The search box at the top filters the tab you are on, by any text on the row: a
 game's name, an area, a monster, an item.
 
-The `New session` button, `.session new` and the `New session` hotkey each end
+The `New session` button, `.session new` and the `Start new session` hotkey each end
 the session and start another from the game you are in. The button asks first.
 
 ### Past sessions
@@ -176,13 +176,13 @@ the heading folds them away. Click `This session`, or close the window, to go
 back to the one you are playing. The HUD and the automap variables stay on the
 session you are playing throughout.
 
-`Sessions kept`, under the list, is how many are kept: the latest 25, 50, 100, 200,
-500 or 1,000, or `Unlimited`. Once there are that many, the oldest is deleted as a
+`Past sessions`, under the list, is how many are kept: the latest 25, 50, 100, 200,
+500 or 1,000, `Unlimited`, or `None` to save no more of them. Once there are that many, the oldest is deleted as a
 new one is started. Under it is how many are saved, the one you are playing among
 them. Picking fewer than there are deletes nothing there and then: the line says
 how many the next session deletes, and until it starts you can pick more again.
 
-A session is listed once `Keep session history` has written it. The first time
+A session is listed once it has been written to its file. The first time
 the window is opened on a folder of many sessions it reads them a few at a time,
 and the footer says how many are still to come.
 
@@ -235,7 +235,6 @@ On the Session page of the settings window:
 
 ```
 Session Tracker: True
-Keep Session History: True
 Session History Kept: 200
 Session HUD: True
 Session HUD View: 0
@@ -249,21 +248,21 @@ Session HUD Border Color: 0xC6
 
 * **Session tracker** - turns the tracker on. With it off nothing is tracked,
   the HUD is not drawn and the variables above are empty.
-* **Keep session history** - writes each session to a file of its own, which is
-  what the session window lists as a past session.
-* **Sessions kept** - how many of those files are kept: `Latest 25`, `50`, `100`,
-  `200`, `500` or `1,000`, or `Unlimited`, which is `0` in the config. Past that the
-  oldest are deleted, when BH loads and whenever a new one is started. It is under
-  the list in the session window too.
+* **Past sessions to keep** - each session is written to a file of its own, which
+  is what the session window lists as a past session, and this is how many of those
+  files are kept: `Latest 25`, `50`, `100`, `200`, `500` or `1,000`, or `Unlimited`,
+  which is `0` in the config. Past that the oldest are deleted, when BH loads and
+  whenever a new one is started. `None`, which is `-1` in the config, writes no more
+  and deletes nothing. It is under the list in the session window too.
 * **Session HUD** - shows the HUD.
-* **HUD view** - `Line` (0), `Compact` (1) or `Full` (2).
+* **HUD layout** - `Line` (0), `Compact` (1) or `Full` (2).
 * **Appearance** - the row the next six are under, which shows the HUD's text
   and panel as they will be drawn and follows each change. Click it, or press
   Enter or the right arrow on it, to open them under it. They start put away
   whenever the settings window opens, and a search finds them all the same.
 * **Text size** - `Small`, `Medium` or `Large`. The space around the text grows
   with it.
-* **Name color** and **Figure color** - the colors of what names a figure and of
+* **Label color** and **Number color** - the colors of what names a figure and of
   the figure: `White`, `Red`, `Green`, `Blue`, `Gold`, `Gray`, `Black`, `Tan`,
   `Orange`, `Yellow`, `Dark green` or `Purple`.
 * **Background opacity** - how solid the panel behind the text and its border
@@ -273,7 +272,7 @@ Session HUD Border Color: 0xC6
   window to pick it from all of them.
 
 The last six are on the `HUD` tab of the session window too, which `Open
-Session` beside `HUD figures` opens. What each view shows is set only there, and kept as the names in the table above, in order:
+Session` beside `HUD stats` opens. What each view shows is set only there, and kept as the names in the table above, in order:
 
 ```
 Session HUD Line Figures: session, game, gametime, xp

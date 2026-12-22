@@ -306,7 +306,9 @@ shut each other out is a `Segmentedhook`. Any number of many is a
 open until it is clicked away from, and whose box says what is chosen, by name
 while that fits and then by how many. Its placeholder is what choosing nothing
 means, as in `Any base type`. The panel reads `GetChosen()` as it draws and
-fills the table again when that has changed.
+fills the table again when that has changed. One with more options than are
+worth scrolling through is given `SetSearchable()`: its list opens with the caret
+in a search box over the rows, and what is already chosen first.
 
 `TableRows.h` is the arithmetic under it: the order a column puts the rows in,
 the sections a label for each row makes, the lines a table is left with once
@@ -459,7 +461,7 @@ form folding, the copy of a row fitting itself to the list it is carried over. C
 does not fade. Everything else answers on the frame the input arrives.
 `Toward` is for where it is sent, and `Follow` for where its place has moved
 to, as a tab's does while its window is resized, so a resize is never seen as
-a slide. `Animate interface` in the settings turns all of it off, and a `Tween` then
+a slide. `Window animations` in the settings turns all of it off, and a `Tween` then
 jumps.
 
 ## Windows and panels

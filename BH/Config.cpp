@@ -388,6 +388,18 @@ list<string> Config::GetDefinedKeys() {
 	return ret;
 }
 
+bool Config::Has(const std::string& key) const {
+	return contents.find(key) != contents.end();
+}
+
+bool Config::IsOn(const std::string& key) const {
+	map<string, ConfigEntry>::const_iterator it = contents.find(key);
+	if (it == contents.end())
+		return false;
+	const string& value = it->second.value;
+	return StringToBool(Trim(value.substr(0, value.find_first_of(","))));
+}
+
 bool Config::HasChanged(ConfigEntry entry, string& value) {
 	if (entry.type != CTToggle && entry.pointer == NULL)
 		return false;

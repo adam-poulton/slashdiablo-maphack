@@ -187,7 +187,7 @@ SessionPanel::SessionPanel(UI* ui) : UIPanel("Sessions", ui), window(ui), showin
 	Flexhook* keptRow = sidePane->Add(new Flexhook(sidePane->GetContent(), Flexhook::Row));
 	keptRow->SetPadding(0, 0, (int)sideList->GetGutterWidth(), 0);
 	keptRow->SetGap(kSideColumnGap);
-	keptLabel = keptRow->Add(new Texthook(keptRow->GetContent(), 0, 0, "Sessions kept"));
+	keptLabel = keptRow->Add(new Texthook(keptRow->GetContent(), 0, 0, "Past sessions"));
 	keptLabel->SetColor(Tokens::Text::Label);
 	keptBox = keptRow->Add(new Combohook(keptRow->GetContent(), 0, 0, 0, Session::KeptInUse(),
 		SessionRows::KeepNames()), Rule::Grow());
@@ -394,8 +394,6 @@ void SessionPanel::Refresh() {
 		pending = view.pending;
 		saved->SetText("%s", SessionRows::SavedText(view.saved).c_str());
 		saved->SetColor(SessionRows::OverLimit(view.saved) ? Tokens::Text::Danger : Tokens::Text::Muted);
-		keptLabel->SetEnabled(view.saved.keeping);
-		keptBox->SetEnabled(view.saved.keeping);
 	});
 	const bool anyPast = sessions.size() > (playing ? 1u : 0u);
 	const std::vector<Row> matching = SessionRows::SessionsMatching(sessions, filter);

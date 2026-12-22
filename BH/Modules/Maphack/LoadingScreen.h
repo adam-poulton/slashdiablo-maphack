@@ -22,9 +22,8 @@ namespace LoadingScreen {
 // How long a game being joined goes without its loading screen, in milliseconds.
 const unsigned int JoinHeldBack = 500;
 
-// Which loads the loading screen is kept off: those that start in a game, and
-// the start of a game being joined. From the game loop.
-void Apply(bool skipInGame, bool holdBackOnJoin);
+// Whether the loading screen is kept off. From the game loop.
+void Apply(bool skip);
 
 void Unload();
 

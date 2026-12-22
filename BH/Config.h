@@ -65,6 +65,11 @@ public:
 	bool Write();
 	std::list<std::string> GetDefinedKeys();
 
+	// Whether the file has a key, and whether it has it switched on. Neither takes
+	// the key for a setting in use, so both are for one an older version kept.
+	bool Has(const std::string& key) const;
+	bool IsOn(const std::string& key) const;
+
 	std::string GetConfigName();
 	void SetConfigName(std::string name);
 

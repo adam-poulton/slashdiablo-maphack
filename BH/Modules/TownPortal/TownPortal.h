@@ -4,18 +4,13 @@
 #include "../../D2Structs.h"
 #include "PortalDelay.h"
 
-// The re-entry delay, in milliseconds: what the slider offers and what it starts
-// at. The game's own wait lasts as long as the state does, so a delay longer
-// than that changes nothing.
-#define MIN_PORTAL_DELAY		500
-#define MAX_PORTAL_DELAY		3000
-#define STEP_PORTAL_DELAY		250
-#define DEFAULT_PORTAL_DELAY	1000
+// How long after taking a town portal another can be taken where the wait is
+// shortened, in milliseconds. The game's own wait lasts as long as the state does.
+#define SHORT_PORTAL_DELAY	500
 
 class TownPortal : public Module {
 	private:
 		static bool shorten;
-		static unsigned int delay;
 		static PortalDelay::Clock clock;
 
 		// Set by OnGameJoin(), which runs on BH's own thread, and acted on by the

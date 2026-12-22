@@ -91,7 +91,7 @@ Major features include:
 Imports from LoliSquad's branch:
 * Cow King and his pack now has a separate color on the minimap
 * If your game name consists of word+number, it will guess your next game name to be +1 (x123 -> x124)
-  * `Autofill Next Game: True`, defaults to true
+  * `Autofill Game Name: Next game`, the default
 * Remembers your last game's password
   * `Autofill Last Password: True`, defaults to true
 * You can inspect Valkeries, Shadow Masters and Iron Golems to see what they spawned with or was made of

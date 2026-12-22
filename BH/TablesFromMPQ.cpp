@@ -54,6 +54,7 @@ bool Tables::initTables(){
 		success &= TableReader::loadMPQData("Weapons", Weapons);
 		success &= TableReader::loadMPQData("Armor", Armor);
 		success &= TableReader::loadMPQData("Misc", Misc);
+		success &= TableReader::loadMPQData("Gamble", Gamble);
 
 		UniqueItems.removeWhere([](JSONElement* obj){
 			return ((JSONObject*)obj)->getString("index").compare("Expansion") == 0;

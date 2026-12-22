@@ -22,9 +22,8 @@ void ForgeWindow::OnLoad() {
 	LoadConfig();
 
 	RegisterToggleKey(Settings::Section::ForgeKeys, "Forge window",
-		"Opens the Forge, where the rules items are shown by are made, and how chests, "
-		"shrines, monsters and townsfolk are marked on the map is styled. Bound to "
-		"nothing, it is still reached by typing .forge in chat.");
+		"Opens the Forge, where you make item rules and choose how things are marked on the "
+		"automap. You can also type .forge in chat.");
 
 	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
 	GetUI()->EnableFooterSave([this]() { Save(); });

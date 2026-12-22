@@ -399,13 +399,12 @@ void ChatLink::OnLoad() {
 
 	Settings::AddBool(GetName(), Settings::Section::ItemsLinks, "Item Links",
 		"Link items in chat", &enabled,
-		"With the chat box open, hold the modifier and left click an item to put a "
-		"link to it in your message. Links others send read as the item's name, with "
-		"its tooltip under the cursor.");
+		"With the chat box open, hold the link key and click an item to add it to your "
+		"message. Other BH users can point at it to see its stats.");
 	Settings::AddEnum(GetName(), Settings::Section::ItemsLinks, "Item Link Modifier",
-		"Link modifier", &modifier,
+		"Link key", &modifier,
 		std::vector<std::string>(ModifierNames, ModifierNames + 3),
-		"The key held while clicking an item to link it.", "Item Links");
+		"The key to hold while you click an item.", "Item Links");
 }
 
 void ChatLink::OnUnload() {

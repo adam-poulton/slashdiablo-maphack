@@ -3,10 +3,12 @@
 #include <utility>
 #include "ShopHighlights.h"
 #include "../Settings/SettingsRegistry.h"
+#include "../Settings/SettingsSet.h"
 #include "../Item/Item.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/ItemFactsLive.h"
 #include "../../BH.h"
+#include "../../Catalogue/Catalogues.h"
 #include "../../Common.h"
 #include "../../Constants.h"
 #include "../../D2Helpers.h"
@@ -15,6 +17,8 @@
 #include "../../Drawing.h"
 #include "../../ItemDescription.h"
 #include "../../Patch.h"
+#include "../../StringUtil.h"
+#include "../../TableReader.h"
 
 // What *p_D2CLIENT_ShopKind holds for each kind of trade window.
 #define SHOP_KIND_GAMBLE	1
@@ -41,10 +45,12 @@
 // finished arriving, and what is on offer is announced.
 #define ANNOUNCE_SETTLE_MS	400
 
+// What a gamble mark starts as, and what stands in for the colour of a rule that
+// names none.
 #define DEFAULT_HIGHLIGHT_COLOR	0x84
 
 // The game draws an item's backdrop a quarter opaque (mode 0, pushed at D2Client
-// 0x8C66D), so a highlight or a mark starts at that.
+// 0x8C66D), so a mark starts at that.
 #define DEFAULT_BACKDROP_OPACITY	25
 
 // The shortened buy cooldown, in milliseconds. The Slashdiablo server drops a
@@ -93,6 +99,8 @@ static DWORD backdropOwner = 0;
 
 static int settingsGeneration = 0;
 
+static const char* const MarksKey = "Gamble Marks";
+
 static std::string Narrow(const wchar_t* text) {
 	if (!text)
 		return "";
@@ -124,49 +132,44 @@ void Shop::OnLoad() {
 	LoadConfig();
 
 	Settings::AddBool(GetName(), Settings::Section::VendorsNpcs, "Shorten Buy Cooldown",
-		"Shorten buy cooldown", &shortenBuyCooldown,
-		"Takes the next right click to buy, or item dropped on the NPC to sell, 250 ms "
-		"after a trade instead of the game's 500 ms.");
+		"Faster buying and selling", &shortenBuyCooldown,
+		"Halves the short wait between trades at a shop.");
 
-	Settings::AddToggle(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh", "Gamble refresh",
+	Settings::AddToggle(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh", "Refresh gamble window",
 		&refresh,
-		"Rerolls the gamble window's items by asking the NPC for them again.");
+		"Gets a new set of items to gamble on, without having to talk to the NPC again.");
 	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh Button",
 		"Show refresh button", &refreshButton,
-		"A button in the gamble window's empty slot that refreshes it.", "Gamble Refresh");
-	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Refresh Keep Tab",
-		"Keep selected tab", &keepTab,
-		"After a refresh, shows the tab that was showing before it.", "Gamble Refresh");
+		"Adds a refresh button to the gamble window.", "Gamble Refresh");
 	Settings::AddKey(GetName(), Settings::Section::VendorsGambling, "Gamble Mark",
-		"Mark base in gamble window", &markKey,
-		"Marks the base of the item under the cursor; every item of that base is highlighted.");
+		"Mark item base", &markKey,
+		"Point at an item while gambling and press this to highlight every item with the same "
+		"base, such as every amulet.");
 	Settings::AddKey(GetName(), Settings::Section::VendorsGambling, "Gamble Clear Marks",
-		"Clear gamble marks", &clearMarksKey);
+		"Clear marks", &clearMarksKey,
+		"Removes every mark. Works while the gamble window is open.");
 	Settings::AddColor(GetName(), Settings::Section::VendorsGambling, "Gamble Mark Color", "Mark color",
-		&markColor, "", "", MapIcon::Square,
+		&markColor, "Highlight color for marked items.", "", MapIcon::Square,
 		Settings::ColorOpacity(&markOpacity, Drawing::Opacity::Quarters));
-	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Mark Tiers", "Match base tiers",
+	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Mark Tiers", "Include upgraded bases",
 		&markTiers, "Marking a base also marks its exceptional and elite versions.");
 	Settings::AddBool(GetName(), Settings::Section::VendorsGambling, "Gamble Remember Marks", "Remember marks",
-		&rememberMarks, "Keeps your marks between games.");
-	Settings::AddText(GetName(), Settings::Section::VendorsGambling, "Gamble Marks", "Marked bases",
-		&marksText, 0, "Base codes, comma separated.", "Gamble Remember Marks");
+		&rememberMarks, "Keeps your marks for the next game.");
+	Settings::AddSet(GetName(), Settings::Section::VendorsGambling, MarksKey, "Marked bases",
+		&marksText, "None", std::vector<std::string>(), std::vector<std::string>(),
+		"The items to highlight whenever you gamble. Marking one while gambling adds it here too.",
+		"Gamble Remember Marks", true);
 
 	Settings::AddToggle(GetName(), Settings::Section::VendorsHighlights, "Shop Highlights", "Shop highlights",
 		&highlights,
-		"Colours the items in an NPC's shop that your item filter would mark on the map.");
-	Settings::AddEnum(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Color Source",
-		"Highlight color", &highlightSource, { "Rule's map color", "Fixed color" }, "",
-		"Shop Highlights");
-	Settings::AddColor(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Color", "Fixed color",
-		&highlightColor, "", "Shop Highlights", MapIcon::Square,
-		Settings::ColorOpacity(&highlightOpacity, Drawing::Opacity::Quarters));
+		"Colors items in a shop that your filter would mark on the automap.");
 	Settings::AddBool(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Tabs",
-		"Mark tabs with matches", &markTabs, "", "Shop Highlights");
+		"Highlight tabs", &markTabs,
+		"Also colors the shop tabs that have a highlighted item.", "Shop Highlights");
 	Settings::AddBool(GetName(), Settings::Section::VendorsHighlights, "Shop Highlight Announce",
 		"Announce matches in chat", &announceMatches,
-		"When the shop opens or restocks, says in chat which matches it has. Leaves out "
-		"items whose rule turns off their drop notification.", "Shop Highlights");
+		"Lists the highlighted items in chat when a shop opens or restocks. Items your filter "
+		"keeps quiet are left out.", "Shop Highlights");
 }
 
 void Shop::LoadConfig() {
@@ -174,13 +177,6 @@ void Shop::LoadConfig() {
 	BH::config->ReadBoolean("Shorten Buy Cooldown", shortenBuyCooldown);
 
 	BH::config->ReadToggle("Shop Highlights", "None", true, highlights);
-	BH::config->ReadInt("Shop Highlight Color Source", highlightSource,
-		ShopHighlights::ColorFromRule);
-	if (highlightSource > ShopHighlights::ColorFixed)
-		highlightSource = ShopHighlights::ColorFromRule;
-	BH::config->ReadInt("Shop Highlight Color", highlightColor, DEFAULT_HIGHLIGHT_COLOR);
-	BH::config->ReadInt("Shop Highlight Opacity", highlightOpacity, DEFAULT_BACKDROP_OPACITY);
-	highlightOpacity = Drawing::Opacity::Snap(highlightOpacity, Drawing::Opacity::Quarters);
 	markTabs = true;
 	BH::config->ReadBoolean("Shop Highlight Tabs", markTabs);
 	announceMatches = false;
@@ -196,17 +192,15 @@ void Shop::LoadConfig() {
 	rememberMarks = false;
 	BH::config->ReadBoolean("Gamble Remember Marks", rememberMarks);
 	marksText = "";
-	BH::config->ReadString("Gamble Marks", marksText);
+	BH::config->ReadString(MarksKey, marksText);
 
 	BH::config->ReadToggle("Gamble Refresh", "VK_F5", true, refresh);
 	refreshButton = true;
 	BH::config->ReadBoolean("Gamble Refresh Button", refreshButton);
-	keepTab = true;
-	BH::config->ReadBoolean("Gamble Refresh Keep Tab", keepTab);
 }
 
 void Shop::OnSettingsChanged(const vector<string>& keys) {
-	bool textChanged = std::find(keys.begin(), keys.end(), "Gamble Marks") != keys.end();
+	bool textChanged = std::find(keys.begin(), keys.end(), MarksKey) != keys.end();
 	bool rememberChanged =
 		std::find(keys.begin(), keys.end(), "Gamble Remember Marks") != keys.end();
 
@@ -214,10 +208,10 @@ void Shop::OnSettingsChanged(const vector<string>& keys) {
 	// which a reload counts as, is read back. Turning remembering on keeps what
 	// is marked in this game as well as what the text already held.
 	if (rememberMarks && textChanged) {
-		marks = GambleMarks::Parse(marksText);
+		marks = Settings::Set::Read(marksText);
 		MarksChanged(false);
 	} else if (rememberMarks && rememberChanged) {
-		std::vector<std::string> kept = GambleMarks::Parse(marksText);
+		std::vector<std::string> kept = Settings::Set::Read(marksText);
 		for (unsigned int i = 0; i < marks.size(); i++) {
 			if (std::find(kept.begin(), kept.end(), marks[i]) == kept.end())
 				kept.push_back(marks[i]);
@@ -269,13 +263,14 @@ void Shop::OnGameExit() {
 	}
 }
 
-void Shop::BuildFamilies() {
-	if (familiesBuilt)
+// The game's tables are read off the main thread after BH loads. Marks are
+// matched without their tiers, and there are none to pick from, until they are in.
+void Shop::ReadBases() {
+	if (basesRead || !Catalogue::Loaded())
 		return;
-	const std::vector<const ItemDescription::Base*>& bases = ItemDescription::AllBases();
-	if (bases.empty())
-		return;
+	basesRead = true;
 
+	const std::vector<const ItemDescription::Base*>& bases = ItemDescription::AllBases();
 	std::vector<GambleMarks::BaseUpgrades> upgrades;
 	for (unsigned int i = 0; i < bases.size(); i++) {
 		GambleMarks::BaseUpgrades base;
@@ -285,14 +280,33 @@ void Shop::BuildFamilies() {
 		upgrades.push_back(base);
 	}
 	families = GambleMarks::FamiliesOf(upgrades);
-	familiesBuilt = true;
+
+	std::vector<std::string> listed;
+	for (int row = 0; row < Tables::Gamble.size(); row++)
+		listed.push_back(ToLower(Trim(Tables::Gamble.entryAt(row)->getString("code"))));
+	const std::set<std::string> offered = GambleMarks::Offered(listed, families);
+	std::vector<const ItemDescription::Base*> choices;
+	for (const ItemDescription::Base* base : bases) {
+		if (offered.count(base->code) > 0)
+			choices.push_back(base);
+	}
+	std::sort(choices.begin(), choices.end(),
+		[](const ItemDescription::Base* one, const ItemDescription::Base* two) {
+			return one->name < two->name;
+		});
+	std::vector<std::string> names, codes;
+	for (const ItemDescription::Base* base : choices) {
+		names.push_back(base->name);
+		codes.push_back(base->code);
+	}
+	Settings::SetChoices(GetName(), MarksKey, names, codes);
+	MarksChanged(false);
 }
 
 void Shop::MarksChanged(bool writeText) {
-	BuildFamilies();
 	markedCodes = GambleMarks::Expand(marks, markTiers, families);
 	if (writeText && rememberMarks)
-		marksText = GambleMarks::Format(marks);
+		marksText = Settings::Set::Write(marks);
 	settingsGeneration++;
 	ApplyPatches();
 }
@@ -392,7 +406,6 @@ void Shop::StartRefresh() {
 	if (!refresher.Start(GetTickCount()))
 		return;
 	refreshNpcId = npc->dwUnitId;
-	refreshTab = *p_D2CLIENT_ShopTab;
 	refreshBusy = true;
 }
 
@@ -439,9 +452,10 @@ void Shop::TickRefresh() {
 		D2CLIENT_StartGamble();
 		break;
 	case GambleRefresh::StepRestoreTab:
-		// Also recounts which tabs have anything on them, which the game
-		// otherwise only does when the window opens.
-		D2CLIENT_SelectShopTab(keepTab ? refreshTab : 0);
+		// A gamble window has the one tab. Selecting it recounts which tabs
+		// have anything on them, which the game otherwise only does when the
+		// window opens.
+		D2CLIENT_SelectShopTab(0);
 		break;
 	case GambleRefresh::StepAbandon:
 		awaitingTalk = 0;
@@ -549,7 +563,6 @@ void Shop::MarkHovered() {
 	if (code.empty())
 		return;
 
-	BuildFamilies();
 	GambleMarks::Toggle(marks, code, markTiers, families);
 	MarksChanged(true);
 }
@@ -589,18 +602,15 @@ unsigned int Shop::ContentsKey(UnitAny* npc) {
 
 void Shop::OnLoop() {
 	EndUnansweredTrade();
+	ReadBases();
 	ApplyPendingKeys();
-
-	// The tables are read off the main thread after BH loads, so marks read
-	// before then are matched without their tiers until the tables are there.
-	if (!familiesBuilt && !marks.empty()) {
-		BuildFamilies();
-		if (familiesBuilt)
-			MarksChanged(false);
-	}
 
 	FollowWindow();
 	TickRefresh();
+}
+
+void Shop::OnOOGDraw() {
+	ReadBases();
 }
 
 // A trade the server dropped is never answered, and the game would hold input
@@ -682,12 +692,8 @@ void Shop::Rebuild(UnitAny* npc) {
 				if (match.mapActions[i]->pingLevel <= Item::GetPingLevel())
 					shown.push_back(match.mapActions[i]);
 			}
-			color = ShopHighlights::BackdropColor(shown,
-				(ShopHighlights::ColorSource)highlightSource, highlightColor);
-			// The opacity is the fixed colour's, chosen in its picker. A rule's
-			// colour is drawn as the game draws the backdrop.
-			mode = highlightSource == ShopHighlights::ColorFixed ?
-				(int)Drawing::Opacity::BoxMode(highlightOpacity, Drawing::BTNormal) : -1;
+			color = ShopHighlights::BackdropColor(shown, DEFAULT_HIGHLIGHT_COLOR);
+			mode = -1;
 			announce = match.color != DEAD_COLOR;
 		} else {
 			if (markedCodes.find(CodeOf(item)) == markedCodes.end())

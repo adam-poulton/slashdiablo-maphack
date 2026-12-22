@@ -162,3 +162,16 @@ TEST_CASE("every position on the rail is a value the range offers") {
 		CHECK(range.Snap(value) == value);
 	}
 }
+
+TEST_CASE("a value is written with its unit") {
+	CHECK(Drawing::SliderUnit("%").Write(40) == "40%");
+	CHECK(Drawing::SliderUnit("").Write(0) == "0");
+}
+
+TEST_CASE("milliseconds are written as seconds to a tenth") {
+	const Drawing::SliderUnit seconds = Drawing::SliderUnit::Seconds();
+	CHECK(seconds.Write(1000) == "1.0 s");
+	CHECK(seconds.Write(1500) == "1.5 s");
+	CHECK(seconds.Write(4000) == "4.0 s");
+	CHECK(seconds.Write(50) == "0.0 s");
+}

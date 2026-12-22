@@ -34,10 +34,17 @@ namespace Drawing {
 			// Whether the box draws the arrow that says it has a list to open.
 			bool arrow;
 
-			// How many options the open list shows at once, 0 for all of them, and
-			// the first one it shows. Past that many it scrolls.
+			// What the rows of the open list are, from the top down: options, by
+			// their place among the options.
+			std::vector<unsigned int> listed;
+
+			// How many rows the open list has room for, 0 for one for every
+			// option, and the first one it shows. Past that many it scrolls.
 			unsigned int maxVisible;
 			unsigned int scroll;
+
+			// How wide the longest option is, or -1 until it is next measured.
+			int widestOption;
 
 			// While the list's thumb is held: how far down the thumb it was taken.
 			bool dragging;
@@ -58,6 +65,13 @@ namespace Drawing {
 
 			unsigned int MaxScroll();
 			void ScrollTo(int first);
+			void ListAll();
+
+			// Where the rows of the open list start and how far down they reach,
+			// under whatever it has over them.
+			unsigned int RowsTop() { return GetListY() + HeaderHeight(); };
+			unsigned int RowsHeight() { return VisibleRows() * GetRowHeight(); };
+			unsigned int GetRowY(unsigned int row) { return RowsTop() + (row - scroll) * GetRowHeight(); };
 
 			// The scrollbar down the open list's right side, where it scrolls.
 			unsigned int BarLeft();
@@ -65,12 +79,27 @@ namespace Drawing {
 			unsigned int ThumbTop();
 			bool InBar(unsigned int x, unsigned int y);
 
-			// Whether a point is where the list hangs, and the option under one, or
-			// -1 for none.
-			bool InList(unsigned int x, unsigned int y);
+			// The option under a point, or -1 for none.
 			int OptionAt(unsigned int x, unsigned int y);
 
 		protected:
+			// Whether a point is where the list hangs.
+			bool InList(unsigned int x, unsigned int y);
+
+			const std::string& OptionText(unsigned int index) { return options.at(index); };
+
+			// How many rows there are to scroll through, and the option one is.
+			unsigned int RowCount() { return (unsigned int)listed.size(); };
+			unsigned int OptionOfRow(unsigned int row) { return listed.at(row); };
+
+			// Makes the rows these options, in this order, from the top. The list
+			// stays as tall as every option asks, so that nothing moves while a
+			// search narrows it.
+			void List(const std::vector<unsigned int>& indices);
+
+			// The room the open list keeps over its rows.
+			virtual unsigned int HeaderHeight() { return 0; };
+
 			// Where an option's text is drawn from in a row that starts at x and is
 			// width across, and how it is aligned against it.
 			unsigned int ValueX(unsigned int x, unsigned int width);
@@ -78,11 +107,12 @@ namespace Drawing {
 
 			bool IsOpen() { return active; };
 
-			// Told as the list shuts, however it came to.
+			// Told as the list opens, and as it shuts, however it came to.
+			virtual void OnOpened() {};
 			virtual void OnShut() {};
 
-			// Scrolls the open list no further than it takes to show an option.
-			void Reveal(unsigned int index);
+			// Scrolls the open list no further than it takes to show a row.
+			void Reveal(unsigned int row);
 
 			// What the closed box says, in a box whose top left is at x and y, with
 			// text no wider than room: the option in force.
@@ -138,10 +168,10 @@ namespace Drawing {
 			unsigned int GetMaxVisible() { return maxVisible; };
 			void SetMaxVisible(unsigned int rows) { Lock(); maxVisible = rows; Unlock(); };
 
-			// How many options the open list shows, and whether it scrolls to
+			// How many rows the open list has room for, and whether it scrolls to
 			// show the rest.
 			unsigned int VisibleRows();
-			bool Scrolls() { return VisibleRows() < options.size(); };
+			bool Scrolls() { return VisibleRows() < RowCount(); };
 
 			std::vector<std::string> GetOptions() { return options; };
 			unsigned int GetOptionCount() { return (unsigned int)options.size(); };
@@ -151,7 +181,8 @@ namespace Drawing {
 			void SetOptions(const std::vector<std::string>& newOptions) {
 				Lock();
 				options = newOptions;
-				scroll = 0;
+				widestOption = -1;
+				ListAll();
 				Unlock();
 			};
 
@@ -176,7 +207,14 @@ namespace Drawing {
 				Unlock();
 			};
 
-			unsigned int NewOption(std::string opt) { Lock(); options.push_back(opt); Unlock(); return options.size() - 1; };
+			unsigned int NewOption(std::string opt) {
+				Lock();
+				options.push_back(opt);
+				widestOption = -1;
+				ListAll();
+				Unlock();
+				return options.size() - 1;
+			};
 			//Clamped to the options there actually are. The value behind the box is
 			//read from the config, so it can name an option that does not exist -
 			//and the box draws the option it names, which threw rather than drew.
@@ -202,7 +240,7 @@ namespace Drawing {
 			};
 
 			unsigned int GetFont() { return font; };
-			void SetFont(unsigned int newFont) { Lock(); font = newFont; Unlock(); };
+			void SetFont(unsigned int newFont) { Lock(); font = newFont; widestOption = -1; Unlock(); };
 
 			unsigned int GetXSize() { return xSize; };
 			void SetXSize(unsigned int size) { Lock(); xSize = size; Unlock(); };
@@ -247,8 +285,7 @@ namespace Drawing {
 			//and moved left where that would run off the screen.
 			unsigned int GetListWidth();
 			unsigned int GetListX();
-			unsigned int GetListHeight() { return VisibleRows() * GetRowHeight(); };
+			unsigned int GetListHeight() { return HeaderHeight() + RowsHeight(); };
 			unsigned int GetListY();
-			unsigned int GetOptionY(unsigned int index) { return GetListY() + ((index - scroll) * GetRowHeight()); };
 	};
 };

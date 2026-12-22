@@ -46,13 +46,13 @@ void NpcTalk::OnLoad() {
 	LoadConfig();
 
 	Settings::AddBool(GetName(), Settings::Section::VendorsNpcs, "Cain Auto Identify",
-		"Identify items at Cain automatically", &autoIdentify,
-		"Picks Cain's identify items for you as soon as you talk to him, whenever he "
-		"offers it. Where he charges for it, his fee is paid as if you had picked it.");
-	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Trade", "Trade with NPC",
-		&tradeKey, "With an NPC's menu up, picks trade or trade/repair.");
-	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Gamble", "Gamble with NPC",
-		&gambleKey, "With an NPC's menu up, picks gamble.");
+		"Auto-identify at Cain", &autoIdentify,
+		"Identifies all your items as soon as you talk to Cain. If he charges a fee, it is "
+		"paid automatically.");
+	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Trade", "Open trade",
+		&tradeKey, "Opens trade or repair while you are talking to an NPC.");
+	Settings::AddKey(GetName(), Settings::Section::VendorsNpcs, "Npc Gamble", "Open gambling",
+		&gambleKey, "Opens gambling while you are talking to an NPC who offers it.");
 }
 
 void NpcTalk::LoadConfig() {

@@ -71,7 +71,7 @@ namespace Drawing {
 			unsigned int* value;
 			bool* onOff;			// the switch, or NULL for a rail on its own
 			SliderRange range;
-			std::string unit;		// written after the number, "" for none
+			SliderUnit unit;
 			unsigned int xSize;
 			unsigned int font;
 			bool dragging;
@@ -81,8 +81,7 @@ namespace Drawing {
 			// it should.
 			void DragTo(unsigned int mouseX);
 
-			void Init(unsigned int width, unsigned int* target,
-				const std::string& suffix);
+			void Init(unsigned int width, unsigned int* target);
 
 			SliderLayout Layout();
 
@@ -99,10 +98,10 @@ namespace Drawing {
 
 			Sliderhook(HookVisibility visibility, unsigned int x, unsigned int y,
 				unsigned int xSize, unsigned int* value, unsigned int min,
-				unsigned int max, unsigned int step, std::string unit = "");
+				unsigned int max, unsigned int step, SliderUnit unit = "");
 			Sliderhook(HookGroup* group, unsigned int x, unsigned int y,
 				unsigned int xSize, unsigned int* value, unsigned int min,
-				unsigned int max, unsigned int step, std::string unit = "");
+				unsigned int max, unsigned int step, SliderUnit unit = "");
 
 			// Tells the slider which bool holds whether its value applies at all.
 			// The box for it is drawn by the row; what the slider does with it is

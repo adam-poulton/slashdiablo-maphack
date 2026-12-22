@@ -88,7 +88,8 @@ bool ReadMPQFiles() {
 		"Gems",
 		"SkillDesc",
 		"CubeMain",
-		"Colors"
+		"Colors",
+		"Gamble"
 	};
 	const int NUM_MPQS = sizeof(mpqFiles) / sizeof(mpqFiles[0]);
 	for (int i = 0; i < NUM_MPQS; i++) {

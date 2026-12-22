@@ -76,7 +76,6 @@ class Session : public Module {
 		static Session* instance;
 
 		static bool enabled;
-		static bool keepHistory;
 		static unsigned int sessionsKept;		// one of SessionIndex::KeepChoices()
 		static bool hudOn;
 		static unsigned int hudView;
@@ -166,8 +165,8 @@ class Session : public Module {
 
 		static bool IsEnabled() { return enabled; }
 
-		// How many sessions are kept, for a window that changes it as the settings
-		// window does, and the setting it is.
+		// How many past sessions are kept, for a window that changes it as the
+		// settings window does, and the setting it is.
 		static const char* const KeptKey;
 		static unsigned int* KeptInUse() { return &sessionsKept; }
 
