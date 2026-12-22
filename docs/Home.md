@@ -45,6 +45,8 @@ Here are some guides to creating your own configuration files:
 * [Codex](Codex.md) — the in-game reference window, its Runewords,
   Uniques, Sets, Recipes, Bases, Affixes, Monsters and Areas tabs and the chat commands
   that open them
+* [Forge](Forge.md) - the window for choosing how monsters, chests, shrines and
+  townsfolk look on the map, and for making item rules without editing a file
 * [Chat Commands](Chat-Commands.md) - every command BH answers, and why
   the game's own list does not mention them
 
