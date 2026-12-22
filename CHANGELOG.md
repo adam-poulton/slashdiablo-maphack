@@ -80,6 +80,7 @@ Time your runs against a route, with splits marked for you as you kill bosses, f
 ## Improvements
 * **Games load faster,** most of all from your second game on.
 * **Revealing the map causes much less of a pause.** Dungeons are now revealed as you enter them.
+* **Lots of items dropping at once slows the game far less.** Each item is now checked only against the rules that could be for it, both in your filter file and in the Forge.
 * **The Settings window is organized by feature.** A feature's switches, colors and hotkeys are together on one page, and search also looks at what a setting does.
 * **All hotkeys are on one page.** The new `Hotkeys` page lists every key BH uses and warns you when two settings share one.
 * **BH's windows have a cleaner look** with a close button, and they stay solid while you aren't using them. To have them fade as before, turn on `Fade inactive windows`.

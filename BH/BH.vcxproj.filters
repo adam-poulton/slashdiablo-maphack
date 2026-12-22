@@ -75,6 +75,8 @@
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeLocks.cpp" />
+    <ClCompile Include="Modules\Item\ItemBases.cpp" />
+    <ClCompile Include="Modules\Item\RuleIndex.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeMatch.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeSeed.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeShared.cpp" />
@@ -365,6 +367,8 @@
     <ClInclude Include="Modules\Item\ItemForge.h" />
     <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
     <ClInclude Include="Modules\Item\ItemForgeLocks.h" />
+    <ClInclude Include="Modules\Item\ItemBases.h" />
+    <ClInclude Include="Modules\Item\RuleIndex.h" />
     <ClInclude Include="Modules\Item\ItemForgeMatch.h" />
     <ClInclude Include="Modules\Item\ItemForgeSeed.h" />
     <ClInclude Include="Modules\Item\ItemForgeShared.h" />

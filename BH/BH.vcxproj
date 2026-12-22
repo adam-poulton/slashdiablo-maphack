@@ -242,6 +242,8 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ItemFactsPacket.cpp" />
     <ClCompile Include="Modules\Item\TooltipStatRange.cpp" />
     <ClCompile Include="Modules\Item\ItemFilter.cpp" />
+    <ClCompile Include="Modules\Item\ItemBases.cpp" />
+    <ClCompile Include="Modules\Item\RuleIndex.cpp" />
     <ClCompile Include="Modules\Item\ConditionTree.cpp" />
     <ClCompile Include="Modules\Item\ConditionBuilder.cpp" />
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
@@ -545,6 +547,8 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ItemFactsPacket.h" />
     <ClInclude Include="Modules\Item\TooltipStatRange.h" />
     <ClInclude Include="Modules\Item\ItemFilter.h" />
+    <ClInclude Include="Modules\Item\ItemBases.h" />
+    <ClInclude Include="Modules\Item\RuleIndex.h" />
     <ClInclude Include="Modules\Item\ConditionTree.h" />
     <ClInclude Include="Modules\Item\ConditionBuilder.h" />
     <ClInclude Include="Modules\Item\ItemForge.h" />

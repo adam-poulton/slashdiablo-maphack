@@ -68,7 +68,7 @@ namespace ItemSample {
 
 			void Become(const std::string& code, const Lookup& lookup);
 
-			ItemAttributes attrs;
+			ItemAttributes blank;		// the row of an item of no particular kind
 			Held stats;
 			Held characterStats;
 			ItemFacts facts;

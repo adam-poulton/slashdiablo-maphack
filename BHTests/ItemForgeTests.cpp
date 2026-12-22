@@ -629,3 +629,47 @@ TEST_CASE("A condition read for one filter is not read again for the next") {
 	Compiled last(filter, Settings(), &readings);
 	CHECK(readings.Size() == 4);
 }
+
+TEST_CASE("A filter that knows the bases judges as one that does not") {
+	Item ring("rin", ITEM_QUALITY_MAGIC, 30);
+	Item amulet("amu", ITEM_QUALITY_MAGIC, 30);
+	FilterContext context = {};
+	std::map<std::string, ItemAttributes*> rows;
+	rows["rin"] = ring.facts.attrs;
+	rows["amu"] = amulet.facts.attrs;
+	ItemFilterSettings known = Settings();
+	known.bases = std::make_shared<ItemBases>(rows);
+
+	Filter filter;
+	filter.groups.push_back(GroupOf("Off", { For("rin") }));
+	filter.groups[0].enabled = false;
+	filter.groups.push_back(GroupOf("On", { For("rin"), For("(rin"), For("amu"), For("rin MAG"),
+		For("") }));
+	filter.groups[1].rules[0].enabled = false;
+	filter.nameParts.clear();
+	for (const char* condition : { "amu", "MAG", "rin", "" }) {
+		NamePart part;
+		part.condition = condition;
+		filter.nameParts.push_back(part);
+	}
+	filter.nameParts[2].enabled = false;
+
+	// Read before the bases were known, and shared with the filter that knows.
+	Readings readings;
+	Compiled before(filter, Settings(), &readings);
+	Compiled shared(filter, known, &readings);
+	Compiled alone(filter, known);
+	for (Compiled* compiled : { &before, &shared, &alone }) {
+		Verdict verdict = compiled->Judge(ring.facts, context);
+		CHECK(verdict.group == 1);
+		CHECK(verdict.rule == 3);
+		CHECK(verdict.nameParts == std::vector<unsigned int>({ 1, 3 }));
+		verdict = compiled->Judge(amulet.facts, context);
+		CHECK(verdict.rule == 2);
+		CHECK(verdict.nameParts == std::vector<unsigned int>({ 0, 1, 3 }));
+		// The one rule that names nothing is there for what the others do not.
+		ring.facts.quality = ITEM_QUALITY_RARE;
+		CHECK(compiled->Judge(ring.facts, context).rule == 4);
+		ring.facts.quality = ITEM_QUALITY_MAGIC;
+	}
+}

@@ -11,11 +11,13 @@
 
 #pragma once
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 #include <windows.h>
 #include "../../Constants.h"
 #include "FilterContext.h"
+#include "ItemBases.h"
 #include "ItemFacts.h"
 
 // A rule is written below the conditions it is built from, and one condition
@@ -141,6 +143,10 @@ struct ItemFilterSettings {
 	unsigned int statMax;
 	unsigned int skillMax;
 
+	// The bases the game's tables describe, for filing rules by those they could
+	// match an item of. None, and an item is put to every rule.
+	std::shared_ptr<const ItemBases> bases;
+
 	// Where a token that means nothing is reported, or null to say nothing.
 	ItemFilterDiagnostics *diagnostics;
 
@@ -170,7 +176,7 @@ public:
 	static void AddNonOperand(std::vector<Condition*> &conditions, Condition *cond);
 
 	bool Evaluate(const ItemFacts &facts, const FilterContext &context,
-			Condition *arg1, Condition *arg2);
+			Condition *arg1, Condition *arg2) const;
 
 	BYTE conditionType{};
 
@@ -185,6 +191,19 @@ public:
 	 */
 	virtual bool NeedsLiveItem() const { return false; }
 
+	/*
+	 * What an item's base settles about this before there is an item to judge.
+	 *
+	 * Asked once, when a rule is filed, so that an item need only be put to the
+	 * rules that could match one of its base. A condition that reads anything
+	 * else, of the item or of the world, could be satisfied by an item of any
+	 * base and is satisfied by every item of none, which is the answer here. An
+	 * operator answers from what was settled about its arguments, given in the
+	 * order Match() takes them.
+	 */
+	virtual BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const;
+
 private:
 	/*
 	 * Whether an item satisfies this condition.
@@ -197,6 +216,15 @@ private:
 			Condition *arg1, Condition *arg2) const {
 		return false;
 	}
+};
+
+// A condition that reads an item's code and its row of the tables and nothing
+// else, so that judging an item of a base settles it for every item of that base.
+class BaseCondition : public Condition
+{
+public:
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 };
 
 class TrueCondition : public Condition
@@ -221,6 +249,8 @@ class NegationOperator : public Condition
 {
 public:
 	NegationOperator() { conditionType = CT_NegationOperator; };
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 private:
 	bool Match(const ItemFacts &facts, const FilterContext &context,
 			Condition *arg1, Condition *arg2) const override;
@@ -248,6 +278,8 @@ class AndOperator : public Condition
 {
 public:
 	AndOperator() { conditionType = CT_BinaryOperator; };
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 private:
 	bool Match(const ItemFacts &facts, const FilterContext &context,
 			Condition *arg1, Condition *arg2) const override;
@@ -257,6 +289,8 @@ class OrOperator : public Condition
 {
 public:
 	OrOperator() { conditionType = CT_BinaryOperator; };
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 private:
 	bool Match(const ItemFacts &facts, const FilterContext &context,
 			Condition *arg1, Condition *arg2) const override;
@@ -272,6 +306,8 @@ public:
 		targetCode[3] = 0;
 		conditionType = CT_Operand;
 	};
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 private:
 	char targetCode[4];
 	bool Match(const ItemFacts &facts, const FilterContext &context,
@@ -338,7 +374,7 @@ private:
 			Condition *arg1, Condition *arg2) const override;
 };
 
-class GemLevelCondition : public Condition
+class GemLevelCondition : public BaseCondition
 {
 public:
 	GemLevelCondition(BYTE op, BYTE gem) : gemLevel(gem), operation(op) { conditionType = CT_Operand; };
@@ -349,7 +385,7 @@ private:
 			Condition *arg1, Condition *arg2) const override;
 };
 
-class GemTypeCondition : public Condition
+class GemTypeCondition : public BaseCondition
 {
 public:
 	GemTypeCondition(BYTE op, BYTE gType) : gemType(gType), operation(op) { conditionType = CT_Operand; };
@@ -360,7 +396,7 @@ private:
 			Condition *arg1, Condition *arg2) const override;
 };
 
-class RuneCondition : public Condition
+class RuneCondition : public BaseCondition
 {
 public:
 	RuneCondition(BYTE op, BYTE rune) : runeNumber(rune), operation(op) { conditionType = CT_Operand; };
@@ -375,6 +411,8 @@ class GoldCondition : public Condition
 {
 public:
 	GoldCondition(BYTE op, unsigned int amt) : goldAmount(amt), operation(op) { conditionType = CT_Operand; };
+	BaseAnswers Settle(const ItemBases &bases, const BaseAnswers *arg1,
+			const BaseAnswers *arg2) const override;
 private:
 	BYTE operation;
 	unsigned int goldAmount;
@@ -393,7 +431,7 @@ private:
 			Condition *arg1, Condition *arg2) const override;
 };
 
-class QualityLevelCondition : public Condition
+class QualityLevelCondition : public BaseCondition
 {
 public:
 	QualityLevelCondition(BYTE op, BYTE qlvl) : qualityLevel(qlvl), operation(op) { conditionType = CT_Operand; };
@@ -450,7 +488,7 @@ private:
 			Condition *arg1, Condition *arg2) const override;
 };
 
-class ItemGroupCondition : public Condition
+class ItemGroupCondition : public BaseCondition
 {
 public:
 	ItemGroupCondition(unsigned int group) : itemGroup(group) { conditionType = CT_Operand; };
@@ -747,6 +785,11 @@ struct Rule {
 	bool needsLiveItem;
 
 	Rule(std::vector<Condition*> &inputConditions, std::string *str);
+
+	// The bases an item this matches could be of. The conditions are gone through
+	// as Evaluate() goes through them, so a rule it gives up on, which matches
+	// nothing, is for no base.
+	ItemBases::Set CouldMatch(const ItemBases &bases) const;
 
 	// TODO: Should this really be defined in the header? This will force it to be inlined AFAIK. -ybd
 	// Evaluate conditions which are in Reverse Polish Notation

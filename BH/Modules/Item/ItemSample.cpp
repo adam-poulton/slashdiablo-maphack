@@ -111,7 +111,8 @@ namespace ItemSample {
 	}
 
 	Sample::Sample(const ConditionRows::Rows& rows, const Lookup& lookup) :
-			attrs(), facts(), world(), name(UnknownName), known(false) {
+			blank(), facts(), world(), name(UnknownName), known(false) {
+		facts.attrs = &blank;
 		// The first word that is a code the tables hold. A word for a kind of
 		// item names no one item to show.
 		std::stringstream words(rows.items);
@@ -121,7 +122,6 @@ namespace ItemSample {
 		if (!known)
 			Become(NumberedCode(rows), lookup);
 
-		facts.attrs = &attrs;
 		facts.stats = &stats;
 		facts.name = name;
 		facts.ground = true;
@@ -160,11 +160,11 @@ namespace ItemSample {
 		ItemAttributes* found = lookup && code.length() == 3 ? lookup(code) : NULL;
 		if (!found)
 			return;
-		attrs = *found;
+		facts.attrs = found;
 		// Named as the game names it, from the string table. The tables' own names
 		// are not always that: Misc.txt has "ring" and "Charm Small".
 		const std::string named = ItemDescription::BaseName(code);
-		name = named != code ? named : attrs.name;
+		name = named != code ? named : found->name;
 		std::copy(code.begin(), code.end(), facts.code);
 		known = true;
 	}
@@ -189,7 +189,7 @@ namespace ItemSample {
 		values["USEDSOCKETS"] = "0";
 		values["ILVL"] = level;
 		values["ALVL"] = std::to_string((unsigned int)GetAffixLevel(facts.level,
-			attrs.qualityLevel, attrs.magicLevel));
+			facts.attrs->qualityLevel, facts.attrs->magicLevel));
 		values["CRAFTALVL"] = values["ALVL"];
 		values["LVLREQ"] = "1";
 		values["WPNSPD"] = "0";
@@ -197,14 +197,13 @@ namespace ItemSample {
 		values["PRICE"] = "0";
 		values["NL"] = "\n";
 
-		ItemAttributes* held = const_cast<ItemAttributes*>(&attrs);
-		bool rune = known && IsRune(held);
+		bool rune = known && IsRune(facts.attrs);
 		values["RUNENUM"] = rune ?
 			std::to_string((unsigned int)RuneNumberFromItemCode(const_cast<char*>(facts.code))) : "0";
 		values["RUNENAME"] = rune ? name.substr(0, name.find(' ')) : "";
-		bool gem = known && IsGem(held);
-		values["GEMLEVEL"] = gem ? GetGemLevelString(GetGemLevel(held)) : "";
-		values["GEMTYPE"] = gem ? GetGemTypeString(GetGemType(held)) : "";
+		bool gem = known && IsGem(facts.attrs);
+		values["GEMLEVEL"] = gem ? GetGemLevelString(GetGemLevel(facts.attrs)) : "";
+		values["GEMTYPE"] = gem ? GetGemTypeString(GetGemType(facts.attrs)) : "";
 		return values;
 	}
 

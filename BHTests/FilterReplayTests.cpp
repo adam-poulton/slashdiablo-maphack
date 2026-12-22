@@ -1,6 +1,9 @@
 ﻿#include "doctest.h"
+#include <algorithm>
 #include <fstream>
 #include <map>
+#include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 #include "../BH/Constants.h"
@@ -10,6 +13,10 @@
 #include "ItemFacts.h"
 #include "ItemFactsPacket.h"
 #include "ItemFilter.h"
+#include "ItemForge.h"
+#include "ItemForgeImport.h"
+#include "RuleFixture.h"
+#include "RuleIndex.h"
 
 /*
  * Judging the items a session recorded, and checking the answers against the
@@ -44,7 +51,10 @@ public:
 
 	void AddItem(const std::string& code, const ItemAttributes& item) {
 		items[code] = item;
+		rows[code] = &items[code];
 	}
+
+	const std::map<std::string, ItemAttributes*>& Rows() const { return rows; }
 
 	ItemAttributes* Attributes(const char* code) const override {
 		std::map<std::string, ItemAttributes>::const_iterator found = items.find(code);
@@ -62,6 +72,7 @@ private:
 	std::vector<StatProperties> widths;
 	std::vector<bool> present;
 	std::map<std::string, ItemAttributes> items;
+	std::map<std::string, ItemAttributes*> rows;
 };
 
 class SilentPacketDiagnostics : public ItemFactsPacket::Diagnostics {};
@@ -83,15 +94,13 @@ private:
 	std::vector<StatEntry> none;
 };
 
-// A rule set as it was read, with the lists a rule is sorted into.
+// A rule set as it was read, filed as the game files one.
 struct RuleSet {
 	std::vector<Rule*> all;
-	std::vector<Rule*> map;
-	std::vector<Rule*> doNotBlock;
-	std::vector<Rule*> ignore;
-	int ignoredTokens;
+	RuleIndex index;
 
-	RuleSet() : ignoredTokens(0) {}
+	explicit RuleSet(const FixtureTables& tables) :
+		index(std::make_shared<ItemBases>(tables.Rows())) {}
 
 	~RuleSet() {
 		for (unsigned int i = 0; i < all.size(); i++) {
@@ -162,7 +171,7 @@ void LoadTables(FixtureTables& tables) {
 	}
 }
 
-// Reads a rule the way the game does, and sorts it into the same lists.
+// Reads a rule the way the game does, and files it the same way.
 void AddRule(RuleSet& set, const std::string& condition, const std::string& action,
 		unsigned int index, const ItemFilterSettings& settings) {
 	// Reading a rule is not reentrant: the parser tracks whether the last thing
@@ -188,17 +197,30 @@ void AddRule(RuleSet& set, const std::string& condition, const std::string& acti
 	Rule* rule = new Rule(raw, &actionText);
 	rule->action.index = index;
 	set.all.push_back(rule);
-
-	// Sorted by the same decision the game sorts by, rather than by a second
-	// reading of what the action does.
-	RulePlacement placement = PlaceRule(*rule);
-	if (placement.map)
-		set.map.push_back(rule);
-	if (placement.doNotBlock)
-		set.doNotBlock.push_back(rule);
-	if (placement.ignore)
-		set.ignore.push_back(rule);
+	set.index.File(rule);
 }
+
+// What the lists given decide about an item, for comparing with what others do.
+struct Decision {
+	RuleMatch match;
+	std::vector<const Action*> names;
+	std::vector<const Action*> descriptions;
+
+	Decision(const FiledRules& rules, const ItemFacts& facts, const FilterContext& context) :
+		match(MatchRules(rules.Deciding(), facts, context, 3)),
+		names(MatchingActions(rules.name, facts, context, PING_LEVEL_ALL)),
+		descriptions(MatchingActions(rules.description, facts, context, PING_LEVEL_ALL)) {}
+
+	bool operator==(const Decision& other) const {
+		return match.keepIndex == other.match.keepIndex &&
+			match.ignoreIndex == other.match.ignoreIndex &&
+			match.blocked == other.match.blocked && match.showOnMap == other.match.showOnMap &&
+			match.noTracking == other.match.noTracking && match.color == other.match.color &&
+			match.pingLevel == other.match.pingLevel &&
+			match.mapActions == other.match.mapActions && names == other.names &&
+			descriptions == other.descriptions;
+	}
+};
 
 }  // namespace
 
@@ -228,7 +250,7 @@ TEST_CASE("every recorded decision is reached again") {
 		if (r.type == "rule") {
 			std::string set = r.Text("set");
 			if (!ruleSets.count(set)) {
-				ruleSets[set] = new RuleSet();
+				ruleSets[set] = new RuleSet(tables);
 				ruleCounts[set] = 0;
 			}
 			AddRule(*ruleSets[set], r.Text("condition"), r.Text("action"),
@@ -275,8 +297,7 @@ TEST_CASE("every recorded decision is reached again") {
 		context.filterLevel = (unsigned int)header.Number("filterLevel");
 		context.charStats = &charStats;
 
-		RuleLists lists = { &current->map, &current->doNotBlock, &current->ignore };
-		RuleMatch match = MatchRules(lists, facts, context,
+		RuleMatch match = MatchRules(current->index.For(facts).Deciding(), facts, context,
 			(unsigned int)header.Number("pingLevel"));
 
 		INFO("item " << r.Text("code") << " at drop " << i
@@ -321,4 +342,152 @@ TEST_CASE("every recorded decision is reached again") {
 	for (std::map<std::string, RuleSet*>::iterator it = ruleSets.begin();
 			it != ruleSets.end(); ++it)
 		delete it->second;
+}
+
+namespace {
+
+// A recorded drop put back together, and the world it landed in.
+struct Drop {
+	std::string code;
+	ItemFacts facts;
+	ItemFactsPacket::PacketStats stats;
+	RecordedCharStats charStats;
+	FilterContext context;
+
+	explicit Drop(const Fields& r) : code(r.Text("code")), facts(), stats(facts),
+			charStats((unsigned int)r.Number("charLevel")), context() {
+		facts.stats = &stats;
+		context.charClass = (unsigned int)r.Number("charClass");
+		context.charLevel = (unsigned int)r.Number("charLevel");
+		context.charFlags = (unsigned int)r.Number("charFlags");
+		context.difficulty = (unsigned int)r.Number("difficulty");
+		context.charStats = &charStats;
+	}
+
+private:
+	Drop(const Drop&);
+	Drop& operator=(const Drop&);
+};
+
+std::vector<std::unique_ptr<Drop>> ReadDrops(const FixtureTables& tables) {
+	SilentPacketDiagnostics diagnostics;
+	ItemFactsPacket::Reader reader(tables, diagnostics, true);
+	std::vector<std::unique_ptr<Drop>> drops;
+	for (const Fields& r : ReadFixture("filter-cases.txt")) {
+		if (r.type != "drop")
+			continue;
+		std::string packet = r.Text("packet");
+		std::vector<unsigned char> buffer(packet.begin(), packet.end());
+		buffer.resize(packet.length() + 256, 0);
+		std::unique_ptr<Drop> drop(new Drop(r));
+		if (!reader.Read(&buffer[0], &drop->facts))
+			continue;
+		drop->facts.areaId = (unsigned int)r.Number("areaId");
+		drop->facts.areaLevel = (unsigned int)r.Number("areaLevel");
+		drops.push_back(std::move(drop));
+	}
+	return drops;
+}
+
+// Each drop is judged at two of the filter levels, taking turns so that every
+// level has its share of them.
+const unsigned int FilterLevels = 6;
+const unsigned int LevelsApart = 3;
+
+}  // namespace
+
+TEST_CASE("The shipped filter decides the same whether or not its rules are looked up by item") {
+	FixtureTables tables;
+	LoadTables(tables);
+	RuleList shipped;
+	shipped.AddShipped();
+	RuleIndex index(std::make_shared<ItemBases>(tables.Rows()));
+	for (Rule* rule : shipped.Rules())
+		index.File(rule);
+
+	unsigned int turn = 0;
+	int judged = 0, named = 0, leftOut = 0;
+	size_t most = 0;
+	for (const std::unique_ptr<Drop>& drop : ReadDrops(tables)) {
+		ItemFacts& facts = drop->facts;
+		FilterContext& context = drop->context;
+		const FiledRules& filed = index.For(facts);
+		REQUIRE(&filed != &index.Every());
+		most = (std::max)(most, filed.name.size());
+
+		// As it dropped, and as it is once identified.
+		for (int pass = 0; pass < 2; pass++, facts.identified = true) {
+			for (unsigned int level = turn++ % LevelsApart; level < FilterLevels;
+					level += LevelsApart) {
+				context.filterLevel = level;
+				const Decision whole(index.Every(), facts, context);
+				if (!(Decision(filed, facts, context) == whole))
+					FAIL_CHECK("item " << drop->code << ", filter level " << level
+						<< ", identified " << facts.identified);
+				judged++;
+				if (!whole.names.empty())
+					named++;
+			}
+		}
+
+		// Every rule on its own, since a walk can stop before it gets to one that
+		// was left out.
+		for (Rule* rule : index.Every().name)
+			if (rule->Evaluate(facts, context) &&
+					std::find(filed.name.begin(), filed.name.end(), rule) == filed.name.end())
+				leftOut++;
+	}
+	CHECK(leftOut == 0);
+	CHECK(judged > 5000);
+	CHECK(named > 2500);
+	// What the index is for: most of the rules are never looked at.
+	CHECK(most * 5 < index.Every().name.size());
+}
+
+TEST_CASE("The Forge decides the same whether or not its rules are looked up by item") {
+	FixtureTables tables;
+	LoadTables(tables);
+	ItemFilterSettings settings;
+	settings.statMax = 512;
+	settings.skillMax = 512;
+
+	// The shipped filter brought in whole, which is as many rules as anyone has.
+	std::ifstream file("Packaging/BH.cfg", std::ios::binary);
+	REQUIRE(file.is_open());
+	std::stringstream text;
+	text << file.rdbuf();
+	ItemForge::Filter filter = ItemForge::Defaults();
+	std::vector<ItemForge::ImportEntry> entries = ItemForge::ReadImport(text.str(), filter,
+		std::map<std::string, std::string>(), settings);
+	REQUIRE(ItemForge::AddImport(filter, entries, -1, "BH.cfg", true).rules > 2500);
+
+	ItemForge::Compiled every(filter, settings);
+	settings.bases = std::make_shared<ItemBases>(tables.Rows());
+	ItemForge::Compiled lookedUp(filter, settings);
+
+	unsigned int turn = 0;
+	int judged = 0, claimed = 0, parts = 0;
+	for (const std::unique_ptr<Drop>& drop : ReadDrops(tables)) {
+		ItemFacts& facts = drop->facts;
+		for (int pass = 0; pass < 2; pass++, facts.identified = true) {
+			for (unsigned int level = turn++ % LevelsApart; level < FilterLevels;
+					level += LevelsApart) {
+				drop->context.filterLevel = level;
+				const ItemForge::Verdict whole = every.Judge(facts, drop->context);
+				const ItemForge::Verdict found = lookedUp.Judge(facts, drop->context);
+				if (found.claimed != whole.claimed || found.group != whole.group ||
+						found.rule != whole.rule || found.hide != whole.hide ||
+						found.label != whole.label || found.description != whole.description ||
+						found.nameParts != whole.nameParts)
+					FAIL_CHECK("item " << drop->code << ", filter level " << level
+						<< ", identified " << facts.identified);
+				judged++;
+				claimed += whole.claimed;
+				parts += !whole.nameParts.empty();
+			}
+		}
+	}
+	CHECK(judged > 5000);
+	CHECK(claimed > 2500);
+	CHECK(parts > 500);
 }
