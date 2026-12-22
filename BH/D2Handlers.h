@@ -6,6 +6,12 @@ void GameAutomapDraw();
 void OOGDraw();
 
 void GameLoop();
+
+// Stand in for the game's calls that find what is under the cursor, and find
+// nothing while it is on a window of BH's.
+void __stdcall SelectUnitUnderCursor();
+void __stdcall DrawGameUI(void* view);
+
 DWORD WINAPI GameThread(VOID* lpvoid);
 LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 

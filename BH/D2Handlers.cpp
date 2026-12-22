@@ -11,7 +11,57 @@
 
 #include <iterator>
 
+// Whether a press of the left button that was on a window is still held, as it
+// is while the window is dragged or a list in it scrolled by its bar. The mouse
+// is the window's until then, wherever it goes.
+static bool leftHeldOnWindow = false;
+
+// Whether the cursor is on something of ours, and so on nothing of the game's.
+static bool CursorOnWindow() {
+	const DWORD x = *p_D2CLIENT_MouseX, y = *p_D2CLIENT_MouseY;
+	return leftHeldOnWindow || Drawing::UI::HasMouse(Drawing::InGame, x, y) ||
+		Drawing::StatsDisplay::At(x, y);
+}
+
+// Below any screen. The game finds what is under the cursor by both its
+// coordinates, so moving one is enough, and x still says which half of the
+// screen the cursor is on.
+#define CURSOR_AWAY_Y 0x4000
+
+static bool cursorHidden = false;
+static DWORD hiddenCursorY = 0;
+
+static void HideCursorFromGame() {
+	if (cursorHidden || !CursorOnWindow())
+		return;
+	hiddenCursorY = *p_D2CLIENT_MouseY;
+	*p_D2CLIENT_MouseY = CURSOR_AWAY_Y;
+	cursorHidden = true;
+}
+
+static void ReturnCursorToGame() {
+	if (!cursorHidden)
+		return;
+	*p_D2CLIENT_MouseY = hiddenCursorY;
+	cursorHidden = false;
+}
+
+void __stdcall SelectUnitUnderCursor() {
+	HideCursorFromGame();
+	D2CLIENT_SelectUnitUnderCursor();
+	ReturnCursorToGame();
+}
+
+void __stdcall DrawGameUI(void* view) {
+	HideCursorFromGame();
+	D2CLIENT_DrawUI(view);
+	ReturnCursorToGame();
+}
+
 void GameDraw() {
+	// The game calls this from inside DrawUI. A window being dragged moves the
+	// cursor as it is drawn, so it is returned here and not only after.
+	ReturnCursorToGame();
 	__raise BH::moduleManager->OnDraw();
 	Drawing::UI::Draw(Drawing::InGame);
 	Drawing::StatsDisplay::Draw();
@@ -45,6 +95,10 @@ void OOGDraw() {
  
 void GameLoop() {
 	Drawing::Hook::DeliverEvents();
+	// A panel's hovered item is found as the mouse moves, not as the panel is
+	// drawn, and is kept until the next move.
+	if (CursorOnWindow())
+		D2CLIENT_ForgetHoveredItem();
 	__raise BH::moduleManager->OnLoop();
 }
 
@@ -266,8 +320,13 @@ LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 
 	if (uMsg == WM_LBUTTONDOWN) {
 		leftPressKept = LeftPress(screen, mouseX, mouseY);
+		leftHeldOnWindow = leftPressOnWindow || Drawing::Hook::ClickOnOverlay();
 		blockEvent = leftPressKept;
 	}
+
+	// A button let go of outside the game's window sends no release.
+	if (uMsg == WM_LBUTTONUP || (uMsg == WM_MOUSEMOVE && !(wParam & MK_LBUTTON)))
+		leftHeldOnWindow = false;
 
 	if (uMsg == WM_LBUTTONUP) {
 		LeftRelease(screen, mouseX, mouseY);
@@ -294,7 +353,7 @@ LONG WINAPI GameWindowEvent(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 			blockEvent = true;
 		// Over a window or an overlay the wheel is ours, even where nothing
 		// scrolls or the turn is less than a notch.
-		if (Drawing::Overlays::At(screen, mouseX, mouseY) || Drawing::UI::At(screen, mouseX, mouseY))
+		if (Drawing::UI::HasMouse(screen, mouseX, mouseY))
 			blockEvent = true;
 	}
 

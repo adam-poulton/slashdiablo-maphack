@@ -253,6 +253,10 @@ bool StatsDisplay::InRange(unsigned int x, unsigned int y) {
 		x <= GetX() + GetXSize() && y <= GetY() + GetYSize();
 }
 
+bool StatsDisplay::At(unsigned int x, unsigned int y) {
+	return !display->IsMinimized() && display->InRange(x, y);
+}
+
 void StatsDisplay::Draw() {
 	display->Lock();
 	display->OnDraw();

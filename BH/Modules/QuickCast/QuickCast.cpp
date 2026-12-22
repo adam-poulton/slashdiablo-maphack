@@ -142,7 +142,7 @@ static bool CanCast(int slot) {
 static bool CursorOnMap() {
 	const unsigned int x = *p_D2CLIENT_MouseX;
 	const unsigned int y = *p_D2CLIENT_MouseY;
-	if (Drawing::Overlays::At(Drawing::InGame, x, y) || Drawing::UI::At(Drawing::InGame, x, y))
+	if (Drawing::UI::HasMouse(Drawing::InGame, x, y))
 		return false;
 	return !CastHold::OnPanel(*p_D2CLIENT_PanelsOpen, (int)x, (int)y,
 		(int)*p_D2CLIENT_ScreenSizeX, (int)*p_D2CLIENT_ScreenSizeY);

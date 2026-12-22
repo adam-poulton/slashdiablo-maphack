@@ -391,6 +391,9 @@ the one that nests. The Gallery's `Lists` tab shows both.
   the wheel over it, whether or not a control there answers it, so nothing
   reaches the game or a module's `OnLeftClick` or `OnRightClick` through it. The
   game still sees the release of every press it saw.
+- Nor does the game hover anything through one: no item, unit, button or tooltip
+  behind it is under the cursor. A module that hovers something it draws on the
+  screen itself asks `UI::HasMouse` first.
 - A list reports a row with `SetOnRowClicked` and `SetOnRowRightClicked`, a
   text box Enter with `SetOnSubmit`.
 - A handler does not run where the click was seen. It is queued and run by
