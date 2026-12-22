@@ -773,7 +773,8 @@ void Shop::DrawRefreshButton() {
 	GambleRefresh::Box box = GambleRefresh::SlotBox(panelX, panelY, screenHeight);
 	int mouseX = *p_D2CLIENT_MouseX;
 	int mouseY = *p_D2CLIENT_MouseY;
-	bool hovered = box.Contains(mouseX, mouseY);
+	bool hovered = box.Contains(mouseX, mouseY) &&
+		!Drawing::UI::HasMouse(Drawing::InGame, mouseX, mouseY);
 	// As D2Client draws its own buttons at 0x95E02: the frame follows the press
 	// alone, so a held button stays down with the mouse off it.
 	bool down = buttonHeld || refresher.Busy();

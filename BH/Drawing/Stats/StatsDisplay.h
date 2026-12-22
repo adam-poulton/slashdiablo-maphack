@@ -52,6 +52,9 @@ namespace Drawing {
 
 			bool InRange(unsigned int x, unsigned int y);
 
+			// Whether it is open and lies over a point of the screen.
+			static bool At(unsigned int x, unsigned int y);
+
 			void SetX(unsigned int newX);
 			void SetY(unsigned int newY);
 			void SetXSize(unsigned int newXSize);

@@ -785,6 +785,7 @@ void ScreenInfo::OnDraw() {
 		}
 		DWORD mouseX = *p_D2CLIENT_MouseX;
 		DWORD mouseY = *p_D2CLIENT_MouseY;
+		const bool onWindow = Drawing::UI::HasMouse(Drawing::InGame, mouseX, mouseY);
 		int screenX = *p_D2CLIENT_ScreenSizeX;
 		int screenY = *p_D2CLIENT_ScreenSizeY;
 		int buffX = 117;
@@ -807,7 +808,7 @@ void ScreenInfo::OnDraw() {
 			D2GFX_DrawCellContextEx(&buffContext, x, y, -1, DRAW_MODE_NORMAL, col);
 			if (buffTimersOn)
 				DrawBuffTimer(activeBuffs[i].state, ticks, x, y, cf->cells[0]->width);
-			if (mouseX > x && mouseX < x + cf->cells[0]->width && mouseY > y - cf->cells[0]->height && mouseY < y) {
+			if (!onWindow && mouseX > x && mouseX < x + cf->cells[0]->width && mouseY > y - cf->cells[0]->height && mouseY < y) {
 				DrawPopup(buffNames[activeBuffs[i].index], x + cf->cells[0]->width / 2, y - cf->cells[0]->height);
 			}
 			if (activeBuffs[i].isBuff) {

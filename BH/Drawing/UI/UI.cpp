@@ -974,6 +974,10 @@ bool UI::At(HookVisibility screen, unsigned int x, unsigned int y) {
 	return false;
 }
 
+bool UI::HasMouse(HookVisibility screen, unsigned int x, unsigned int y) {
+	return Overlays::At(screen, x, y) || At(screen, x, y);
+}
+
 bool UI::IsCoveredIn(unsigned int x, unsigned int y, unsigned int width, unsigned int height) {
 	for (UI* other : UIs) {
 		if (other == this || other->GetZOrder() >= GetZOrder())

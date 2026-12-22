@@ -403,6 +403,11 @@ namespace Drawing {
 			// or not anything in it has a use for what the mouse did.
 			static bool At(HookVisibility screen, unsigned int x, unsigned int y);
 
+			// Whether a window or an overlay does, so that the mouse there is on
+			// nothing behind them: nothing of the game's, and nothing a module
+			// draws on the screen.
+			static bool HasMouse(HookVisibility screen, unsigned int x, unsigned int y);
+
 			// Whether one lies over any of the rectangle, which need not be inside
 			// this window: what it hangs outside itself can be over another.
 			bool IsCoveredIn(unsigned int x, unsigned int y, unsigned int width,

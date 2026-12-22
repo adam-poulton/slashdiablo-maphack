@@ -114,6 +114,13 @@ FUNCPTR(D2CLIENT, UnitSelectable, BOOL __stdcall, (UnitAny* pUnit, DWORD x, DWOR
 // 1.13c only. Selects the unit under the cursor, or none, unless the selection
 // is locked. The game's loop calls it once a pass (0x44E2A), after the clicks.
 FUNCPTR(D2CLIENT, SelectUnitUnderCursor, void __stdcall, (void), 0x51E80, 0x51E80)
+// 1.13c only. Draws everything over the world: panels, the control bar, tooltips
+// and the names of items on the ground. What of it the cursor is on is worked out
+// here, apart from the item hovered in a panel (SelectedInvItem).
+FUNCPTR(D2CLIENT, DrawUI, void __stdcall, (void* view), 0xC39E0, 0xC39E0)
+// 1.13c only. Leaves no item or slot of a panel hovered until the mouse next
+// moves, as the game does when it closes one.
+FUNCPTR(D2CLIENT, ForgetHoveredItem, void __stdcall, (void), 0x8BBF0, 0x8BBF0)
 FUNCPTR(D2CLIENT, GetCursorItem, UnitAny* __fastcall, (void), 0x16020, 0x144A0)
 FUNCPTR(D2CLIENT, GetMercUnit, UnitAny* __fastcall, (void), 0x97CD0, 0x9C0A0)
 // FUNCPTR(D2CLIENT, UnitTestSelect, DWORD __stdcall, (UnitAny* pUnit, DWORD _1, DWORD _2, DWORD _3), 0x8D030) // unused but we need to use it
