@@ -194,7 +194,13 @@ Every control is drawn from the same four states, which `Hook` answers:
 `IsHovered()`, `IsPressed()`, `IsFocusMarked()` and `IsEnabled()`. A control
 does not track the mouse for itself. Under the mouse it lifts a tone, held it
 darkens, with the keyboard on it it is edged in the accent, and switched off it
-is grey and answers nothing.
+is grey and answers nothing. `SetEnabled(false)` on a container switches off all
+that is in it, and each control in it is as it was once the container is on again.
+
+What is locked against changes is shown and not hidden: its controls are switched
+off, a `Bannerhook` in the `Info` tone says that it is locked and what unlocks it,
+and its row in a list has the `lock` icon where the handle would be
+(`RowCarry::DrawLock`). The Forge's rules are the worked example.
 
 ## Groups that fold
 
@@ -277,8 +283,8 @@ table->SetColumns(columns);
   clicks it, so a row can be read without changing what is ticked. Space ticks
   the row picked. `SetOnTicked` is told which row, and the panel, which holds
   what is ticked, answers with `SetRowTicked`. A row that cannot be ticked is
-  given a plain empty cell and has no box. The Forge's import page is the worked
-  example.
+  given a plain empty cell and has no box, and one whose tick is only to be read
+  is `Fixed()`, which greys the box. The Forge's import page is the worked example.
 - Rows lift under the mouse only once `SetOnRowClicked` is given a handler or
   the table is `SetSelects(true)`. A table that is only read does not offer to
   be clicked.

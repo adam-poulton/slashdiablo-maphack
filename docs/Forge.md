@@ -69,10 +69,12 @@ right.
 * The cross at the end of a row deletes it, as does the `Delete` key. It asks
   first.
 * Right-click a row for a menu. What it offers depends on the row, and can be
-  `Rename`, `Enable` or `Disable`, `Move to group` and `Delete`.
+  `Rename`, `Enable` or `Disable`, `Lock` or `Unlock`, `Move to group` and
+  `Delete`.
 
 Rows cannot be moved while a search, or `Enabled` or `Disabled`, is hiding some of
-the list.
+the list. Item rules and groups can also be [locked](#locking-rules-and-groups),
+which keeps them where they are.
 
 ## How a marker looks
 
@@ -176,8 +178,38 @@ right-click menu.
 A group does not change what its rules do. They are still tried in order from the
 top of the whole list down, so the order of the groups counts too.
 
+Click a group to see all of its rules in a table:
+
+| Column | What it shows |
+| --- | --- |
+| Tick | Whether the rule is on. Click it to switch the rule on or off. |
+| `Rule` | Its name. |
+| `Matches` | The items it is for. In red, what is wrong with a rule that has an error. |
+| `In game` | How an item it matches is named on the ground, or `Hidden`. |
+| `Tier` | The tier it is in. |
+
+Click a row to open that rule.
+
 `Search rules` over the list finds a rule by name, and `All`, `Enabled` and
 `Disabled` choose which are listed.
+
+### Locking rules and groups
+
+Lock a rule or a group once it is right, so that you can't change it by accident.
+Pick it and click `Lock` beside its switch, or right-click it and choose `Lock`.
+`Unlock` is in the same places. A padlock marks what is locked in the list.
+
+* A locked rule can be read but not changed, renamed, switched, moved or deleted.
+* Locking a group locks every rule in it, and nothing can be moved in or out. A rule
+  you had also locked by itself stays locked when you unlock the group.
+* Nothing can be put above something locked, as an earlier rule could claim its items
+  first. A new rule goes below it, or into a later group, and you are told
+  which. If no group below it is free, a new one is made at the end.
+* A group with a locked rule in it can't be switched on or off, moved or deleted, but
+  you can still rename it and add rules below the locked one.
+
+A lock changes nothing in game: a locked rule works as it did. It still follows its
+tier, so changing the tier changes how the rule looks.
 
 ### What a rule matches
 
@@ -292,7 +324,8 @@ whole filter. It is over the list on `Rules` and on `Names`.
 1. Pick `Paste` and paste the lines, or `Filter file` and choose one of the filters
    you have.
 2. Choose the group they go `Into`, and whether they come in `Switched on`. Lines
-   under `#region` headings keep those headings as their groups instead.
+   under `#region` headings keep those headings as their groups instead. A group that
+   is locked, or that comes before something locked, is not offered.
 3. Look over the table. Every line is listed with what it `Becomes`: a rule, or a
    name part if the line only changes the name and carries on. Untick what you do not
    want, and click a line to see it in full with a preview.
@@ -442,7 +475,8 @@ In the [Codex](Codex.md), pick a unique, a set piece, a base or a monster and cl
 the **+** at the end of its row, or `+ Forge rule` under its description. The Forge
 opens with a rule for it already made.
 
-* A rule for an **item** starts switched off, at the top of the group you last used.
+* A rule for an **item** starts switched off, at the top of the group you last used,
+  or below whatever is [locked](#locking-rules-and-groups) there.
   Choose its look, switch it on and save. Uniques that share a base cannot be told
   apart until they are identified, so a rule from one unique ring is for all of
   them. See [starting a Forge rule from an item](Codex.md#starting-a-forge-rule-from-an-item).

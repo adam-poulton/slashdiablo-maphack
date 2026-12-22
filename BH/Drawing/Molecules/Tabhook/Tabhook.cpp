@@ -70,7 +70,9 @@ void Tabhook::OnDraw() {
 		const unsigned int left = x + spans[i].x;
 		TextColor tone = Tokens::Text::Action;
 		if (i == selected) {
-			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Band, BTNormal);
+			// The dimmed label could not be read on the band.
+			Boxhook::Draw(left, y, spans[i].width, body,
+				IsEnabled() ? Tokens::Fill::Band : Tokens::Fill::Raised, BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
 			Boxhook::Draw(left, y, spans[i].width, body, Tokens::Fill::Hover, BTNormal);

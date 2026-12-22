@@ -9,7 +9,7 @@
 
 using namespace Drawing;
 
-FormPage::FormPage(HookGroup* tab) : adding(-1) {
+FormPage::FormPage(HookGroup* tab) : readOnly(false), adding(-1) {
 	box = new Scrollhook(tab, 0, 0, 0, 0);
 	box->SetActive(false);
 }
@@ -22,6 +22,7 @@ Flexhook* FormPage::MakeRow() {
 	Flexhook* row = new Flexhook(box->GetContent(), Flexhook::Row);
 	row->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 	row->SetActive(false);
+	row->SetEnabled(!readOnly);
 	made.push_back(row);
 	return row;
 }
@@ -29,16 +30,29 @@ Flexhook* FormPage::MakeRow() {
 Flexhook* FormPage::MakeHeading(const std::string& text, Fold* fold) {
 	Flexhook* row = MakeRow();
 	row->Add(new Sectionhook(row->GetContent(), text, fold), Flexhook::Rule::Grow());
+	row->SetEnabled(true);
+	headings.push_back(row);
 	return row;
 }
 
 void FormPage::Keep(MapIconhook* editor) {
 	editor->SetActive(false);
+	editor->SetEnabled(!readOnly);
 	made.push_back(editor);
+}
+
+void FormPage::SetReadOnly(bool only) {
+	if (only == readOnly)
+		return;
+	readOnly = only;
+	for (Hook* each : made)
+		if (std::find(headings.begin(), headings.end(), each) == headings.end())
+			each->SetEnabled(!only);
 }
 
 void FormPage::Destroy(Flexhook* row) {
 	made.erase(std::remove(made.begin(), made.end(), (Hook*)row), made.end());
+	headings.erase(std::remove(headings.begin(), headings.end(), (Hook*)row), headings.end());
 	for (size_t i = given.size(); i-- > 0; )
 		if (given[i].first == row)
 			given.erase(given.begin() + i);

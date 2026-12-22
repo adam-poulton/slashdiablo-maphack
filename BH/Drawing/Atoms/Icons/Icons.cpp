@@ -1,4 +1,5 @@
 #include "Icons.h"
+#include <algorithm>
 #include "../Boxhook/Boxhook.h"
 #ifdef BH_AGENT
 #include "../../../Modules/AgentDriver/DrawLog.h"
@@ -86,6 +87,7 @@ const char* NameOf(Icons::Kind kind) {
 		case Icons::Grip: return "grip";
 		case Icons::Handle: return "handle";
 		case Icons::Warning: return "warning";
+		case Icons::Lock: return "lock";
 	}
 	return "unknown";
 }
@@ -181,6 +183,24 @@ void Icons::Draw(Kind kind, unsigned int x, unsigned int y, unsigned int side, i
 					Bar(middle - reach, top + row, 2 * reach + 1, 1, color);
 				}
 			}
+			break;
+		}
+		case Lock: {
+			// The shackle stands in from the body by a pixel at a row's size.
+			const unsigned int body = side * 5 / 8;
+			const unsigned int top = y + side - body;
+			const unsigned int shackle = Odd(width * 3 / 4);
+			const unsigned int left = x + inset + (width - shackle) / 2;
+			Bar(left + 1, y, shackle - 2, 1, color);
+			Bar(left, y + 1, 1, side - body - 1, color);
+			Bar(left + shackle - 1, y + 1, 1, side - body - 1, color);
+
+			const unsigned int hole = Odd(width / 5), over = body * 2 / 5;
+			const unsigned int deep = (std::max)(1u, body / 4), beside = (width - hole) / 2;
+			Bar(x + inset, top, width, over, color);
+			Bar(x + inset, top + over, beside, deep, color);
+			Bar(x + inset + beside + hole, top + over, beside, deep, color);
+			Bar(x + inset, top + over + deep, width, body - over - deep, color);
 			break;
 		}
 	}

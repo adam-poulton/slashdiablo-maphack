@@ -24,6 +24,8 @@ Change how items, monsters and objects look on the map and on the ground, withou
 
 * **Make your own item filter.** Choose which items a rule is for, by name, quality, sockets, stats and more, then hide them or give them a name, color and map icon. Your rules are checked first, and your filter file handles everything else.
 * **Style items in tiers.** Rules in the same tier share one look, so you only set it once.
+* **See a whole group at once.** Pick a group for a table of its rules: which are on, what each one matches, how it names an item and which have errors.
+* **Lock rules and groups.** A locked rule or group can't be changed, moved or deleted until you unlock it, and new rules can't be placed above it.
 * **Import an existing filter.** Paste in some lines or load a whole file, and see what each line becomes before you add it.
 * **Test your filter.** The `Tester` shows how your filter treats a range of items, and which rule or line decided it.
 * **Drop sounds.** Play one of the game's sounds, or your own `.mp3` or `.wav`, when an item drops. Off by default.

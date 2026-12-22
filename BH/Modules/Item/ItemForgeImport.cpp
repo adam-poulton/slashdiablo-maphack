@@ -231,6 +231,7 @@ namespace ItemForge {
 			one.tiers = filter.tiers;
 			rule.name.clear();
 			rule.enabled = true;
+			rule.locked = false;
 			Group group;
 			group.rules.push_back(rule);
 			one.groups.push_back(group);

@@ -2,6 +2,7 @@
 #include "ForgeCodec.h"
 #include "ForgeControls.h"
 #include "ForgeFile.h"
+#include "GroundLines.h"
 #include "TokenCompletions.h"
 #include <algorithm>
 #include <cctype>
@@ -12,6 +13,7 @@
 #include "../Item/GameStats.h"
 #include "../Item/ItemDisplay.h"
 #include "../Item/Item.h"
+#include "../Item/ItemForgeLocks.h"
 #include "../Item/ItemSample.h"
 #include "../Item/TestItems.h"
 #include "../Settings/SettingsRegistry.h"
@@ -106,7 +108,22 @@ using namespace ItemForge;
 #define IP_SEARCH_HINT		"Search rules"
 #define IP_SEARCH_EMPTY		"No rules match"
 
-#define IP_GROUP_OFF		"This rule is not used while its group is off."
+#define IP_UNDER_OFF		"This rule is not used while its group is off."
+#define IP_GROUP_OFF		"None of these rules are used while the group is off."
+
+#define IP_RULE_LOCKED		"This rule is locked. Unlock it to change it."
+#define IP_UNDER_LOCKED		"This rule is locked with its group. Unlock the group to change it."
+#define IP_GROUP_LOCKED		"This group and the rules in it are locked. Unlock it to change them."
+#define IP_GROUP_HOLDS		"This group can't be switched, moved or deleted while a rule in it is locked."
+
+// The least a group's rules are shown in, and the lines what one matches goes on for.
+#define IP_GROUP_TABLE_MIN	84
+#define IP_GROUP_CELL_MOST	3
+#define IP_GROUP_LOCK_WIDTH	7
+#define IP_GROUP_EMPTY		"No rules yet. + Rule adds one here."
+#define IP_GROUP_EMPTY_LOCKED	"No rules in this group."
+#define IP_NAMELESS			"No name"
+#define IP_DESCRIPTION_HINT	"Added to the item's properties"
 
 #define IP_SOUNDS_OFF		"Silent while Drop sounds is off"
 #define IP_SOUND_MISSING	"Not in the sounds folder"
@@ -177,6 +194,38 @@ namespace {
 
 	std::string GroupLabel(const ItemForge::Group& group) {
 		return group.name.empty() ? std::string("Group") : group.name;
+	}
+
+	// What there is to say of a group's rules together, some number of which cannot
+	// be read.
+	std::string GroupSaid(const ItemForge::Group& group, unsigned int unread) {
+		const size_t held = group.rules.size();
+		if (held == 0)
+			return std::string();
+		size_t on = 0, locked = 0;
+		for (const ItemForge::Rule& rule : group.rules) {
+			on += rule.enabled ? 1 : 0;
+			locked += rule.locked ? 1 : 0;
+		}
+		std::string said = std::to_string(held) + (held == 1 ? " rule, " : " rules, ") +
+			std::to_string(on) + " switched on";
+		if (locked > 0 && !group.locked)
+			said += ", " + std::to_string(locked) + " locked";
+		said += ".";
+		if (unread > 0)
+			said += " " + std::to_string(unread) + (unread == 1 ? " has" : " have") +
+				" an error and" + (unread == 1 ? " matches" : " match") + " nothing.";
+		if (held > 1)
+			said += " The first rule an item matches decides about it.";
+		return said;
+	}
+
+	// A label as it is on the ground, its lines one after another.
+	std::string OnOneLine(const std::string& label) {
+		std::string line;
+		for (const std::string& each : GroundLines::Stack(label))
+			line += (line.empty() ? "" : " ") + each;
+		return line;
 	}
 
 	// What a name part goes by where it has no name: what it does.
@@ -442,13 +491,41 @@ void ItemPanel::BuildControls() {
 	enabledSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
 	enabledSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
 	enabledToggle = enabledSlot->Add(new Togglehook(enabledSlot->GetContent(), 0, 0, &enabled));
-	// Under the switch, which stays where it is as turning it brings this and
-	// takes it away.
-	groupOffRow = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
-	groupOffRow->SetAlign(Flex::AlignStretch);
-	groupOffRow->Add(new Bannerhook(groupOffRow->GetContent(), 0, 0, IP_GROUP_OFF, Bannerhook::Warning));
+	// As wide as either label needs, so that nothing moves as it changes.
+	lockSlot = nameRow->Add(new Flexhook(nameRow->GetContent(), Flexhook::Row));
+	lockSlot->SetPadding(IP_OWN_GAP, 0, 0, 0);
+	lockSlot->SetTextLine(MAP_ICON_ROW_TEXT_TOP);
+	lockSlot->SetJustify(Flex::JustifyEnd);
+	lockAction = lockSlot->Add(new Buttonhook(lockSlot->GetContent(), 0, 0, Tokens::Size::Control,
+		std::string("Unlock")));
+	lockAction->SetOnClick([this]() { wantLock = true; });
+	nameRow->SetRule(lockSlot, Rule::Fixed((int)(IP_OWN_GAP + lockAction->GetXSize()))
+		.Aligned(Flex::AlignStretch));
+	// Under the switch and the lock, which stay where they are as turning either
+	// brings one of these and takes it away.
+	auto banner = [&](Flexhook** row, Bannerhook::Tone tone) {
+		*row = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column));
+		(*row)->SetAlign(Flex::AlignStretch);
+		return (*row)->Add(new Bannerhook((*row)->GetContent(), 0, 0, "", tone));
+	};
+	lockedBanner = banner(&lockedRow, Bannerhook::Info);
+	offBanner = banner(&offRow, Bannerhook::Warning);
 	editForm->AddSpace(Tokens::Space::XS);
 	pageRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
+
+	// A group asks nothing of an item, so in the page's place it has its rules.
+	groupForm = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
+	groupForm->SetAlign(Flex::AlignStretch);
+	groupSaidRow = groupForm->Add(new Flexhook(groupForm->GetContent(), Flexhook::Column));
+	groupSaidRow->SetAlign(Flex::AlignStretch);
+	groupSaid = groupSaidRow->Add(new Paragraphhook(groupSaidRow->GetContent(), 0, 0, "",
+		Tokens::Text::Muted));
+	groupTable = groupForm->Add(new Tablehook(groupForm->GetContent(), 0, 0, 0, 0),
+		Rule::Grow(1, IP_GROUP_TABLE_MIN));
+	groupTable->SetOnTicked([this](int row) { groupTicked = row; });
+	groupTable->SetOnRowClicked([this](int row) { groupClicked = row; });
+	SetGroupColumns(true);
+	groupMinWidth = groupTable->GetMinXSize();
 
 	// The rows of the page. One starts with its label, in the column every
 	// label shares. One that holds two fields lays them side by side where both
@@ -461,7 +538,9 @@ void ItemPanel::BuildControls() {
 	for (Flexhook* row : { importFromRow, importLinesRow, importFileRow, importPairRow,
 			importCommentedRow, importShowRow })
 		row->SetPadding(0, 0, (int)editPage->Gutter(), 0);
-	groupOffRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
+	for (Flexhook* row : { lockedRow, offRow })
+		row->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::XS);
+	groupSaidRow->SetPadding(0, Tokens::Space::XS, (int)editPage->Gutter(), Tokens::Space::S);
 	auto pageRow = [&](const char* text) {
 		Flexhook* row = editPage->MakeRow();
 		Texthook* name = row->Add(FieldLabel(row->GetContent(), text));
@@ -589,7 +668,7 @@ void ItemPanel::BuildControls() {
 
 	descriptionRow = pageRow("Description");
 	descriptionBox = TokenCompletions::OfferTokens(
-		box(descriptionRow, "Added to the item's properties"), LabelTokens::InDescription);
+		box(descriptionRow, IP_DESCRIPTION_HINT), LabelTokens::InDescription);
 
 	// What a name part does, with what, and what it adds to the description.
 	std::vector<std::string> changes(ChangeLabels, ChangeLabels + NameChangeCount);
@@ -604,14 +683,8 @@ void ItemPanel::BuildControls() {
 	label(partNamelessRow, "", Tokens::Text::Danger)->SetText("%s", IP_PART_NAMELESS);
 	partDescriptionRow = pageRow("Description");
 	partDescriptionBox = TokenCompletions::OfferTokens(
-		box(partDescriptionRow, "Added to the item's properties"),
+		box(partDescriptionRow, IP_DESCRIPTION_HINT),
 		LabelTokens::InDescription);
-
-	// A group asks nothing, so its page only says what it holds.
-	groupRows[0] = editPage->MakeRow();
-	groupSaid = label(groupRows[0], "", Tokens::Text::Body);
-	groupRows[1] = editPage->MakeRow();
-	label(groupRows[1], "Switching the group off switches them all off.", Tokens::Text::Muted);
 
 	// What it matches, which is the form's own rows.
 	form = new ConditionForm(tab, editPage, ConditionForm::Condition(), WhyUnreadable);
@@ -900,20 +973,15 @@ int ItemPanel::FlatIndex(int inGroup, int index) const {
 	return -1;
 }
 
-// The group a new rule goes into: the one picked, or the one the rule picked
-// is in, or the last, which is made where there is none.
-int ItemPanel::TargetGroup() {
+// The group a new rule is meant for: the one picked, or the one the rule picked
+// is in, or the last.
+unsigned int ItemPanel::TargetGroup() const {
 	const Held held = Find(list->GetSelected());
 	if (held.kind == GroupKind)
-		return held.index;
+		return (unsigned int)held.index;
 	if (held.kind == RuleKind)
-		return held.group;
-	if (model.groups.empty()) {
-		ItemForge::Group made;
-		made.name = IP_RULES_GROUP;
-		model.groups.push_back(made);
-	}
-	return (int)model.groups.size() - 1;
+		return (unsigned int)held.group;
+	return model.groups.empty() ? 0 : (unsigned int)model.groups.size() - 1;
 }
 
 void ItemPanel::InsertRule(const ItemForge::Rule& added, int group, int index) {
@@ -925,16 +993,25 @@ void ItemPanel::InsertRule(const ItemForge::Rule& added, int group, int index) {
 	LoadRule(group, index);
 }
 
-// Puts a rule first or last in the group in hand, as one that can still be
-// taken back out.
+// Puts a rule first or last in the group in hand, or as near under that as nothing
+// locked is in the way of, as one that can still be taken back out. A group is made
+// for it where no other can have it.
 void ItemPanel::CreateRule(const ItemForge::Rule& added, bool first) {
 	const int from = list->GetSelected();
-	const size_t groups = model.groups.size();
-	const int into = TargetGroup();
-	InsertRule(added, into, first ? 0 : (int)model.groups[into].rules.size());
+	const unsigned int meant = TargetGroup();
+	const RulePlace at = PlaceForRule(model, meant, first);
+	const bool made = at.group == model.groups.size();
+	if (made) {
+		ItemForge::Group holder;
+		holder.name = IP_RULES_GROUP;
+		model.groups.push_back(holder);
+	}
+	InsertRule(added, (int)at.group, (int)at.index);
 	creating = true;
 	createdFrom = from;
-	createdGroup = model.groups.size() > groups;
+	createdGroup = made;
+	if (at.group != meant)
+		Toasthook::Show("Added to " + GroupLabel(model.groups[at.group]) + ", under what is locked");
 }
 
 // What is in hand is one just made, with the row from picked before it.
@@ -1174,6 +1251,26 @@ void ItemPanel::LoadRule(int inGroup, int index) {
 	ShowLook(resolved, AllParts);
 }
 
+// Puts what the controls hold into what is in hand, unless that is locked.
+void ItemPanel::Collect() {
+	const bool locked = Locked(InHandNow());
+	switch (editingKind) {
+	case TierKind: CollectTier(); break;
+	case PartKind: CollectPart(); break;
+	case TestKind: CollectTest(); break;
+	case GroupKind:
+		if (!locked)
+			CollectGroup();
+		break;
+	case RuleKind:
+		if (!locked)
+			CollectRule();
+		FollowTier();
+		break;
+	default: break;
+	}
+}
+
 void ItemPanel::CollectTier() {
 	Tier kept = model.tiers[editingIndex];
 	kept.look.marker = tier.look.marker;
@@ -1345,11 +1442,12 @@ void ItemPanel::CollectRule() {
 		const bool made = creating;
 		LoadRule(editingGroup, editingIndex);
 		creating = made;
-	} else {
-		rule = model.groups[editingGroup].rules[editingIndex];
 	}
+}
 
-	// What the rule leaves to its tier follows the tier, and cannot be set.
+// What the rule in hand leaves to its tier follows the tier, and cannot be set.
+void ItemPanel::FollowTier() {
+	rule = model.groups[editingGroup].rules[editingIndex];
 	const Tier* in = rule.tier.empty() ? NULL : FindTier(model, rule.tier);
 	ruleBase = in ? in->look.marker : Look().marker;
 	unsigned int followed = 0;
@@ -1374,14 +1472,8 @@ void ItemPanel::BeginImporting() {
 	importSubmitted = importCancelled = false;
 	importPicked = list->GetSelected();
 
-	std::vector<std::string> groups(1, IP_IMPORT_NEW_GROUP);
-	for (const ItemForge::Group& group : model.groups)
-		groups.push_back(GroupLabel(group));
-	importIntoBox->SetOptions(groups);
-	importIntoBox->SetXSize((std::min)(ComboWidth(groups), (unsigned int)IP_IMPORT_COMBO_MAX));
 	const Held held = Find(importPicked);
-	importIntoIndex = held.kind == GroupKind ? held.index + 1 :
-		held.kind == RuleKind ? held.group + 1 : 0;
+	FillImportGroups(held.kind == GroupKind ? held.index : held.kind == RuleKind ? held.group : -1);
 
 	const std::vector<std::string> files = FilterSource::Options(BH::itemFilterSource);
 	importFileBox->SetOptions(files);
@@ -1402,6 +1494,25 @@ void ItemPanel::BeginImporting() {
 	importReads++;
 	importTicks++;
 	wantNameFocus = true;
+}
+
+// Offers a new group and those that can be added to, which are the ones with nothing
+// locked in the way, with the one chosen picked where it is among them.
+void ItemPanel::FillImportGroups(int chosen) {
+	importGroupsStamp = modelStamp;
+	importGroups.clear();
+	importIntoIndex = 0;
+	std::vector<std::string> names(1, IP_IMPORT_NEW_GROUP);
+	for (unsigned int g = 0; g < model.groups.size(); g++) {
+		if (!CanPutRule(model, { g, (unsigned int)model.groups[g].rules.size() }))
+			continue;
+		names.push_back(GroupLabel(model.groups[g]));
+		importGroups.push_back((int)g);
+		if ((int)g == chosen)
+			importIntoIndex = (unsigned int)importGroups.size();
+	}
+	importIntoBox->SetOptions(names);
+	importIntoBox->SetXSize((std::min)(ComboWidth(names), (unsigned int)IP_IMPORT_COMBO_MAX));
 }
 
 // Reads the lines again wherever what they come from has changed, or the model
@@ -1457,8 +1568,8 @@ void ItemPanel::ReadImportSource() {
 
 // The group lines with no heading go into, -1 for a new one.
 int ItemPanel::ImportInto() {
-	return importIntoIndex > 0 && importIntoIndex <= model.groups.size() ?
-		(int)importIntoIndex - 1 : -1;
+	return importIntoIndex > 0 && importIntoIndex <= importGroups.size() ?
+		importGroups[importIntoIndex - 1] : -1;
 }
 
 // What a new group of lines with no heading is called: the filter file's name,
@@ -1718,6 +1829,8 @@ void ItemPanel::DoImport() {
 		}
 	}
 
+	if (importGroupsStamp != modelStamp)
+		FillImportGroups(ImportInto());
 	ReadImportSource();
 	if (importCommented != importCommentedTaken) {
 		importCommentedTaken = importCommented;
@@ -1795,6 +1908,10 @@ void ItemPanel::DoSwitch(const Held& held) {
 	bool* on = SwitchOf(held);
 	if (!on)
 		return;
+	if (Stays(held)) {
+		Toasthook::Show(WhyKept(held));
+		return;
+	}
 	*on = !*on;
 	if (IsInHand(held)) {
 		enabled = *on;
@@ -1803,9 +1920,51 @@ void ItemPanel::DoSwitch(const Held& held) {
 	Commit();
 }
 
+bool ItemPanel::Locked(const Held& held) const {
+	return held.kind == GroupKind ? model.groups[held.index].locked :
+		held.kind == RuleKind && IsLocked(model, { (unsigned int)held.group, (unsigned int)held.index });
+}
+
+bool ItemPanel::Stays(const Held& held) const {
+	return held.kind == GroupKind ? HoldsLocked(model.groups[held.index]) : Locked(held);
+}
+
+// NULL for what cannot be locked by itself.
+bool* ItemPanel::LockOf(const Held& held) {
+	return held.kind == GroupKind ? &model.groups[held.index].locked :
+		held.kind == RuleKind ? &model.groups[held.group].rules[held.index].locked : NULL;
+}
+
+// A rule in a locked group is left as it is, as its own lock would make no difference
+// yet. What is in hand is let go of as it is locked: one just made is kept, and what
+// was typed is put in it first.
+void ItemPanel::DoLock(const Held& held) {
+	if (!LockOf(held) || (held.kind == RuleKind && model.groups[held.group].locked))
+		return;
+	const bool inHand = IsInHand(held);
+	if (inHand && !importing)
+		Collect();
+	bool* locked = LockOf(held);
+	*locked = !*locked;
+	Commit();
+	if (inHand) {
+		DropFocus();
+		creating = false;
+	}
+}
+
+// Why something that stays does.
+std::string ItemPanel::WhyKept(const Held& held) const {
+	if (held.kind == GroupKind)
+		return model.groups[held.index].locked ? "This group is locked" : "A rule in this group is locked";
+	return model.groups[held.group].locked ? "This rule's group is locked" : "This rule is locked";
+}
+
 // What is in hand has a box with its name in, which is given the new one along with
 // it. A tier keeps its name where the one typed is nothing or another tier's.
 void ItemPanel::DoRename(const Held& held, const std::string& typed) {
+	if (Locked(held))
+		return;
 	const std::string name = Trim(typed);
 	std::string* called = held.kind == PartKind ? &model.nameParts[held.index].name :
 		held.kind == TestKind ? &model.testItems[held.index].name :
@@ -1830,17 +1989,25 @@ void ItemPanel::OpenMenu(int id, unsigned int x, unsigned int y) {
 	const Held held = Find(id);
 	if (held.kind == NoKind)
 		return;
-	std::vector<MenuItem> items(1, MenuItem("Rename"));
+	const bool locked = Locked(held);
+	std::vector<MenuItem> items(1, MenuItem("Rename", !locked));
 	std::vector<MenuAsk> asks(1, AskRename);
 	if (const bool* on = SwitchOf(held)) {
-		items.push_back(MenuItem(*on ? "Disable" : "Enable"));
+		items.push_back(MenuItem(*on ? "Disable" : "Enable", !Stays(held)));
 		asks.push_back(AskSwitch);
 	}
+	if (LockOf(held)) {
+		items.push_back(MenuItem(locked ? "Unlock" : "Lock",
+			held.kind != RuleKind || !model.groups[held.group].locked));
+		asks.push_back(AskLock);
+	}
 	if (held.kind == RuleKind) {
+		const RulePlace from = { (unsigned int)held.group, (unsigned int)held.index };
 		std::vector<std::string> names;
 		std::vector<int> groups;
 		for (int g = 0; g < (int)model.groups.size(); g++) {
-			if (g == held.group)
+			if (g == held.group || !CanMoveRule(model, from,
+					{ (unsigned int)g, (unsigned int)model.groups[g].rules.size() }))
 				continue;
 			names.push_back(GroupLabel(model.groups[g]));
 			groups.push_back(g);
@@ -1853,7 +2020,7 @@ void ItemPanel::OpenMenu(int id, unsigned int x, unsigned int y) {
 			}));
 		asks.push_back(AskMove);
 	}
-	items.push_back(MenuItem("Delete", true, true));
+	items.push_back(MenuItem("Delete", !Stays(held), true));
 	asks.push_back(AskDelete);
 	OpenRowMenu(x, y, items, [this, id, asks](unsigned int item) {
 		menuAsk = asks[item];
@@ -1880,6 +2047,8 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 		ListDrag::Move(model.testItems, (unsigned int)index, move.at);
 	} else if (view == RulesView && move.parent < 0 && index >= 0 &&
 			(std::max)(index, at) < (int)model.groups.size()) {
+		if (!CanMoveGroup(model, (unsigned int)index, move.at))
+			return;
 		kind = GroupKind;
 		ListDrag::Move(model.groups, (unsigned int)index, move.at);
 		MoveFolds((unsigned int)index, move.at);
@@ -1891,6 +2060,9 @@ void ItemPanel::DoMove(const MarkerListMove& move) {
 		kind = RuleKind;
 		inGroup = (int)ruleAt[flat].first;
 		index = (int)ruleAt[flat].second;
+		if (!CanMoveRule(model, { (unsigned int)inGroup, (unsigned int)index },
+				{ (unsigned int)toGroup, move.at }))
+			return;
 		std::vector<ItemForge::Rule>& from = model.groups[inGroup].rules;
 		const ItemForge::Rule carried = from[index];
 		from.erase(from.begin() + index);
@@ -1926,6 +2098,8 @@ void ItemPanel::DoRequests() {
 		list->Rename(menuRow);
 	} else if (asked == AskSwitch) {
 		DoSwitch(of);
+	} else if (asked == AskLock) {
+		DoLock(of);
 	} else if (asked == AskMove && of.kind == RuleKind && menuGroup < (int)model.groups.size()) {
 		MarkerListMove to = {};
 		to.id = menuRow;
@@ -1953,6 +2127,21 @@ void ItemPanel::DoRequests() {
 	if (list->TakeRemove(id) && IsInHand(Find(id))) {
 		importing = false;
 		AskToDeleteEditing();
+	}
+	if (wantLock && !importing)
+		DoLock(InHandNow());
+	wantLock = false;
+
+	const int ticked = groupTicked, clicked = groupClicked;
+	groupTicked = groupClicked = -1;
+	if (editingKind == GroupKind && !importing) {
+		const int held = (int)model.groups[editingIndex].rules.size();
+		if (ticked >= 0 && ticked < held)
+			DoSwitch({ RuleKind, editingIndex, ticked });
+		if (clicked >= 0 && clicked < held) {
+			Pick(RuleId(FlatIndex(editingIndex, clicked)));
+			list->KeepShown(list->GetSelected());
+		}
 	}
 	unsigned int menuX, menuY;
 	if (list->TakeMenu(id, menuX, menuY))
@@ -2070,7 +2259,7 @@ void ItemPanel::DoRequests() {
 	// Only while what was asked about is still the one in hand, which a reload
 	// from another client could have changed under the dialog.
 	bool confirmed = removeConfirmed && removeKind == editingKind &&
-		removeGroup == editingGroup && removeIndex == editingIndex;
+		removeGroup == editingGroup && removeIndex == editingIndex && !Stays(InHandNow());
 	removeConfirmed = false;
 	if (confirmed) {
 		if (editingKind == TierKind) {
@@ -2119,6 +2308,10 @@ void ItemPanel::DoRequests() {
 // What goes with the one in hand is said in the question: a group's rules, and
 // the rules that take their look from a tier, which keep it as their own.
 void ItemPanel::AskToDeleteEditing() {
+	if (Stays(InHandNow())) {
+		Toasthook::Show(WhyKept(InHandNow()));
+		return;
+	}
 	// One not yet kept is taken out as Discard takes it out, without asking.
 	if (creating) {
 		CancelCreating();
@@ -2170,21 +2363,97 @@ void ItemPanel::AskToDeleteEditing() {
 	AskToDelete(title, question, [this]() { removeConfirmed = true; });
 }
 
+// Which rules are locked by themselves has a column where any is.
+void ItemPanel::SetGroupColumns(bool withLocks) {
+	std::vector<TableColumn> columns(1, TableColumn("", CHECK_BOX_SIZE).Aligned(Center));
+	if (withLocks)
+		columns.push_back(TableColumn("", IP_GROUP_LOCK_WIDTH).Aligned(Center));
+	columns.push_back(TableColumn("Rule", 80, 4).Wrapping(IP_GROUP_CELL_MOST));
+	columns.push_back(TableColumn("Matches", 80, 4, Tokens::Text::Value).Wrapping(IP_GROUP_CELL_MOST));
+	columns.push_back(TableColumn(IP_PREVIEW_LABEL, 70, 3));
+	columns.push_back(TableColumn("Tier", 30, 1, Tokens::Text::Value));
+	groupTable->SetColumns(columns);
+}
+
+// Gives the table the rules of the group in hand, again once any of them or what they
+// are judged by has changed. Where all that has is which are on only the boxes change,
+// so the table stays as it is under a click.
+void ItemPanel::ShowGroup() {
+	const bool another = groupShownIndex != editingIndex;
+	if (!another && groupShownStamp == modelStamp && groupShownItems == itemEntriesFrom)
+		return;
+	groupShownIndex = editingIndex;
+	groupShownStamp = modelStamp;
+
+	const ItemForge::Group& now = model.groups[editingIndex];
+	Filter shown;
+	shown.tiers = model.tiers;
+	shown.nameParts = model.nameParts;
+	shown.groups.push_back(now);
+	shown.groups[0].name.clear();
+	shown.groups[0].enabled = true;
+	for (ItemForge::Rule& each : shown.groups[0].rules)
+		each.enabled = true;
+	if (!another && groupShownItems == itemEntriesFrom && shown == groupShown) {
+		for (unsigned int r = 0; r < now.rules.size(); r++)
+			groupTable->SetRowTicked((int)r, now.rules[r].enabled);
+		groupSaid->SetText(GroupSaid(now, groupUnread));
+		return;
+	}
+	groupShown = shown;
+	groupShownItems = itemEntriesFrom;
+
+	Compiled compiled(shown, ItemDisplay::FilterSettings(), &groupReadings);
+	std::vector<std::string> problems(now.rules.size());
+	for (const Problem& problem : compiled.Problems())
+		if (problem.where == Problem::InRule)
+			problems[problem.index] = problem.message;
+
+	const bool locks = !now.locked && HoldsLocked(now);
+	groupUnread = 0;
+	std::vector<TableRow> rows;
+	for (unsigned int r = 0; r < now.rules.size(); r++) {
+		const ItemForge::Rule& each = now.rules[r];
+		const ConditionRows::Rows asked = ConditionRows::Read(each.condition);
+		if (problems[r].empty())
+			problems[r] = ItemNames::Backwards(asked);
+		groupUnread += problems[r].empty() ? 0 : 1;
+
+		TableRow row;
+		row.push_back(TableCell().Ticked(each.enabled).Fixed(now.locked || each.locked));
+		if (locks)
+			row.push_back(each.locked ? TableCell().Marked(Icons::Lock) : TableCell());
+		row.push_back(each.name.empty() ? TableCell(IP_NAMELESS).Colored(Tokens::Text::Muted) :
+			TableCell(each.name));
+		row.push_back(problems[r].empty() ? TableCell(ConditionSaid(each.condition)) :
+			TableCell("Matches nothing: " + problems[r]).Colored(Tokens::Text::Danger));
+		if (each.hide) {
+			row.push_back(TableCell(IP_HIDDEN_TEXT));
+			row.push_back(TableCell());
+		} else {
+			row.push_back(!problems[r].empty() ? TableCell() :
+				TableCell(OnOneLine(ItemSample::Show(compiled, 0, r,
+					ItemSample::Sample(asked, LookUpItem)).label)));
+			row.push_back(each.tier.empty() ? TableCell("None").Colored(Tokens::Text::Muted) :
+				TableCell(each.tier));
+		}
+		rows.push_back(row);
+	}
+	groupTable->SetRows(std::vector<TableRow>());
+	SetGroupColumns(locks);
+	groupTable->SetEmptyText(now.locked ? IP_GROUP_EMPTY_LOCKED : IP_GROUP_EMPTY);
+	const unsigned int top = another ? 0 : groupTable->GetFirstVisibleRow();
+	groupTable->SetRows(rows);
+	groupTable->SetScrollTop(top);
+	groupSaid->SetText(GroupSaid(now, groupUnread));
+}
+
 void ItemPanel::UpdateActions() {
 	viewTabs->SetSelected(view);
 	importAction->SetPressed(importing);
 
-	if (editingKind == GroupKind) {
-		const std::vector<ItemForge::Rule>& held = model.groups[editingIndex].rules;
-		size_t used = 0;
-		for (const ItemForge::Rule& each : held)
-			used += each.enabled ? 1 : 0;
-		std::string said = held.empty() ? std::string("No rules yet. + Rule adds one here.") :
-			std::to_string(held.size()) + (held.size() == 1 ? " rule, " : " rules, ") +
-			std::to_string(used) + " switched on.";
-		if (groupSaid->GetText() != said)
-			groupSaid->SetText("%s", said.c_str());
-	}
+	if (editingKind == GroupKind)
+		ShowGroup();
 	if (importing) {
 		ShowImportRows();
 		ShowImportDetail();
@@ -2443,16 +2712,8 @@ void ItemPanel::Sync() {
 		}
 	}
 
-	if (!importing) {
-		switch (editingKind) {
-		case TierKind: CollectTier(); break;
-		case PartKind: CollectPart(); break;
-		case TestKind: CollectTest(); break;
-		case GroupKind: CollectGroup(); break;
-		case RuleKind: CollectRule(); break;
-		default: break;
-		}
-	}
+	if (!importing)
+		Collect();
 	form->Sync(itemEntries);
 	testForm->Sync(itemEntries);
 	if (view == TesterView)
@@ -2528,7 +2789,7 @@ void ItemPanel::AppendRows(std::vector<MarkerListRow>& listed) {
 MarkerListRow ItemPanel::GroupRow(unsigned int index) const {
 	const ItemForge::Group& each = model.groups[index];
 	return MarkerListRow::Group(PlaceId((int)index), GroupLabel(each))
-		.Switched(each.enabled).Movable().Removable().Named(each.name);
+		.Switched(each.enabled).Locked(each.locked).Movable().Removable().Named(each.name);
 }
 
 // The row of a rule, by its place among them all.
@@ -2537,7 +2798,8 @@ MarkerListRow ItemPanel::RuleRow(unsigned int flat) const {
 	const ItemForge::Rule& each = in.rules[ruleAt[flat].second];
 	return MarkerListRow::Marker(RuleId((int)flat), ruleLabels[flat],
 		each.hide ? Look().marker : Resolve(model, each).marker)
-		.Switched(each.enabled, !in.enabled).Under(1).Movable().Removable().Named(each.name);
+		.Switched(each.enabled, !in.enabled).Locked(each.locked, in.locked).Under(1)
+		.Movable().Removable().Named(each.name);
 }
 
 void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,
@@ -2571,6 +2833,7 @@ void ItemPanel::MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWi
 	if (importShowWidth == 0)
 		importShowWidth = importShowChoice->GetXSize();
 	detailMinWidth = (std::max)(detailMinWidth, labelWidth + importShowWidth + editPage->Gutter());
+	detailMinWidth = (std::max)(detailMinWidth, groupMinWidth);
 
 	// The name, the least of the page and the preview.
 	detailHeight = (std::max)(detailHeight, (unsigned int)(MAP_ICON_ROW_HEIGHT + Tokens::Space::XS +
@@ -2599,6 +2862,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	bool editing = editingKind != NoKind && !importing && !testing;
 	bool onTier = editing && editingKind == TierKind;
 	bool onRule = editing && editingKind == RuleKind;
+	bool onGroup = editing && editingKind == GroupKind;
 	bool onPart = editing && editingKind == PartKind;
 
 	// Only where the list has nothing in it to pick.
@@ -2623,7 +2887,27 @@ void ItemPanel::ShowExtra(int selectedId) {
 	editForm->SetActive(editing || testing);
 	nameRow->SetActive(editing || onTest);
 	enabledSlot->SetActive(editing && !onTier);
-	groupOffRow->SetActive(onRule && enabled && !model.groups[editingGroup].enabled);
+	lockSlot->SetActive(onRule || onGroup);
+	pageRegion->SetActive(!onGroup);
+	groupForm->SetActive(onGroup);
+	groupSaidRow->SetActive(onGroup && !model.groups[editingIndex].rules.empty());
+
+	const bool locked = (onRule || onGroup) && Locked(InHandNow());
+	const bool stays = (onRule || onGroup) && Stays(InHandNow());
+	const bool underLocked = onRule && model.groups[editingGroup].locked;
+	lockAction->SetLabel(locked ? "Unlock" : "Lock");
+	lockAction->SetEnabled(!underLocked);
+	nameBox->SetEnabled(!locked);
+	enabledToggle->SetEnabled(!stays);
+	editPage->SetReadOnly(locked);
+	// Greyed like the box, the hint would read as what is in it.
+	descriptionBox->SetPlaceholder(locked ? "" : IP_DESCRIPTION_HINT);
+	lockedRow->SetActive(stays);
+	lockedBanner->SetText(onGroup ? (locked ? IP_GROUP_LOCKED : IP_GROUP_HOLDS) :
+		underLocked ? IP_UNDER_LOCKED : IP_RULE_LOCKED);
+	offRow->SetActive((onRule && enabled && !model.groups[editingGroup].enabled) ||
+		(onGroup && !enabled && !model.groups[editingIndex].rules.empty()));
+	offBanner->SetText(onGroup ? IP_GROUP_OFF : IP_UNDER_OFF);
 	previewForm->SetActive(onTier || onRule || onPart ||
 		(testing && testPick.IsOne() && testTrace.judged));
 
@@ -2643,7 +2927,7 @@ void ItemPanel::ShowExtra(int selectedId) {
 	if (editing || testing || importing)
 		LayOutNow();
 	ShowImportPage(detailed);
-	ShowPage(editing);
+	ShowPage(editing && !onGroup);
 	ShowTestPage(testing);
 	previewTile->SetLook(previewLook);
 }
@@ -2712,7 +2996,6 @@ void ItemPanel::ShowPage(bool editing) {
 	typedef Flexhook::Rule Rule;
 	bool onTier = editing && editingKind == TierKind;
 	bool onRule = editing && editingKind == RuleKind;
-	bool onGroup = editing && editingKind == GroupKind;
 	bool onPart = editing && editingKind == PartKind;
 	bool tiered = onRule && !rule.tier.empty();
 	bool hides = onRule && doesIndex == 1;
@@ -2813,9 +3096,6 @@ void ItemPanel::ShowPage(bool editing) {
 		editPage->Add(partDescriptionRow);
 		editPage->EndPart();
 		matches();
-	} else if (onGroup) {
-		editPage->Add(groupRows[0]);
-		editPage->Add(groupRows[1]);
 	}
 	editPage->End();
 }
@@ -2845,7 +3125,7 @@ std::string ItemPanel::GetStatus() {
 	if (!status.empty())
 		return status;
 	if (!(*BH::MiscToggles2)["Advanced Item Display"].state)
-		return "Not used while Advanced item display is off";
+		return "Not used while Item filter is off";
 	if (!ItemDisplay::ForgeEnabled())
 		return "Not used while Use Forge item rules is off";
 	if (importing)

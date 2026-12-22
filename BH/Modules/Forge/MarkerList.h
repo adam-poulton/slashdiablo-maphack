@@ -53,6 +53,11 @@ struct MarkerListRow {
 	State state;
 	bool muted;
 
+	// Whether what it stands for is locked, by itself or with what it belongs to. The
+	// first has a lock where a handle would be, and the second while it is pointed at.
+	bool locked;
+	bool underLocked;
+
 	// The order of what it stands for is the user's, so it can be carried to
 	// another place among the ones beside it, or into another group, by the handle
 	// that is ahead of it while it is pointed at.
@@ -72,7 +77,8 @@ struct MarkerListRow {
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
 	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
-		state(Unstated), muted(false), movable(false), removable(false), nameable(false) {};
+		state(Unstated), muted(false), locked(false), underLocked(false), movable(false),
+		removable(false), nameable(false) {};
 
 	// The same row, saying how it is set.
 	MarkerListRow Switched(bool on, bool underSomethingOff = false) const {
@@ -84,6 +90,17 @@ struct MarkerListRow {
 
 	// Whether it is on, and so is what it belongs to.
 	bool InUse() const { return state == On && !muted; };
+
+	// The same row, saying whether it is locked.
+	MarkerListRow Locked(bool itself, bool underSomethingLocked = false) const {
+		MarkerListRow row = *this;
+		row.locked = itself;
+		row.underLocked = underSomethingLocked;
+		return row;
+	};
+
+	// Whether it is to stay as it is and where it is.
+	bool IsLocked() const { return locked || underLocked; };
 
 	// The same row, under so many groups.
 	MarkerListRow Under(unsigned int groups) const {
@@ -150,7 +167,8 @@ struct MarkerListRow {
 	bool operator==(const MarkerListRow& other) const {
 		return caption == other.caption && group == other.group && depth == other.depth &&
 			id == other.id && plain == other.plain && state == other.state &&
-			muted == other.muted && movable == other.movable && removable == other.removable &&
+			muted == other.muted && locked == other.locked && underLocked == other.underLocked &&
+			movable == other.movable && removable == other.removable &&
 			nameable == other.nameable && name == other.name &&
 			label == other.label && help == other.help && style == other.style;
 	};
@@ -197,6 +215,11 @@ struct MarkerListMove {
 // A row's cross, and the keys that switch the row picked or take it out, are asked
 // after in the same way: the list changes nothing itself, and says which row was to
 // be switched or taken out.
+//
+// A row that is locked has no handle, no cross and no box to rename it in, and nothing
+// under it can be carried up past it, or into it where it is a group. A group with a
+// locked row in it stays where it is as well, but can be renamed. The keys are still
+// asked after for either, so that the owner can say why nothing came of them.
 //
 // A double click on the name of a row that can be renamed puts a box over it, with
 // the name in it selected. Enter or a click anywhere else keeps what is typed, for
@@ -291,6 +314,8 @@ class MarkerListhook : public Drawing::Hook, public Drawing::Overlay {
 		// All of these assume the lock is held.
 		bool Searching() const { return !needle.empty(); };
 		bool Narrowed() const { return Searching() || showing != ShowAll; };
+		// Whether a row is locked, or anything under it is.
+		bool HoldsLocked(unsigned int index) const;
 		void Reshow();
 		const Fit& Fitted(unsigned int place);
 		unsigned int MaxFirst() const;

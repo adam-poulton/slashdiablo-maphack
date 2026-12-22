@@ -179,13 +179,14 @@ namespace ItemForge {
 			onto.noTracking = from.noTracking;
 	}
 
-	Rule::Rule() : enabled(true), hide(false), sets(AllParts), plainName(false) {}
+	Rule::Rule() : enabled(true), hide(false), sets(AllParts), plainName(false),
+		locked(false) {}
 
 	bool Rule::operator==(const Rule& other) const {
 		return name == other.name && enabled == other.enabled &&
 			condition == other.condition && hide == other.hide && tier == other.tier &&
 			sets == other.sets && look == other.look && description == other.description &&
-			plainName == other.plainName;
+			plainName == other.plainName && locked == other.locked;
 	}
 
 	void NormalizeLook(Look& look) {
@@ -639,27 +640,27 @@ namespace ItemForge {
 
 	Verdict Compiled::Judge(const ItemFacts& facts, const FilterContext& context) {
 		const Filter& source = impl->source;
-		Verdict verdict;
-
-		for (unsigned int g = 0; g < source.groups.size() && !verdict.claimed; g++) {
+		for (unsigned int g = 0; g < source.groups.size(); g++) {
 			const Group& group = source.groups[g];
 			if (!group.enabled)
 				continue;
-			for (unsigned int r = 0; r < group.rules.size(); r++) {
-				if (!group.rules[r].enabled || !impl->rules[g][r]->Matches(facts, context))
-					continue;
-				verdict.claimed = true;
-				verdict.group = g;
-				verdict.rule = r;
-				break;
-			}
+			for (unsigned int r = 0; r < group.rules.size(); r++)
+				if (group.rules[r].enabled && impl->rules[g][r]->Matches(facts, context))
+					return ClaimedBy(g, r, facts, context);
 		}
-		if (!verdict.claimed)
-			return verdict;
+		return Verdict();
+	}
 
-		const Rule& rule = source.groups[verdict.group].rules[verdict.rule];
+	Verdict Compiled::ClaimedBy(unsigned int inGroup, unsigned int index, const ItemFacts& facts,
+			const FilterContext& context) {
+		const Filter& source = impl->source;
+		const Rule& rule = source.groups[inGroup].rules[index];
+		Verdict verdict;
+		verdict.claimed = true;
+		verdict.group = inGroup;
+		verdict.rule = index;
 		verdict.hide = rule.hide;
-		verdict.look = impl->looks[verdict.group][verdict.rule];
+		verdict.look = impl->looks[inGroup][index];
 		verdict.description = rule.description;
 
 		std::string name = NameToken;

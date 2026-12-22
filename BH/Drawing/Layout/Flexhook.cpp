@@ -25,6 +25,10 @@ bool FlexContent::IsActive() {
 	return box->IsActive();
 }
 
+bool FlexContent::IsEnabled() {
+	return box->IsEnabled();
+}
+
 HookVisibility FlexContent::GetVisibility() {
 	return box->GetScreen();
 }

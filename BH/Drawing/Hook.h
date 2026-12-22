@@ -23,6 +23,10 @@ namespace Drawing {
 			virtual unsigned int GetYSize() = 0;
 			virtual bool IsActive() = 0;
 
+			// Whether what is in the group answers input. A group inside a hook asks
+			// that hook, so switching off a container switches off all it holds.
+			virtual bool IsEnabled() { return true; };
+
 			// Which screen the group is on, which is the screen every hook in it
 			// is on: a hook in a group carries Group rather than a screen of its
 			// own, so this is the only thing that can answer for it.
@@ -215,8 +219,9 @@ namespace Drawing {
 			bool IsShown() { return active; };
 
 
-			//Returns whether the hook answers input. A disabled hook is still
-			//drawn, and draws itself dimmed to say so.
+			//Returns whether the hook answers input, which it does not where the
+			//group it is in does not. A disabled hook is still drawn, and draws
+			//itself dimmed to say so.
 			bool IsEnabled();
 
 			//Sets whether the hook answers input.

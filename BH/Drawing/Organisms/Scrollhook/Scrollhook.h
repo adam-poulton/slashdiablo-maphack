@@ -37,6 +37,7 @@ namespace Drawing {
 			unsigned int GetXSize();
 			unsigned int GetYSize();
 			bool IsActive();
+			bool IsEnabled();
 
 			// Whatever the box itself is on, which for a box inside a panel is
 			// whatever that panel's window is on.

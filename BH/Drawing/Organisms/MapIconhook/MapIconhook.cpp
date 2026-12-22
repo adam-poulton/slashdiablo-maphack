@@ -348,6 +348,10 @@ bool MapIconContent::IsActive() {
 	return editor->IsActive();
 }
 
+bool MapIconContent::IsEnabled() {
+	return editor->IsEnabled();
+}
+
 HookVisibility MapIconContent::GetVisibility() {
 	return editor->GetScreen();
 }

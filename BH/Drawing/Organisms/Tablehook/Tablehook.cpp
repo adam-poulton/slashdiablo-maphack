@@ -317,7 +317,7 @@ bool Tablehook::HasTick(int row) {
 	if (row < 0 || row >= (int)rows.size())
 		return false;
 	for (const TableCell& cell : rows[row])
-		if (cell.tick >= 0)
+		if (cell.tick >= 0 && !cell.fixed)
 			return true;
 	return false;
 }
@@ -554,7 +554,7 @@ int Tablehook::TickAt(unsigned int x, unsigned int y) {
 		return -1;
 	const int along = (int)(x - GetX());
 	for (unsigned int c = 0; c < spans.size() && c < rows[row].size(); c++) {
-		if (rows[row][c].tick >= 0 && along >= spans[c].at - TABLE_COLUMN_GAP / 2 &&
+		if (rows[row][c].tick >= 0 && !rows[row][c].fixed && along >= spans[c].at - TABLE_COLUMN_GAP / 2 &&
 				along < spans[c].at + spans[c].size + TABLE_COLUMN_GAP / 2)
 			return row;
 	}
@@ -767,7 +767,7 @@ void Tablehook::DrawCell(unsigned int row, unsigned int column, unsigned int y, 
 		const unsigned int x = GetX() + span.at + (span.size - CHECK_BOX_SIZE) / 2;
 		const bool pointed = lit && IsHovered() &&
 			TickAt((unsigned int)Hook::GetMouseX(), (unsigned int)Hook::GetMouseY()) == (int)row;
-		Checkhook::DrawBox(x, top, cell.tick > 0, true, pointed);
+		Checkhook::DrawBox(x, top, cell.tick > 0, !cell.fixed, pointed);
 		return;
 	}
 	if (cell.mark >= 0) {

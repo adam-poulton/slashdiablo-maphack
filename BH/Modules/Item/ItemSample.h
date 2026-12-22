@@ -94,4 +94,9 @@ namespace ItemSample {
 	// Every name part of the filter that the sample matches has its say.
 	Shown Show(const ItemForge::Filter& filter, const ItemForge::Rule& rule,
 		const Sample& sample, const ItemFilterSettings& settings);
+
+	// The same of a rule of a filter that is already made ready, for one that is asked
+	// of many of its rules.
+	Shown Show(ItemForge::Compiled& filter, unsigned int group, unsigned int rule,
+		const Sample& sample);
 }

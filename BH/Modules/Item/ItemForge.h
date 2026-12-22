@@ -90,6 +90,7 @@ namespace ItemForge {
 
 		std::string description;
 		bool plainName;			// the name as the game gives it, past the name parts
+		bool locked;			// kept as it is and where it is, as ItemForgeLocks has it
 
 		Rule();
 
@@ -97,17 +98,19 @@ namespace ItemForge {
 		bool operator!=(const Rule& other) const { return !(*this == other); }
 	};
 
-	// Rules kept together under a name and switched on and off together. A group
-	// asks nothing of an item itself.
+	// Rules kept together under a name, switched on and off together and locked
+	// together. A group asks nothing of an item itself.
 	struct Group {
 		std::string name;
 		bool enabled;
+		bool locked;			// and every rule in it with it
 		std::vector<Rule> rules;
 
-		Group() : enabled(true) {}
+		Group() : enabled(true), locked(false) {}
 
 		bool operator==(const Group& other) const {
-			return name == other.name && enabled == other.enabled && rules == other.rules;
+			return name == other.name && enabled == other.enabled && locked == other.locked &&
+				rules == other.rules;
 		}
 	};
 
@@ -295,6 +298,11 @@ namespace ItemForge {
 			const std::vector<Problem>& Problems() const;
 
 			Verdict Judge(const ItemFacts& facts, const FilterContext& context);
+
+			// What one rule makes of an item, as though it had claimed it: whatever
+			// its own condition, its switch and the rules ahead of it would say.
+			Verdict ClaimedBy(unsigned int group, unsigned int rule, const ItemFacts& facts,
+				const FilterContext& context);
 
 		private:
 			Compiled(const Compiled&);
