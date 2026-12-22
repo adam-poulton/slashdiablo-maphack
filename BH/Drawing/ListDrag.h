@@ -59,21 +59,39 @@ namespace Drawing {
 		// in none to any place among the rows either side of it that can be moved
 		// too. What is under a group goes with it. The place the row has already
 		// comes twice, above it and below it.
+		//
+		// With locked given, a locked row stays where it is, as does a group with one
+		// in it, a locked group takes no rows, and nothing goes up past a locked row it
+		// is under. The rows of a locked group are given as locked themselves.
 		inline std::vector<Landing> Landings(const std::vector<ListTree::Node>& nodes,
-				const std::vector<bool>& movable, unsigned int row) {
+				const std::vector<bool>& movable, unsigned int row,
+				const std::vector<bool>& locked = std::vector<bool>()) {
 			std::vector<Landing> landings;
 			if (row >= nodes.size())
 				return landings;
+			auto isLocked = [&](unsigned int each) { return each < locked.size() && locked[each]; };
+			for (unsigned int each = row; each < ListTree::End(nodes, row); each++)
+				if (isLocked(each))
+					return landings;
+			// The first row it can be put above.
+			unsigned int clear = row;
+			while (clear > 0 && !isLocked(clear - 1))
+				clear--;
+
 			const unsigned int depth = nodes[row].depth;
+			auto land = [&](int parent, unsigned int at, unsigned int before) {
+				if (before >= clear && (parent < 0 || !isLocked((unsigned int)parent)))
+					landings.push_back({ parent, at, before });
+			};
 			auto among = [&](int parent, unsigned int from, unsigned int end) {
 				unsigned int at = 0, each = from;
 				while (each < end && (parent >= 0 || movable[each])) {
-					landings.push_back({ parent, at, each });
+					land(parent, at, each);
 					if (each != row)
 						at++;
 					each = ListTree::End(nodes, each);
 				}
-				landings.push_back({ parent, at, each });
+				land(parent, at, each);
 			};
 
 			if (depth == 0) {

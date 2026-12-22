@@ -96,6 +96,31 @@ TEST_CASE("a row keeps to the rows beside it that can be moved") {
 		{ -1, 0, 3 }, { -1, 1, 4 }, { -1, 1, 5 }, { -1, 2, 6 } });
 }
 
+TEST_CASE("a locked row stays where it is, and so does a group with one in it") {
+	const std::vector<bool> movable(6, true);
+	const std::vector<bool> locked = { false, false, true, false, false, false };
+	CHECK(ListDrag::Landings(Rules(), movable, 2, locked).empty());
+	CHECK(ListDrag::Landings(Rules(), movable, 0, locked).empty());
+}
+
+TEST_CASE("a row goes no further up than under the last locked row above it") {
+	const std::vector<bool> movable(6, true);
+	const std::vector<bool> locked = { false, true, false, false, false, false };
+	CHECK(Plain(ListDrag::Landings(Rules(), movable, 5, locked)) == std::vector<std::vector<int>>{
+		{ 0, 1, 2 }, { 0, 2, 3 }, { 3, 0, 4 }, { 4, 0, 5 }, { 4, 0, 6 } });
+	CHECK(Plain(ListDrag::Landings(Rules(), movable, 4, locked)) == std::vector<std::vector<int>>{
+		{ -1, 1, 3 }, { -1, 2, 4 }, { -1, 2, 6 } });
+}
+
+TEST_CASE("a row goes down past what is locked, and into no locked group") {
+	const std::vector<bool> movable(6, true);
+	const std::vector<bool> locked = { false, false, false, false, true, true };
+	CHECK(Plain(ListDrag::Landings(Rules(), movable, 1, locked)) == std::vector<std::vector<int>>{
+		{ 0, 0, 1 }, { 0, 0, 2 }, { 0, 1, 3 }, { 3, 0, 4 } });
+	CHECK(Plain(ListDrag::Landings(Rules(), movable, 0, locked)) == std::vector<std::vector<int>>{
+		{ -1, 0, 0 }, { -1, 0, 3 }, { -1, 1, 4 }, { -1, 2, 6 } });
+}
+
 TEST_CASE("a row stepped past the end of its group goes into the next") {
 	const std::vector<ListDrag::Landing> landings = LandingsOf(Rules(), 2);
 	const int down = ListDrag::Beside(landings, 2, 1), up = ListDrag::Beside(landings, 2, -1);

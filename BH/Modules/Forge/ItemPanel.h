@@ -26,6 +26,7 @@ namespace Drawing {
 	class Combohook;
 	class Emptyhook;
 	class Inputhook;
+	class Paragraphhook;
 	class Segmentedhook;
 	class Tablehook;
 	class Listhook;
@@ -72,8 +73,15 @@ namespace Drawing {
 // group made to hold it, or to confirm. It is there like any other once it is
 // confirmed, saved or left for another row.
 //
+// A group's page is a table of the rules in it: which are switched on, what each
+// matches and what it makes of an item. A click on a row picks the rule.
+//
 // A row is renamed where it is with a double click, and a right click on it has a
-// menu that switches it, moves a rule to another group and deletes it.
+// menu that switches it, locks it, moves a rule to another group and deletes it.
+//
+// A rule or a group that is locked is only to be read until it is unlocked, and
+// stays where it is, as ItemForgeLocks has it. A new rule goes under whatever is
+// locked, which can be in another group than the one in hand.
 //
 // The controls edit a copy of what is in hand, which is put back into the
 // filter whenever it differs. Nothing holds a pointer into the filter itself,
@@ -176,6 +184,7 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* editForm;
 		Drawing::Flexhook* nameRow;
 		Drawing::Flexhook* pageRegion;
+		Drawing::Flexhook* groupForm;		// in the page's place, for a group
 		Drawing::Flexhook* previewForm;
 
 		// Whether the rule, tier or name part in hand was just made and has not
@@ -188,13 +197,34 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Inputhook* nameBox;
 		Drawing::Flexhook* enabledSlot;
 		Drawing::Togglehook* enabledToggle;
+		Drawing::Flexhook* lockSlot;
+		Drawing::Buttonhook* lockAction;
 
-		// Under the name of a rule that is on in a group that is off.
-		Drawing::Flexhook* groupOffRow;
+		// Under the name: that it is locked, and why it is not used though it, or
+		// what is in it, is switched on.
+		Drawing::Flexhook* lockedRow;
+		Drawing::Bannerhook* lockedBanner;
+		Drawing::Flexhook* offRow;
+		Drawing::Bannerhook* offBanner;
+
+		// What there is to say of the group in hand and the rules in it, as they were
+		// last shown: the filter they were judged by with every rule in it switched on,
+		// so that one being switched is no reason to fill the table again.
+		Drawing::Flexhook* groupSaidRow;
+		Drawing::Paragraphhook* groupSaid;
+		Drawing::Tablehook* groupTable;
+		unsigned int groupMinWidth = 0;
+		ItemForge::Filter groupShown;
+		ItemForge::Readings groupReadings;
+		int groupShownIndex = -1;
+		unsigned int groupShownStamp = 0;
+		size_t groupShownItems = 0;
+		unsigned int groupUnread = 0;		// the rules whose condition cannot be read
+		int groupTicked = -1, groupClicked = -1;	// the row whose box, or which itself, was clicked
 
 		// The rows of the page, of which whatever is picked is given those it
 		// has a use for: what heads each part of it, a rule's look or a tier's,
-		// what a name part does and what a group holds.
+		// and what a name part does.
 		Drawing::Fold nameFold;
 		Drawing::Fold testItemFold, testVerdictFold;
 		Drawing::Flexhook* lookSection;
@@ -211,7 +241,6 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* partDoesRow;
 		Drawing::Flexhook* partWithRow;
 		Drawing::Flexhook* partDescriptionRow;
-		Drawing::Flexhook* groupRows[2];
 
 		// Each label of the page with the row it starts, which is given the
 		// column every label shares; and the fields of the rows that hold two.
@@ -219,7 +248,6 @@ class ItemPanel : public MarkerPanel {
 		FieldPairs fields;
 
 		Drawing::Texthook* silentText;
-		Drawing::Texthook* groupSaid;
 
 		Drawing::Combohook* tierBox;
 		Drawing::Checkhook* ownLabelCheck;
@@ -298,6 +326,8 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* importIntoField;
 		Drawing::Combohook* importIntoBox;
 		unsigned int importIntoIndex;
+		std::vector<int> importGroups;			// the group each option after the first stands for,
+		unsigned int importGroupsStamp = 0;		// as the model then was
 		Drawing::Flexhook* importCommentedRow;
 		Drawing::Checkhook* importCommentedCheck;
 		bool importCommented;
@@ -380,6 +410,7 @@ class ItemPanel : public MarkerPanel {
 		int wantTest = -1;					// the row of the item clicked on the board
 		bool wantGoToRule;
 		bool wantPlay;
+		bool wantLock = false;
 		int wantView = -1;					// the tab clicked over the list
 		bool importSubmitted = false;
 		bool importCancelled = false;
@@ -389,7 +420,7 @@ class ItemPanel : public MarkerPanel {
 
 		// What was picked from the menu of a row, the row's id, and the group a rule
 		// is to be moved to.
-		enum MenuAsk { AskNothing, AskRename, AskSwitch, AskMove, AskDelete };
+		enum MenuAsk { AskNothing, AskRename, AskSwitch, AskLock, AskMove, AskDelete };
 		MenuAsk menuAsk = AskNothing;
 		int menuRow = -1, menuGroup = -1;
 
@@ -429,7 +460,7 @@ class ItemPanel : public MarkerPanel {
 		MarkerListRow RuleRow(unsigned int flat) const;
 		void RefreshRules();
 		int FlatIndex(int group, int index) const;
-		int TargetGroup();
+		unsigned int TargetGroup() const;
 		void InsertRule(const ItemForge::Rule& added, int group, int index);
 		void CreateRule(const ItemForge::Rule& added, bool first);
 		void BeginCreating(int from);
@@ -455,8 +486,18 @@ class ItemPanel : public MarkerPanel {
 		bool IsInHand(const Held& held) const {
 			return held.kind == editingKind && held.group == editingGroup && held.index == editingIndex;
 		}
+		Held InHandNow() const { return Held(editingKind, editingGroup, editingIndex); }
 		bool* SwitchOf(const Held& held);
 		void DoSwitch(const Held& held);
+
+		// Whether something is locked, by itself or with its group, and whether it or
+		// anything in it is, which keeps it in the filter, where it is and switched as
+		// it is.
+		bool Locked(const Held& held) const;
+		bool Stays(const Held& held) const;
+		bool* LockOf(const Held& held);
+		void DoLock(const Held& held);
+		std::string WhyKept(const Held& held) const;
 		void DoRename(const Held& held, const std::string& typed);
 		void OpenMenu(int id, unsigned int x, unsigned int y);
 		void CloseFoldGap(int removed);
@@ -475,13 +516,16 @@ class ItemPanel : public MarkerPanel {
 		void UpdateTester();
 		void AddTest(const ItemForge::TestItem& added);
 		void DropFocus();
+		void Collect();
 		void CollectTier();
 		void CollectRule();
+		void FollowTier();
 		void CollectGroup();
 		void CollectPart();
 		void CollectTest();
 		void DoRequests();
 		void BeginImporting();
+		void FillImportGroups(int chosen);
 		void ReadImportSource();
 		int ImportInto();
 		std::string ImportUnheaded();
@@ -492,6 +536,8 @@ class ItemPanel : public MarkerPanel {
 		void ShowImportPage(bool shown);
 		void DoImport();
 		void StopImporting();
+		void SetGroupColumns(bool withLocks);
+		void ShowGroup();
 		void UpdateActions();
 		void UpdatePreview();
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);
@@ -518,7 +564,7 @@ class ItemPanel : public MarkerPanel {
 
 		// Puts a rule made elsewhere first in the group in hand and picks it, as the
 		// panel next draws. First, so that no wider rule of the group claims its
-		// items ahead of it.
+		// items ahead of it, but for what is locked, which it goes under.
 		void AddRule(const ItemForge::Rule& rule) { handedRules.push_back(rule); };
 
 		// A rule, a tier or a name part just made, or what an import adds.

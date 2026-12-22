@@ -29,6 +29,10 @@ bool MultiComboContent::IsActive() {
 	return box->IsActive() && box->IsListOpen();
 }
 
+bool MultiComboContent::IsEnabled() {
+	return box->IsEnabled();
+}
+
 HookVisibility MultiComboContent::GetVisibility() {
 	return box->GetScreen();
 }

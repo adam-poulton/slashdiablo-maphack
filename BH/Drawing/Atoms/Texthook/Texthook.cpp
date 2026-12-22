@@ -266,7 +266,7 @@ std::vector<std::string> Texthook::WrapBalanced(const std::string& text,
 }
 
 // Starts from a proportional guess, so wide text doesn't need a measurement per
-// character.
+// character. The cut leaves no half of one of the game's colour codes behind.
 std::string Texthook::Fit(const std::string& text, unsigned int width,
 		unsigned int font) {
 	if (text.length() == 0 || width == 0)
@@ -280,7 +280,11 @@ std::string Texthook::Fit(const std::string& text, unsigned int width,
 	if (length > text.length())
 		length = text.length();
 	while (length > 0) {
-		std::string candidate = text.substr(0, length) + TEXT_ELLIPSIS;
+		std::string kept = text.substr(0, length);
+		const size_t code = kept.rfind('\377');
+		if (code != std::string::npos && code + 3 > kept.length())
+			kept.erase(code);
+		std::string candidate = kept + TEXT_ELLIPSIS;
 		if ((unsigned int)GetTextSize(candidate, font).x <= width)
 			return candidate;
 		length--;

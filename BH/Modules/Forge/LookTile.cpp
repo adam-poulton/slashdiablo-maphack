@@ -1,6 +1,5 @@
 #include "LookTile.h"
 #include <algorithm>
-#include "ForgeControls.h"
 #include "GroundLines.h"
 #include "../../Drawing/Atoms/Boxhook/Boxhook.h"
 #include "../../Drawing/Atoms/Framehook/Framehook.h"
@@ -52,7 +51,7 @@ std::vector<std::string> LookTile::Fit(const Look& look, int width) {
 	const int room = (std::max)(0, width - GroundAt(look) - 2 * LT_TEXT_PAD);
 	std::vector<std::string> lines = GroundLines::Stack(look.label);
 	for (std::string& line : lines)
-		line = ForgeControls::FitColoured(line, (unsigned int)room);
+		line = Texthook::Fit(line, (unsigned int)room, Tokens::Type::Body);
 	return lines;
 }
 

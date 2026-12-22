@@ -232,7 +232,7 @@ void Hook::SetActive(bool newActive) {
  *	Returns whether the hook answers input.
  */
 bool Hook::IsEnabled() {
-	return enabled;
+	return enabled && (!group || group->IsEnabled());
 }
 
 /* SetEnabled(bool newEnabled)

@@ -231,11 +231,15 @@ namespace ItemSample {
 		ItemForge::Group group;
 		group.rules.push_back(rule);
 		group.rules[0].condition.clear();
-		group.rules[0].enabled = true;
 		one.groups.push_back(group);
 
 		ItemForge::Compiled compiled(one, settings);
-		ItemForge::Verdict verdict = compiled.Judge(sample.Facts(), sample.Context());
+		return Show(compiled, 0, 0, sample);
+	}
+
+	Shown Show(ItemForge::Compiled& filter, unsigned int group, unsigned int rule,
+			const Sample& sample) {
+		ItemForge::Verdict verdict = filter.ClaimedBy(group, rule, sample.Facts(), sample.Context());
 
 		std::map<std::string, std::string> values = sample.Values();
 		Shown shown;

@@ -147,7 +147,9 @@ void Segmentedhook::OnDraw() {
 		const unsigned int left = x + spans[i].x, span = spans[i].width;
 		TextColor tone = Tokens::Text::Action;
 		if (i == chosen) {
-			Boxhook::Draw(left, y, span, height, Tokens::Fill::Band, BTNormal);
+			// The dimmed label could not be read on the band.
+			Boxhook::Draw(left, y, span, height, enabled ? Tokens::Fill::Band : Tokens::Fill::Raised,
+				BTNormal);
 			tone = Tokens::Text::Selected;
 		} else if ((int)i == hovered) {
 			Boxhook::Draw(left, y, span, height, Tokens::Fill::Hover, BTNormal);

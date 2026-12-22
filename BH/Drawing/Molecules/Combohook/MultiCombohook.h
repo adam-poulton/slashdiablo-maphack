@@ -26,6 +26,7 @@ namespace Drawing {
 			unsigned int GetXSize();
 			unsigned int GetYSize();
 			bool IsActive();
+			bool IsEnabled();
 			HookVisibility GetVisibility();
 			HookGroup* GetWindow();
 	};

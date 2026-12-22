@@ -420,7 +420,8 @@ void GalleryListsPanel::Fill() {
 
 	tree.push_back(MarkerListRow::Group(0, "Uniques").Switched(true).Movable().Removable());
 	tree.push_back(MarkerListRow::Group(1, "Jewellery").Switched(true).Under(1).Movable().Removable());
-	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Under(2).Movable().Removable());
+	tree.push_back(MarkerListRow::Plain(2, "Stone of Jordan").Switched(true).Locked(true).Under(2)
+		.Movable().Removable());
 	tree.push_back(MarkerListRow::Plain(3, "Mara's Kaleidoscope").Switched(false).Under(2).Movable().Removable());
 	tree.push_back(MarkerListRow::Group(kFoldedGroup, "Charms").Switched(true).Under(1).Movable().Removable());
 	tree.push_back(MarkerListRow::Plain(5, "Annihilus").Switched(true).Under(2).Movable().Removable());
@@ -921,7 +922,7 @@ void GalleryTablePanel::PushRows() {
 				" fire damage over a second line of its own");
 
 		TableRow row;
-		row.push_back(each % 6 == 5 ? TableCell() : TableCell().Ticked(ticked[each]));
+		row.push_back(each % 6 == 5 ? TableCell() : TableCell().Ticked(ticked[each]).Fixed(each % 6 == 4));
 		row.push_back(TableCell(names[each % nameCount]).Colored(each % 5 == 4 ? Tokens::Text::Value : Blue));
 		row.push_back(TableCell(places[each % placeCount]));
 		row.push_back(TableCell(gives));

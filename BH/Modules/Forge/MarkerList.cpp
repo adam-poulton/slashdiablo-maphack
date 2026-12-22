@@ -291,6 +291,13 @@ int MarkerListhook::PlaceAt(unsigned int x, unsigned int y) {
 	return -1;
 }
 
+bool MarkerListhook::HoldsLocked(unsigned int index) const {
+	for (unsigned int each = index; each < ListTree::End(nodes, index); each++)
+		if (rows[each].IsLocked())
+			return true;
+	return false;
+}
+
 // Each part answers in the whole of the column it stands in, and the handle out to
 // the edge of the list, as it is small and is all there is to drag by. A group's fold marker
 // takes no click while a search holds every group open.
@@ -299,9 +306,10 @@ MarkerListhook::Part MarkerListhook::PartAt(unsigned int index, unsigned int x) 
 	if (row.caption)
 		return OnRow;
 	const unsigned int left = GetX() + RowLeft(row);
-	if (row.movable && !Narrowed() && x < GetX() + ML_HANDLE_COLUMN)
+	if (row.movable && !Narrowed() && x < GetX() + ML_HANDLE_COLUMN && !HoldsLocked(index))
 		return OnHandle;
-	if (row.removable && row.id == selected && x + RowAction::Width >= GetX() + RowWidth())
+	if (row.removable && row.id == selected && x + RowAction::Width >= GetX() + RowWidth() &&
+			!HoldsLocked(index))
 		return OnCross;
 	if (row.group && !Searching() && x >= left && x < left + ML_ROW_LABEL_LEFT)
 		return OnMarker;
@@ -453,10 +461,12 @@ void MarkerListhook::StepIn() {
 std::vector<ListDrag::Landing> MarkerListhook::LandingsOf(unsigned int index) const {
 	if (Narrowed() || index >= rows.size() || !rows[index].movable)
 		return {};
-	std::vector<bool> movable;
-	for (const MarkerListRow& row : rows)
+	std::vector<bool> movable, locked;
+	for (const MarkerListRow& row : rows) {
 		movable.push_back(row.movable);
-	return ListDrag::Landings(nodes, movable, index);
+		locked.push_back(row.IsLocked());
+	}
+	return ListDrag::Landings(nodes, movable, index, locked);
 }
 
 void MarkerListhook::Move(unsigned int index, const ListDrag::Landing& to) {
@@ -569,7 +579,7 @@ bool MarkerListhook::InRenameBox(unsigned int x, unsigned int y) {
 void MarkerListhook::FollowRename() {
 	if (toRename >= 0) {
 		const int index = IndexOf(toRename);
-		if (index >= 0 && rows[index].nameable) {
+		if (index >= 0 && rows[index].nameable && !rows[index].IsLocked()) {
 			renaming = toRename;
 			renameDropped = false;
 			renameBox->SetText("%s", rows[index].name.c_str());
@@ -1051,7 +1061,7 @@ void MarkerListhook::DrawRow(unsigned int place, unsigned int y, unsigned int wi
 	const bool chosen = row.id == selected;
 	if (chosen)
 		Boxhook::Draw(GetX(), y, width, MM_ROW_HEIGHT, ML_ROW_BAND, BTNormal);
-	if (chosen && row.removable && !carrying)
+	if (chosen && row.removable && !carrying && !HoldsLocked(index))
 		RowAction::Draw(Icons::Close, GetX() + width, y, MM_ROW_HEIGHT, hovered && over == OnCross);
 	DrawContent(place, GetX(), y, chosen ? Chosen : AtRest, hovered, over);
 }
@@ -1063,7 +1073,9 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 	unsigned int left = x + RowLeft(row);
 	const bool picked = look == Chosen || look == InHand;
 	const bool held = look == InHand || (row.id == pressed && look != LeftBehind);
-	if (row.movable && !Narrowed() && (held || hovered))
+	if (row.locked || (row.underLocked && hovered))
+		RowCarry::DrawLock(x, y, MM_ROW_HEIGHT, picked ? Tokens::Fill::Lit : Tokens::Fill::Mark);
+	else if (row.movable && !Narrowed() && (held || hovered) && !HoldsLocked(index))
 		RowCarry::DrawHandle(x, y, MM_ROW_HEIGHT,
 			held || over == OnHandle ? Tokens::Fill::Lit : Tokens::Fill::Mark);
 

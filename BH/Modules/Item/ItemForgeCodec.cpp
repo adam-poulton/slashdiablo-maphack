@@ -233,6 +233,8 @@ namespace ItemForge {
 				entry["name"] = rule.name;
 			if (!rule.enabled)
 				entry["enabled"] = false;
+			if (rule.locked)
+				entry["locked"] = true;
 			if (!rule.condition.empty())
 				entry["condition"] = rule.condition;
 			if (rule.hide)
@@ -251,6 +253,7 @@ namespace ItemForge {
 			Rule rule;
 			ReadText(entry, "name", rule.name);
 			ReadFlag(entry, "enabled", rule.enabled);
+			ReadFlag(entry, "locked", rule.locked);
 			ReadText(entry, "condition", rule.condition);
 			ReadFlag(entry, "hide", rule.hide);
 			ReadText(entry, "tier", rule.tier);
@@ -265,6 +268,8 @@ namespace ItemForge {
 			entry["name"] = group.name;
 			if (!group.enabled)
 				entry["enabled"] = false;
+			if (group.locked)
+				entry["locked"] = true;
 			Json rules = Json::array();
 			for (const Rule& rule : group.rules)
 				rules.push_back(Encode(rule));
@@ -295,6 +300,7 @@ namespace ItemForge {
 			Group group;
 			ReadText(entry, "name", group.name);
 			ReadFlag(entry, "enabled", group.enabled);
+			ReadFlag(entry, "locked", group.locked);
 			std::string asked;
 			ReadText(entry, "condition", asked);
 			asked = ForgeCodec::Trimmed(asked);

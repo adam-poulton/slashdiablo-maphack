@@ -510,6 +510,8 @@ TEST_CASE("The lists are written to the file and read back as they were") {
 	filter.groups.push_back(GroupOf("Runes", { inherits }));
 	filter.groups.push_back(GroupOf("Rest", { own, hidden }));
 	filter.groups[1].enabled = false;
+	filter.groups[1].locked = true;
+	filter.groups[0].rules[0].locked = true;
 	filter.nameParts[0].enabled = false;
 	filter.nameParts[1].description = "%GRAY%A gem";
 	filter.nameParts.push_back(NamePartFor("ETH", Around, "[%NAME%]"));

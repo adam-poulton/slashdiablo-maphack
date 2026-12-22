@@ -371,7 +371,7 @@ out of that log. Its fields say what the item is:
   quarters opaque, 5 the usual opaque one).
 - `icon`: a mark BH draws in place of text, by its name: `close`, `filter`,
   `chevron-down`, `chevron-up`, `chevron-right`, `plus`, `minus`, `check`,
-  `search`, `grip`, `handle` or `warning`. Its rectangle is the square it was drawn in.
+  `search`, `grip`, `handle`, `warning` or `lock`. Its rectangle is the square it was drawn in.
 - `image`: an item's picture, by the name of its file, such as `invcap`. Its
   rectangle is what is shown of it.
 - `window`: an open window, by its title. Its rectangle is the whole window,

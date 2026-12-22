@@ -11,9 +11,9 @@
 namespace Drawing {
 	// What a row that can be held and carried to another place looks and feels
 	// like, shared by every list that has them: a handle ahead of it, which says it
-	// can be held, and while one is carried, the row
-	// left where it was as a placeholder, a copy of it in the mouse's hand that
-	// the list is seen through, and a line where it would land.
+	// can be held, or a lock in its place on one that is to stay as it is, and while
+	// one is carried, the row left where it was as a placeholder, a copy of it in the
+	// mouse's hand that the list is seen through, and a line where it would land.
 	namespace RowCarry {
 		// The handle is kept off the near edge of a selected row.
 		const unsigned int HandleInset = 2;
@@ -35,6 +35,11 @@ namespace Drawing {
 
 		inline void DrawHandle(unsigned int x, unsigned int rowY, unsigned int rowHeight, int color) {
 			Icons::Draw(Icons::Handle, x + HandleInset, rowY + (rowHeight - HandleSize) / 2,
+				HandleSize, color);
+		}
+
+		inline void DrawLock(unsigned int x, unsigned int rowY, unsigned int rowHeight, int color) {
+			Icons::Draw(Icons::Lock, x + HandleInset, rowY + (rowHeight - HandleSize) / 2,
 				HandleSize, color);
 		}
 

@@ -37,6 +37,10 @@ bool ScrollContent::IsActive() {
 	return box->IsActive();
 }
 
+bool ScrollContent::IsEnabled() {
+	return box->IsEnabled();
+}
+
 HookVisibility ScrollContent::GetVisibility() {
 	return box->GetScreen();
 }

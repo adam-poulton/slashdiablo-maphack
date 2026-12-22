@@ -28,6 +28,8 @@ class FormPage {
 	private:
 		Drawing::Scrollhook* box;
 		std::vector<Drawing::Hook*> made;		// every row and editor of the page
+		std::vector<Drawing::Hook*> headings;	// the rows among them that fold a part
+		bool readOnly;
 		std::vector<std::pair<Drawing::Hook*, unsigned int>> given;	// those shown, and the box's row each starts at
 		std::string laidOut;					// what the rows were last given for
 		std::vector<Drawing::Hook*> revealed;	// brought into view as the rows are next given
@@ -77,6 +79,10 @@ class FormPage {
 
 		// Destroys a row made here, and everything on it.
 		void Destroy(Drawing::Flexhook* row);
+
+		// Whether the page is only to be read: nothing on it answers, but for its
+		// headings, and it still scrolls.
+		void SetReadOnly(bool only);
 
 		// Shows the page in the room given, or puts it away. True where the rows
 		// have to be given again, with Add() and then End(): the key or the

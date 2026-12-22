@@ -55,8 +55,8 @@ namespace Drawing {
 	// number is sorted by the number. One that is Marked() draws a mark from
 	// Icons in place of its words, which are still what it is sorted by: a tick
 	// down a column that is yes or no. One that is Ticked() is a tick box, which
-	// is clicked apart from the rest of its row. Its column is CHECK_BOX_SIZE wide
-	// at the least.
+	// is clicked apart from the rest of its row, or with Fixed() only says how it is
+	// set. Its column is CHECK_BOX_SIZE wide at the least.
 	struct TableCell {
 		std::vector<std::string> lines;
 		TextColor color;	// Disabled for the column's
@@ -64,16 +64,16 @@ namespace Drawing {
 		int number;
 		int mark;			// an Icons::Kind, or -1 for the words
 		int tick;			// -1 for no box, 0 for an empty one, 1 for a ticked one
+		bool fixed;			// whether the box does not answer
 
-		TableCell() : color(Disabled), numbered(false), number(0), mark(-1), tick(-1) {};
+		TableCell() : color(Disabled), numbered(false), number(0), mark(-1), tick(-1),
+			fixed(false) {};
 		TableCell(const char* text) : TableCell(std::string(text)) {};
-		TableCell(const std::string& text) : color(Disabled), numbered(false), number(0), mark(-1),
-				tick(-1) {
+		TableCell(const std::string& text) : TableCell() {
 			if (!text.empty())
 				lines.push_back(text);
 		};
-		TableCell(const std::vector<std::string>& lines) : lines(lines), color(Disabled),
-			numbered(false), number(0), mark(-1), tick(-1) {};
+		TableCell(const std::vector<std::string>& lines) : TableCell() { this->lines = lines; };
 
 		TableCell Colored(TextColor in) const { TableCell cell = *this; cell.color = in; return cell; };
 		TableCell Numbered(int by) const {
@@ -84,6 +84,7 @@ namespace Drawing {
 		};
 		TableCell Marked(int icon) const { TableCell cell = *this; cell.mark = icon; return cell; };
 		TableCell Ticked(bool on) const { TableCell cell = *this; cell.tick = on ? 1 : 0; return cell; };
+		TableCell Fixed(bool is = true) const { TableCell cell = *this; cell.fixed = is; return cell; };
 	};
 
 	typedef std::vector<TableCell> TableRow;
@@ -201,7 +202,7 @@ namespace Drawing {
 			int HeaderAt(unsigned int x, unsigned int y);
 			int PlaceAt(unsigned int x, unsigned int y);
 
-			// The row whose tick box a point is on, or -1.
+			// The row whose tick box a point is on, where it answers, or -1.
 			int TickAt(unsigned int x, unsigned int y);
 			bool HasTick(int row);
 
