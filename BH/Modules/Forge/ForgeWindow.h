@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <functional>
 #include "../Window/WindowModule.h"
 
 namespace Drawing {
@@ -10,6 +11,10 @@ class ItemPanel;
 class MarkerPanel;
 class MonsterPanel;
 class TownsfolkPanel;
+
+namespace HideGuard {
+	struct Losses;
+}
 
 namespace ItemForge {
 	struct Rule;
@@ -30,7 +35,9 @@ namespace MonsterMarks {
 // Items tab's Tester, and reaches the map and the ground only once the player
 // saves it, as it is written to the files. Until then the footer says it is
 // unsaved and offers to save it or to discard it, which puts everything back as
-// it was last saved, and the window asks which before it closes. While something
+// it was last saved, and the window asks which before it closes. A save that would
+// hide items worth seeing (see HideGuard) is asked about first, however it is asked
+// for, and is not made until it is answered. While something
 // just made is in hand on the tab in front, the footer offers to discard or to
 // confirm that in place of those. What is unsaved as a game ends is kept as it is
 // for the next game, still unsaved.
@@ -50,9 +57,12 @@ class ForgeWindow : public WindowModule {
 
 		// Asked for where the input is heard or by a click, and put to the
 		// player as the window next draws.
-		std::atomic<bool> closeAsked, discardAsked;
+		std::atomic<bool> closeAsked, discardAsked, saveAsked;
+		bool closeOnSave;		// the window closes once what was asked for is saved
 
 		bool Save();
+		void SaveThenClose(bool close);
+		void AskToHide(const HideGuard::Losses& losses, std::function<void()> save);
 		void Discard();
 
 		// The tab in front, or NULL before there is one.
@@ -68,7 +78,8 @@ class ForgeWindow : public WindowModule {
 	public:
 		ForgeWindow() : WindowModule("Forge", "Show Forge", "None"),
 			clickables(NULL), monsters(NULL), townsfolk(NULL), items(NULL), ask(NULL),
-			unsaved(false), closeAsked(false), discardAsked(false) {};
+			unsaved(false), closeAsked(false), discardAsked(false), saveAsked(false),
+			closeOnSave(false) {};
 		~ForgeWindow();
 
 		void OnLoad();
@@ -78,4 +89,8 @@ class ForgeWindow : public WindowModule {
 		// that makes one out of what it shows.
 		void AddItemRule(const ItemForge::Rule& rule);
 		void AddMonsterRule(const MonsterMarks::Rule& rule);
+
+		// Saves what is unsaved, for the chat command. False where it is to be asked
+		// about first, which opens the window to ask.
+		bool SaveByCommand();
 };

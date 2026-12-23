@@ -1,5 +1,6 @@
 #include "Popups.h"
 #include <algorithm>
+#include <sstream>
 #include "../Atoms/Boxhook/Boxhook.h"
 #include "../Atoms/Framehook/Framehook.h"
 #include "../Atoms/Icons/Icons.h"
@@ -304,14 +305,14 @@ void Menuhook::DrawOverlay() {
 }
 
 Dialoghook::Dialoghook(HookVisibility screen) : Hook(screen, 0, 0),
-		danger(false), open(false), pressed(-1) {
-	labels[Back] = "Cancel";
+		danger(false), open(false), pressed(-1), enterDown(false) {
 	SetActive(false);
 }
 
 void Dialoghook::Ask(std::string heading, std::string question, std::string confirm, bool destroys,
 		std::function<void()> confirmed) {
 	Lock();
+	labels[Back] = "Cancel";
 	labels[Ahead] = confirm;
 	labels[Instead].clear();
 	danger = destroys;
@@ -325,6 +326,7 @@ void Dialoghook::AskEither(std::string heading, std::string question, std::strin
 		std::string instead, std::function<void()> confirmed,
 		std::function<void()> insteadChosen) {
 	Lock();
+	labels[Back] = "Cancel";
 	labels[Ahead] = confirm;
 	labels[Instead] = instead;
 	danger = false;
@@ -334,12 +336,38 @@ void Dialoghook::AskEither(std::string heading, std::string question, std::strin
 	Open(heading, question);
 }
 
+void Dialoghook::Warn(std::string heading, std::string question, std::string anyway,
+		std::function<void()> chosen) {
+	Lock();
+	labels[Back].clear();
+	labels[Ahead] = "Cancel";
+	labels[Instead] = anyway;
+	danger = false;
+	onConfirm = nullptr;
+	onInstead = chosen;
+	Unlock();
+	Open(heading, question);
+}
+
 void Dialoghook::Open(const std::string& heading, const std::string& question) {
 	Lock();
 	title = heading;
 	message = question;
 	pressed = -1;
-	lines = Texthook::Wrap(message, DIALOG_WIDTH - 2 * DIALOG_PADDING, POPUP_FONT);
+	enterDown = false;
+	lines.clear();
+	std::stringstream given(message);
+	std::string each;
+	while (std::getline(given, each)) {
+		const bool listed = !each.empty() && each[0] == '\t';
+		const unsigned int inset = listed ? Tokens::Space::L : 0;
+		bool first = true;
+		for (const std::string& wrapped : Texthook::Wrap(each.substr(listed ? 1 : 0),
+				DIALOG_WIDTH - 2 * DIALOG_PADDING - inset, POPUP_FONT)) {
+			lines.push_back({ wrapped, inset, listed && first });
+			first = false;
+		}
+	}
 	open = true;
 	Unlock();
 	SetActive(true);
@@ -381,7 +409,8 @@ unsigned int Dialoghook::ButtonX(int button) {
 	const unsigned int ahead = GetX() + DIALOG_WIDTH - DIALOG_PADDING - ButtonWidth(Ahead);
 	if (button == Ahead)
 		return ahead;
-	const unsigned int back = ahead - DIALOG_BUTTON_GAP - ButtonWidth(Back);
+	const unsigned int back = labels[Back].empty() ? ahead :
+		ahead - DIALOG_BUTTON_GAP - ButtonWidth(Back);
 	return button == Back ? back : back - DIALOG_BUTTON_GAP - ButtonWidth(Instead);
 }
 
@@ -422,8 +451,14 @@ bool Dialoghook::OnLeftClick(bool up, unsigned int x, unsigned int y) {
 bool Dialoghook::OnKey(bool up, BYTE key, LPARAM lParam) {
 	if (!open || key != VK_RETURN)
 		return false;
-	if (up)
+	if (!up) {
+		// Bit 30 is set for a key that was down already.
+		if (!(lParam & 0x40000000))
+			enterDown = true;
+	} else if (enterDown) {
+		enterDown = false;
 		Act(Ahead);
+	}
 	return true;
 }
 
@@ -444,8 +479,11 @@ void Dialoghook::DrawOverlay() {
 	unsigned int lineY = y + DIALOG_PADDING;
 	Texthook::Draw(x + DIALOG_PADDING, lineY, None, POPUP_FONT, Tokens::Text::Title, "%s", title.c_str());
 	lineY += BodyTextHeight + Tokens::Space::M;
-	for (const std::string& line : lines) {
-		Texthook::Draw(x + DIALOG_PADDING, lineY, None, POPUP_FONT, Tokens::Text::Value, "%s", line.c_str());
+	for (const Line& line : lines) {
+		if (line.dashed)
+			Texthook::Draw(x + DIALOG_PADDING, lineY, None, POPUP_FONT, Tokens::Text::Value, "-");
+		Texthook::Draw(x + DIALOG_PADDING + line.inset, lineY, None, POPUP_FONT, Tokens::Text::Value,
+			"%s", line.text.c_str());
 		lineY += DIALOG_LINE_HEIGHT;
 	}
 

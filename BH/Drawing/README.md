@@ -433,7 +433,12 @@ every click and key while it is up.
   screen with everything behind it dimmed. `Ask` has `Cancel` and the button
   that goes ahead. `AskEither` has a second way to go ahead as well, ahead of
   `Cancel`, as a window shut with changes unsaved asks `Discard`, `Cancel` or
-  `Save changes`.
+  `Save changes`. `Warn` is there to stop a mistake: Enter presses `Cancel`,
+  and the button that goes ahead is in red before it. Where there is something to
+  put right first, `AskEither` gives Enter to that, as the Forge does with
+  `Go to rule` when a save would hide valuable items. A `\n` in the question
+  starts a new line, and a `\t` after it makes that line one of a list, with a
+  dash.
 - `Toasthook::Show(text)`: a line that says something was done, and goes away
   by itself.
 - `Tooltiphook`: what something is, over it, while the mouse rests there. One

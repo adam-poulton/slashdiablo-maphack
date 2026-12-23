@@ -1,7 +1,7 @@
 #include "ModuleManager.h"
 #include "../About.h"
 #include "Settings/SettingsRegistry.h"
-#include "Forge/ForgeFile.h"
+#include "Forge/ForgeWindow.h"
 #include "Module.h"
 #include "../D2Helpers.h"
 #include "../BH.h"
@@ -190,9 +190,12 @@ bool ModuleManager::UserInput(wchar_t* module, wchar_t* msg, bool fromGame) {
 	if (command.compare("save") == 0) {
 		// Asked for by name, so what waits in the Forge to be saved goes too.
 		Settings::Persist();
-		BH::forge->Save();
-		BH::itemForge->Save();
-		Print("\377c4BH:\377c0 Successfully saved configuration.");
+		ForgeWindow* forge = (ForgeWindow*)Get("forge");
+		if (!forge || forge->SaveByCommand())
+			Print("\377c4BH:\377c0 Successfully saved configuration.");
+		else
+			Print("\377c4BH:\377c0 Saved your settings, but not the Forge. "
+				"It would hide a lot, so it is asking you first.");
 		return true;
 	}
 

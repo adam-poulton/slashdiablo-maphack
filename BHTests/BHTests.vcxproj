@@ -93,12 +93,14 @@
     <ClCompile Include="PacketStatsTests.cpp" />
     <ClCompile Include="ActionTextTests.cpp" />
     <ClCompile Include="FilterReplayTests.cpp" />
+    <ClCompile Include="BaseFixture.cpp" />
     <ClCompile Include="RuleFixture.cpp" />
     <ClCompile Include="RuleWalkTests.cpp" />
     <ClCompile Include="RuleIndexTests.cpp" />
     <ClCompile Include="ConditionTreeTests.cpp" />
     <ClCompile Include="ConditionBuilderTests.cpp" />
     <ClCompile Include="ItemForgeTests.cpp" />
+    <ClCompile Include="HideGuardTests.cpp" />
     <ClCompile Include="ItemForgeLocksTests.cpp" />
     <ClCompile Include="ItemForgeMatchTests.cpp" />
     <ClCompile Include="ItemForgeSeedTests.cpp" />
@@ -305,6 +307,7 @@
     <ClCompile Include="..\BH\Modules\Item\ConditionBuilder.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForge.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeCodec.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\HideGuard.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeLocks.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeMatch.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemForgeSeed.cpp" />

@@ -62,7 +62,7 @@ without an answer.
 | --- | --- | --- |
 | `.help` | `.commands` | Lists every command BH answers. |
 | `.reload` | | Rereads `BH.cfg` and `BH_settings.cfg` from disk. |
-| `.save` | | Writes the current settings to `BH_settings.cfg`, and what is unsaved in the Forge to its files. |
+| `.save` | | Writes the current settings to `BH_settings.cfg`, and what is unsaved in the Forge to its files. Where that would hide valuable items, the Forge [asks first](Forge.md#if-a-rule-hides-too-much). |
 
 ## Codex
 
