@@ -1713,8 +1713,10 @@ void ItemPanel::ShowImportDetail() {
 	} else if (!refused) {
 		ItemSample::Sample sample(ConditionRows::Read(onPart ? readPart.condition : read.condition),
 			LookUpItem);
-		look.label = ItemSample::Show(shownModel, shownRule, sample,
-			ItemDisplay::FilterSettings()).label;
+		const ItemSample::Shown shown = ItemSample::Show(shownModel, shownRule, sample,
+			ItemDisplay::FilterSettings());
+		look.label = shown.label;
+		look.color = shown.color;
 	}
 
 	for (int i = 0; i < ImportLineCount; i++)
@@ -2431,9 +2433,13 @@ void ItemPanel::ShowGroup() {
 			row.push_back(TableCell(IP_HIDDEN_TEXT));
 			row.push_back(TableCell());
 		} else {
-			row.push_back(!problems[r].empty() ? TableCell() :
-				TableCell(OnOneLine(ItemSample::Show(compiled, 0, r,
-					ItemSample::Sample(asked, LookUpItem)).label)));
+			if (problems[r].empty()) {
+				const ItemSample::Shown named = ItemSample::Show(compiled, 0, r,
+					ItemSample::Sample(asked, LookUpItem));
+				row.push_back(TableCell(OnOneLine(named.label)).Colored(named.color));
+			} else {
+				row.push_back(TableCell());
+			}
 			row.push_back(each.tier.empty() ? TableCell("None").Colored(Tokens::Text::Muted) :
 				TableCell(each.tier));
 		}
@@ -2509,7 +2515,7 @@ void ItemPanel::UpdatePreview() {
 	ItemSample::Shown shown = ItemSample::Show(shownModel, shownRule, sample,
 		ItemDisplay::FilterSettings());
 
-	previewLook.color = Tokens::Text::Body;
+	previewLook.color = shownRule.hide ? Tokens::Text::Body : shown.color;
 	previewLook.label = shownRule.hide ? std::string(IP_HIDDEN_TEXT) : shown.label;
 }
 

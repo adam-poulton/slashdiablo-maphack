@@ -489,6 +489,23 @@ TEST_CASE("A rule is shown on its sample whatever it would have matched") {
 	CHECK(shown.look.marker.fillColor == 0x60);
 }
 
+TEST_CASE("A sample's name is in the colour the game writes it in on the ground") {
+	auto color = [](unsigned int quality, unsigned int ethereal, int sockets) {
+		Rows rows = RowsOf("7s8", quality, ethereal);
+		if (sockets > 0)
+			rows.minSockets = rows.maxSockets = sockets;
+		ItemSample::Sample sample(rows, LookUp);
+		return ItemSample::Show(ItemForge::Filter(), ItemForge::Rule(), sample, Settings()).color;
+	};
+	CHECK(color(AnyQuality, EitherWay, 0) == White);
+	CHECK(color(NonMagic, IsEthereal, 0) == Grey);
+	CHECK(color(NonMagic, EitherWay, 4) == Grey);
+	CHECK(color(Magic, IsEthereal, 0) == Blue);
+	CHECK(color(Rare, EitherWay, 2) == Yellow);
+	CHECK(color(Set, EitherWay, 0) == Green);
+	CHECK(color(Unique, EitherWay, 0) == Gold);
+}
+
 TEST_CASE("A rune is shown by its number and its name") {
 	ItemForge::Filter filter;
 	ItemForge::Rule rule;

@@ -662,21 +662,13 @@ static void TraceLine(ItemTrace &trace, unsigned int index) {
 	trace.line = "ItemDisplay[" + rules[index].first + "]: " + rules[index].second;
 }
 
-// The colour the game writes an item's name in as it lies on the ground. A plain
-// one with sockets, or that is ethereal, is grey.
-static TextColor GroundColor(const ItemFacts &facts) {
-	if (facts.quality <= ITEM_QUALITY_SUPERIOR && (facts.ethereal || facts.sockets > 0))
-		return Grey;
-	return (TextColor)ItemColorFromQuality(facts.quality);
-}
-
 // What both filters decided, bar what the item comes to be called, which
 // depends on whether there is an item to ask.
 static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &context,
 		const RuleMatch &match, const ItemForge::Verdict &forge) {
 	ItemTrace trace;
 	trace.judged = true;
-	trace.color = GroundColor(facts);
+	trace.color = ItemSample::GroundColor(facts);
 	trace.hidden = match.blocked;
 	if (!match.blocked) {
 		const unsigned int pingLevel = Item::GetPingLevel();
