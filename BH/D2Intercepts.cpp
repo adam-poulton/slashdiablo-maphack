@@ -237,3 +237,15 @@ void __declspec(naked) ItemSkillDropped_Interception(void)
 		jmp ItemSkillKept
 	}
 }
+
+// In place of a call that takes the cache in eax, the block in edi and the two
+// arguments left on the stack, which ImageUnpacked takes off it.
+void __declspec(naked) ImageUnpacked_Interception(void)
+{
+	__asm
+	{
+		mov ecx, eax
+		mov edx, edi
+		jmp ImageUnpacked
+	}
+}

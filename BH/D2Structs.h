@@ -127,6 +127,23 @@ struct CellContext {
 };
 static_assert(sizeof(CellContext) == 0x48, "the game's cell context is 0x48 bytes");
 
+// A file of cells in D2CMP's image cache. The lists of blocks belong to the
+// main thread and only the sizes are under the cache's lock.
+struct ImageBlock {
+	void* pImage;					//0x00
+	DWORD dwSize;					//0x04
+};
+
+struct ImageCache {
+	void* pPool;					//0x00
+	DWORD dwLimit;					//0x04
+	DWORD dwUsed;					//0x08
+	DWORD dwBlocks;					//0x0C
+	DWORD _1[8];					//0x10
+	CRITICAL_SECTION* pLock;		//0x30
+};
+static_assert(offsetof(ImageCache, pLock) == 0x30, "D2CMP keeps the image cache's lock at 0x30");
+
 // The area D2GFX_DrawAutomapCell keeps a cell inside, inclusive on every side.
 // Not a RECT: both x bounds come first (D2Client 0x60468 fills it for the
 // minimap as 0, width - 1, 0, height - 1).

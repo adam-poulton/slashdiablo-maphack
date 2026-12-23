@@ -101,6 +101,7 @@ Time your runs against a route, with splits marked for you as you kill bosses, f
 * Fix text settings that contain a `/`, such as a default game description, not saving correctly.
 * Fix the Codex's stat picker sometimes not picking the stat you clicked.
 * Fix a crash that could happen while buff or curse icons were on screen.
+* Fix a rare crash after visiting many areas in one game.
 
 # Release Notes for 1.10.1 (2026-10-04)
 * Add stat filter conditions to the codex.

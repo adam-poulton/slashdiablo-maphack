@@ -484,3 +484,16 @@ BOOL __stdcall ItemSkillKept(DWORD stat, UnitAny* player, Skill* skill, BOOL tot
 	return ItemSkills::Kept(oskill ? ItemSkills::Grant::Oskill : ItemSkills::Grant::ClassSkill,
 		points, otherLevel, ofClass);
 }
+
+// Adds what an image unpacked to onto its block, and leaves making room for it
+// to the main thread, which does so before each block it asks for. An image
+// read ahead is unpacked on Storm's thread.
+void __fastcall ImageUnpacked(ImageCache* cache, ImageBlock* block, DWORD size, BOOL olderOfBoth)
+{
+	if (!cache->pLock)
+		return;
+	EnterCriticalSection(cache->pLock);
+	block->dwSize += size;
+	cache->dwUsed += size;
+	LeaveCriticalSection(cache->pLock);
+}

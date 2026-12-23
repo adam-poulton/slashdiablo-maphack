@@ -28,3 +28,4 @@ BOOL __fastcall ChatHandler(char* user, char* msg);
 // 97 or 107, falls to nothing for it. Stands in for the game's GetSkillLevel
 // call, which keeps it only for points in it (see ItemSkills).
 BOOL __stdcall ItemSkillKept(DWORD stat, struct UnitAny* player, struct Skill* skill, BOOL total);
+void __fastcall ImageUnpacked(struct ImageCache* cache, struct ImageBlock* block, DWORD size, BOOL olderOfBoth);
