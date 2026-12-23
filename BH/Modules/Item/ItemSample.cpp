@@ -3,6 +3,7 @@
 #include <sstream>
 #include "ItemFilter.h"
 #include "../../ItemDescription.h"
+#include "../../ItemRarity.h"
 
 namespace ItemSample {
 	namespace {
@@ -222,6 +223,12 @@ namespace ItemSample {
 		return filled;
 	}
 
+	TextColor GroundColor(const ItemFacts& facts) {
+		if (facts.quality <= ITEM_QUALITY_SUPERIOR && (facts.ethereal || facts.sockets > 0))
+			return Grey;
+		return RarityColor(RarityFromQuality(facts.quality));
+	}
+
 	Shown Show(const ItemForge::Filter& filter, const ItemForge::Rule& rule,
 			const Sample& sample, const ItemFilterSettings& settings) {
 		ItemForge::Filter one;
@@ -243,6 +250,7 @@ namespace ItemSample {
 		std::map<std::string, std::string> values = sample.Values();
 		Shown shown;
 		shown.label = Fill(verdict.label, values);
+		shown.color = GroundColor(sample.Facts());
 		// A description starts from nothing, as the game builds one.
 		values["NAME"] = "";
 		shown.description = Fill(verdict.description, values);

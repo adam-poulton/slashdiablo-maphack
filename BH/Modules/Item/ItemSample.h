@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "../../Constants.h"
 #include "../../ItemTables.h"
 #include "ConditionRows.h"
 #include "FilterContext.h"
@@ -82,9 +83,14 @@ namespace ItemSample {
 	// it. A token nothing is given for is left as it is written.
 	std::string Fill(const std::string& text, const std::map<std::string, std::string>& values);
 
+	// The colour the game writes an item's name in as it lies on the ground, where
+	// its label names none. A plain one with sockets, or that is ethereal, is grey.
+	TextColor GroundColor(const ItemFacts& facts);
+
 	// What a rule shows the sample as.
 	struct Shown {
 		std::string label;			// as the game would write it, colour codes and all
+		TextColor color;			// its GroundColor()
 		std::string description;
 		ItemForge::Look look;
 	};
