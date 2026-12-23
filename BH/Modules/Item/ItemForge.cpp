@@ -523,6 +523,9 @@ namespace ItemForge {
 						return false;
 					}
 					rule = new ::Rule(raw, NULL);
+					bases = settings.bases;
+					if (bases)
+						could = rule->CouldMatch(*bases);
 					return true;
 				}
 
@@ -530,6 +533,13 @@ namespace ItemForge {
 					if (!usable)
 						return false;
 					return !rule || rule->Evaluate(facts, context);
+				}
+
+				// Whether an item of a base could match, so far as is known: only what
+				// was read against the same bases is ruled out by one of them.
+				bool CouldMatch(const std::shared_ptr<const ItemBases>& known,
+						unsigned int base) const {
+					return bases != known || could[base];
 				}
 
 				bool Usable() const { return usable; }
@@ -541,6 +551,8 @@ namespace ItemForge {
 
 				::Rule* rule;
 				std::vector<Condition*> raw;
+				std::shared_ptr<const ItemBases> bases;		// none before a condition is read
+				ItemBases::Set could;
 				bool usable;
 				std::string problem;
 		};
@@ -572,6 +584,40 @@ namespace ItemForge {
 		std::vector<std::vector<Look>> looks;			// by group, as Resolve() gives them
 		std::vector<ReadingPtr> nameParts;
 
+		// What an item is tried against, in the order it is tried: only what is
+		// switched on and could be read.
+		struct Place {
+			unsigned int group, rule;
+		};
+		struct Tried {
+			std::vector<Place> rules;
+			std::vector<unsigned int> nameParts;
+		};
+
+		std::shared_ptr<const ItemBases> bases;
+		Tried every;
+		std::unordered_map<unsigned int, Tried> byBase;		// gathered so far
+
+		// Those that could match an item of the same base, or all of them for one
+		// of a base the tables do not have. ADR 0022 has why.
+		const Tried& For(const ItemFacts& facts) {
+			const unsigned int base = bases ? bases->Of(facts) : ItemBases::None;
+			if (base == ItemBases::None)
+				return every;
+			std::unordered_map<unsigned int, Tried>::iterator found = byBase.find(base);
+			if (found != byBase.end())
+				return found->second;
+
+			Tried& gathered = byBase[base];
+			for (const Place& place : every.rules)
+				if (rules[place.group][place.rule]->CouldMatch(bases, base))
+					gathered.rules.push_back(place);
+			for (unsigned int part : every.nameParts)
+				if (nameParts[part]->CouldMatch(bases, base))
+					gathered.nameParts.push_back(part);
+			return gathered;
+		}
+
 		ReadingPtr Read(const std::string& text, const ItemFilterSettings& settings,
 				Readings::Impl* readings, Problem::Where where, unsigned int group,
 				unsigned int index) {
@@ -598,6 +644,7 @@ namespace ItemForge {
 			Readings* readings) : impl(new Impl()) {
 		Readings::Impl* kept = readings ? readings->impl.get() : NULL;
 		impl->source = filter;
+		impl->bases = settings.bases;
 		Normalize(impl->source);
 		const Filter& source = impl->source;
 
@@ -609,11 +656,16 @@ namespace ItemForge {
 				impl->rules[g].push_back(impl->Read(group.rules[r].condition, settings, kept,
 					Problem::InRule, g, r));
 				impl->looks[g].push_back(Resolve(source, group.rules[r]));
+				if (group.enabled && group.rules[r].enabled && impl->rules[g][r]->Usable())
+					impl->every.rules.push_back({ g, r });
 			}
 		}
-		for (unsigned int p = 0; p < source.nameParts.size(); p++)
+		for (unsigned int p = 0; p < source.nameParts.size(); p++) {
 			impl->nameParts.push_back(impl->Read(source.nameParts[p].condition, settings,
 				kept, Problem::InNamePart, 0, p));
+			if (source.nameParts[p].enabled && impl->nameParts[p]->Usable())
+				impl->every.nameParts.push_back(p);
+		}
 
 		// Held by nothing but the readings, which is a reading no filter made
 		// ready with them has any use for.
@@ -639,15 +691,9 @@ namespace ItemForge {
 	}
 
 	Verdict Compiled::Judge(const ItemFacts& facts, const FilterContext& context) {
-		const Filter& source = impl->source;
-		for (unsigned int g = 0; g < source.groups.size(); g++) {
-			const Group& group = source.groups[g];
-			if (!group.enabled)
-				continue;
-			for (unsigned int r = 0; r < group.rules.size(); r++)
-				if (group.rules[r].enabled && impl->rules[g][r]->Matches(facts, context))
-					return ClaimedBy(g, r, facts, context);
-		}
+		for (const Impl::Place& place : impl->For(facts).rules)
+			if (impl->rules[place.group][place.rule]->Matches(facts, context))
+				return ClaimedBy(place.group, place.rule, facts, context);
 		return Verdict();
 	}
 
@@ -665,10 +711,10 @@ namespace ItemForge {
 
 		std::string name = NameToken;
 		if (!rule.plainName) {
-			for (unsigned int p = 0; p < source.nameParts.size(); p++) {
-				const NamePart& part = source.nameParts[p];
-				if (!part.enabled || !impl->nameParts[p]->Matches(facts, context))
+			for (unsigned int p : impl->For(facts).nameParts) {
+				if (!impl->nameParts[p]->Matches(facts, context))
 					continue;
+				const NamePart& part = source.nameParts[p];
 				name = ApplyNamePart(part, name);
 				verdict.nameParts.push_back(p);
 				if (part.description.empty())

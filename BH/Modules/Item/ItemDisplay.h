@@ -15,12 +15,6 @@
 
 extern std::map<std::string, int> UnknownItemCodes;
 
-extern vector<Rule*> RuleList;
-extern vector<Rule*> NameRuleList;
-extern vector<Rule*> DescRuleList;
-extern vector<Rule*> MapRuleList;
-extern vector<Rule*> DoNotBlockRuleList;
-extern vector<Rule*> IgnoreRuleList;
 extern vector<pair<string, string>> rules;
 
 extern map<string, string> condition_group;

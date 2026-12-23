@@ -1,4 +1,6 @@
 #include "RuleFixture.h"
+#include <fstream>
+#include "doctest.h"
 
 RuleList::RuleList() {
 	settings.statMax = 512;
@@ -35,4 +37,24 @@ void RuleList::Add(const std::string& condition, const std::string& action) {
 	Rule* rule = new Rule(raw, &actionText);
 	rule->action.index = (unsigned int)rules.size();
 	rules.push_back(rule);
+}
+
+void RuleList::AddShipped() {
+	std::ifstream file("Packaging/BH.cfg");
+	REQUIRE_MESSAGE(file.is_open(),
+		"shipped filter not found, run the tests from the repository root");
+	const std::string opens = "ItemDisplay[";
+	std::string line;
+	while (std::getline(file, line)) {
+		line.resize((std::min)(line.length(), line.find("//")));
+		while (!line.empty() && isspace((unsigned char)line.back()))
+			line.pop_back();
+		size_t closes = line.find("]:");
+		if (line.compare(0, opens.length(), opens) != 0 || closes == std::string::npos)
+			continue;
+		size_t does = line.find_first_not_of(" \t", closes + 2);
+		Add(line.substr(opens.length(), closes - opens.length()),
+			does == std::string::npos ? "" : line.substr(does));
+	}
+	REQUIRE(rules.size() > 1000);
 }

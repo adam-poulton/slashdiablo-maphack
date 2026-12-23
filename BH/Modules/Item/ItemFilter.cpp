@@ -1089,9 +1089,13 @@ bool QualityIdCondition::Match(const ItemFacts &facts, const FilterContext &cont
 	}
 }
 
+static bool IsGold(const ItemFacts &facts) {
+	return facts.code[0] == 'g' && facts.code[1] == 'l' && facts.code[2] == 'd';
+}
+
 bool GoldCondition::Match(const ItemFacts &facts, const FilterContext &context,
 		Condition *arg1, Condition *arg2) const {
-	if (facts.code[0] != 'g' || facts.code[1] != 'l' || facts.code[2] != 'd')
+	if (!IsGold(facts))
 		return false;
 	return IntegerCompare(facts.amount, operation, goldAmount);
 }
@@ -1228,8 +1232,74 @@ bool RequiredLevelCondition::Match(const ItemFacts &facts, const FilterContext &
 }
 
 bool Condition::Evaluate(const ItemFacts &facts, const FilterContext &context,
-		Condition *arg1, Condition *arg2) {
+		Condition *arg1, Condition *arg2) const {
 	return Match(facts, context, arg1, arg2);
+}
+
+BaseAnswers Condition::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	return { bases.Every(), ItemBases::Set() };
+}
+
+BaseAnswers BaseCondition::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	const FilterContext nowhere = {};
+	const ItemBases::Set yes = bases.Where([&](const ItemFacts &item) {
+		return Evaluate(item, nowhere, NULL, NULL);
+	});
+	return { yes, yes };
+}
+
+// Looked up rather than asked of every base in turn: a filter names thousands of
+// codes.
+BaseAnswers ItemCodeCondition::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	const ItemBases::Set named = bases.Called(targetCode);
+	return { named, named };
+}
+
+// Nothing but gold is ever weighed, and how much of it there is is not the
+// base's to say.
+BaseAnswers GoldCondition::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	return { bases.Where(IsGold), ItemBases::Set() };
+}
+
+BaseAnswers NegationOperator::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	return { bases.Every() & ~arg1->must, bases.Every() & ~arg1->may };
+}
+
+BaseAnswers AndOperator::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	return { arg1->may & arg2->may, arg1->must & arg2->must };
+}
+
+BaseAnswers OrOperator::Settle(const ItemBases &bases, const BaseAnswers *arg1,
+		const BaseAnswers *arg2) const {
+	return { arg1->may | arg2->may, arg1->must | arg2->must };
+}
+
+ItemBases::Set Rule::CouldMatch(const ItemBases &bases) const {
+	if (conditions.empty())
+		return bases.Every();
+
+	std::vector<BaseAnswers> stack;
+	for (const Condition *condition : conditions) {
+		const BYTE type = condition->conditionType;
+		const unsigned int takes = type == CT_BinaryOperator ? 2 :
+			type == CT_NegationOperator ? 1 : 0;
+		if (takes == 0 && type != CT_Operand)
+			continue;
+		if (stack.size() < takes)
+			return ItemBases::Set();
+		const BaseAnswers *top = stack.data() + stack.size();
+		const BaseAnswers answers = condition->Settle(bases, takes > 0 ? top - 1 : NULL,
+			takes > 1 ? top - 2 : NULL);
+		stack.resize(stack.size() - takes);
+		stack.push_back(answers);
+	}
+	return stack.size() == 1 ? stack[0].may : ItemBases::Set();
 }
 
 bool IsItemBlocked(unsigned int ignoreIndex, unsigned int keepIndex) {
@@ -1311,13 +1381,19 @@ void removeSubstrs(string& s, const string& p) {
 		s.erase(i, n);
 }
 std::string without_invis_chars(const std::string &name) {
+	static const vector<string> tokens = [] {
+		const ColorReplace colors[] = {
+			MAP_COLOR_REPLACEMENTS
+		};
+		vector<string> made;
+		for (const ColorReplace &color : colors)
+			made.push_back("%" + color.key + "%");
+		return made;
+	}();
+
 	string wo_invis_chars(name);
-	ColorReplace colors[] = {
-		MAP_COLOR_REPLACEMENTS
-	};
-	for (int n = 0; n < sizeof(colors) / sizeof(colors[0]); n++) {
-		removeSubstrs(wo_invis_chars, "%" + colors[n].key + "%");
-	}
+	for (const string &token : tokens)
+		removeSubstrs(wo_invis_chars, token);
 	removeSubstrs(wo_invis_chars, " ");
 	return wo_invis_chars;
 }

@@ -3,6 +3,7 @@
 #include "ItemForgeMatch.h"
 #include "ItemSample.h"
 #include "Item.h"
+#include "RuleIndex.h"
 #include "../../D2Helpers.h"
 #include "../../StampedCache.h"
 #include "../../WholeFile.h"
@@ -16,12 +17,8 @@ std::map<std::string, int> UnknownItemCodes;
 vector<pair<string, string>> rules;
 static std::vector<int> rule_lines;		// the number of the line each of them is on
 map<string, string> condition_group;
-vector<Rule*> RuleList;
-vector<Rule*> NameRuleList;
-vector<Rule*> DescRuleList;
-vector<Rule*> MapRuleList;
-vector<Rule*> DoNotBlockRuleList;
-vector<Rule*> IgnoreRuleList;
+static vector<Rule*> RuleList;		// every rule read, which owns them
+static RuleIndex filter_rules;		// the same rules, by the items they are for
 
 
 
@@ -204,8 +201,8 @@ static string NameBy(UnitItemInfo *uInfo, const string &given, const RuleMatch &
 		// there is one pass and not one for each rule.
 		SubstituteNameVariables(uInfo, built, forge.label);
 	} else {
-		std::vector<const Action*> actions = MatchingActions(NameRuleList,
-			*uInfo->facts, world.Now(), PING_LEVEL_ALL);
+		std::vector<const Action*> actions = MatchingActions(
+			filter_rules.For(*uInfo->facts).name, *uInfo->facts, world.Now(), PING_LEVEL_ALL);
 		for (unsigned int i = 0; i < actions.size(); i++)
 			SubstituteNameVariables(uInfo, built, actions[i]->name);
 	}
@@ -224,8 +221,9 @@ static string DescriptionBy(UnitItemInfo *uInfo, const ItemForge::Verdict &forge
 	if (forge.claimed) {
 		SubstituteNameVariables(uInfo, built, forge.description);
 	} else {
-		std::vector<const Action*> actions = MatchingActions(DescRuleList,
-			*uInfo->facts, world.Now(), PING_LEVEL_ALL);
+		std::vector<const Action*> actions = MatchingActions(
+			filter_rules.For(*uInfo->facts).description, *uInfo->facts, world.Now(),
+			PING_LEVEL_ALL);
 		for (unsigned int i = 0; i < actions.size(); i++)
 			SubstituteNameVariables(uInfo, built, actions[i]->description);
 	}
@@ -452,6 +450,7 @@ static ItemFilterSettings ReadFilterSettings() {
 	// What the tables describe is what a rule is allowed to name.
 	settings.statMax = STAT_MAX;
 	settings.skillMax = SKILL_MAX;
+	settings.bases = std::make_shared<ItemBases>(ItemAttributeMap);
 	settings.diagnostics = &filterDiagnostics;
 	ReadGoodSkills(classSkills, settings.goodClassSkills);
 	ReadGoodSkills(tabSkills, settings.goodTabSkills);
@@ -527,6 +526,7 @@ static ItemFilterSettings ReadFilterSettings() {
 		edited_matcher_stale = true;
 		forge_readings.Clear();
 
+		filter_rules = RuleIndex(settings.bases);
 		BH::itemConfig->ReadMapList("ItemDisplay", rules, &rule_lines);
 		for (unsigned int i = 0; i < rules.size(); i++) {
 			string buf;
@@ -564,19 +564,12 @@ static ItemFilterSettings ReadFilterSettings() {
 			r->action.index = i;
 
 			RuleList.push_back(r);
-			RulePlacement placement = PlaceRule(*r);
-			if (placement.description) DescRuleList.push_back(r);
-			if (placement.map) MapRuleList.push_back(r);
-			if (placement.name) NameRuleList.push_back(r);
-			if (placement.doNotBlock) DoNotBlockRuleList.push_back(r);
-			if (placement.ignore) IgnoreRuleList.push_back(r);
+			filter_rules.File(r);
 		}
 		cout << "Finished initializing item rules" << endl << endl;
 	}
 
 	void UninitializeItemRules() {
-		// RuleList contains every created rule. MapRuleList and IgnoreRuleList have a subset of rules.
-		// Deleting objects in RuleList is sufficient.
 		if (item_display_initialized) {
 			for (Rule *r : RuleList) {
 				for (Condition *condition : r->conditions) {
@@ -588,11 +581,7 @@ static ItemFilterSettings ReadFilterSettings() {
 		item_display_initialized = false;
 		ResetCaches();
 		RuleList.clear();
-		NameRuleList.clear();
-		DescRuleList.clear();
-		MapRuleList.clear();
-		DoNotBlockRuleList.clear();
-		IgnoreRuleList.clear();
+		filter_rules = RuleIndex();
 	}
 }
 
@@ -657,8 +646,7 @@ static RuleMatch MatchBy(ItemForge::Matcher *matcher, const ItemFacts &facts,
 		}
 	}
 
-	RuleLists lists = { &MapRuleList, &DoNotBlockRuleList, &IgnoreRuleList };
-	return MatchRules(lists, facts, context, pingLevel);
+	return MatchRules(filter_rules.For(facts).Deciding(), facts, context, pingLevel);
 }
 
 RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
@@ -711,8 +699,8 @@ static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &conte
 	if (match.blocked) {
 		TraceLine(trace, match.ignoreIndex);
 	} else {
-		std::vector<const Action*> named = MatchingActions(NameRuleList, facts, context,
-			PING_LEVEL_ALL);
+		std::vector<const Action*> named = MatchingActions(filter_rules.For(facts).name,
+			facts, context, PING_LEVEL_ALL);
 		if (!named.empty())
 			TraceLine(trace, named.back()->index);
 	}
@@ -736,14 +724,16 @@ ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
 
 	// Each line that has a say writes over what the ones before it made of the
 	// name, as it does for an item in the world.
+	const FiledRules &filed = filter_rules.For(facts);
 	std::string built = trace.item;
-	for (const Action *action : MatchingActions(NameRuleList, facts, context, PING_LEVEL_ALL)) {
+	for (const Action *action : MatchingActions(filed.name, facts, context, PING_LEVEL_ALL)) {
 		filled["NAME"] = built;
 		built = ItemSample::Fill(action->name, filled);
 	}
 	trace.label = built;
 	built.clear();
-	for (const Action *action : MatchingActions(DescRuleList, facts, context, PING_LEVEL_ALL)) {
+	for (const Action *action : MatchingActions(filed.description, facts, context,
+			PING_LEVEL_ALL)) {
 		filled["NAME"] = built;
 		built = ItemSample::Fill(action->description, filled);
 	}

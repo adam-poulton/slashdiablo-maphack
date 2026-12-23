@@ -17,6 +17,9 @@ public:
 	// everything.
 	void Add(const std::string& condition, const std::string& action);
 
+	// The rules of the filter BH ships with.
+	void AddShipped();
+
 	const std::vector<Rule*>& Rules() const { return rules; }
 
 private:

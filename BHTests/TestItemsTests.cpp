@@ -97,18 +97,7 @@ const std::vector<Rule*>& ShippedNames() {
 	if (!naming.empty())
 		return naming;
 
-	std::ifstream file("Packaging/BH.cfg");
-	REQUIRE(file.is_open());
-	const std::string opens = "ItemDisplay[";
-	std::string line;
-	while (std::getline(file, line)) {
-		size_t closes = line.find("]:");
-		if (line.compare(0, opens.length(), opens) != 0 || closes == std::string::npos)
-			continue;
-		std::string does = line.substr(closes + 2);
-		rules.Add(line.substr(opens.length(), closes - opens.length()),
-			does.substr(0, does.find("//")));
-	}
+	rules.AddShipped();
 	for (Rule* rule : rules.Rules())
 		if (PlaceRule(*rule).name)
 			naming.push_back(rule);

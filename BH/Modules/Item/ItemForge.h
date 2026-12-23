@@ -284,6 +284,9 @@ namespace ItemForge {
 	 * filter passes over what it cannot read and matches on the rest, which for
 	 * a rule that hides things is a rule hiding more than was asked.
 	 *
+	 * An item is tried only against what could match one of its base, where the
+	 * settings say what bases there are.
+	 *
 	 * Holds its own copy of the filter, so it is not tied to the one it was
 	 * made from. Not for two threads at once: judging reuses working space the
 	 * conditions keep.

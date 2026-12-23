@@ -12,6 +12,6 @@ The numbers above are an approximation of how the rules divide, taken by matchin
 
 ## Consequences
 
-The duplicate evaluation stays, and is real. Nothing has measured it as a cost, which is the honest state of it: it is a count of redundant work, not an observed slowness.
+The duplicate evaluation stays, and is real. It has since been measured: walking the sub-lists was most of what BH did in a frame many items dropped in. ADR 0022 cut the lists down for each item rather than joining them, which leaves the early exit alone.
 
 If a profile ever shows it mattering, the single walk needs only the placement of each rule kept on the rule itself, which is worked out when the rules are read and currently thrown away. `MatchingActions` does not stand in the way of it: it walks whatever list it is handed, and a master list is a list.
