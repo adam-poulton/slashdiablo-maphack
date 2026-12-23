@@ -6,6 +6,7 @@
 #include "../Tracking/HudStyle.h"
 #include "AutomapCorner.h"
 #include "BuffTimer.h"
+#include <atomic>
 #include <deque>
 
 struct StateCode {
@@ -92,6 +93,11 @@ class ScreenInfo : public Module {
 		vector<pair<string, string>> runDetailsColumns;
 		map<string, unsigned int> runs;
 
+		// Set by OnGameJoin(), which runs on BH's own thread, and acted on by the
+		// loop.
+		std::atomic<bool> joined{ false };
+		void StartGame();
+
 		// The automap was drawn this frame, and its lines are still to be.
 		bool automapLinesDue = false;
 		vector<string> AutomapLines();
@@ -137,6 +143,7 @@ class ScreenInfo : public Module {
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 		void OnGameJoin();
 		void OnGameExit();
+		void OnLoop();
 	
 		void OnRightClick(bool up, int x, int y, bool* block);
 		void OnDraw();

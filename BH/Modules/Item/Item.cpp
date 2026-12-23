@@ -134,14 +134,12 @@ void Item::OnSettingsChanged(const vector<string>& keys) {
 }
 
 void Item::OnGameJoin() {
+	joined = true;
+}
 
-	// reset the item name cache upon joining games
-	// (GUIDs not unique across games)
-	ResetCaches();
-	OnLoop();
-	if (ItemDisplay::UntestedSettingsUsed()) {
-		PrintText(10, "Warning - using experimental config settings");
-	}
+void Item::OnOOGDraw() {
+	if (!D2CLIENT_GetPlayerUnit())
+		betweenGames = true;
 }
 
 void Item::LoadConfig() {
@@ -337,6 +335,16 @@ void Item::OnUnload() {
 }
 
 void Item::OnLoop() {
+	// Unit ids repeat from one game to the next, so what was judged in the last
+	// game goes before the new one draws an item. OnGameJoin() cannot say when that
+	// is: it is raised on BH's own thread, at no set point of the game's first frames.
+	if (betweenGames) {
+		betweenGames = false;
+		ResetCaches();
+	}
+	if (joined.exchange(false) && ItemDisplay::UntestedSettingsUsed())
+		PrintText(10, "Warning - using experimental config settings");
+
 	ForgetVerdictsIfWorldChanged();
 
 	// A sound is made here, on the game loop, wherever it was asked for.
