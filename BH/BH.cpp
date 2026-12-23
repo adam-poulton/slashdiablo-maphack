@@ -56,6 +56,13 @@ Patch* patches[] = {
 	// (Enigma's Teleport, once an orb with +1 to Teleport comes off) while the
 	// server keeps it; the skill's hotkeys then do nothing.
 	new Patch(Call, D2CLIENT, { 0x18CA0, 0 }, (int)ItemSkillDropped_Interception, 5),
+
+	// 1.13c only. Once a read ahead of a monster's or object's image has been
+	// unpacked, which is on Storm's thread, the game makes room for it in D2CMP's
+	// image cache by evicting blocks there and then. In a full cache that can be
+	// the block the main thread is filling, and the game crashes on the image
+	// that is left with no pixels (D2CMP 0xDF8D).
+	new Patch(Call, D2CMP, { 0xD7C5, 0 }, (int)ImageUnpacked_Interception, 5),
 };
 
 Patch* BH::oogDraw = new Patch(Call, D2WIN, { 0x18911, 0xEC61 }, (int)OOGDraw_Interception, 5);

@@ -16,3 +16,4 @@ void ChannelWhisper_Interception(void);
 void ChannelChat_Interception(void);
 void ChannelEmote_Interception(void);
 void ItemSkillDropped_Interception(void);
+void ImageUnpacked_Interception(void);
