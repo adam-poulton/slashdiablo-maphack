@@ -76,6 +76,7 @@ static std::vector<Catalogue::Source> ReadRows(Table& table,
 		source.baseCode = baseCode;
 		source.baseName = ItemDescription::BaseName(baseCode);
 		source.requiredLevel = atoi(entry->getString("lvl req").c_str());
+		source.level = atoi(entry->getString("lvl").c_str());
 		source.rarity = RarityUnique;
 
 		// What makes a search for "amulet" work; the base's name rarely says.

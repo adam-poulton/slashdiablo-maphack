@@ -111,6 +111,9 @@ using namespace ItemForge;
 #define IP_UNDER_OFF		"This rule is not used while its group is off."
 #define IP_GROUP_OFF		"None of these rules are used while the group is off."
 
+// How long the filter is left to settle before what a rule hides is worked out.
+#define IP_LOSS_SETTLE		250
+
 #define IP_RULE_LOCKED		"This rule is locked. Unlock it to change it."
 #define IP_UNDER_LOCKED		"This rule is locked with its group. Unlock the group to change it."
 #define IP_GROUP_LOCKED		"This group and the rules in it are locked. Unlock it to change them."
@@ -283,11 +286,7 @@ namespace {
 		ItemSample::Sample sample(ConditionRows::Read(item), LookUpItem);
 		if (!sample.Known())
 			return ItemTrace();
-		FilterContext context = sample.Context();
-		context.filterLevel = Item::GetFilterLevel();
-		if (D2CLIENT_GetPlayerUnit() && *p_D2LAUNCH_BnData)
-			context.charFlags = (*p_D2LAUNCH_BnData)->nCharFlags;
-		return TraceSample(sample.Facts(), context, sample.Values());
+		return TraceSample(sample.Facts(), SampleContext(sample), sample.Values());
 	}
 
 	// Reads a condition the way the game will, to say what is wrong with it where
@@ -333,7 +332,7 @@ ItemPanel::ItemPanel(UI* ui, std::string name, Shared* shared) :
 		testGeneration(0), testFilterRevision(0), testsFrom(0), testsRevision(0), testShown(-1), testShownStamp(0),
 		testShownRevision(0), previewStamp(0),
 		wantAddTier(false), wantAddRule(false), wantAddGroup(false), wantAddPart(false),
-		wantImport(false), wantAddTest(false), wantCopyTest(false), wantGoToRule(false), wantPlay(false),
+		wantImport(false), wantAddTest(false), wantCopyTest(false), wantPlay(false),
 		removeKind(NoKind), removeGroup(-1), removeIndex(-1), removeConfirmed(false),
 		labelsStamp(0), labelsFrom(0), pingWidth(0), notifyWidth(0), tierWidth(0),
 		changeWidth(0), colorWidth(0), soundWidth(0), ownWidth(0), lookWidth(0) {
@@ -510,6 +509,7 @@ void ItemPanel::BuildControls() {
 	};
 	lockedBanner = banner(&lockedRow, Bannerhook::Info);
 	offBanner = banner(&offRow, Bannerhook::Warning);
+	lossBanner = banner(&lossRow, Bannerhook::Warning);
 	editForm->AddSpace(Tokens::Space::XS);
 	pageRegion = editForm->Add(new Flexhook(editForm->GetContent(), Flexhook::Column), Rule::Grow());
 
@@ -733,7 +733,10 @@ void ItemPanel::BuildControls() {
 		made->SetOnClick(clicked);
 		return made;
 	};
-	testGoAction = button("Go to the rule", [this]() { wantGoToRule = true; });
+	testGoAction = button("Go to the rule", [this]() {
+		if (testTrace.judged && testTrace.forge)
+			GoToRule(testTrace.group, testTrace.rule);
+	});
 	testCopyAction = button("Copy to your items", [this]() { wantCopyTest = true; });
 
 	// Last, so their lists are drawn over everything else in the tab.
@@ -2160,10 +2163,11 @@ void ItemPanel::DoRequests() {
 			ItemDisplay::PlaySoundSoon(soundValues[soundIndex]);
 	}
 
-	if (wantGoToRule) {
-		wantGoToRule = false;
-		int flat = FlatIndex((int)testTrace.group, (int)testTrace.rule);
-		if (testTrace.judged && testTrace.forge && flat >= 0) {
+	if (goToRule >= 0) {
+		const int flat = FlatIndex(goToGroup, goToRule);
+		goToGroup = goToRule = -1;
+		if (flat >= 0) {
+			importing = false;
 			ShowView(RulesView);
 			ShowEveryRule();
 			Pick(RuleId(flat));
@@ -2914,6 +2918,9 @@ void ItemPanel::ShowExtra(int selectedId) {
 	offRow->SetActive((onRule && enabled && !model.groups[editingGroup].enabled) ||
 		(onGroup && !enabled && !model.groups[editingIndex].rules.empty()));
 	offBanner->SetText(onGroup ? IP_GROUP_OFF : IP_UNDER_OFF);
+	UpdateLosses();
+	lossRow->SetActive(onRule && !lossSaid.empty());
+	lossBanner->SetText(lossSaid);
 	previewForm->SetActive(onTier || onRule || onPart ||
 		(testing && testPick.IsOne() && testTrace.judged));
 
@@ -2994,6 +3001,48 @@ void ItemPanel::ShowTestPage(bool testing) {
 		testPage->EndPart();
 	}
 	testPage->End();
+}
+
+// Works out what the rule in hand would hide, for the banner under its name.
+void ItemPanel::UpdateLosses() {
+	const ItemForge::Group* holder = editingKind == RuleKind && !importing ?
+		&model.groups[editingGroup] : NULL;
+	if (!holder || !holder->enabled || !holder->rules[editingIndex].enabled ||
+			!holder->rules[editingIndex].hide) {
+		lossSaid.clear();
+		lossGroup = lossRule = -1;
+		return;
+	}
+
+	const DWORD now = GetTickCount();
+	const unsigned int revision = shared->RulesRevision(), generation = ItemVerdictsGeneration();
+	const bool another = lossGroup != editingGroup || lossRule != editingIndex;
+	if (another)
+		lossSaid.clear();
+	if (another || lossRevision != revision || lossGeneration != generation) {
+		lossGroup = editingGroup;
+		lossRule = editingIndex;
+		lossRevision = revision;
+		lossGeneration = generation;
+		lossChangedTick = now;
+		lossDue = true;
+	}
+	if (!lossDue || now - lossChangedTick < IP_LOSS_SETTLE)
+		return;
+	lossDue = false;
+	const HideGuard::Losses losses = LossesOnSaving((unsigned int)editingGroup,
+		(unsigned int)editingIndex);
+	lossSaid = losses.WorthAsking() ?
+		"Hides " + HideGuard::Summary(losses) + " you can see now." : std::string();
+}
+
+std::string ItemPanel::NameOfRule(unsigned int group, unsigned int index) {
+	const ItemForge::Filter filter = shared->Get();
+	if (group >= filter.groups.size() || index >= filter.groups[group].rules.size())
+		return std::string();
+	const ItemForge::Rule& named = filter.groups[group].rules[index];
+	EnsureItemEntries();
+	return !named.name.empty() ? named.name : ConditionSaid(named.condition);
 }
 
 // Gives the page the rows what is in hand has a use for, in the room the column

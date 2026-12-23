@@ -4,6 +4,9 @@
 #include "ItemSample.h"
 #include "Item.h"
 #include "RuleIndex.h"
+#include "../../Catalogue/Catalogues.h"
+#include "../../Catalogue/SetCatalogue.h"
+#include "../../Catalogue/UniqueCatalogue.h"
 #include "../../D2Helpers.h"
 #include "../../StampedCache.h"
 #include "../../WholeFile.h"
@@ -731,6 +734,84 @@ ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
 	}
 	trace.description = built;
 	return trace;
+}
+
+FilterContext SampleContext(const ItemSample::Sample &sample) {
+	FilterContext context = sample.Context();
+	context.filterLevel = Item::GetFilterLevel();
+	if (D2CLIENT_GetPlayerUnit() && *p_D2LAUNCH_BnData)
+		context.charFlags = (*p_D2LAUNCH_BnData)->nCharFlags;
+	return context;
+}
+
+static std::vector<HideGuard::Judged> JudgeProbes(const std::vector<HideGuard::Probe> &probes,
+		ItemForge::Matcher *matcher) {
+	const unsigned int pingLevel = Item::GetPingLevel();
+	std::vector<HideGuard::Judged> judged;
+	judged.reserve(probes.size());
+	for (const HideGuard::Probe &probe : probes) {
+		const ItemFacts &facts = probe.sample->Facts();
+		const FilterContext context = SampleContext(*probe.sample);
+		RuleMatch match;
+		ItemForge::Verdict verdict;
+		if (matcher->Judge(facts, context, pingLevel, match, verdict))
+			judged.push_back(HideGuard::Judged(match.blocked, true, verdict.group, verdict.rule));
+		else
+			judged.push_back(HideGuard::Judged(MatchRules(filter_rules.For(facts).Deciding(),
+				facts, context, pingLevel).blocked, false, 0, 0));
+	}
+	return judged;
+}
+
+// The probes, and what the filter in force and the one being edited make of them,
+// each worked out again only once something it was worked out from has changed.
+namespace {
+struct ProbesJudged {
+	std::vector<HideGuard::Probe> probes;
+	size_t bases;					// how many the tables held as the probes were made
+	std::vector<HideGuard::Judged> before, after;
+	unsigned int generation, revision;
+
+	ProbesJudged() : bases(0), generation(0), revision(0) {}
+};
+}  // namespace
+
+// NULL while there is nothing unsaved that an item is judged by, or nothing to
+// judge by.
+static const ProbesJudged *JudgeSaving() {
+	static ProbesJudged held;
+	ItemForge::Matcher *edited = EditedMatcher();
+	if (!edited || edited == forge_matcher.get() || !Catalogue::Loaded())
+		return NULL;
+
+	bool afresh = held.probes.empty();
+	if (held.bases != ItemAttributeMap.size()) {
+		held.probes = HideGuard::Probes(ItemAttributeMap, UniqueCatalogue::Sources(),
+			SetCatalogue::Pieces());
+		held.bases = ItemAttributeMap.size();
+		afresh = true;
+	}
+	// The generation moves on with the filter in force and the levels set.
+	afresh = afresh || held.generation != verdicts_generation;
+	if (afresh)
+		held.before = JudgeProbes(held.probes, forge_matcher.get());
+	if (afresh || held.revision != forge_filter.RulesRevision())
+		held.after = JudgeProbes(held.probes, edited);
+	held.generation = verdicts_generation;
+	held.revision = forge_filter.RulesRevision();
+	return &held;
+}
+
+HideGuard::Losses LossesOnSaving() {
+	const ProbesJudged *judged = JudgeSaving();
+	return judged ? HideGuard::Weigh(judged->probes, judged->before, judged->after) :
+		HideGuard::Losses();
+}
+
+HideGuard::Losses LossesOnSaving(unsigned int group, unsigned int rule) {
+	const ProbesJudged *judged = JudgeSaving();
+	return judged ? HideGuard::WeighRule(judged->probes, judged->before, judged->after,
+		group, rule) : HideGuard::Losses();
 }
 
 ItemTrace TraceItem(UnitItemInfo *uInfo) {

@@ -207,6 +207,18 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Flexhook* offRow;
 		Drawing::Bannerhook* offBanner;
 
+		// And what the rule in hand would hide once it is saved that is worth asking
+		// about, as it was last worked out: for which rule, and from what. It is
+		// worked out once the filter has stopped changing for a moment, since every
+		// item there is to try is judged again.
+		Drawing::Flexhook* lossRow;
+		Drawing::Bannerhook* lossBanner;
+		std::string lossSaid;
+		int lossGroup = -1, lossRule = -1;
+		unsigned int lossRevision = 0, lossGeneration = 0;
+		DWORD lossChangedTick = 0;
+		bool lossDue = false;
+
 		// What there is to say of the group in hand and the rules in it, as they were
 		// last shown: the filter they were judged by with every rule in it switched on,
 		// so that one being switched is no reason to fill the table again.
@@ -408,7 +420,7 @@ class ItemPanel : public MarkerPanel {
 		bool wantAddTier, wantAddRule, wantAddGroup, wantAddPart, wantImport;
 		bool wantAddTest, wantCopyTest;
 		int wantTest = -1;					// the row of the item clicked on the board
-		bool wantGoToRule;
+		int goToGroup = -1, goToRule = -1;	// the rule to be picked, by its place
 		bool wantPlay;
 		bool wantLock = false;
 		int wantView = -1;					// the tab clicked over the list
@@ -538,6 +550,7 @@ class ItemPanel : public MarkerPanel {
 		void StopImporting();
 		void SetGroupColumns(bool withLocks);
 		void ShowGroup();
+		void UpdateLosses();
 		void UpdateActions();
 		void UpdatePreview();
 		void ShowLook(const ItemForge::Look& look, unsigned int parts);
@@ -566,6 +579,14 @@ class ItemPanel : public MarkerPanel {
 		// panel next draws. First, so that no wider rule of the group claims its
 		// items ahead of it, but for what is locked, which it goes under.
 		void AddRule(const ItemForge::Rule& rule) { handedRules.push_back(rule); };
+
+		// What a rule is called, by its place, and having it picked as the panel next
+		// draws.
+		std::string NameOfRule(unsigned int group, unsigned int rule);
+		void GoToRule(unsigned int group, unsigned int rule) {
+			goToGroup = (int)group;
+			goToRule = (int)rule;
+		};
 
 		// A rule, a tier or a name part just made, or what an import adds.
 		std::string InHand() {

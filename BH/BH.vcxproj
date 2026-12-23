@@ -248,6 +248,7 @@ if defined D2Path (
     <ClCompile Include="Modules\Item\ConditionBuilder.cpp" />
     <ClCompile Include="Modules\Item\ItemForge.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeCodec.cpp" />
+    <ClCompile Include="Modules\Item\HideGuard.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeLocks.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeMatch.cpp" />
     <ClCompile Include="Modules\Item\ItemForgeSeed.cpp" />
@@ -553,6 +554,7 @@ if defined D2Path (
     <ClInclude Include="Modules\Item\ConditionBuilder.h" />
     <ClInclude Include="Modules\Item\ItemForge.h" />
     <ClInclude Include="Modules\Item\ItemForgeCodec.h" />
+    <ClInclude Include="Modules\Item\HideGuard.h" />
     <ClInclude Include="Modules\Item\ItemForgeLocks.h" />
     <ClInclude Include="Modules\Item\ItemForgeMatch.h" />
     <ClInclude Include="Modules\Item\ItemForgeSeed.h" />

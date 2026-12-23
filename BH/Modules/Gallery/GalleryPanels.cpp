@@ -824,6 +824,12 @@ GalleryMorePanel::GalleryMorePanel(UI* ui) : UIPanel("More", ui), view(1), clock
 	Buttonhook* askEither = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
 		Tokens::Size::ControlTall, std::string("Save dialog")));
 	askEither->SetOnClick([this]() { wantChoice = true; });
+	Buttonhook* askList = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("List dialog")));
+	askList->SetOnClick([this]() { wantList = true; });
+	Buttonhook* warn = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0,
+		Tokens::Size::ControlTall, std::string("Warning dialog")));
+	warn->SetOnClick([this]() { wantWarning = true; });
 	Buttonhook* toast = buttons->Add(new Buttonhook(buttons->GetContent(), 0, 0, Tokens::Size::ControlTall,
 		std::string("Toast")));
 	toast->SetOnClick([this]() { wantToast = true; });
@@ -864,7 +870,17 @@ void GalleryMorePanel::OnDraw() {
 		dialog->AskEither("Unsaved changes", "Save what you have changed before closing?",
 			"Save changes", "Discard", []() { Toasthook::Show("Saved"); },
 			[]() { Toasthook::Show("Discarded"); });
-	wantMenu = wantDialog = wantToast = wantChoice = false;
+	if (wantWarning)
+		dialog->Warn("Hide all items", "Nothing on the ground will be shown.", "Hide anyway",
+			[]() { Toasthook::Show("Hidden"); });
+	if (wantList)
+		dialog->AskEither("This hides valuable items", "Items you can see now will stop showing:\n\n"
+			"\tEvery rune, including Zod Rune and Cham Rune\n"
+			"\tEvery TC87 unique, including Tyrael's Might and Crown of Ages\n\n"
+			"Hidden by the rule \"Junk\".",
+			"Go to rule", "Save anyway", []() { Toasthook::Show("Gone to"); },
+			[]() { Toasthook::Show("Saved"); });
+	wantMenu = wantDialog = wantToast = wantChoice = wantList = wantWarning = false;
 }
 
 unsigned int GalleryMorePanel::GetMinWidth() {

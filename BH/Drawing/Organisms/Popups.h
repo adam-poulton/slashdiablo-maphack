@@ -147,20 +147,36 @@ namespace Drawing {
 	// asking twice in the same place is too easy to answer without reading.
 	//
 	// The button that goes ahead is the primary, or in red for something that
-	// destroys. Enter goes ahead, and Escape or the other button backs out.
+	// destroys. Enter goes ahead, and Escape or the other button backs out. Only an
+	// Enter pressed while the dialog is up answers it, since the press that led to
+	// it, as of a chat command, is let go of after it has opened.
 	//
 	// A question with two ways to go ahead has a third button ahead of those, in
 	// red: the way that loses something, as leaving without saving does.
+	//
+	// A question there to stop a mistake has only that button and the one that backs
+	// out, which Enter then presses.
+	//
+	// What is asked is wrapped to the panel, and starts a new line after a '\n'. A
+	// line that starts with a '\t' is one of a list: it has a dash, and what of it
+	// is wrapped stands under its text.
 	class Dialoghook : public Hook, public Overlay {
 		private:
 			enum Button { Back, Ahead, Instead, ButtonCount };
 
 			std::string title, message;
-			std::string labels[ButtonCount];	// that of Instead is empty where there is no such button
+			std::string labels[ButtonCount];	// empty where there is no such button
 			bool danger, open;
 			std::function<void()> onConfirm, onInstead;
 			int pressed;	// the Button the mouse went down on, or -1
-			std::vector<std::string> lines;
+			bool enterDown;	// Enter went down while the dialog was up
+
+			struct Line {
+				std::string text;
+				unsigned int inset;
+				bool dashed;
+			};
+			std::vector<Line> lines;
 
 			unsigned int ButtonWidth(int button);
 			unsigned int ButtonX(int button);
@@ -181,6 +197,11 @@ namespace Drawing {
 			void AskEither(std::string heading, std::string question, std::string confirm,
 				std::string instead, std::function<void()> confirmed,
 				std::function<void()> insteadChosen);
+
+			// To stop a mistake: anyway names the way to go ahead all the same. From
+			// the draw thread, as Ask() is.
+			void Warn(std::string heading, std::string question, std::string anyway,
+				std::function<void()> chosen);
 			void Close();
 			bool IsOpen() { return open; };
 

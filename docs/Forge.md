@@ -43,6 +43,9 @@ With something changed, the footer says `Unsaved changes` and offers two buttons
 * `Discard` puts everything in the Forge back as it was last saved. It asks
   first.
 
+If your item rules would hide valuable items you can see now, the Forge
+[asks first](#if-a-rule-hides-too-much).
+
 A few things to know:
 
 * When you have just made a rule, a tier or a name part, the footer shows
@@ -51,8 +54,9 @@ A few things to know:
   again. It still has to be saved after that.
 * Closing the window with changes unsaved asks what to do with them.
 * If a game ends first, your changes are still there, unsaved, in the next one.
-* `.save` in chat saves the Forge too. `.reload`, or its hotkey, reads the Forge's
-  files again, so anything not saved is lost.
+* `.save` in chat saves the Forge too, and asks in the same way if it would hide
+  valuable items. `.reload`, or its hotkey, reads the Forge's files again, so
+  anything not saved is lost.
 
 ## Finding your way around the lists
 
@@ -166,6 +170,33 @@ an item can set:
 
 In a rule that has a tier, tick `Own` beside a setting to choose it for this rule
 alone. Everything else follows the tier.
+
+### If a rule hides too much
+
+It is easy to hide more than you meant to. Runes, gems and keys all count as
+`Not magical`, for instance, so a rule that hides that quality hides every rune. Your
+Forge rules also come before your filter file, so a rule that hides magic items hides
+the charms and jewels your filter file would have shown.
+
+So when you save, the Forge compares what your filter shows now with what it would show
+after. It asks first if you would lose sight of:
+
+* any rune from Lem up, or any of the best uniques and set items the `Tester` lists
+* any TC87 unique, such as The Grandfather, Windforce or Tyrael's Might
+* any charm, jewel, ring, amulet, key, organ, essence or token
+* most uniques, most set items, or more than half of everything
+
+It says what would be hidden and which rule hides the most of it. `Go to rule` opens
+that rule, `Save anyway` saves it as it is, and `Cancel` leaves it unsaved. The rule's
+own page says the same under its name while you work on it. If you change or remove a
+rule that was showing items, your filter file can be what hides them. The Forge says so,
+and there is no rule to go to.
+
+Only what you can see now counts. Once you choose `Save anyway`, those items are hidden,
+so changing other rules later does not bring the question up again.
+
+It goes by your current filter level, on a level 90 character in Hell. A rule for
+another filter level or for low level characters is not checked.
 
 ### Groups
 

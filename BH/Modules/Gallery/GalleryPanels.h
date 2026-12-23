@@ -120,7 +120,7 @@ class GalleryMorePanel : public UIPanel {
 		Drawing::Buttonhook* menuButton;
 		unsigned int view, clock;
 		bool wantMenu, wantDialog, wantToast;
-		bool wantChoice = false;
+		bool wantChoice = false, wantList = false, wantWarning = false;
 
 	public:
 		GalleryMorePanel(Drawing::UI* ui);

@@ -26,7 +26,7 @@ void ForgeWindow::OnLoad() {
 		"automap. You can also type .forge in chat.");
 
 	CreateTool("Forge", "Forge", FORGE_WINDOW_WIDTH, FORGE_WINDOW_HEIGHT);
-	GetUI()->EnableFooterSave([this]() { Save(); });
+	GetUI()->EnableFooterSave([this]() { saveAsked = true; });
 	GetUI()->EnableFooterInHand("Discard", "Confirm",
 		[this]() { if (MarkerPanel* front = FrontTab()) front->DiscardInHand(); },
 		[this]() { if (MarkerPanel* front = FrontTab()) front->ConfirmInHand(); });
@@ -97,6 +97,57 @@ bool ForgeWindow::Save() {
 	return markers && filter;
 }
 
+void ForgeWindow::SaveThenClose(bool close) {
+	const auto save = [this, close]() {
+		// A save that fails leaves the window open, with why across its tabs.
+		if (Save() && close)
+			ShowWindow(false);
+	};
+	const HideGuard::Losses losses = LossesOnSaving();
+	if (losses.WorthAsking())
+		AskToHide(losses, save);
+	else
+		save();
+}
+
+// It takes the mouse to go ahead: Enter goes to the rule that hides them, or where no
+// rule does, back to the window.
+void ForgeWindow::AskToHide(const HideGuard::Losses& losses, std::function<void()> save) {
+	const std::string title = losses.prized ? "This hides valuable items" :
+		"This hides a lot of items";
+	std::string question = "Items you can see now will stop showing:\n\n";
+	for (const std::string& line : HideGuard::Lines(losses))
+		question += "\t" + line + "\n";
+	question += "\n";
+
+	if (!losses.by.byRule) {
+		question += losses.byOthers ?
+			"Your filter file hides most of them, as no Forge rule shows them any more." :
+			"Your filter file hides them, as no Forge rule shows them any more.";
+		ask->Warn(title, question, "Save anyway", save);
+		return;
+	}
+	const unsigned int group = losses.by.group, rule = losses.by.rule;
+	question += (losses.byOthers ? "Most are hidden by the rule \"" : "Hidden by the rule \"") +
+		items->NameOfRule(group, rule) + "\".";
+	ask->AskEither(title, question, "Go to rule", "Save anyway",
+		[this, group, rule]() {
+			ShowPanel(items);
+			items->GoToRule(group, rule);
+		}, save);
+}
+
+bool ForgeWindow::SaveByCommand() {
+	if (LossesOnSaving().WorthAsking()) {
+		ShowWindow(true);
+		saveAsked = true;
+		return false;
+	}
+	BH::forge->Save();
+	BH::itemForge->Save();
+	return true;
+}
+
 // The modules are told, since putting a value back is as much a change to act
 // on as moving it was.
 void ForgeWindow::Discard() {
@@ -137,14 +188,17 @@ void ForgeWindow::OnDraw() {
 		!front || front->CanConfirmInHand());
 	Unlock();
 
-	if (close) {
-		// A save that fails leaves the window open, with why across its tabs.
+	if (saveAsked.exchange(false)) {
+		const bool closes = closeOnSave;
+		closeOnSave = false;
+		SaveThenClose(closes);
+	} else if (close) {
 		ask->AskEither("Unsaved changes",
 			"Save what you have changed in the Forge before closing it?",
 			"Save changes", "Discard",
 			[this]() {
-				if (Save())
-					ShowWindow(false);
+				closeOnSave = true;
+				saveAsked = true;
 			},
 			[this]() {
 				Discard();
@@ -161,8 +215,11 @@ void ForgeWindow::OnDraw() {
 // as the window goes, which with something unsaved is only as a game ends.
 // Nothing is written: none of what the Forge changes is in BH_settings.cfg.
 void ForgeWindow::OnOpenStateChanged(bool open) {
-	if (!open)
-		ask->Close();
+	if (open)
+		return;
+	ask->Close();
+	saveAsked = false;
+	closeOnSave = false;
 }
 
 std::vector<ChatCommand> ForgeWindow::GetOwnCommands() {

@@ -10,6 +10,7 @@
 
 #include "ItemFilter.h"
 #include "DropSounds.h"
+#include "HideGuard.h"
 #include "ItemForge.h"
 #include "ItemForgeShared.h"
 
@@ -104,6 +105,17 @@ struct ItemTrace {
 // stands for on it, by the token's name, with what the game calls it as NAME.
 ItemTrace TraceSample(const ItemFacts &facts, const FilterContext &context,
 		const std::map<std::string, std::string> &values);
+
+// The world a made up item is judged in: its own, under the filter level set and in
+// the kind of game being played.
+FilterContext SampleContext(const ItemSample::Sample &sample);
+
+// What saving the Forge's filter as it is being edited would hide that is shown now,
+// and what of that is down to one of its rules. They go by the rules whether or not
+// the Forge's are in use, since saved they are there for when they are. Nothing is
+// lost before the game's tables are read.
+HideGuard::Losses LossesOnSaving();
+HideGuard::Losses LossesOnSaving(unsigned int group, unsigned int rule);
 
 // The trace of an item in the world.
 ItemTrace TraceItem(UnitItemInfo *uInfo);
