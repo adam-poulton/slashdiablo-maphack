@@ -381,6 +381,15 @@ void ScreenInfo::LoadConfig() {
 }
 
 void ScreenInfo::OnGameJoin() {
+	joined = true;
+}
+
+void ScreenInfo::OnLoop() {
+	if (D2CLIENT_GetPlayerUnit() && joined.exchange(false))
+		StartGame();
+}
+
+void ScreenInfo::StartGame() {
 	automap["LAST_TOTALKILLED"] = to_string(killscounter["total"]);
 	automap["LAST_UNIQUEKILLED"] = to_string(killscounter["unique"]);
 	automap["LAST_CHAMPKILLED"] = to_string(killscounter["champ"]);
@@ -397,6 +406,8 @@ void ScreenInfo::OnGameJoin() {
 			title += (std::string)pInfo->szAccountName + " - ";
 		}
 		title += unit->pPlayerData->szName;
+		// On the loop, whose thread the window belongs to: from any other this
+		// waits for the window to answer, which it does not while a game loads.
 		if (!SetWindowText(D2GFX_GetHwnd(), title.c_str())) {
 			printf("Failed setting window text, error: %d\n\n", GetLastError());
 		}
@@ -942,7 +953,7 @@ void ScreenInfo::FormattedXPPerSec(char* buffer, size_t bufferSize, double xpPer
 }
 
 // The start-of-game tokens. Written again if the snapshot they describe is
-// captured late, so a run tracker is never handed the zeroes that OnGameJoin
+// captured late, so a run tracker is never handed the zeroes that StartGame
 // reads when the player's stats are not populated yet.
 void ScreenInfo::RecordStartSnapshot() {
 	const double startPctExp = LevelProgressPct(startExperience, startLevel);

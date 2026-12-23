@@ -120,9 +120,9 @@ class Maphack : public Module {
 		// chest opened and walked away from would otherwise be marked again.
 		std::set<std::tuple<DWORD, int, int>> openedAnchors;
 
-		// Set on joining a game, which is not on the thread the automap is
-		// worked out on; the automap forgets the anchors when it next sees it.
-		std::atomic<bool> forgetOpenedAnchors;
+		// Set by OnGameJoin(), which runs on BH's own thread, and acted on by the
+		// loop.
+		std::atomic<bool> joined;
 
 		std::vector<SuperChestAnchor> FindSuperChestAnchors(Level* level);
 

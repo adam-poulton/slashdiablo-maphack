@@ -44,6 +44,7 @@
 */
 
 #pragma once
+#include <atomic>
 #include "../Module.h"
 #include "../../Constants.h"
 #include "../../Config.h"
@@ -73,6 +74,13 @@ class Item : public Module {
 		static int statRangeColor;
 		static unsigned int scrollVisibilityThreshold;
 
+		// A menu has been drawn since the game loop last ran, so the game the
+		// loop next runs in is a new one. Both are on the game's own thread.
+		bool betweenGames;
+
+		// Set by OnGameJoin(), which runs on BH's own thread, and acted on by the
+		// loop.
+		std::atomic<bool> joined;
 
 		void ResetPatches();
 
@@ -83,7 +91,7 @@ class Item : public Module {
 		void ApplyFilterSource();
 	public:
 
-		Item() : Module("Item") {};
+		Item() : Module("Item"), betweenGames(true), joined(false) {};
 
 		void OnLoad();
 		void OnUnload();
@@ -94,6 +102,7 @@ class Item : public Module {
 		void OnSettingsChanged(const vector<string>& keys);
 		void OnGameJoin();
 
+		void OnOOGDraw();
 		void OnLoop();
 		void OnKey(bool up, BYTE key, LPARAM lParam, bool* block);
 		void OnLeftClick(bool up, unsigned int x, unsigned int y, bool* block);

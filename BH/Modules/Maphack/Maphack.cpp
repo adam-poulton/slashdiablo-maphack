@@ -335,7 +335,7 @@ Maphack::Maphack() : Module("Maphack") {
 	monsterResistanceThreshold = DEFAULT_MONSTER_RESISTANCE_THRESHOLD;
 	lkLinesColor = 105;
 	superChestScope = ChestKind::LowerKurastOnly;
-	forgetOpenedAnchors = false;
+	joined = false;
 	drawnSuperChestScope = superChestScope;
 	drawnForgeRevision = 0;
 	experienceRangeColor = DEFAULT_EXPERIENCE_RANGE_COLOR;
@@ -822,6 +822,10 @@ void Maphack::OnLoop() {
 		betweenGames = false;
 		ResetRevealed();
 	}
+	if (joined.exchange(false)) {
+		openedAnchors.clear();
+		*p_D2CLIENT_AutomapOn = Toggles["Show Automap On Join"].state;
+	}
 
 	UnitAny* unit = D2CLIENT_GetPlayerUnit();
 	if (!unit || !Toggles["Auto Reveal"].state)
@@ -1007,8 +1011,6 @@ void Maphack::OnAutomapDraw() {
 		}
 
 		Level* level = player->pPath->pRoom1->pRoom2->pLevel;
-		if (forgetOpenedAnchors.exchange(false))
-			openedAnchors.clear();
 		bool showChests = Toggles["Show Chests"].state;
 		bool customShrines = Toggles[ShrineMarks::CustomizeSetting].state;
 		std::vector<SuperChestAnchor> anchors;
@@ -1295,8 +1297,7 @@ void Maphack::OnSettingsChanged(const vector<string>& keys) {
 }
 
 void Maphack::OnGameJoin() {
-	forgetOpenedAnchors = true;
-	*p_D2CLIENT_AutomapOn = Toggles["Show Automap On Join"].state;
+	joined = true;
 }
 
 void Squelch(DWORD Id, BYTE button) {
