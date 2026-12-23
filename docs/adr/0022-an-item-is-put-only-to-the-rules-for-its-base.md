@@ -8,7 +8,7 @@ An item that is shown is judged as its packet arrives, again as a unit, and a th
 
 Most rules name the items they are for, so most of each walk was spent finding out that an amulet is not a helm. On the recorded drops an item now meets some 27 rules in each list, where the name list alone is 1,843 long.
 
-The Forge starts with few rules, but it can import a filter file whole, and its rules are tried before the file's. The shipped filter brought into it is 3,047 rules, and an item no rule claims is put to every one.
+The Forge starts with no rules, but it can import a filter file whole, and its rules are tried before the file's. The shipped filter brought into it is 3,047 rules, and an item no rule claims is put to every one.
 
 ## In two steps
 
