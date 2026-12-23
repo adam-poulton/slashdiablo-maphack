@@ -22,9 +22,11 @@
 #define STORM_READ				-289
 
 // The most the reads kept may come to, in bytes. A game started in a town reads
-// about thirty megabytes before it settles, and a visit to every waypoint of the
-// five acts brings it to about eighty.
-static const size_t ReadsHeld = 64 * 1024 * 1024;
+// about thirty megabytes before it settles, a visit to every waypoint of the
+// five acts brings it to about eighty, and one in each difficulty to about
+// ninety. It has to be more than a player goes round: with less, each area's
+// reads are let go of just before the player is back for them.
+static const size_t ReadsHeld = 128 * 1024 * 1024;
 
 // Read where the game's code is stood in for, which is on whichever thread the
 // game looks a string up or reads a file from.
