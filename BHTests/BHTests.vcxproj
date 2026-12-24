@@ -186,6 +186,9 @@
     <ClCompile Include="BuffTimerTests.cpp" />
     <ClCompile Include="GambleRefreshTests.cpp" />
     <ClCompile Include="ReadCacheTests.cpp" />
+    <ClCompile Include="AreaArtTests.cpp" />
+    <ClCompile Include="PackedFileTests.cpp" />
+    <ClCompile Include="NameHashTests.cpp" />
     <ClCompile Include="StringIndexTests.cpp" />
     <ClCompile Include="TalkMenuTests.cpp" />
     <ClCompile Include="ItemImageTests.cpp" />
@@ -272,6 +275,9 @@
     <ClCompile Include="..\BH\Modules\AgentDriver\ItemDrop.cpp" />
     <ClCompile Include="..\BH\Modules\Shop\GambleMarks.cpp" />
     <ClCompile Include="..\BH\Modules\Shop\GambleRefresh.cpp" />
+    <ClCompile Include="..\BH\Modules\GameLoad\AreaArt.cpp" />
+    <ClCompile Include="..\BH\Modules\GameLoad\Explode.cpp" />
+    <ClCompile Include="..\BH\Modules\GameLoad\PackedFile.cpp" />
     <ClCompile Include="..\BH\Modules\GameLoad\ReadCache.cpp" />
     <ClCompile Include="..\BH\Modules\GameLoad\StringIndex.cpp" />
     <ClCompile Include="..\BH\Modules\NpcTalk\TalkMenu.cpp" />

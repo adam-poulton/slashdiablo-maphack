@@ -700,14 +700,13 @@ FUNCPTR(FOG, mpqGetFileSize, uint32_t __fastcall, (void* mpq_file, uintptr_t* to
 // no pacing at all. See LiftStormReadThrottle in D2Handlers.cpp.
 FUNCPTR(STORM, SetAsyncReadRate, void __stdcall, (DWORD bytesPerSecond), -284, -284)
 
-// A file the game has open: the archive it is in, which is none for a file
-// read straight from the disk; its size; where the next read of it starts,
-// moved as SetFilePointer moves a file's; and the name it was opened by.
-FUNCPTR(STORM, GetFileArchive, BOOL __stdcall, (HANDLE file, HANDLE* archive), -264, -264)
-FUNCPTR(STORM, GetFileSize, DWORD __stdcall, (HANDLE file, DWORD* high), -265, -265)
+// Finds a file by its path in the archives the game has open, in the order the
+// game has them be looked through.
+FUNCPTR(STORM, OpenFile, BOOL __stdcall, (const char* path, HANDLE* file), -267, -267)
+FUNCPTR(STORM, CloseFile, BOOL __stdcall, (HANDLE file), -253, -253)
+
+// Moves where the next read of a file starts, as SetFilePointer moves a file's.
 FUNCPTR(STORM, SetFilePointer, DWORD __stdcall, (HANDLE file, LONG distance, LONG* high, DWORD method), -271, -271)
-FUNCPTR(STORM, GetFileName, BOOL __stdcall, (HANDLE file, char* name, DWORD length), -276, -276)
-FUNCPTR(STORM, GetArchiveName, BOOL __stdcall, (HANDLE archive, char* name, DWORD length), -275, -275)
 
 // Reads from where a file's next read starts. With `overlapped` the read is
 // answered later; without, `read` is how much it gave.
