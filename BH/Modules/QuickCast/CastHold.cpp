@@ -1,4 +1,5 @@
 #include "CastHold.h"
+#include <algorithm>
 
 namespace CastHold {
 
@@ -58,22 +59,62 @@ bool OnPanel(unsigned int panels, int x, int y, int screenWidth, int screenHeigh
 	return false;
 }
 
-Hold::Hold() : pressed(-1), waiting(-1) {}
+bool CanBegin(unsigned int mode) {
+	return mode == 1 || mode == 2 || mode == 3 || mode == 5 || mode == 6;
+}
+
+Hold::Hold() : pressed(-1), waiting(-1), resuming(false), owed(false) {}
+
+bool Hold::Held(int slot) const {
+	return std::find(held.begin(), held.end(), slot) != held.end();
+}
+
+void Hold::LetGo(int slot) {
+	held.erase(std::remove(held.begin(), held.end(), slot), held.end());
+}
+
+void Hold::Resume() {
+	waiting = held.empty() ? -1 : held.back();
+	resuming = waiting >= 0;
+	owed = false;
+}
 
 void Hold::Begin(int slot) {
-	if (slot >= 0 && slot < SLOTS)
-		waiting = slot;
+	if (slot < 0 || slot >= SLOTS)
+		return;
+	LetGo(slot);
+	owed = !held.empty();
+	held.push_back(slot);
+	waiting = slot;
+	resuming = false;
 }
 
 void Hold::Reset() {
+	held.clear();
 	pressed = -1;
 	waiting = -1;
+	resuming = false;
+	owed = false;
 }
 
-Click Hold::Step(bool keyDown, bool canKeep, bool canPress) {
+void Hold::KeysDown(unsigned int slots) {
+	held.erase(std::remove_if(held.begin(), held.end(),
+		[slots](int slot) { return !(slots & (1u << slot)); }), held.end());
+	if (resuming && !Held(waiting))
+		Resume();
+}
+
+Click Hold::Step(bool canKeep, bool canPress, bool canBegin) {
 	if (pressed >= 0) {
-		if (waiting < 0 && keyDown && canKeep)
-			return Keep;
+		if (waiting < 0) {
+			if (!canKeep) {
+				held.clear();
+			} else if (owed || Held(pressed)) {
+				owed = owed && !canBegin;
+				return Keep;
+			}
+			Resume();
+		}
 		pressed = -1;
 		return Release;
 	}
@@ -81,11 +122,15 @@ Click Hold::Step(bool keyDown, bool canKeep, bool canPress) {
 	if (waiting < 0)
 		return Nothing;
 
-	const int slot = waiting;
-	waiting = -1;
-	if (!canPress)
+	if (!canPress) {
+		LetGo(waiting);
+		Resume();
 		return Nothing;
-	pressed = slot;
+	}
+	pressed = waiting;
+	waiting = -1;
+	resuming = false;
+	owed = owed && !canBegin;
 	return Press;
 }
 

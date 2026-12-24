@@ -109,6 +109,27 @@ static bool KeyDown(int slot) {
 	return false;
 }
 
+static unsigned int SlotsDown() {
+	unsigned int slots = 0;
+	for (int slot = 0; slot < CastHold::SLOTS; slot++) {
+		if (KeyDown(slot))
+			slots |= 1u << slot;
+	}
+	return slots;
+}
+
+static void __declspec(naked) __fastcall SelectSkill(int slot)
+{
+	__asm
+	{
+		push esi
+		mov esi, ecx
+		call D2CLIENT_SelectHotkeySkill_I
+		pop esi
+		ret
+	}
+}
+
 // Whether the player is in a state to use a skill on the map. The game will
 // not use one with an item on the cursor, and a press of the left button would
 // drop the item (0x1BE5A).
@@ -407,15 +428,23 @@ static void EndCast() {
 // there was one, which leaves none for a mouse button.
 static bool KeyClick() {
 	const int pressed = hold.Pressed();
-	const int waiting = hold.Waiting();
-	if (pressed < 0 && waiting < 0)
+	if (pressed < 0 && hold.Waiting() < 0)
 		return false;
 
-	const bool keyDown = pressed >= 0 && KeyDown(pressed);
-	const bool canKeep = pressed >= 0 && CanCast(pressed);
-	const bool canPress = waiting >= 0 && CanCast(waiting) && CursorOnMap();
+	hold.KeysDown(SlotsDown());
+	const int waiting = hold.Waiting();
+	if (hold.Resuming() && CanAct())
+		SelectSkill(waiting);
 
-	switch (hold.Step(keyDown, canKeep, canPress)) {
+	// A held cast carries on with the cursor over a panel, and one gone back to
+	// is still held.
+	const bool canKeep = pressed >= 0 && CanCast(pressed);
+	const bool canPress = waiting >= 0 && CanCast(waiting) &&
+		(hold.Resuming() || CursorOnMap());
+	const UnitAny* player = D2CLIENT_GetPlayerUnit();
+	const bool canBegin = player && CastHold::CanBegin(player->dwMode);
+
+	switch (hold.Step(canKeep, canPress, canBegin)) {
 		case CastHold::Press:
 			pressedLeft = p_D2CLIENT_HotkeyLeft[waiting] != 0;
 			Aim(pressedLeft, false);
