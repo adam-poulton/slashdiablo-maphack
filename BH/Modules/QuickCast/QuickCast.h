@@ -7,7 +7,8 @@
 //
 // From a hotkey: a skill key still puts its skill on its mouse button as the
 // game has it do, and then uses it at the cursor for as long as the key is
-// held, as that button held down would.
+// held, as that button held down would. A key pressed over a held one takes its
+// place until it comes up, and the held one's skill then carries on.
 //
 // From a mouse button: the game uses the skill itself, and stops taking targets
 // once a click has landed on open ground. A held cast, of either kind, is given

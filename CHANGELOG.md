@@ -55,7 +55,7 @@ Time your runs against a route, with splits marked for you as you kill bosses, f
 * **Pictures** of unique items, set items, bases and monsters.
 
 ### Skills and movement
-* **Quick cast.** Press a skill's hotkey to use it at your cursor right away, and hold it to keep casting. Options cover holding a mouse button, finding corpses and casting Enchant on allies. Off by default.
+* **Quick cast.** Press a skill's hotkey to use it at your cursor right away, and hold it to keep casting. Use another skill's hotkey while holding one, and the first carries on when you let go. Options cover holding a mouse button, finding corpses and casting Enchant on allies. Off by default.
 * **Walk only.** Hold a key and click to walk without attacking, talking or picking anything up. No key is set to begin with.
 * **Teleport past objects.** Holding right click to Teleport no longer stops when a chest or shrine passes under your cursor. On by default.
 * **Take town portals again sooner.** Take another portal after half a second instead of the game's longer wait. Off by default.

@@ -12,6 +12,7 @@
 
 using CastHold::Ally;
 using CastHold::BuffRound;
+using CastHold::CanBegin;
 using CastHold::Click;
 using CastHold::Hold;
 using CastHold::KeyFunction;
@@ -79,18 +80,41 @@ TEST_CASE("with both panels open the cursor is on one wherever it is") {
 	CHECK(OnPanel(3, 700, 590, 800, 600));
 }
 
+namespace {
+	unsigned int Key(int slot) {
+		return 1u << slot;
+	}
+
+	// One pass of the game's loop, with the keys of these slots down.
+	Click Pass(Hold& hold, unsigned int down, bool canKeep = true, bool canPress = true,
+			bool canBegin = true) {
+		hold.KeysDown(down);
+		return hold.Step(canKeep, canPress, canBegin);
+	}
+}
+
 TEST_CASE("nothing is done while no key has picked a skill") {
 	Hold hold;
-	CHECK(hold.Step(false, false, false) == Click::Nothing);
+	CHECK(Pass(hold, 0) == Click::Nothing);
 	CHECK(hold.Pressed() == -1);
 	CHECK(hold.Waiting() == -1);
+}
+
+TEST_CASE("a key that is down but picked no skill is not a hold") {
+	Hold hold;
+	CHECK(Pass(hold, Key(3)) == Click::Nothing);
+	hold.Begin(5);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(Pass(hold, Key(3)) == Click::Nothing);
 }
 
 TEST_CASE("a key that picks a skill presses on the next pass") {
 	Hold hold;
 	hold.Begin(3);
 	CHECK(hold.Waiting() == 3);
-	CHECK(hold.Step(false, false, true) == Click::Press);
+	CHECK_FALSE(hold.Resuming());
+	CHECK(Pass(hold, Key(3)) == Click::Press);
 	CHECK(hold.Pressed() == 3);
 	CHECK(hold.Waiting() == -1);
 }
@@ -98,55 +122,63 @@ TEST_CASE("a key that picks a skill presses on the next pass") {
 TEST_CASE("the button is kept down for as long as the key is") {
 	Hold hold;
 	hold.Begin(3);
-	hold.Step(false, false, true);
-	CHECK(hold.Step(true, true, false) == Click::Keep);
-	CHECK(hold.Step(true, true, false) == Click::Keep);
+	Pass(hold, Key(3));
+	CHECK(Pass(hold, Key(3)) == Click::Keep);
+	CHECK(Pass(hold, Key(3)) == Click::Keep);
 	CHECK(hold.Pressed() == 3);
 }
 
 TEST_CASE("letting go of the key releases, once") {
 	Hold hold;
 	hold.Begin(3);
-	hold.Step(false, false, true);
-	hold.Step(true, true, false);
-	CHECK(hold.Step(false, true, false) == Click::Release);
+	Pass(hold, Key(3));
+	Pass(hold, Key(3));
+	CHECK(Pass(hold, 0) == Click::Release);
 	CHECK(hold.Pressed() == -1);
-	CHECK(hold.Step(false, true, false) == Click::Nothing);
+	CHECK(Pass(hold, 0) == Click::Nothing);
 }
 
 TEST_CASE("a tap is a press and a release") {
 	Hold hold;
 	hold.Begin(0);
-	CHECK(hold.Step(false, false, true) == Click::Press);
-	CHECK(hold.Step(false, true, false) == Click::Release);
-	CHECK(hold.Step(false, true, false) == Click::Nothing);
+	CHECK(Pass(hold, 0) == Click::Press);
+	CHECK(Pass(hold, 0) == Click::Release);
+	CHECK(Pass(hold, 0) == Click::Nothing);
+}
+
+TEST_CASE("a tap on its own is not kept for a click that can begin a use") {
+	Hold hold;
+	hold.Begin(0);
+	CHECK(Pass(hold, 0, true, true, false) == Click::Press);
+	CHECK(Pass(hold, 0, true, true, false) == Click::Release);
 }
 
 TEST_CASE("a skill that can no longer be cast is released though the key is down") {
 	Hold hold;
 	hold.Begin(3);
-	hold.Step(false, false, true);
-	CHECK(hold.Step(true, false, false) == Click::Release);
-	CHECK(hold.Step(true, false, false) == Click::Nothing);
+	Pass(hold, Key(3));
+	CHECK(Pass(hold, Key(3), false) == Click::Release);
+	CHECK(Pass(hold, Key(3), false) == Click::Nothing);
 }
 
 TEST_CASE("a press that cannot be made is dropped, and the key has to go down again") {
 	Hold hold;
 	hold.Begin(3);
-	CHECK(hold.Step(false, false, false) == Click::Nothing);
+	CHECK(Pass(hold, Key(3), false, false) == Click::Nothing);
 	CHECK(hold.Waiting() == -1);
-	CHECK(hold.Step(true, true, true) == Click::Nothing);
+	CHECK(Pass(hold, Key(3)) == Click::Nothing);
 }
 
 TEST_CASE("a second key releases the first before its own press") {
 	Hold hold;
 	hold.Begin(3);
-	hold.Step(false, false, true);
+	Pass(hold, Key(3));
 	hold.Begin(5);
-	CHECK(hold.Step(true, true, true) == Click::Release);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Release);
 	CHECK(hold.Pressed() == -1);
 	CHECK(hold.Waiting() == 5);
-	CHECK(hold.Step(false, false, true) == Click::Press);
+	CHECK_FALSE(hold.Resuming());
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
 	CHECK(hold.Pressed() == 5);
 }
 
@@ -154,7 +186,7 @@ TEST_CASE("the last key to go down before a pass is the one pressed") {
 	Hold hold;
 	hold.Begin(3);
 	hold.Begin(5);
-	CHECK(hold.Step(false, false, true) == Click::Press);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
 	CHECK(hold.Pressed() == 5);
 }
 
@@ -165,15 +197,168 @@ TEST_CASE("a slot there is none of is not waited on") {
 	CHECK(hold.Waiting() == -1);
 }
 
-TEST_CASE("a reset owes the game nothing") {
+TEST_CASE("a reset owes the game nothing and goes back to nothing") {
 	Hold hold;
 	hold.Begin(3);
-	hold.Step(false, false, true);
+	Pass(hold, Key(3));
 	hold.Begin(5);
 	hold.Reset();
 	CHECK(hold.Pressed() == -1);
 	CHECK(hold.Waiting() == -1);
-	CHECK(hold.Step(true, true, true) == Click::Nothing);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Nothing);
+}
+
+/*
+ * A key held under a newer one carries on when the newer one comes up.
+ */
+
+namespace {
+	// Slot 3 held and casting, then slot 5 pressed over it and casting too.
+	Hold FiveOverThree() {
+		Hold hold;
+		hold.Begin(3);
+		Pass(hold, Key(3));
+		hold.Begin(5);
+		Pass(hold, Key(3) | Key(5));
+		Pass(hold, Key(3) | Key(5));
+		return hold;
+	}
+}
+
+TEST_CASE("a held key carries on once the key pressed over it comes up") {
+	Hold hold = FiveOverThree();
+	CHECK(hold.Pressed() == 5);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Keep);
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(hold.Waiting() == 3);
+	CHECK(hold.Resuming());
+	CHECK(Pass(hold, Key(3)) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+	CHECK_FALSE(hold.Resuming());
+	CHECK(Pass(hold, Key(3)) == Click::Keep);
+	CHECK(Pass(hold, 0) == Click::Release);
+	CHECK(Pass(hold, 0) == Click::Nothing);
+}
+
+TEST_CASE("a held key let go of under another does not carry on") {
+	Hold hold = FiveOverThree();
+	CHECK(Pass(hold, Key(5)) == Click::Keep);
+	CHECK(Pass(hold, 0) == Click::Release);
+	CHECK(Pass(hold, 0) == Click::Nothing);
+}
+
+TEST_CASE("a held key let go of before its press is made again is not pressed") {
+	Hold hold = FiveOverThree();
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(Pass(hold, 0) == Click::Nothing);
+	CHECK(hold.Waiting() == -1);
+	CHECK_FALSE(hold.Resuming());
+}
+
+TEST_CASE("held keys carry on newest first") {
+	Hold hold = FiveOverThree();
+	hold.Begin(7);
+	Pass(hold, Key(3) | Key(5) | Key(7));
+	Pass(hold, Key(3) | Key(5) | Key(7));
+	CHECK(hold.Pressed() == 7);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Release);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
+	CHECK(hold.Pressed() == 5);
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(Pass(hold, Key(3)) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+}
+
+TEST_CASE("a held key pressed again is the newest") {
+	Hold hold = FiveOverThree();
+	Pass(hold, Key(5));
+	hold.Begin(3);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Release);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+	CHECK(Pass(hold, Key(5)) == Click::Release);
+	CHECK(Pass(hold, Key(5)) == Click::Press);
+	CHECK(hold.Pressed() == 5);
+}
+
+TEST_CASE("a tap over a held key is kept until a click of it can begin a use") {
+	Hold hold;
+	hold.Begin(3);
+	Pass(hold, Key(3));
+	hold.Begin(5);
+	CHECK(Pass(hold, Key(3), true, true, false) == Click::Release);
+	CHECK(Pass(hold, Key(3), true, true, false) == Click::Press);
+	CHECK(Pass(hold, Key(3), true, true, false) == Click::Keep);
+	CHECK(Pass(hold, Key(3), true, true, true) == Click::Keep);
+	CHECK(hold.Pressed() == 5);
+	CHECK(Pass(hold, Key(3), true, true, false) == Click::Release);
+	CHECK(Pass(hold, Key(3), true, true, false) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+}
+
+TEST_CASE("a tap over a held key whose press can begin a use is not kept") {
+	Hold hold;
+	hold.Begin(3);
+	Pass(hold, Key(3));
+	hold.Begin(5);
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(Pass(hold, Key(3)) == Click::Press);
+	CHECK(Pass(hold, Key(3)) == Click::Release);
+	CHECK(hold.Waiting() == 3);
+}
+
+TEST_CASE("a tap over a held key has its turn though the held key comes up meanwhile") {
+	Hold hold;
+	hold.Begin(3);
+	Pass(hold, Key(3));
+	hold.Begin(5);
+	Pass(hold, Key(3), true, true, false);
+	Pass(hold, Key(3), true, true, false);
+	CHECK(Pass(hold, 0, true, true, false) == Click::Keep);
+	CHECK(Pass(hold, 0, true, true, true) == Click::Keep);
+	CHECK(Pass(hold, 0) == Click::Release);
+	CHECK(Pass(hold, 0) == Click::Nothing);
+}
+
+TEST_CASE("a held key carries on when the press over it is dropped") {
+	Hold hold;
+	hold.Begin(3);
+	Pass(hold, Key(3));
+	hold.Begin(5);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Release);
+	CHECK(Pass(hold, Key(3) | Key(5), true, false) == Click::Nothing);
+	CHECK(hold.Waiting() == 3);
+	CHECK(hold.Resuming());
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+	CHECK(Pass(hold, Key(3)) == Click::Keep);
+}
+
+TEST_CASE("one that cannot carry on is passed over for the one under it") {
+	Hold hold = FiveOverThree();
+	hold.Begin(7);
+	Pass(hold, Key(3) | Key(5) | Key(7));
+	Pass(hold, Key(3) | Key(5) | Key(7));
+	Pass(hold, Key(3) | Key(5));
+	CHECK(hold.Waiting() == 5);
+	CHECK(Pass(hold, Key(3) | Key(5), true, false) == Click::Nothing);
+	CHECK(hold.Waiting() == 3);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Press);
+	CHECK(hold.Pressed() == 3);
+}
+
+TEST_CASE("a skill that can no longer be cast ends the holds under it") {
+	Hold hold = FiveOverThree();
+	CHECK(Pass(hold, Key(3) | Key(5), false) == Click::Release);
+	CHECK(hold.Waiting() == -1);
+	CHECK(Pass(hold, Key(3) | Key(5)) == Click::Nothing);
+}
+
+TEST_CASE("a click can begin a use from standing, walking and running, in town and out") {
+	for (unsigned int mode = 0; mode < 20; mode++) {
+		CAPTURE(mode);
+		CHECK(CanBegin(mode) == (mode == 1 || mode == 2 || mode == 3 || mode == 5 || mode == 6));
+	}
 }
 
 /*

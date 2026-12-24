@@ -12,6 +12,9 @@
 // is, and released after it. The game repeats a skill for a button that stays
 // down as soon as the last use lets it, which is what makes a held key cast as
 // fast as the skill's cast rate and delay allow.
+//
+// The newest key held is the one that casts. When it comes up, the newest of
+// those still held carries on.
 namespace CastHold {
 
 // The game's skill hotkeys, Skill 1 to Skill 16.
@@ -41,7 +44,13 @@ enum Click {
 	Release,	// the button comes up
 };
 
-// Which slot's click the game has been given, and which is waiting to be.
+// Whether the player's mode is one a click can begin a use of a skill from:
+// standing, walking or running. The game drops a click made during a use, or
+// while the player is being hit.
+bool CanBegin(unsigned int mode);
+
+// Which slot's click the game has been given, which is waiting to be, and which
+// keys are held under them.
 class Hold {
 	public:
 		Hold();
@@ -50,7 +59,8 @@ class Hold {
 		// pass, after the release of a click still in progress.
 		void Begin(int slot);
 
-		// Forgets both without a release, for when the game they were in is gone.
+		// Forgets every slot without a release, for when the game they were in is
+		// gone.
 		void Reset();
 
 		// The slot whose press the game has had and whose release it is owed, and
@@ -58,19 +68,40 @@ class Hold {
 		int Pressed() const { return pressed; };
 		int Waiting() const { return waiting; };
 
+		// Whether the waiting slot is one gone back to. Its key did not go down
+		// again, so its skill has yet to be put back on its button.
+		bool Resuming() const { return resuming; };
+
+		// Which slots have a key down, a bit for each from Skill 1 at bit 0. Told
+		// once a pass, before Resuming() is asked and Step() called.
+		void KeysDown(unsigned int slots);
+
 		// What to do on this pass of the game's loop.
 		//
-		// keyDown is whether a key of the pressed slot is still down, and canKeep
-		// whether its skill can still be cast. canPress is whether the waiting
-		// slot's can be, where the cursor is. A press that cannot be made is
-		// dropped, as a click that lands on a panel is: the key has to go down
-		// again. A slot with no key to hold, bound to the wheel, is released on
-		// the pass after its press, which makes it one cast.
-		Click Step(bool keyDown, bool canKeep, bool canPress);
+		// canKeep is whether the pressed slot's skill can still be cast. One that
+		// cannot ends the holds under it as well: the player died, say, or picked
+		// another skill.
+		//
+		// canPress is whether the waiting slot's skill can be, where the cursor
+		// is. A press that cannot be made is dropped, as a click that lands on a
+		// panel is: the key has to go down again.
+		//
+		// canBegin is whether a click made on this pass can begin a use. A slot
+		// pressed over a held one is kept until it has had such a click, though
+		// its key is up. Any other is released on the pass after its key comes
+		// up, which for a slot bound to the wheel is the one after its press.
+		Click Step(bool canKeep, bool canPress, bool canBegin);
 
 	private:
+		std::vector<int> held;	// slots whose key is down, in the order they went down
 		int pressed;
 		int waiting;
+		bool resuming;
+		bool owed;				// the newest slot has yet to have a click that can begin a use
+
+		bool Held(int slot) const;
+		void LetGo(int slot);
+		void Resume();
 };
 
 // How far from the cursor a corpse is looked for, in the map's units. A yard is
