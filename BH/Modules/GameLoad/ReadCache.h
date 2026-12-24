@@ -1,75 +1,84 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <list>
-#include <string>
 #include <unordered_map>
+#include <vector>
 
 /*
- * What the game's reads of its archives gave, kept so that the same read gives
- * it again without the archive.
+ * What has been read of the game's archives, kept so that the game is given it
+ * from memory.
  *
- * The game reads its files again for every game it starts, the same parts of
- * the same files, and each read is a round trip to Storm's reading thread and
- * a decompression however little is asked for. A read is told from another by
- * its file, the archive that file is in, and the part of it that was asked
- * for; what is kept is what the read gave, so a file read a part at a time is
- * held a part at a time and never in full.
+ * Files are kept by the block, as the archives hold them, so that whatever part
+ * of a file is asked for can be given once the blocks it lies in are here,
+ * whoever read those and why.
  *
- * Holds up to a number of bytes, and lets go of what was asked for longest ago
- * to stay under it.
+ * Holds up to a number of bytes, and lets go of the blocks used longest ago to
+ * stay under it.
  *
  * Pure. Not safe to share between threads without a lock.
  */
 namespace ReadCache {
 
-struct Key {
-	std::string file;			// its name as the game opened it
-	std::string archive;		// the name of the archive it is in
-	unsigned int size;			// of the whole file
-	unsigned int offset;		// where in the file the read started
-	unsigned int count;			// how much was asked for
-
-	bool operator==(const Key& other) const {
-		return archive == other.archive && size == other.size && offset == other.offset
-			&& count == other.count && file == other.file;
-	}
-};
-
-struct KeyHash {
-	size_t operator()(const Key& key) const;
+// A file by where it is, which no other file is and no name can be mistaken for.
+struct File {
+	uint32_t archive;		// a number each archive is given
+	uint32_t position;		// of its first byte in the archive
+	uint32_t size;			// how much it holds
+	uint32_t block;			// how much each of its blocks but the last holds
 };
 
 class Store {
 public:
 	explicit Store(size_t capacity) : capacity(capacity), held(0) {}
 
-	// What a read gave when it was last made, or NULL. Good until the store is
-	// next changed.
-	const std::string* Find(const Key& key);
+	// Gives a part of a file, which has to be one the file has. False, with out
+	// left as it was, unless all of it is held.
+	bool Read(const File& file, uint32_t offset, uint32_t count, void* out);
 
-	// Keeps what a read gave. A read too large to hold is not kept.
-	void Keep(const Key& key, const void* bytes, size_t length);
+	bool Holds(const File& file, uint32_t index) const;
+
+	// Keeps blocks of a file that follow on from one another, from their bytes.
+	// One held already is used by this as it would be by a read of it. Where there
+	// is no memory for them the store is good only to be cleared.
+	void Keep(const File& file, uint32_t first, const std::vector<uint8_t>& bytes);
 
 	void Clear();
 
 	size_t Bytes() const { return held; }
-	size_t Reads() const { return reads.size(); }
+	size_t Blocks() const { return blocks.size(); }
 
 private:
-	struct Read {
-		Key key;
-		std::string bytes;
+	struct Key {
+		uint32_t archive;
+		uint32_t position;
+		uint32_t index;
+
+		bool operator==(const Key& other) const {
+			return archive == other.archive && position == other.position && index == other.index;
+		}
 	};
 
-	// What a read costs to hold, beside what it gave.
-	static size_t Cost(const Read& read);
+	struct KeyHash {
+		size_t operator()(const Key& key) const;
+	};
+
+	struct Block {
+		Key key;
+		std::vector<uint8_t> bytes;
+	};
+
+	static Key KeyOf(const File& file, uint32_t index);
+
+	// What a block costs to hold, beside its bytes.
+	static size_t Cost(size_t bytes);
 
 	void LetGoDownTo(size_t bytes);
 
 	size_t capacity;
 	size_t held;
-	std::list<Read> reads;		// the most recently asked for first
-	std::unordered_map<Key, std::list<Read>::iterator, KeyHash> found;
+	std::list<Block> blocks;		// the most recently used first
+	std::unordered_map<Key, std::list<Block>::iterator, KeyHash> found;
 };
 
 }

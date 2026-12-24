@@ -1,72 +1,90 @@
 #include "ReadCache.h"
-#include <functional>
+#include <algorithm>
+#include <cstring>
 
 namespace ReadCache {
 
 namespace {
 
-// The list node, the map's entry and the two heap blocks behind them.
-const size_t Overhead = 160;
-
-void Mix(size_t& hash, size_t value) {
-	hash ^= value + 0x9E3779B9 + (hash << 6) + (hash >> 2);
-}
+// The list node, the map's entry and the heap blocks behind them.
+const size_t Overhead = 96;
 
 }  // namespace
 
-size_t KeyHash::operator()(const Key& key) const {
-	size_t hash = std::hash<std::string>()(key.file);
-	Mix(hash, std::hash<std::string>()(key.archive));
-	Mix(hash, key.size);
-	Mix(hash, key.offset);
-	Mix(hash, key.count);
-	return hash;
+size_t Store::KeyHash::operator()(const Key& key) const {
+	uint32_t hash = key.position * 0x9E3779B1u;
+	hash = (hash ^ key.index ^ key.archive << 20) * 0x85EBCA77u;
+	return hash ^ hash >> 15;
 }
 
-size_t Store::Cost(const Read& read) {
-	return read.bytes.length() + read.key.file.length() + read.key.archive.length() + Overhead;
+Store::Key Store::KeyOf(const File& file, uint32_t index) {
+	Key key = { file.archive, file.position, index };
+	return key;
 }
 
-const std::string* Store::Find(const Key& key) {
-	auto at = found.find(key);
-	if (at == found.end())
-		return NULL;
-	reads.splice(reads.begin(), reads, at->second);
-	return &at->second->bytes;
+size_t Store::Cost(size_t bytes) {
+	return bytes + Overhead;
 }
 
-void Store::Keep(const Key& key, const void* bytes, size_t length) {
-	auto at = found.find(key);
-	if (at != found.end()) {
-		held -= Cost(*at->second);
-		reads.erase(at->second);
-		found.erase(at);
+bool Store::Holds(const File& file, uint32_t index) const {
+	return found.count(KeyOf(file, index)) != 0;
+}
+
+bool Store::Read(const File& file, uint32_t offset, uint32_t count, void* out) {
+	if (!count)
+		return true;
+	const uint32_t first = offset / file.block;
+	const uint32_t last = (offset + count - 1) / file.block;
+	for (uint32_t index = first; index <= last; index++)
+		if (!Holds(file, index))
+			return false;
+
+	uint8_t* to = (uint8_t*)out;
+	uint32_t from = offset - first * file.block;
+	for (uint32_t index = first; index <= last; index++, from = 0) {
+		std::list<Block>::iterator block = found.find(KeyOf(file, index))->second;
+		blocks.splice(blocks.begin(), blocks, block);
+		const uint32_t given = (std::min)((uint32_t)block->bytes.size() - from, count);
+		memcpy(to, block->bytes.data() + from, given);
+		to += given;
+		count -= given;
 	}
+	return true;
+}
 
-	Read read;
-	read.key = key;
-	read.bytes.assign((const char*)bytes, length);
-	const size_t cost = Cost(read);
-	if (cost > capacity)
-		return;
-
-	LetGoDownTo(capacity - cost);
-	reads.push_front(std::move(read));
-	found[key] = reads.begin();
-	held += cost;
+void Store::Keep(const File& file, uint32_t first, const std::vector<uint8_t>& bytes) {
+	uint32_t index = first;
+	for (size_t at = 0; at < bytes.size(); at += file.block, index++) {
+		auto kept = found.find(KeyOf(file, index));
+		if (kept != found.end()) {
+			blocks.splice(blocks.begin(), blocks, kept->second);
+			continue;
+		}
+		const size_t size = (std::min)((size_t)file.block, bytes.size() - at);
+		const size_t cost = Cost(size);
+		if (cost > capacity)
+			return;
+		LetGoDownTo(capacity - cost);
+		Block block;
+		block.key = KeyOf(file, index);
+		block.bytes.assign(bytes.begin() + at, bytes.begin() + at + size);
+		blocks.push_front(std::move(block));
+		found[blocks.front().key] = blocks.begin();
+		held += cost;
+	}
 }
 
 void Store::LetGoDownTo(size_t bytes) {
 	while (held > bytes) {
-		held -= Cost(reads.back());
-		found.erase(reads.back().key);
-		reads.pop_back();
+		held -= Cost(blocks.back().bytes.size());
+		found.erase(blocks.back().key);
+		blocks.pop_back();
 	}
 }
 
 void Store::Clear() {
 	found.clear();
-	reads.clear();
+	blocks.clear();
 	held = 0;
 }
 

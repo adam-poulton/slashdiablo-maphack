@@ -80,6 +80,7 @@ Time your runs against a route, with splits marked for you as you kill bosses, f
 
 ## Improvements
 * **Games load faster,** most of all from your second game on.
+* **Smoother travel through new areas.** The frame rate dips less when you teleport or run through an area you have just entered.
 * **Revealing the map causes much less of a pause.** Dungeons are now revealed as you enter them.
 * **Lots of items dropping at once slows the game far less.** Each item is now checked only against the rules that could be for it, both in your filter file and in the Forge.
 * **The Settings window is organized by feature.** A feature's switches, colors and hotkeys are together on one page, and search also looks at what a setting does.

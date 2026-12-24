@@ -174,6 +174,10 @@
     <ClCompile Include="ItemSkills.cpp" />
     <ClCompile Include="Modules\StashExport\StashExport.cpp" />
     <ClCompile Include="Modules\GameLoad\GameLoad.cpp" />
+    <ClCompile Include="Modules\GameLoad\AreaArt.cpp" />
+    <ClCompile Include="Modules\GameLoad\Explode.cpp" />
+    <ClCompile Include="Modules\GameLoad\GameFiles.cpp" />
+    <ClCompile Include="Modules\GameLoad\PackedFile.cpp" />
     <ClCompile Include="Modules\GameLoad\ReadCache.cpp" />
     <ClCompile Include="Modules\GameLoad\StringIndex.cpp" />
     <ClCompile Include="Modules\NpcTalk\NpcTalk.cpp" />
@@ -472,6 +476,11 @@
     <ClInclude Include="ItemSkills.h" />
     <ClInclude Include="Modules\StashExport\StashExport.h" />
     <ClInclude Include="Modules\GameLoad\GameLoad.h" />
+    <ClInclude Include="Modules\GameLoad\AreaArt.h" />
+    <ClInclude Include="Modules\GameLoad\Explode.h" />
+    <ClInclude Include="Modules\GameLoad\GameFiles.h" />
+    <ClInclude Include="Modules\GameLoad\NameHash.h" />
+    <ClInclude Include="Modules\GameLoad\PackedFile.h" />
     <ClInclude Include="Modules\GameLoad\ReadCache.h" />
     <ClInclude Include="Modules\GameLoad\StringIndex.h" />
     <ClInclude Include="Modules\NpcTalk\NpcTalk.h" />
