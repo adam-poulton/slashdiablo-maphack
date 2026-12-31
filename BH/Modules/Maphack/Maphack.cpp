@@ -712,7 +712,7 @@ void Maphack::OnLoad() {
 		[this](const std::string& text) { shrineMarks.SetJson(text); },
 		"", ShrineMarks::CustomizeSetting);
 
-	Settings::AddSlider(GetName(), Settings::Section::AutomapPerformance, "Minimap Max Ghost",
+	Settings::AddSlider(GetName(), Settings::Section::PerformanceFrameRate, "Minimap Max Ghost",
 		"Automap refresh", &automapDraw.maxGhost,
 		MIN_MINIMAP_GHOST, MAX_MINIMAP_GHOST, STEP_MINIMAP_GHOST, "",
 		"How many frames pass between automap updates. Lower looks smoother, higher can help "
@@ -758,7 +758,7 @@ void Maphack::OnLoad() {
 	Settings::AddToggle(GetName(), Settings::Section::ScreenScene, "Dark Lava", "Dark lava",
 		&Toggles["Dark Lava"],
 		"Darkens the lava in the River of Flame and the Chaos Sanctuary, which is easier on the eyes.");
-	Settings::AddBool(GetName(), Settings::Section::ScreenScene, "Skip Loading Screens",
+	Settings::AddBool(GetName(), Settings::Section::PerformanceLoading, "Skip Loading Screens",
 		"Skip loading screens", &skipLoadingScreens,
 		"Goes straight into the next act or game with no loading screen. Slow joins still show it.");
 

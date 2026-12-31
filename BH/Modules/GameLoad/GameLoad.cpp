@@ -151,7 +151,7 @@ static bool ReadsThroughStorm() {
 
 void GameLoad::OnLoad() {
 	LoadConfig();
-	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Faster Loading",
+	Settings::AddBool(GetName(), Settings::Section::PerformanceLoading, "Faster Loading",
 		"Faster loading", &fasterLoading,
 		"Makes games and areas load faster. Only turn it off if the game crashes while loading.");
 
