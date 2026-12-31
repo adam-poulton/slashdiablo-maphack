@@ -48,6 +48,11 @@ enum class Section {
 	ControlsBelt,
 	ControlsClicks,
 
+	LobbyAccounts,
+	LobbyCreating,
+	LobbyGameList,
+	LobbyJoining,
+
 	PerformanceLoading,
 	PerformanceFrameRate,
 
@@ -63,11 +68,6 @@ enum class Section {
 	CodexKeys,
 
 	ForgeKeys,
-
-	LobbyAccounts,
-	LobbyCreating,
-	LobbyGameList,
-	LobbyJoining,
 
 	InterfaceWindows,
 	InterfaceConfig,
@@ -127,6 +127,11 @@ inline const Place* Table() {
 		{ Section::ControlsBelt,		"Game", "Controls", "Potions and portals" },
 		{ Section::ControlsClicks,		"Game", "Controls", "Item clicks" },
 
+		{ Section::LobbyAccounts,		"Game", "Lobby", "Accounts" },
+		{ Section::LobbyCreating,		"Game", "Lobby", "Creating a game" },
+		{ Section::LobbyGameList,		"Game", "Lobby", "Game list" },
+		{ Section::LobbyJoining,		"Game", "Lobby", "Joining" },
+
 		{ Section::PerformanceLoading,	"Game", "Performance", "Loading and leaving" },
 		{ Section::PerformanceFrameRate, "Game", "Performance", "Frame rate" },
 
@@ -142,11 +147,6 @@ inline const Place* Table() {
 		{ Section::CodexKeys,			"Tools", "Codex", "Keys" },
 
 		{ Section::ForgeKeys,			"Tools", "Forge", "Keys" },
-
-		{ Section::LobbyAccounts,		"BH", "Lobby", "Accounts" },
-		{ Section::LobbyCreating,		"BH", "Lobby", "Creating a game" },
-		{ Section::LobbyGameList,		"BH", "Lobby", "Game list" },
-		{ Section::LobbyJoining,		"BH", "Lobby", "Joining" },
 
 		{ Section::InterfaceWindows,	"BH", "Interface", "Windows" },
 		{ Section::InterfaceConfig,		"BH", "Interface", "Config" },
