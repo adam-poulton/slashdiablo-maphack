@@ -9,9 +9,10 @@
  * hook, so it can be worked through without a game.
  *
  * A page is something a player sets up, not a kind of control: a feature's
- * switches, colours and keys are together on its page. A module names the
- * section a setting belongs to and nothing else, so it cannot put one on a
- * page that does not exist or spell a section two ways.
+ * switches, colours and keys are together on its page. The Performance page is
+ * for what only makes the game quicker or smoother, whichever part of it that
+ * is in. A module names the section a setting belongs to and nothing else, so
+ * it cannot put one on a page that does not exist or spell a section two ways.
  */
 namespace Settings {
 
@@ -25,7 +26,6 @@ enum class Section {
 	AutomapPaths,
 	AutomapRanges,
 	AutomapText,
-	AutomapPerformance,
 
 	ScreenScene,
 	ScreenExperience,
@@ -47,6 +47,9 @@ enum class Section {
 	ControlsMovement,
 	ControlsBelt,
 	ControlsClicks,
+
+	PerformanceLoading,
+	PerformanceFrameRate,
 
 	SessionTracker,
 	SessionHud,
@@ -102,7 +105,6 @@ inline const Place* Table() {
 		{ Section::AutomapPaths,		"Game", "Automap", "Paths" },
 		{ Section::AutomapRanges,		"Game", "Automap", "Ranges" },
 		{ Section::AutomapText,			"Game", "Automap", "Automap text" },
-		{ Section::AutomapPerformance,	"Game", "Automap", "Performance" },
 
 		{ Section::ScreenScene,			"Game", "Screen", "Scene" },
 		{ Section::ScreenExperience,	"Game", "Screen", "Experience meter" },
@@ -125,6 +127,9 @@ inline const Place* Table() {
 		{ Section::ControlsBelt,		"Game", "Controls", "Potions and portals" },
 		{ Section::ControlsClicks,		"Game", "Controls", "Item clicks" },
 
+		{ Section::PerformanceLoading,	"Game", "Performance", "Loading and leaving" },
+		{ Section::PerformanceFrameRate, "Game", "Performance", "Frame rate" },
+
 		{ Section::SessionTracker,		"Tools", "Session", "Session tracker" },
 		{ Section::SessionHud,			"Tools", "Session", "HUD" },
 		{ Section::SessionKeys,			"Tools", "Session", "Keys" },
@@ -141,7 +146,7 @@ inline const Place* Table() {
 		{ Section::LobbyAccounts,		"BH", "Lobby", "Accounts" },
 		{ Section::LobbyCreating,		"BH", "Lobby", "Creating a game" },
 		{ Section::LobbyGameList,		"BH", "Lobby", "Game list" },
-		{ Section::LobbyJoining,		"BH", "Lobby", "Joining and leaving" },
+		{ Section::LobbyJoining,		"BH", "Lobby", "Joining" },
 
 		{ Section::InterfaceWindows,	"BH", "Interface", "Windows" },
 		{ Section::InterfaceConfig,		"BH", "Interface", "Config" },

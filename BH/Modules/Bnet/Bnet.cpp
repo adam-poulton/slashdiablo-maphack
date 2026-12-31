@@ -116,7 +116,7 @@ void Bnet::OnLoad() {
 
 	quickSaveAndExit = &bools["Quick Save And Exit"];
 	*quickSaveAndExit = true;
-	Settings::AddBool(GetName(), Settings::Section::LobbyJoining, "Quick Save And Exit",
+	Settings::AddBool(GetName(), Settings::Section::PerformanceLoading, "Quick Save And Exit",
 		"Quick save and exit", quickSaveAndExit,
 		"Removes the pause when you save and exit, which is longest in large areas. Takes "
 		"effect in your next game.");

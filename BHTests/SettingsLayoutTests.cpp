@@ -70,7 +70,7 @@ TEST_CASE("the pages are listed in the order of the table, each with its section
 	CHECK(pages.front().group == "Game");
 	CHECK(pages.front().name == "Automap");
 	CHECK(pages.front().sections.front() == Section::AutomapReveal);
-	CHECK(pages.front().sections.back() == Section::AutomapPerformance);
+	CHECK(pages.front().sections.back() == Section::AutomapText);
 	CHECK(pages.back().name == "Interface");
 
 	unsigned int placed = 0;
