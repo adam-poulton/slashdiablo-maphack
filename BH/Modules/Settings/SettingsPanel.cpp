@@ -130,6 +130,7 @@ using namespace Drawing;
 // than allowed to grow without limit.
 #define SETTINGS_NOTE_COLOR		Tokens::Text::Label
 #define SETTINGS_NOTE_GAP		Tokens::Space::XXS	// between a note's lines
+#define SETTINGS_NOTE_LEAD		Tokens::Space::XS	// between a setting and a note under it
 #define SETTINGS_NOTE_MAX_LINES	8
 
 // The rail of pages. Its rows stand as far apart as a list's that is picked
@@ -1096,7 +1097,11 @@ void SettingsPanel::SizeRow(unsigned int at, unsigned int width, unsigned int ho
 			row.noteLines[line]->SetText("%s", said ? lines[line].c_str() : "");
 			row.noteLines[line]->SetActive(said);
 		}
-		row.line->SetPadding(left, 0, 0, 0);
+		// A setting's row is filled to its foot by its box, where a heading and
+		// another note end clear of what follows them.
+		const bool underSetting = at > 0 && rows[at - 1].setting &&
+			!rows[at - 1].heading && rows[at - 1].setting->kind != Settings::KindNote;
+		row.line->SetPadding(left, underSetting ? SETTINGS_NOTE_LEAD : 0, 0, 0);
 		row.height = row.line->GetNaturalYSize() + SETTINGS_NOTE_GAP;
 		return;
 	}
