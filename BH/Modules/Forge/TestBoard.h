@@ -14,7 +14,7 @@ class FormPage;
 // One item of the board: what the player knows it by, and what a filter makes of
 // it.
 struct TestCard {
-	int id;						// the row of the tester's list it is
+	int id;						// the row of the simulator's list it is
 	std::string name;
 	LookTile::Look look;
 

@@ -199,6 +199,9 @@
     <ClCompile Include="PropertyStatsTests.cpp" />
     <ClCompile Include="TooltipStatRangeTests.cpp" />
     <ClCompile Include="GroundLinesTests.cpp" />
+    <ClCompile Include="GroundSpotsTests.cpp" />
+    <ClCompile Include="MadeItemTests.cpp" />
+    <ClCompile Include="MapTilesTests.cpp" />
     <ClCompile Include="StatDescriptionTests.cpp" />
     <ClCompile Include="TableFixture.cpp" />
     <ClCompile Include="TableLookupTests.cpp" />
@@ -292,6 +295,7 @@
     <ClCompile Include="..\BH\Modules\Item\ItemFactsPacket.cpp" />
     <ClCompile Include="..\BH\Modules\Item\TooltipStatRange.cpp" />
     <ClCompile Include="..\BH\Modules\Forge\GroundLines.cpp" />
+    <ClCompile Include="..\BH\Modules\Forge\GroundSpots.cpp" />
     <ClCompile Include="..\BH\JSONObject.cpp" />
     <ClCompile Include="..\BH\PropertyStats.cpp" />
     <ClCompile Include="..\BH\StatDescriptions.cpp" />
@@ -307,6 +311,8 @@
     <ClCompile Include="..\BH\Catalogue\MonsterSpells.cpp" />
     <ClCompile Include="..\BH\Drawing\Atoms\UnitSprite\Dcc.cpp" />
     <ClCompile Include="..\BH\Drawing\Atoms\UnitSprite\SpriteSheet.cpp" />
+    <ClCompile Include="..\BH\Drawing\Atoms\UnitSprite\CellEncode.cpp" />
+    <ClCompile Include="..\BH\Drawing\Atoms\MapScene\MapTiles.cpp" />
     <ClCompile Include="..\BH\Catalogue\RecipeCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\AffixCatalogue.cpp" />
     <ClCompile Include="..\BH\Catalogue\BaseItemCatalogue.cpp" />
@@ -325,6 +331,7 @@
     <ClCompile Include="..\BH\Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ConditionRows.cpp" />
     <ClCompile Include="..\BH\Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="..\BH\Modules\Item\MadeItem.cpp" />
     <ClCompile Include="..\BH\Modules\Item\TestItems.cpp" />
     <ClCompile Include="..\BH\Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="..\BH\Modules\Item\StatHelp.cpp" />

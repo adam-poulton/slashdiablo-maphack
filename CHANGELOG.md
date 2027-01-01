@@ -28,7 +28,7 @@ Change how items, monsters and objects look on the map and on the ground, withou
 * **Get a warning before you hide valuable items.** If saving would hide high runes, TC87 uniques, charms or a lot of what you see now, the Forge says what and which rule does it, and asks first.
 * **Lock rules and groups.** A locked rule or group can't be changed, moved or deleted until you unlock it, and new rules can't be placed above it.
 * **Import an existing filter.** Paste in some lines or load a whole file, and see what each line becomes before you add it.
-* **Test your filter.** The `Tester` shows how your filter treats a range of items, and which rule or line decided it.
+* **Try your filter out.** The `Simulator` shows how your filter treats a range of items, and which rule or line decided it. Search for any item to add your own, then see the labels lying on the floor of the Chaos Sanctuary.
 * **Drop sounds.** Play one of the game's sounds, or your own `.mp3` or `.wav`, when an item drops. Off by default.
 * **Monster markers.** Choose the icon, size and colors for normal monsters, minions, champions and bosses, and add rules for particular monsters.
 * **Chest and shrine markers.** Style regular, locked, trapped and super chests separately, and pick which kinds of shrine to mark. A shrine only shows once you are near it.

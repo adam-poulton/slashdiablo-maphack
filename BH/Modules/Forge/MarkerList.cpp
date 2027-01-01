@@ -1107,7 +1107,7 @@ void MarkerListhook::DrawContent(unsigned int place, unsigned int x, unsigned in
 		color = row.group ? ML_GROUP_HOVER : ML_ROW_HOVER;
 	else if (row.state == MarkerListRow::Off || row.muted)
 		color = ML_ROW_OFF;
-	else if (!row.plain && !row.style.Draws() && row.state == MarkerListRow::Unstated)
+	else if (!row.plain && !row.item && !row.style.Draws() && row.state == MarkerListRow::Unstated)
 		color = ML_ROW_OFF;
 	if (row.id == renaming)
 		return;

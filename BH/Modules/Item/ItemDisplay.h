@@ -72,6 +72,7 @@ RuleMatch MatchItem(const ItemFacts &facts, const FilterContext &context,
 struct ItemTrace {
 	bool judged;				// false where there was no item to judge
 	std::string item;			// what the game calls it
+	std::string code;			// and what its tables do, "uap"
 	TextColor color;			// what the game writes it in, where the label names no colour
 	bool forge;					// a rule of the Forge's claimed it
 	bool hidden;

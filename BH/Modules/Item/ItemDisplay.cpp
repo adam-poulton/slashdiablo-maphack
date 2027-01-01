@@ -671,6 +671,7 @@ static ItemTrace TraceVerdict(const ItemFacts &facts, const FilterContext &conte
 		const RuleMatch &match, const ItemForge::Verdict &forge) {
 	ItemTrace trace;
 	trace.judged = true;
+	trace.code.assign(facts.code, facts.code[0] ? 3 : 0);
 	trace.color = ItemSample::GroundColor(facts);
 	trace.hidden = match.blocked;
 	if (!match.blocked) {

@@ -311,7 +311,7 @@ void MarkerPanel::PushRows() {
 		list->SetRows(rows);
 		rowsGiven = revision;
 	}
-	if (list->GetSelected() < 0)
+	if (list->GetSelected() < 0 && KeepsPick())
 		list->SelectFirst();
 }
 

@@ -35,8 +35,13 @@
     <ClCompile Include="Drawing\Atoms\Framehook\Framehook.cpp" />
     <ClCompile Include="Drawing\Atoms\ItemImage\ItemImage.cpp" />
     <ClCompile Include="Drawing\Atoms\UnitSprite\Dcc.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\CellEncode.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\GroundSprite.cpp" />
+    <ClCompile Include="Drawing\Atoms\UnitSprite\MadeCells.cpp" />
     <ClCompile Include="Drawing\Atoms\UnitSprite\MonsterSprite.cpp" />
     <ClCompile Include="Drawing\Atoms\UnitSprite\SpriteSheet.cpp" />
+    <ClCompile Include="Drawing\Atoms\MapScene\MapScene.cpp" />
+    <ClCompile Include="Drawing\Atoms\MapScene\MapTiles.cpp" />
     <ClCompile Include="Drawing\Atoms\Linehook\Linehook.cpp" />
     <ClCompile Include="Drawing\Atoms\Texthook\Texthook.cpp" />
     <ClCompile Include="Drawing\Hook.cpp" />
@@ -84,6 +89,7 @@
     <ClCompile Include="Modules\Item\ItemForgeImport.cpp" />
     <ClCompile Include="Modules\Item\ConditionRows.cpp" />
     <ClCompile Include="Modules\Item\ItemSample.cpp" />
+    <ClCompile Include="Modules\Item\MadeItem.cpp" />
     <ClCompile Include="Modules\Item\TestItems.cpp" />
     <ClCompile Include="Modules\Item\LabelTokens.cpp" />
     <ClCompile Include="Modules\Item\StatHelp.cpp" />
@@ -98,6 +104,9 @@
     <ClCompile Include="Modules\Forge\TestBoard.cpp" />
     <ClCompile Include="Modules\Forge\LookTile.cpp" />
     <ClCompile Include="Modules\Forge\GroundLines.cpp" />
+    <ClCompile Include="Modules\Forge\GroundSpots.cpp" />
+    <ClCompile Include="Modules\Forge\GroundView.cpp" />
+    <ClCompile Include="Modules\Forge\ItemForm.cpp" />
     <ClCompile Include="Modules\Forge\TokenCompletions.cpp" />
     <ClCompile Include="Modules\Forge\ConditionForm.cpp" />
     <ClCompile Include="Modules\Forge\FormPage.cpp" />
@@ -310,9 +319,14 @@
     <ClInclude Include="Drawing\Atoms\UnitSprite\Cof.h" />
     <ClInclude Include="Drawing\Atoms\UnitSprite\Dc6.h" />
     <ClInclude Include="Drawing\Atoms\UnitSprite\Dcc.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\CellEncode.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\GroundSprite.h" />
+    <ClInclude Include="Drawing\Atoms\UnitSprite\MadeCells.h" />
     <ClInclude Include="Drawing\Atoms\UnitSprite\Facing.h" />
     <ClInclude Include="Drawing\Atoms\UnitSprite\MonsterSprite.h" />
     <ClInclude Include="Drawing\Atoms\UnitSprite\SpriteSheet.h" />
+    <ClInclude Include="Drawing\Atoms\MapScene\MapScene.h" />
+    <ClInclude Include="Drawing\Atoms\MapScene\MapTiles.h" />
     <ClInclude Include="Drawing\Atoms\Linehook\Linehook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\Texthook.h" />
     <ClInclude Include="Drawing\Atoms\Texthook\TextMetrics.h" />
@@ -385,6 +399,7 @@
     <ClInclude Include="Modules\Item\ItemForgeImport.h" />
     <ClInclude Include="Modules\Item\ConditionRows.h" />
     <ClInclude Include="Modules\Item\ItemSample.h" />
+    <ClInclude Include="Modules\Item\MadeItem.h" />
     <ClInclude Include="Modules\Item\TestItems.h" />
     <ClInclude Include="Modules\Item\LabelTokens.h" />
     <ClInclude Include="Modules\Item\StatHelp.h" />
@@ -399,6 +414,9 @@
     <ClInclude Include="Modules\Forge\TestBoard.h" />
     <ClInclude Include="Modules\Forge\LookTile.h" />
     <ClInclude Include="Modules\Forge\GroundLines.h" />
+    <ClInclude Include="Modules\Forge\GroundSpots.h" />
+    <ClInclude Include="Modules\Forge\GroundView.h" />
+    <ClInclude Include="Modules\Forge\ItemForm.h" />
     <ClInclude Include="Modules\Forge\TokenCompletions.h" />
     <ClInclude Include="Modules\Forge\ConditionForm.h" />
     <ClInclude Include="Modules\Forge\FieldPairs.h" />

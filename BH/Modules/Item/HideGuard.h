@@ -17,7 +17,7 @@
  * So a rule taken away that kept items shown counts as much as one that hides
  * them, and something hidden all along is never asked about.
  *
- * Losing any one item that is prized is worth asking about: what the Tester's
+ * Losing any one item that is prized is worth asking about: what the Simulator's
  * presets rank highest, every unique of treasure class 87, and the charms,
  * jewels, rings, amulets, keys, organs and tokens a rule for magic or plain items
  * takes along without a word. Of the rest it takes most of the uniques, most of

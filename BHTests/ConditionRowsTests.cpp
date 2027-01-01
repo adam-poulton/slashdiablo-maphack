@@ -436,6 +436,27 @@ TEST_CASE("A sample has the stats the rows ask for") {
 	CHECK(sample.Facts().stats->Stat(STAT_MAXHP, 0) > 39 * 256);
 }
 
+TEST_CASE("A sample has every stat behind a word that stands for several") {
+	static ItemAttributes armor;
+	armor.name = "Armor";
+	armor.flags = ITEM_GROUP_ALLARMOR;
+	ItemSample::Lookup worn = [](const std::string&) { return &armor; };
+	ItemSample::Sample helm(Read("uap RES=30 ED>99 MAXDUR=15"), worn);
+	const StatSource& has = *helm.Facts().stats;
+	CHECK(has.Stat(STAT_FIRERESIST, 0) == 30);
+	CHECK(has.Stat(STAT_COLDRESIST, 0) == 30);
+	CHECK(has.Stat(STAT_LIGHTNINGRESIST, 0) == 30);
+	CHECK(has.Stat(STAT_POISONRESIST, 0) == 30);
+	CHECK(has.Stat(STAT_ENHANCEDDEFENSE, 0) == 100);
+	CHECK(has.Stat(STAT_ENHANCEDMAXIMUMDAMAGE, 0) == 0);
+	CHECK(has.Stat(STAT_ENHANCEDMAXDURABILITY, 0) == 15);
+
+	ItemSample::Sample thresher(Read("7s8 ED=200"), LookUp);
+	CHECK(thresher.Facts().stats->Stat(STAT_ENHANCEDMAXIMUMDAMAGE, 0) == 200);
+	CHECK(thresher.Facts().stats->Stat(STAT_ENHANCEDMINIMUMDAMAGE, 0) == 200);
+	CHECK(thresher.Facts().stats->Stat(STAT_ENHANCEDDEFENSE, 0) == 0);
+}
+
 TEST_CASE("A sample can be named by a rune's number or a gem's grade and type") {
 	CHECK(ItemSample::Sample(Read("RUNE=30"), LookUp).Name() == "Ber Rune");
 	std::string asked;

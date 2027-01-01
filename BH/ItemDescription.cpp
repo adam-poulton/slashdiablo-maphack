@@ -208,6 +208,7 @@ static void LoadBases() {
 			base.uniqueImage = Trim(row->getString("uniqueinvfile"));
 			base.setImage = Trim(row->getString("setinvfile"));
 			base.colorTable = Column(row, "InvTrans");
+			base.groundImage = Trim(row->getString("flippyfile"));
 			base.weapon = weapon;
 			base.spawnable = (Column(row, "spawnable") == 1);
 			base.level = Column(row, "level");

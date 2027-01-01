@@ -14,7 +14,7 @@ Only what is shown now can be lost. A player who means to hide a unique says so 
 
 ## What is prized
 
-Counting items does not work by itself. Against the shipped filter a rule that hides ordinary rare gear takes a quarter of everything shown, and one that hides every rune takes a fiftieth. So losing any one of some kinds is enough: runes from Lem up, the uniques and sets the Tester lists as the best, every unique whose base is of treasure class 87, charms, jewels, rings, amulets, keys, organs, essences and tokens. For the rest it takes three quarters of the uniques or of the set items, or over half of everything.
+Counting items does not work by itself. Against the shipped filter a rule that hides ordinary rare gear takes a quarter of everything shown, and one that hides every rune takes a fiftieth. So losing any one of some kinds is enough: runes from Lem up, the uniques and sets the Simulator lists as the best, every unique whose base is of treasure class 87, charms, jewels, rings, amulets, keys, organs, essences and tokens. For the rest it takes three quarters of the uniques or of the set items, or over half of everything.
 
 Treasure class 87 is worked out from the game's tables, from the level of a unique's base, so that no list of names has to be kept.
 

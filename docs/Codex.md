@@ -124,7 +124,7 @@ list. The Forge opens in front on its rules, with the new rule picked, and the
 Codex stays open behind it. `Discard` in the Forge's footer takes it out again
 and `Confirm` keeps it. Like any change in the Forge, it names items on the
 ground, and is written to its file, once you click `Save changes`. Until then the
-Forge's `Tester` shows what it makes of an item.
+Forge's `Simulator` shows what it makes of an item.
 
 * The rule asks for the item's base, and for a unique or a set piece its quality
   as well. It asks for no stats: the game does not say what an item rolled until

@@ -7,6 +7,8 @@
 #include "ConditionForm.h"
 #include "FieldPairs.h"
 #include "FormPage.h"
+#include "GroundView.h"
+#include "ItemForm.h"
 #include "LookTile.h"
 #include "MarkerPanel.h"
 #include "TestBoard.h"
@@ -45,22 +47,25 @@ namespace Drawing {
 //   Tiers   the looks a rule's item takes: what it is called, how it is marked
 //           on the map, how it is announced
 //   Names   what is done to an item's name before a rule's label goes round it
-//   Tester  items the filter is tried on: some to start with, whatever the
-//           player adds, which is kept with the filter, and the one last pointed
-//           at. Together, each is a line of its name, its marker and its label.
-//           One by itself is also said which rule, or which line of the filter
-//           source, decides about it
+//   Simulator   items the filter is tried on: some to start with, and whatever
+//           the player adds, which is kept with the filter. Over the list is which
+//           of them are shown: all of them, the row picked, or the item last
+//           pointed at in the game, which is no row of the list. Many together
+//           are a list, a line to each of its name, its marker and its label, or
+//           lie on the ground as they would in a game. One by itself lies on the
+//           ground beside its marker, and is also said which rule, or which line
+//           of the filter source, decides about it
 //
 // What is picked is edited under its name, on one page that scrolls. A rule's
 // page says how its item looks, where each part of the look is the tier's
 // unless the rule is ticked as having its own, and then what the rule matches:
 // a list of the things asked, added to one at a time, which is also there as
-// the text it is written as. A name part says what it is done to in the same
-// list, and an item of the tester's what it is: each is a ConditionForm. Fields
+// the text it is written as: a ConditionForm. A name part says what it is done to
+// in the same way. An item of the player's says what it is in an ItemForm. Fields
 // that fit side by side are laid so, and one under the other where the tab is
 // narrow. Under the page, however far it is
-// scrolled, is how the item comes out in a game, on an item made up to fit, as
-// the tester shows its items: its marker on the map and its label on the ground.
+// scrolled, is how the item comes out in a game, on an item made up to fit: its
+// marker on the map and its label.
 //
 // Rules and name parts can also be imported from BH.cfg filter lines, pasted in
 // or read from a whole filter file, which are shown first as a table of every
@@ -88,12 +93,18 @@ namespace Drawing {
 // so it can be reordered, reverted or reloaded under the panel.
 class ItemPanel : public MarkerPanel {
 	private:
-		enum View { RulesView, TiersView, NamesView, TesterView, ViewCount };
+		enum View { RulesView, TiersView, NamesView, SimulatorView, ViewCount };
 		enum Kind { NoKind, TierKind, RuleKind, GroupKind, PartKind, TestKind };
 
-		// What a row of the tester's list is of: every item there is, the ones of
-		// a group that comes with the Forge, or one item, which is the last
-		// pointed at, one of such a group or one of the player's.
+		// Which items the simulator shows, in the order they are offered in.
+		enum SimulatorShow { ShowAllItems, ShowPickedRow, ShowPointedAt };
+
+		// And how it shows many of them.
+		enum BoardAs { AsList, OnGround };
+
+		// What the simulator shows: every item there is, the ones of a group that
+		// comes with the Forge, or one item, which is the last pointed at, one of
+		// such a group or one of the player's.
 		struct TestPick {
 			enum Of { Nothing, All, Group, PointedAt, Preset, Own };
 			Of of;
@@ -105,8 +116,9 @@ class ItemPanel : public MarkerPanel {
 			bool IsOne() const { return of == PointedAt || of == Preset || of == Own; };
 		};
 
-		// What the tester says of an item, a line each.
-		enum TestLine { TestWhat, TestOwner, TestTier, TestParts, TestMap, TestLineCount };
+		// What the simulator says of an item, a line each.
+		enum TestLine { TestWhat, TestOwner, TestTier, TestParts, TestGround, TestMap,
+			TestLineCount };
 
 		ItemForge::Shared* shared;
 		ItemForge::Filter model;		// the filter as last taken or given
@@ -141,12 +153,12 @@ class ItemPanel : public MarkerPanel {
 		size_t itemEntriesFrom;				// how many items and named stats the game had when they were listed
 
 		// The page what is picked is edited on, with the rows that say what it
-		// matches, and the tester's page: of many items together, or of what is
+		// matches, and the simulator's page: of many items together, or of what is
 		// made of one, with the rows one of the player's is described by.
 		FormPage* editPage;
 		ConditionForm* form;
 		FormPage* testPage;
-		ConditionForm* testForm;
+		ItemForm* testForm;
 		TestBoard* testBoard;
 
 		// The rule's look, as the controls hold it. Its style keeps what was last
@@ -173,6 +185,14 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Inputhook* searchBox;
 		Drawing::Flexhook* showingRow;
 		unsigned int showing = MarkerListhook::ShowAll;
+
+		// And while it shows the simulator's items: which are shown, a SimulatorShow,
+		// that as it was last acted on, and the row to go back to when a row is asked
+		// for again.
+		Drawing::Flexhook* simulatorRow;
+		unsigned int simulatorShow = ShowAllItems;
+		unsigned int simulatorShown = ShowAllItems;
+		int simulatorPicked = -1;
 
 		// What is laid down the editor's column, each part of it put away whole
 		// while the tab has no use for it: what to do with a list that has
@@ -285,11 +305,18 @@ class ItemPanel : public MarkerPanel {
 		Drawing::Combohook* colorBox;
 		Drawing::Flexhook* partNamelessRow;		// says that the text leaves the name out
 
-		// The rows of the tester's page, with the labels that start them, which
+		// Over many items, what they are shown at and how they are shown, a BoardAs;
+		// and the ground they lie on, in the page's place. Under the page of one, the
+		// ground it lies on.
+		Drawing::Flexhook* boardHead;
+		unsigned int boardAs = AsList;
+		GroundView* boardGround;
+		GroundView* testGround;
+
+		// The rows of the simulator's page, with the labels that start them, which
 		// share a column as the other page's do.
 		Drawing::Flexhook* testItemSection;
 		Drawing::Flexhook* testVerdictSection;
-		Drawing::Flexhook* testLevelsRow;
 		Drawing::Flexhook* testHintRow;
 		Drawing::Flexhook* testLines[TestLineCount];
 		Drawing::Flexhook* testActionsRow;
@@ -313,10 +340,11 @@ class ItemPanel : public MarkerPanel {
 		size_t testsFrom;
 		unsigned int testsRevision;		// moves on whenever any of that is made again
 
-		TestPick testPick;				// what is picked
+		TestPick testPick;				// what is shown
 		ItemTrace testTrace;			// of one item, what was made of it
-		int testShown;					// the row picked, the filter and what was
-		unsigned int testShownStamp;	// made of the items as they were last shown
+		int testShown;					// the row picked, which items are shown, the filter and
+		unsigned int testShownAs;		// what was made of the items, as they were last shown
+		unsigned int testShownStamp;
 		unsigned int testShownRevision;
 
 		// The import page: where the lines come from, the text pasted or the
@@ -525,7 +553,8 @@ class ItemPanel : public MarkerPanel {
 		TestPick PickedTest(int id) const;
 		void JudgeTests();
 		void ShowBoard();
-		void UpdateTester();
+		void FollowSimulator();
+		void UpdateSimulator();
 		void AddTest(const ItemForge::TestItem& added);
 		void DropFocus();
 		void Collect();
@@ -564,6 +593,7 @@ class ItemPanel : public MarkerPanel {
 	protected:
 		void Sync();
 		bool ListsWithoutMarkers() { return true; };
+		bool KeepsPick() { return view != SimulatorView; };
 		void AppendRows(std::vector<MarkerListRow>& rows);
 		unsigned int RowsRevision();
 		void MeasureExtra(unsigned int& labelWidth, unsigned int& detailMinWidth,

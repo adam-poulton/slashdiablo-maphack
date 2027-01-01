@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include "Drawing/Atoms/UnitSprite/CellEncode.h"
 #include "Drawing/Atoms/UnitSprite/Cof.h"
 #include "Drawing/Atoms/UnitSprite/Dc6.h"
 #include "Drawing/Atoms/UnitSprite/Dcc.h"
@@ -210,6 +211,44 @@ TEST_CASE("A .dc6 holds each frame up and right from where it is put") {
 	SUBCASE("nor a facing it has none of") {
 		CHECK_FALSE(DecodeDc6(file.data(), file.size(), 1, facing));
 	}
+}
+
+TEST_CASE("Pixels made into cells are read back as they were") {
+	// Four pixels to a line, and the last of them is not the cell's.
+	const Bytes pixels = { 0, 5, 0, 9,
+						   0, 0, 0, 9,
+						   7, 0, 8, 9 };
+	Bytes wide(300, 0);
+	wide[0] = 3;
+	wide[299] = 4;
+	const Bytes file = PackCells({ EncodeCell(pixels.data(), 4, 3, 3),
+		EncodeCell(wide.data(), 300, 300, 1) });
+	Facing cells;
+	REQUIRE(DecodeDc6(file.data(), file.size(), 0, cells));
+	REQUIRE(cells.frames.size() == 2);
+	const int width = cells.box.Width(), height = cells.box.Height();
+	REQUIRE(width == 300);
+	REQUIRE(height == 3);
+	const Bytes lines[] = { { 0, 5, 0 }, { 0, 0, 0 }, { 7, 0, 8 } };
+	for (size_t y = 0; y < 3; y++)
+		CHECK(Bytes(&cells.frames[0][y * width], &cells.frames[0][y * width] + 3) == lines[y]);
+	CHECK(Bytes(&cells.frames[1][(size_t)2 * width], &cells.frames[1][(size_t)2 * width] + 300) == wide);
+}
+
+TEST_CASE("The ink of a frame is the least box that holds what is painted") {
+	const Bytes file = MakeDc6({
+		{ 2, 2, 3, 10, { 0, 0,
+						 0, 3 } },
+		{ 1, 1, 0, 0, { 0 } },
+	});
+	Facing facing;
+	REQUIRE(DecodeDc6(file.data(), file.size(), 0, facing));
+	const Box ink = InkOf(facing, 0);
+	CHECK(ink.left == 4);
+	CHECK(ink.right == 4);
+	CHECK(ink.top == 10);
+	CHECK(ink.bottom == 10);
+	CHECK(InkOf(facing, 1).Empty());
 }
 
 TEST_CASE("A sheet is each frame of a unit standing, cut to what is painted") {

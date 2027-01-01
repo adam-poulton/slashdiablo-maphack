@@ -53,6 +53,10 @@ struct MarkerListRow {
 	State state;
 	bool muted;
 
+	// The name of a marker that draws nothing is dimmed as well, but not where the row
+	// stands for an item, which can be seen on the ground with no marker on the map.
+	bool item;
+
 	// Whether what it stands for is locked, by itself or with what it belongs to. The
 	// first has a lock where a handle would be, and the second while it is pointed at.
 	bool locked;
@@ -77,7 +81,7 @@ struct MarkerListRow {
 	MapIconStyle style;		// the marker, as the row draws it ahead of its name
 
 	MarkerListRow() : caption(false), group(false), depth(0), id(-1), plain(false),
-		state(Unstated), muted(false), locked(false), underLocked(false), movable(false),
+		state(Unstated), muted(false), item(false), locked(false), underLocked(false), movable(false),
 		removable(false), nameable(false) {};
 
 	// The same row, saying how it is set.
@@ -85,6 +89,14 @@ struct MarkerListRow {
 		MarkerListRow row = *this;
 		row.state = on ? On : Off;
 		row.muted = underSomethingOff;
+		return row;
+	};
+
+	// The same row, for an item that is hidden or is not.
+	MarkerListRow Item(bool hidden) const {
+		MarkerListRow row = *this;
+		row.item = true;
+		row.muted = hidden;
 		return row;
 	};
 
@@ -167,7 +179,8 @@ struct MarkerListRow {
 	bool operator==(const MarkerListRow& other) const {
 		return caption == other.caption && group == other.group && depth == other.depth &&
 			id == other.id && plain == other.plain && state == other.state &&
-			muted == other.muted && locked == other.locked && underLocked == other.underLocked &&
+			muted == other.muted && item == other.item && locked == other.locked &&
+			underLocked == other.underLocked &&
 			movable == other.movable && removable == other.removable &&
 			nameable == other.nameable && name == other.name &&
 			label == other.label && help == other.help && style == other.style;
