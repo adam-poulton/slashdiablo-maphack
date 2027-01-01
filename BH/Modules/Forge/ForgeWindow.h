@@ -32,7 +32,7 @@ namespace MonsterMarks {
 // BH_settings.cfg (see ForgeFile).
 //
 // A change is seen in the Forge as it is made, in its rows, its previews and the
-// Items tab's Tester, and reaches the map and the ground only once the player
+// Items tab's Simulator, and reaches the map and the ground only once the player
 // saves it, as it is written to the files. Until then the footer says it is
 // unsaved and offers to save it or to discard it, which puts everything back as
 // it was last saved, and the window asks which before it closes. A save that would

@@ -17,6 +17,7 @@ namespace Drawing {
 		std::string help;			// what it does, in the tooltip beside the list
 
 		std::string insert;			// put in place of what is being typed
+		int id = -1;				// which it is, for whoever is told of it being picked
 		unsigned int caret = 0;		// where the caret is left, from the start of insert
 
 		// What is put in has a part still to fill, at the caret, which the list
@@ -58,6 +59,10 @@ namespace Drawing {
 
 			bool IsOpen() { return open; };
 
+			// Told the id of what the box was finished with, along with the other
+			// queued events. For a box that picks something by name.
+			void SetOnPicked(std::function<void(int)> handler) { Lock(); onPicked = handler; Unlock(); };
+
 			void OnDraw();
 			bool OnLeftClick(bool up, unsigned int x, unsigned int y);
 			bool OnMouseWheel(int notches, unsigned int x, unsigned int y);
@@ -71,6 +76,7 @@ namespace Drawing {
 		private:
 			Inputhook* box;
 			Source source;
+			std::function<void(int)> onPicked;
 			Tooltiphook* tip;
 
 			bool open;

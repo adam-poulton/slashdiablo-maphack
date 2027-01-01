@@ -33,7 +33,7 @@ title bar.
 ## Saving your changes
 
 A change shows at once inside the Forge, in the lists, the previews and the
-`Tester`, but **it reaches the game only when you save**. Until then the map and
+`Simulator`, but **it reaches the game only when you save**. Until then the map and
 the items on the ground stay as they were, so you can try things out safely.
 
 With something changed, the footer says `Unsaved changes` and offers two buttons:
@@ -118,7 +118,7 @@ The Items tab has four parts, picked over the list:
 * `Rules` - what to do with which items.
 * `Tiers` - looks that many rules can share.
 * `Names` - small changes made to the name of every item your rules show.
-* `Tester` - what your filter makes of an item, before you save.
+* `Simulator` - what your filter makes of an item, before you save.
 
 ### Forge rules and your filter file
 
@@ -181,7 +181,7 @@ the charms and jewels your filter file would have shown.
 So when you save, the Forge compares what your filter shows now with what it would show
 after. It asks first if you would lose sight of:
 
-* any rune from Lem up, or any of the best uniques and set items the `Tester` lists
+* any rune from Lem up, or any of the best uniques and set items the `Simulator` lists
 * any TC87 unique, such as The Grandfather, Windforce or Tyrael's Might
 * any charm, jewel, ring, amulet, key, organ, essence or token
 * most uniques, most set items, or more than half of everything
@@ -369,22 +369,37 @@ switched off. A rule takes its name from the comment beside or above its line.
 The filter file itself is not changed, and still decides about whatever your rules
 do not match.
 
-### Tester
+### Simulator
 
-`Tester` shows items as your filter would name and mark them, with changes you have
+`Simulator` shows items as your filter would name and mark them, with changes you have
 not saved yet included.
 
-* `All items` shows them together, as they would drop.
-* `Item last pointed at` is the last item you pointed at in your inventory, your
-  stash or a shop.
-* `Your items` are ones you describe yourself. `+ Item` adds one, with the same
-  conditions a rule has.
+Over the list, choose what is shown:
+
+* `All` shows every item in the list together. Switch between `List` and
+  `On the ground`, which lays them out on the star of the Chaos Sanctuary with their
+  labels as you see them in game with Alt held. Click an item to open it. Hidden items
+  lie there without a label.
+* `Picked` shows the one you click in the list.
+* `Last hovered` is the last item you pointed at in your inventory, your stash or a
+  shop.
+
+The list has two parts:
+
+* `Your items` are ones you make yourself.
 * `Presets` are ready made: `Runes`, `Uniques and sets` and `Bases`.
 
-Pick one item and `What the filter does` explains the result. `Decided by` names the
-rule, or the filter file and its line, `Name parts` lists the ones that changed its
-name, and `On map` says from which ping level it is marked. `Go to the rule` opens
-the rule, and `Copy to your items` makes a copy you can change.
+To make an item, click `+ Item` and type part of its name, such as `shako` or
+`griffon`, then pick it. It starts out as it would drop: a base is normal, a ring, an
+amulet, a jewel or a charm is magic, and anything magic or better is unidentified. Then
+set its `Quality`, `Sockets` and `Item level`, tick `Ethereal`, `Identified` or
+`Runeword`, and click `+ Stat` for each stat it should have.
+
+With one item shown, `In game` has its marker on the map and its label on the ground, and
+`What the filter does` explains the result. `Decided by` names the rule, or the filter
+file and its line, `Name parts` lists the ones that changed its name, `On ground` says
+when it is hidden, and `On map` says from which ping level it is marked. `Go to the rule`
+opens the rule, and `Copy to your items` makes a copy of a preset you can change.
 
 If a rule does not do what you expect, look here first: `Decided by` shows whether
 another one got to the item before it.

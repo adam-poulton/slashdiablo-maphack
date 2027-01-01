@@ -27,7 +27,6 @@ namespace {
 		return look.mapped ? LT_MAP_WIDTH - 1 : 0;
 	}
 
-	// The marker life size in the map's box, or a dash for none.
 	void DrawMarker(int left, int top, int height, const MapIconStyle& marker) {
 		const int centreY = top + height / 2;
 		if (!marker.Draws()) {
@@ -41,6 +40,17 @@ namespace {
 				marker.lineColor, marker.lineOpacity);
 		MapIcon::Draw(marker.Icon(), marker.size, centreX, centreY, marker.Look());
 	}
+}
+
+int LookTile::MapWidth() {
+	return LT_MAP_WIDTH;
+}
+
+void LookTile::DrawMap(int left, int top, int height, const MapIconStyle& marker,
+		unsigned int edge) {
+	Boxhook::Draw(left, top, LT_MAP_WIDTH, height, Tokens::Fill::Base, BTNormal);
+	Framehook::DrawEdge(left, top, LT_MAP_WIDTH, height, edge);
+	DrawMarker(left, top, height, marker);
 }
 
 unsigned int LookTile::HeightOf(const Look& look) {
@@ -64,10 +74,8 @@ void LookTile::Draw(int left, int top, int width, const Look& look,
 	const int height = (int)HeightOf(look);
 
 	Boxhook::Draw(left, top, width, height, Tokens::Fill::Base, BTNormal);
-	if (look.mapped) {
-		Framehook::DrawEdge(left, top, LT_MAP_WIDTH, height, edge);
-		DrawMarker(left, top, height, look.marker);
-	}
+	if (look.mapped)
+		DrawMap(left, top, height, look.marker, edge);
 	Framehook::DrawEdge(groundLeft, top, groundWidth, height, edge);
 
 	const int textTop = top + (int)TextInset(Tokens::Type::Body, LT_HEIGHT);

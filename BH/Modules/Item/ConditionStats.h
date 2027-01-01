@@ -29,6 +29,7 @@ namespace ConditionStats {
 		const char* word;		// as the filter writes it, ahead of any number
 		const char* label;		// as it is offered
 		Param param;
+		bool carried;			// a stat an item has, and not something worked out of it
 	};
 
 	// The stats offered by name, in the order they are offered.

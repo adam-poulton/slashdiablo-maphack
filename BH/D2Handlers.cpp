@@ -5,7 +5,7 @@
 #include "D2Version.h"
 #include "ItemSkills.h"
 #include "Drawing/Atoms/ItemImage/ItemImage.h"
-#include "Drawing/Atoms/UnitSprite/MonsterSprite.h"
+#include "Drawing/Atoms/UnitSprite/MadeCells.h"
 #include "Modules/AgentDriver/AgentDriver.h"
 #include "Modules/ChatLink/ChatLink.h"
 
@@ -78,7 +78,7 @@ void GameAutomapDraw() {
 
 void OOGDraw() {
 	Drawing::ItemImage::ForgetAllTextures();
-	Drawing::MonsterSprite::ForgetAllTextures();
+	Drawing::MadeCells::ForgetAllTextures();
 	// The menus run no loop of the game's, so what the controls queued is run here.
 	Drawing::Hook::DeliverEvents();
 	Drawing::Hook::Draw(Drawing::OutOfGame);

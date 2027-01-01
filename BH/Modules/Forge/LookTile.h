@@ -12,7 +12,7 @@
 // of several lines is stacked as the game stacks it, the first at the bottom,
 // and the boxes grow to hold them.
 //
-// The tester's board draws its items this way, and the item editors preview
+// The simulator's board draws its items this way, and the item editors preview
 // what is in hand in one.
 class LookTile : public Drawing::Hook {
 	public:
@@ -35,6 +35,12 @@ class LookTile : public Drawing::Hook {
 
 		// The look's lines from the top down, cut short to fit boxes so wide.
 		static std::vector<std::string> Fit(const Look& look, int width);
+
+		// Draws the map's box by itself, so tall: the marker life size, or a dash for
+		// one that draws nothing. It is MapWidth() wide.
+		static void DrawMap(int left, int top, int height, const MapIconStyle& marker,
+			unsigned int edge);
+		static int MapWidth();
 
 		// Draws a look with its lines Fit() to width, with the boxes edged in edge.
 		static void Draw(int left, int top, int width, const Look& look,

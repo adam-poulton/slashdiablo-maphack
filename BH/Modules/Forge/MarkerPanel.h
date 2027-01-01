@@ -173,6 +173,10 @@ class MarkerPanel : public UIPanel {
 		// setting they hang off is off. Empty while it is on.
 		std::string ParentOffStatus() const;
 
+		// Whether a row is picked whenever there is one to pick, for a derived panel
+		// that can have none of its rows in hand.
+		virtual bool KeepsPick() { return true; };
+
 		// Works out the sizes again, for a derived panel whose own needs have
 		// changed.
 		void Measure();

@@ -60,9 +60,21 @@ namespace {
 	const char* AddLabel(bool all) { return all ? "+ and..." : "+ or..."; }
 	const char* SplitLabel(bool all) { return all ? "+ or" : "+ and"; }
 	const char* const FirstLabel = "+ Condition";
+	const char* const StatLabel = "+ Stat";
+
+	// What the rows of an item's stats are labelled.
+	const char* const StatsLabel = "Stats";
+
+	const char* const EmptySaid = "Every item. Add a condition to narrow it down.";
+	const char* const EmptyText = "Every item";
 
 	// What a list of two is called in the menu of what can be added to one.
 	const char* PairLabel(bool all) { return all ? "A choice of two" : "Two together"; }
+
+	// What a number's box says with none in it: of a condition, and of a stat an item
+	// has.
+	const char* const AnyValue = "Any";
+	const char* const NoValue = "0";
 
 	// The widest common stat, which a dropdown of stats has room for.
 	const char* const StatMeasured = "Lightning resistance";
@@ -104,25 +116,6 @@ namespace {
 		ConditionBuilder::GameType, ConditionBuilder::Difficulty, ConditionBuilder::CharClass,
 		ConditionBuilder::CharLevel, ConditionBuilder::FilterLevel, ConditionBuilder::Written,
 	};
-
-	// Whether a kind says something of an item that one can be made up to fit
-	// (ItemSample): not what the item is not, nor the game it drops in, nor what
-	// a made up item is never given.
-	bool SaysWhatItemIs(Kind kind) {
-		switch (kind) {
-		case ConditionBuilder::NotItems:
-		case ConditionBuilder::Fools:
-		case ConditionBuilder::GameType:
-		case ConditionBuilder::Difficulty:
-		case ConditionBuilder::CharClass:
-		case ConditionBuilder::CharLevel:
-		case ConditionBuilder::FilterLevel:
-		case ConditionBuilder::Written:
-			return false;
-		default:
-			return true;
-		}
-	}
 
 	const char* const AsTextLabel = "As text";
 
@@ -228,30 +221,8 @@ class ConditionForm::RowLink : public Texthook {
 		}
 };
 
-ConditionForm::Offer ConditionForm::Condition() {
-	Offer offer;
-	offer.kinds.assign(std::begin(MenuKinds), std::end(MenuKinds));
-	offer.alternatives = true;
-	offer.once = false;
-	offer.empty = "Every item. Add a condition to narrow it down.";
-	offer.emptyText = "Every item";
-	return offer;
-}
-
-ConditionForm::Offer ConditionForm::OneItem() {
-	Offer offer;
-	for (Kind kind : MenuKinds)
-		if (SaysWhatItemIs(kind))
-			offer.kinds.push_back(kind);
-	offer.alternatives = false;
-	offer.once = true;
-	offer.empty = "Any item. Add what the item is.";
-	offer.emptyText = "Any item";
-	return offer;
-}
-
-ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, const Offer& offer, Checker checker) :
-		tab(tab), page(page), offer(offer), checker(checker), lastTag(0), emptyRow(NULL),
+ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, Use use, Checker checker) :
+		tab(tab), page(page), use(use), checker(checker), lastTag(0), emptyRow(NULL),
 		generation(1), reveal(0), asTextRow(NULL), asTextLabel(NULL), asTextBox(NULL),
 		problemRow(NULL), problemLabel(NULL), problemText(NULL), jointWidth(0), labelWidth(0),
 		choiceWidth(0), statWidth(0), minWidth(0), wanted(NoRequest), wantedOf(0),
@@ -259,32 +230,26 @@ ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, const Offer& offer,
 		pickerOpen(false), pickerWidth(0), pickClicked(-1), target(NoTarget), targetLine(NULL),
 		targetBox(NULL) {
 	typedef Flexhook::Rule Rule;
-	for (int kind = 0; kind < ConditionBuilder::KindCount; kind++) {
-		labelWidth = (std::max)(labelWidth, (unsigned int)Texthook::GetTextSize(
-			ConditionBuilder::KindLabel((Kind)kind), Tokens::Type::Body).x + MAP_ICON_LABEL_GAP);
-		if (ConditionBuilder::ShapeOf((Kind)kind) == ConditionBuilder::OneOf)
-			choiceWidth = (std::max)(choiceWidth, ComboWidth(ConditionBuilder::Options((Kind)kind)));
-	}
-	jointWidth = CF_BOX_SIDE + (std::max)(TextWidth(Joint(true)), TextWidth(Joint(false))) + CF_GAP;
+	const std::vector<ConditionStats::Kind>& stats = ConditionStats::Kinds();
+	for (unsigned int kind = 0; kind < stats.size(); kind++)
+		if (use == Matching || stats[kind].carried)
+			offered.push_back(kind);
 	statWidth = ComboWidth({ StatMeasured });
-	// Of the rows that give up none of their width, the widest are a stat's and
-	// the one with a tick box for each grade, whose controls stay in their
-	// column in a box in a box.
-	const unsigned int stat = statWidth + CF_GAP + ComboWidth(Labels(OpLabels, 3)) + CF_GAP +
-		NumberWidth(CF_VALUE_SHOWN, "Any");
-	unsigned int grades = labelWidth + 2 * CF_CHECK_GAP + CF_BOX_INSET;
-	for (const char* grade : GradeLabels)
-		grades += CHECK_BOX_SIZE + CHECK_LABEL_GAP + TextWidth(grade);
-	minWidth = jointWidth + (std::max)(stat, grades) + CF_GAP + SplitWidth() + CF_GAP +
-		Tokens::Size::Control + CF_BOX_SIDE;
+	if (use == Having) {
+		labelWidth = TextWidth(StatsLabel) + MAP_ICON_LABEL_GAP;
+		minWidth = statWidth + CF_GAP + NumberWidth(CF_VALUE_SHOWN, NoValue) + CF_GAP +
+			Tokens::Size::Control;
+	} else {
+		MeasureCondition();
+	}
 
 	emptyRow = page->MakeRow();
-	Texthook* said = emptyRow->Add(Shown(FieldLabel(emptyRow->GetContent(), offer.empty)));
+	Texthook* said = emptyRow->Add(Shown(FieldLabel(emptyRow->GetContent(), EmptySaid)));
 	said->SetColor(Tokens::Text::Muted);
 
 	asTextRow = page->MakeRow();
 	asTextLabel = asTextRow->Add(Shown(FieldLabel(asTextRow->GetContent(), AsTextLabel)));
-	asTextBox = asTextRow->Add(Shown(Box(asTextRow->GetContent(), CF_INPUT_MIN, offer.emptyText)),
+	asTextBox = asTextRow->Add(Shown(Box(asTextRow->GetContent(), CF_INPUT_MIN, EmptyText)),
 		Rule::Grow());
 	problemRow = page->MakeRow();
 	problemLabel = problemRow->Add(Shown(FieldLabel(problemRow->GetContent(), "")));
@@ -295,6 +260,27 @@ ConditionForm::ConditionForm(HookGroup* tab, FormPage* page, const Offer& offer,
 	tree = ConditionBuilder::NewList(Node::All);
 	GiveRows(tree);
 	loaded = ReadAll();
+}
+
+// The columns and the widest rows of a condition.
+void ConditionForm::MeasureCondition() {
+	for (int kind = 0; kind < ConditionBuilder::KindCount; kind++) {
+		labelWidth = (std::max)(labelWidth, (unsigned int)Texthook::GetTextSize(
+			ConditionBuilder::KindLabel((Kind)kind), Tokens::Type::Body).x + MAP_ICON_LABEL_GAP);
+		if (ConditionBuilder::ShapeOf((Kind)kind) == ConditionBuilder::OneOf)
+			choiceWidth = (std::max)(choiceWidth, ComboWidth(ConditionBuilder::Options((Kind)kind)));
+	}
+	jointWidth = CF_BOX_SIDE + (std::max)(TextWidth(Joint(true)), TextWidth(Joint(false))) + CF_GAP;
+	// Of the rows that give up none of their width, the widest are a stat's and
+	// the one with a tick box for each grade, whose controls stay in their
+	// column in a box in a box.
+	const unsigned int stat = statWidth + CF_GAP + ComboWidth(Labels(OpLabels, 3)) + CF_GAP +
+		NumberWidth(CF_VALUE_SHOWN, AnyValue);
+	unsigned int grades = labelWidth + 2 * CF_CHECK_GAP + CF_BOX_INSET;
+	for (const char* grade : GradeLabels)
+		grades += CHECK_BOX_SIZE + CHECK_LABEL_GAP + TextWidth(grade);
+	minWidth = jointWidth + (std::max)(stat, grades) + CF_GAP + SplitWidth() + CF_GAP +
+		Tokens::Size::Control + CF_BOX_SIDE;
 }
 
 void ConditionForm::BuildPicker() {
@@ -360,7 +346,8 @@ ConditionForm::Line* ConditionForm::NewLine(bool list) {
 	line->minIndex = line->maxIndex = line->seenMin = line->seenMax = 0;
 	line->tab = line->classes = NULL;
 	line->skillBox = line->statBox = line->sumBox = line->rawBox = line->value = NULL;
-	line->kindIndex = line->opIndex = line->tabIndex = line->classIndex = 0;
+	line->statIndex = line->tabIndex = line->classIndex = 0;
+	line->opIndex = use == Having ? Exactly : AtLeast;
 	line->skill = 0;
 	line->stat = -1;
 	line->scale = 1;
@@ -377,6 +364,14 @@ ConditionForm::Line* ConditionForm::MakeFoot() {
 	Line* line = NewLine(true);
 	const unsigned int tag = line->tag;
 	HookGroup* on = line->row->GetContent();
+	if (use == Having) {
+		line->label = line->row->Add(Shown(FieldLabel(on, StatsLabel)));
+		line->addLink = line->row->Add(Shown(Link(on, StatLabel, [this, tag]() {
+			wantedKind = ConditionBuilder::Stat;
+			Ask(AddKind, tag);
+		})));
+		return line;
+	}
 	line->addLink = line->row->Add(Shown(Link(on, FirstLabel, [this, tag]() { Ask(OpenAdd, tag); })));
 	line->row->AddSpace(CF_GAP, 1);
 	line->dropLink = line->row->Add(Link(on, "Remove group", [this, tag]() { Ask(Remove, tag); }));
@@ -391,11 +386,14 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 	Flexhook* row = line->row;
 	HookGroup* on = row->GetContent();
 	// A click on the word turns its list, which is a way to ask for alternatives.
-	line->joint = row->Add(offer.alternatives ?
-		Link(on, Joint(true), [this, tag]() { Ask(Flip, tag); }) : FieldLabel(on, Joint(true)));
-	row->AddSpace(CF_GAP);
+	if (use == Matching) {
+		line->joint = row->Add(Link(on, Joint(true), [this, tag]() { Ask(Flip, tag); }));
+		row->AddSpace(CF_GAP);
+	}
 	// A stat's name is what says what its row is of.
-	if (ConditionBuilder::ShapeOf(kind) != ConditionBuilder::Number)
+	if (use == Having)
+		line->label = row->Add(Shown(FieldLabel(on, StatsLabel)));
+	else if (ConditionBuilder::ShapeOf(kind) != ConditionBuilder::Number)
 		line->label = row->Add(Shown(FieldLabel(on, ConditionBuilder::KindLabel(kind))));
 
 	auto box = [&](Flexhook* in, unsigned int width, const char* hint, Rule rule) {
@@ -450,9 +448,10 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 	}
 	case ConditionBuilder::Number: {
 		std::vector<std::string> kinds, tabs, classes;
-		for (const ConditionStats::Kind& each : ConditionStats::Kinds())
-			kinds.push_back(each.label);
-		kinds.push_back(SumLabel);
+		for (unsigned int each : offered)
+			kinds.push_back(ConditionStats::Kinds()[each].label);
+		if (use == Matching)
+			kinds.push_back(SumLabel);
 		kinds.push_back(AsWrittenLabel);
 		for (const ConditionStats::Choice& choice : ConditionStats::Tabs())
 			tabs.push_back(choice.label);
@@ -471,7 +470,7 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 		HookGroup* in = stat->GetContent();
 		// It gives up what a box in a box takes, so the number stays on the line
 		// there too.
-		stat->Add(Shown(Combo(in, statWidth, &line->kindIndex, kinds)),
+		stat->Add(Shown(Combo(in, statWidth, &line->statIndex, kinds)),
 			Rule::Grow(1, (int)statWidth - 2 * CF_BOX_INSET).AtMost((int)ComboWidth(kinds)));
 		line->tab = stat->Add(Combo(in, ComboWidth(tabs), &line->tabIndex, tabs), Rule::Kept());
 		line->classes = stat->Add(Combo(in, ComboWidth(classes), &line->classIndex, classes),
@@ -483,9 +482,11 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 		line->sumBox = box(stat, CF_INPUT_MIN, "Which stats", Rule::Grow(1, CF_INPUT_MIN));
 		line->sumBox->SetClearOnFocus(true);
 		line->rawBox = box(stat, CF_INPUT_MIN, "As BH.cfg names it", Rule::Grow(1, CF_INPUT_MIN));
-		stat->Add(Shown(Combo(in, ComboWidth(Labels(OpLabels, 3)), &line->opIndex,
-			Labels(OpLabels, 3))), Rule::Kept());
-		line->value = box(stat, NumberWidth(CF_VALUE_SHOWN, "Any"), "Any", Rule::Kept());
+		if (use == Matching)
+			stat->Add(Shown(Combo(in, ComboWidth(Labels(OpLabels, 3)), &line->opIndex,
+				Labels(OpLabels, 3))), Rule::Kept());
+		const char* const unsaid = use == Matching ? AnyValue : NoValue;
+		line->value = box(stat, NumberWidth(CF_VALUE_SHOWN, unsaid), unsaid, Rule::Kept());
 		line->value->SetSelectOnFocus(true);
 		ShowParam(*line);
 		fills = true;
@@ -497,16 +498,13 @@ ConditionForm::Line* ConditionForm::MakeTerm(Kind kind) {
 		break;
 	}
 	row->AddSpace(CF_GAP, fills ? 0 : 1);
-	// Its room is kept where it is not offered, so a row ends where it would.
-	if (offer.alternatives) {
+	if (use == Matching) {
 		line->splitLink = row->Add(new RowLink(row, SplitLabel(true),
 			[this, tag]() { return menu->IsOpen() && menuOf == tag; }),
 			Rule::Fixed((int)SplitWidth()));
 		line->splitLink->SetOnClick([this, tag]() { Ask(OpenSplit, tag); });
-	} else {
-		row->AddSpace((int)SplitWidth());
+		row->AddSpace(CF_GAP);
 	}
-	row->AddSpace(CF_GAP);
 	Buttonhook* remove = row->Add(new Buttonhook(on, 0, 0, Tokens::Size::Control, Icons::Close));
 	remove->SetVariant(Buttonhook::Tertiary);
 	remove->SetOnClick([this, tag]() { Ask(Remove, tag); });
@@ -546,15 +544,31 @@ void ConditionForm::DropRows() {
 // ---------------------------------------------------------------------------
 // Stats
 
+// The stat picked in a row, or NULL for several added together or one written out.
+const ConditionStats::Kind* ConditionForm::KindOf(const Line& line) const {
+	return line.statIndex < offered.size() ? &ConditionStats::Kinds()[offered[line.statIndex]] : NULL;
+}
+
+// Where a stat is in the dropdown. One that is not offered is written out.
+unsigned int ConditionForm::IndexOf(unsigned int kind) const {
+	const std::vector<unsigned int>::const_iterator at =
+		std::find(offered.begin(), offered.end(), kind);
+	return at == offered.end() ? WrittenIndex() : (unsigned int)(at - offered.begin());
+}
+
+bool ConditionForm::IsSum(const Line& line) const {
+	return use == Matching && line.statIndex == offered.size();
+}
+
+unsigned int ConditionForm::WrittenIndex() const {
+	return (unsigned int)offered.size() + (use == Matching ? 1 : 0);
+}
+
 // What the stat's row needs said besides the stat: a ConditionStats::Param, or
 // one of the two that come after them.
 unsigned int ConditionForm::ParamOf(const Line& line) const {
-	const std::vector<ConditionStats::Kind>& kinds = ConditionStats::Kinds();
-	if (line.kindIndex == kinds.size())
-		return SumParam;
-	if (line.kindIndex > kinds.size())
-		return WrittenParam;
-	return kinds[line.kindIndex].param;
+	const ConditionStats::Kind* kind = KindOf(line);
+	return kind ? kind->param : IsSum(line) ? SumParam : WrittenParam;
 }
 
 void ConditionForm::ShowParam(Line& line) {
@@ -575,8 +589,7 @@ void ConditionForm::ShowParam(Line& line) {
 }
 
 void ConditionForm::ClearStat(Line& line) {
-	line.kindIndex = line.tabIndex = line.classIndex = 0;
-	line.opIndex = AtLeast;
+	line.statIndex = line.tabIndex = line.classIndex = 0;
 	line.skill = 0;
 	line.stat = -1;
 	line.scale = 1;
@@ -589,13 +602,13 @@ void ConditionForm::ClearStat(Line& line) {
 void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 	ClearStat(line);
 
-	const unsigned int asWritten = (unsigned int)ConditionStats::Kinds().size() + 1;
+	const unsigned int asWritten = WrittenIndex();
 	unsigned int kind = 0;
 	int param = 0;
 	int value = 0;
 	ConditionStats::Shown(row.op, row.value, 1, value);
-	if (ConditionStats::Split(row.what, kind, param)) {
-		line.kindIndex = kind;
+	if (ConditionStats::Split(row.what, kind, param) && IndexOf(kind) != asWritten) {
+		line.statIndex = IndexOf(kind);
 		switch (ConditionStats::Kinds()[kind].param) {
 		case ConditionStats::TabParam: {
 			const std::vector<ConditionStats::Choice>& tabs = ConditionStats::Tabs();
@@ -604,7 +617,7 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 					line.tabIndex = i;
 			// A tab with no name here is kept as it was written.
 			if (tabs[line.tabIndex].number != param) {
-				line.kindIndex = asWritten;
+				line.statIndex = asWritten;
 				FillBox(line.rawBox, row.what);
 			}
 			break;
@@ -615,7 +628,7 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 				if (classes[i].number == param)
 					line.classIndex = i;
 			if (classes[line.classIndex].number != param) {
-				line.kindIndex = asWritten;
+				line.statIndex = asWritten;
 				FillBox(line.rawBox, row.what);
 			}
 			break;
@@ -630,17 +643,17 @@ void ConditionForm::LoadStat(Line& line, const ConditionRows::StatRow& row) {
 				line.stat = param;
 				line.scale = GameStats::Scale(param);
 			} else {
-				line.kindIndex = asWritten;
+				line.statIndex = asWritten;
 				FillBox(line.rawBox, row.what);
 			}
 			break;
 		default:
 			break;
 		}
-	} else if (ConditionStats::SplitSum(row.what, line.sumWords)) {
-		line.kindIndex = (unsigned int)ConditionStats::Kinds().size();
+	} else if (use == Matching && ConditionStats::SplitSum(row.what, line.sumWords)) {
+		line.statIndex = (unsigned int)offered.size();
 	} else {
-		line.kindIndex = asWritten;
+		line.statIndex = asWritten;
 		FillBox(line.rawBox, row.what);
 	}
 
@@ -655,23 +668,23 @@ bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 	if (value < 0)
 		return false;
 
-	const std::vector<ConditionStats::Kind>& kinds = ConditionStats::Kinds();
+	const ConditionStats::Kind* kind = KindOf(line);
 	std::string what;
 	int scale = 1;
-	if (line.kindIndex == kinds.size()) {
+	if (IsSum(line)) {
 		// One stat is not a sum.
 		if (line.sumWords.size() < 2)
 			return false;
 		for (const std::string& word : line.sumWords)
 			what += (what.empty() ? "" : "+") + word;
-	} else if (line.kindIndex > kinds.size()) {
+	} else if (!kind) {
 		what = Trim(line.rawBox->GetText());
 		ConditionRows::StatRow asked;
 		if (!ConditionRows::IsComparison(what + "=0", asked))
 			return false;
 	} else {
 		int param = 0;
-		switch (kinds[line.kindIndex].param) {
+		switch (kind->param) {
 		case ConditionStats::TabParam:
 			param = ConditionStats::Tabs()[line.tabIndex].number;
 			break;
@@ -690,7 +703,7 @@ bool ConditionForm::ReadStat(Line& line, ConditionRows::StatRow& row) {
 		default:
 			break;
 		}
-		what = ConditionStats::Join(line.kindIndex, param);
+		what = ConditionStats::Join(offered[line.statIndex], param);
 	}
 
 	row.what = what;
@@ -831,13 +844,6 @@ void ConditionForm::Load(const std::string& condition) {
 	FindProblem(condition);
 }
 
-void ConditionForm::AddRow(Kind kind) {
-	ConditionBuilder::Add(tree, Path(), ConditionBuilder::NewTerm(kind));
-	DropRows();
-	GiveRows(tree);
-	generation++;
-}
-
 bool ConditionForm::Collect(std::string& condition) {
 	bool asked = false;
 	if (asTextBox->IsFocused()) {
@@ -957,9 +963,9 @@ void ConditionForm::ShowSummaries() {
 }
 
 // Whose stat a row of one picked by name asks about.
-GameStats::Holder ConditionForm::HolderOf(const Line& line) {
-	const std::string word = ConditionStats::Kinds()[line.kindIndex].word;
-	return word == "CHARSTAT" ? GameStats::OfCharacter : GameStats::OfItem;
+GameStats::Holder ConditionForm::HolderOf(const Line& line) const {
+	const ConditionStats::Kind* kind = KindOf(line);
+	return kind && std::string(kind->word) == "CHARSTAT" ? GameStats::OfCharacter : GameStats::OfItem;
 }
 
 void ConditionForm::OpenPicker(Target which, Line* line, Inputhook* opened) {
@@ -1238,15 +1244,11 @@ void ConditionForm::OpenMenu(Line& line, bool split) {
 	const Node& node = *ConditionBuilder::At(tree, at);
 	std::vector<MenuItem> choices;
 	menuKinds.clear();
-	for (Kind kind : offer.kinds) {
-		bool held = false;
-		if (offer.once && kind != ConditionBuilder::Stat)
-			for (const Node& child : node.children)
-				held = held || (child.type == Node::Term && child.kind == kind);
-		choices.push_back(MenuItem(ConditionBuilder::KindLabel(kind), !held));
+	for (Kind kind : MenuKinds) {
+		choices.push_back(MenuItem(ConditionBuilder::KindLabel(kind)));
 		menuKinds.push_back(kind);
 	}
-	if (offer.alternatives && !split)
+	if (!split)
 		choices.push_back(MenuItem(PairLabel(node.type == Node::All)).Divided());
 
 	const unsigned int tag = line.tag;
@@ -1316,26 +1318,24 @@ void ConditionForm::DoRequest() {
 
 // Every word of a list is turned by a click on one, so all of them are lit while
 // the mouse is on it. What is asked along with the rest is the usual thing, and
-// said quietly; an alternative is not, and is in the colour of something to
-// click only where a click turns it.
+// said quietly; an alternative is not.
 void ConditionForm::ColorJoints() {
 	unsigned int lit = 0;
 	for (const Line* line : lines)
-		if (offer.alternatives && line->joint && line->joint->IsHovered())
+		if (line->joint && line->joint->IsHovered())
 			lit = line->joins;
-	const TextColor alternative = offer.alternatives ? Tokens::Text::Action : Tokens::Text::Body;
 	for (Line* line : lines) {
 		if (!line->joint)
 			continue;
 		TextColor wanted = lit != 0 && line->joins == lit ? Tokens::Text::ActionHover :
-			(line->joinsAll ? Tokens::Text::Muted : alternative);
+			(line->joinsAll ? Tokens::Text::Muted : Tokens::Text::Action);
 		if (line->joint->GetColor() != wanted)
 			line->joint->SetColor(wanted);
 	}
 }
 
-void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
-	entries = &offered;
+void ConditionForm::Sync(const std::vector<ItemNames::Entry>& named) {
+	entries = &named;
 	DoRequest();
 	ColorJoints();
 
@@ -1363,7 +1363,8 @@ void ConditionForm::Sync(const std::vector<ItemNames::Entry>& offered) {
 // Puts a row where its place in the condition has it: its word against its
 // label, whichever the word is, and its label's column ending where every other
 // row's does, however many boxes the row is in and for as long as the label fits.
-void ConditionForm::PlaceLine(Line& line, const Place& place, unsigned int width) {
+// Of the stats an item has, the first row is labelled for them all.
+void ConditionForm::PlaceLine(Line& line, const Place& place, unsigned int width, bool first) {
 	const bool empty = tree.children.empty();
 	const unsigned int inset = place.depth > 1 ? (place.depth - 1) * CF_BOX_INSET : 0;
 	const unsigned int above = place.opens * CF_BOX_ROOM;
@@ -1387,30 +1388,38 @@ void ConditionForm::PlaceLine(Line& line, const Place& place, unsigned int width
 		line.splitLink->SetText("%s", SplitLabel(in.type == Node::All));
 	}
 	if (line.label) {
+		if (use == Having)
+			line.label->SetText("%s", first ? StatsLabel : "");
 		const unsigned int least = line.label->GetNaturalXSize() + CF_GAP;
 		line.row->SetRule(line.label, Flexhook::Rule::Fixed(
 			(int)(std::max)(width > start ? width - start : 0, least)));
 	}
-	if (line.list) {
+	if (line.list && use == Matching) {
 		const bool all = ConditionBuilder::At(tree, place.at)->type == Node::All;
 		line.addLink->SetText("%s", empty ? FirstLabel : AddLabel(all));
 		line.dropLink->SetActive(place.depth > 0);
 	}
 
 	line.boxed->Set(place);
-	line.row->SetPadding((int)left, (int)above, (int)(inset + CF_BOX_SIDE), (int)below);
+	line.row->SetPadding((int)left, (int)above, use == Matching ? (int)(inset + CF_BOX_SIDE) : 0,
+		(int)below);
 	page->Add(line.row, above + below);
 }
 
 void ConditionForm::AddRows(unsigned int width) {
 	typedef Flexhook::Rule Rule;
-	if (tree.children.empty())
+	if (use == Matching && tree.children.empty())
 		page->Add(emptyRow);
-	for (const Place& place : ConditionBuilder::Lay(tree))
+	bool first = true;
+	for (const Place& place : ConditionBuilder::Lay(tree)) {
 		if (Line* line = LineOf(ConditionBuilder::At(tree, place.at)->tag))
-			PlaceLine(*line, place, width);
-	asTextRow->SetRule(asTextLabel, Rule::Fixed((int)width));
-	page->Add(asTextRow);
+			PlaceLine(*line, place, width, first);
+		first = false;
+	}
+	if (use == Matching) {
+		asTextRow->SetRule(asTextLabel, Rule::Fixed((int)width));
+		page->Add(asTextRow);
+	}
 	if (!problem.empty()) {
 		problemRow->SetRule(problemLabel, Rule::Fixed((int)width));
 		page->Add(problemRow);

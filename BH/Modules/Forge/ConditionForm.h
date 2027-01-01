@@ -34,50 +34,36 @@ class FormPage;
 // typed or pasted into, which the rows then follow; and under that, what is
 // wrong with it where something is.
 //
+// It is also how the stats one item has are said, as the condition that it has
+// just those. That is a list of stats and how much there is of each, with nothing
+// to join them by, no menu of anything else and no text.
+//
 // The rows are the form's own, made in a page it is given and handed to that
 // page among the owner's other rows. The form is filled from a condition and
-// writes one back, and knows nothing of what the condition belongs to. It is
-// drawn and laid out the one way wherever it is: an owner says only what its
-// menus offer.
+// writes one back, and knows nothing of what the condition belongs to.
 //
 // Items are picked by name from a list that hangs under their box while it is
 // typed in, as are the skills a stat names, the stats a sum adds and the game's
 // stats the filter has no word of its own for.
 class ConditionForm {
 	public:
-		// What the form's menus and links add to a condition. A condition that
-		// holds something they do not offer is shown as any other is.
-		struct Offer {
-			std::vector<ConditionBuilder::Kind> kinds;	// in the order the menu lists them
-			bool alternatives;		// one thing asked in place of another: or, and a list in a list
-			bool once;				// a kind the list already has is not added again, bar a stat
-			const char* empty;		// what the page says while nothing is asked
-			const char* emptyText;	// and what the box for the text says
+		enum Use {
+			Matching,		// a condition something is matched by
+			Having			// the stats one item has: MadeItem::StatsOf()
 		};
-
-		// Everything there is to ask, for a condition something is matched by.
-		static Offer Condition();
-
-		// What says what an item is, for a condition one item is made up to fit:
-		// one thing of each kind and as many stats as it has, with no alternatives.
-		static Offer OneItem();
 
 		// What is wrong with a condition as whoever uses it reads it, or nothing.
 		typedef std::function<std::string(const std::string& condition)> Checker;
 
 		// Built on the thread that can measure text. The list the pickers share
 		// is made in the tab, and the rows in the page.
-		ConditionForm(Drawing::HookGroup* tab, FormPage* page, const Offer& offer, Checker checker);
+		ConditionForm(Drawing::HookGroup* tab, FormPage* page, Use use, Checker checker);
 
 		// Makes the list the pickers share. Called once everything else in the
 		// tab has been made, so the list is drawn over all of it.
 		void BuildPicker();
 
 		void Load(const std::string& condition);
-
-		// Adds a row of a kind to the list the rest are in, as its menu does. One
-		// to fill in asks nothing until it has been.
-		void AddRow(ConditionBuilder::Kind kind);
 
 		// Reads back what is asked, and answers whether that has changed. While
 		// the text is being typed it is the condition, and the rows follow it.
@@ -102,7 +88,7 @@ class ConditionForm {
 		unsigned int NaturalLabelWidth() const { return jointWidth + labelWidth; };
 
 		// The least width a page can have and keep a stat and its number on one
-		// line.
+		// line, with the column of labels ahead of the stats of an item.
 		unsigned int MinWidth() const { return minWidth; };
 
 		// Changes whenever the rows have to be given to the page again.
@@ -145,9 +131,9 @@ class ConditionForm {
 			Drawing::Texthook* label;
 			std::vector<Drawing::Inputhook*> boxes;
 
-			// A term's: the word that joins it to the row over it, and the tag of
-			// the list whose word that is; and what puts something beside it,
-			// where alternatives are offered.
+			// A term's of a condition: the word that joins it to the row over it,
+			// and the tag of the list whose word that is; and what puts something
+			// beside it.
 			Drawing::Texthook* joint;
 			unsigned int joins;
 			bool joinsAll;
@@ -183,7 +169,7 @@ class ConditionForm {
 			Drawing::Inputhook* sumBox;
 			Drawing::Inputhook* rawBox;
 			Drawing::Inputhook* value;
-			unsigned int kindIndex, opIndex, tabIndex, classIndex;
+			unsigned int statIndex, opIndex, tabIndex, classIndex;
 			int skill;
 			int stat;							// by its number, -1 for none picked yet
 			int scale;							// how many of it the game holds for one shown
@@ -205,8 +191,12 @@ class ConditionForm {
 
 		Drawing::HookGroup* tab;
 		FormPage* page;
-		Offer offer;
+		Use use;
 		Checker checker;
+
+		// Which of ConditionStats::Kinds() a dropdown of stats offers, in order. After
+		// them are several added together, for a condition, and one written out.
+		std::vector<unsigned int> offered;
 
 		// How the condition is put together, each node with the tag of its row.
 		// What a term asks is in its row's controls, and is read from them.
@@ -268,6 +258,7 @@ class ConditionForm {
 		std::vector<std::string> pickerWords;		// the word each row stands for, empty for none
 		std::vector<int> pickerNumbers;				// or the skill's or stat's number, -1 for none
 
+		void MeasureCondition();
 		Line* LineOf(unsigned int tag) const;
 		void Ask(Request request, unsigned int tag);
 		Line* NewLine(bool list);
@@ -283,7 +274,8 @@ class ConditionForm {
 		ConditionBuilder::Node ReadTerm(Line& line);
 		void ReadTerms(ConditionBuilder::Node& node);
 		ConditionBuilder::Node ReadAll();
-		void PlaceLine(Line& line, const ConditionBuilder::Place& place, unsigned int labelWidth);
+		void PlaceLine(Line& line, const ConditionBuilder::Place& place, unsigned int labelWidth,
+			bool first);
 		void OpenMenu(Line& line, bool split);
 		void DoRequest();
 		void ColorJoints();
@@ -291,12 +283,16 @@ class ConditionForm {
 		void LoadStat(Line& line, const ConditionRows::StatRow& row);
 		bool ReadStat(Line& line, ConditionRows::StatRow& row);
 		void ClearStat(Line& line);
+		const ConditionStats::Kind* KindOf(const Line& line) const;
+		unsigned int IndexOf(unsigned int kind) const;
+		bool IsSum(const Line& line) const;
+		unsigned int WrittenIndex() const;
 		unsigned int ParamOf(const Line& line) const;
 		void ShowParam(Line& line);
 		static void KeepInOrder(Line& line);
 
 		static std::string SkillName(int skill);
-		static GameStats::Holder HolderOf(const Line& line);
+		GameStats::Holder HolderOf(const Line& line) const;
 		void EnsureSkills();
 		std::vector<std::string>& WordsOf(Target which);
 		void ShowSummaries();

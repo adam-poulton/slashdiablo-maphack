@@ -69,17 +69,34 @@ namespace ItemSample {
 			return { codes.first[grade - 1], codes.second[grade - 1], codes.third[grade - 1] };
 		}
 
+		// The stats the filter reads a word as where it stands for more than one, or
+		// for one or another by the kind of item it is on.
+		std::vector<unsigned short> StatsOf(const std::string& word, const ItemAttributes& attrs) {
+			if (word == "RES")
+				return { STAT_FIRERESIST, STAT_COLDRESIST, STAT_LIGHTNINGRESIST, STAT_POISONRESIST };
+			if (word == "ED" && (attrs.flags & ITEM_GROUP_ALLARMOR))
+				return { STAT_ENHANCEDDEFENSE };
+			if (word == "ED")
+				return { STAT_ENHANCEDMAXIMUMDAMAGE, STAT_ENHANCEDMINIMUMDAMAGE };
+			if (word == "MAXDUR")
+				return { STAT_ENHANCEDMAXDURABILITY };
+			return std::vector<unsigned short>();
+		}
+
 		// The stats the rows ask for, as the filter reads them, each as large as
-		// it has to be. What is asked of something that is not one stat, such as a
-		// price or a sum, is left out, as is all but the first of several
-		// alternatives.
+		// it has to be. What is asked of something that is not a stat, such as a
+		// price, or of a sum of several is left out, as is all but the first of
+		// several alternatives.
 		void AddStats(const std::vector<ConditionRows::StatRow>& asked,
-				std::vector<StatEntry>& entries) {
+				const ItemAttributes& attrs, std::vector<StatEntry>& entries) {
 			ItemFilterSettings settings;
 			settings.statMax = settings.skillMax = 0xFFFF;
 			for (const ConditionRows::StatRow& row : asked) {
 				if (row.orPrevious || row.op == '<')
 					continue;
+				const int least = row.value + (row.op == '>' ? 1 : 0);
+				for (unsigned short stat : StatsOf(row.what, attrs))
+					entries.push_back({ stat, 0, least });
 				std::vector<Condition*> read;
 				LastConditionType = CT_None;
 				std::string text = row.what + row.op + std::to_string(row.value);
@@ -147,7 +164,7 @@ namespace ItemSample {
 		facts.hasSockets = facts.sockets > 0;
 		if (facts.sockets > 0)
 			stats.entries.push_back({ STAT_SOCKETS, 0, facts.sockets });
-		AddStats(rows.stats, stats.entries);
+		AddStats(rows.stats, *facts.attrs, stats.entries);
 
 		world.charFlags = rows.gameType == ConditionRows::Classic ? 0 : PLAYER_TYPE_EXPANSION;
 		world.difficulty = (rows.difficulty ? rows.difficulty : ConditionRows::Difficulties) - 1;

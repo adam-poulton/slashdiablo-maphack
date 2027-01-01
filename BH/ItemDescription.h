@@ -84,6 +84,7 @@ namespace ItemDescription {
 		std::string uniqueImage;
 		std::string setImage;
 		int colorTable;				// which table colors a unique or a set item made on it
+		std::string groundImage;	// and what it is drawn as on the ground, "flphax"
 
 		Tier tier;
 		bool weapon;				// out of Weapons.txt, so speed means something
