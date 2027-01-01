@@ -387,18 +387,11 @@ void ItemMover::PickUpItem() {
 }
 
 void ItemMover::PutItemInContainer() {
-	BYTE PacketData[17] = {0x18,0,0,0,0};
-	*reinterpret_cast<int*>(PacketData + 1) = ActivePacket.itemId;
-	*reinterpret_cast<int*>(PacketData + 5) = ActivePacket.x;
-	*reinterpret_cast<int*>(PacketData + 9) = ActivePacket.y;
-	*reinterpret_cast<int*>(PacketData + 13)= ActivePacket.destination;
-	D2NET_SendPacket(17, 1, PacketData);
+	PutItemInStorage(ActivePacket.itemId, ActivePacket.x, ActivePacket.y, ActivePacket.destination);
 }
 
 void ItemMover::PutItemOnGround() {
-	BYTE PacketData[5] = {0x17,0,0,0,0};
-	*reinterpret_cast<int*>(PacketData + 1) = ActivePacket.itemId;
-	D2NET_SendPacket(5, 1, PacketData);
+	DropItem(ActivePacket.itemId);
 }
 
 void ItemMover::OnLeftClick(bool up, unsigned int x, unsigned int y, bool* block) {

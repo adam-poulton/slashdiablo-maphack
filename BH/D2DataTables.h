@@ -1582,6 +1582,31 @@ struct ItemsTxt //size = 0x1A8, Valid for Weapons, Armors, Misc.txts
 	WORD   _ALIGN;					//0x1A6
 };
 
+// A record of ItemTypes.txt. The links to other types are rows of the same table.
+struct ItemTypesTxt //size 0xE4
+{
+	char	szCode[4];				//0x00
+	short	wEquiv[2];				//0x04
+	BYTE	bRepair;				//0x08
+	BYTE	bBody;					//0x09
+	BYTE	bBodyLoc1;				//0x0A
+	BYTE	bBodyLoc2;				//0x0B
+	short	wShoots;				//0x0C
+	short	wQuiver;				//0x0E
+	BYTE	bThrowable;				//0x10
+	BYTE	bReload;				//0x11
+	BYTE	bReEquip;				//0x12
+	BYTE	bAutoStack;				//0x13
+	BYTE	bMagic;					//0x14
+	BYTE	bRare;					//0x15
+	BYTE	bNormal;				//0x16
+	BYTE	bCharm;					//0x17
+	BYTE	bGem;					//0x18
+	BYTE	bBeltable;				//0x19
+	BYTE	_1[0xCA];				//0x1A
+};
+static_assert(sizeof(ItemTypesTxt) == 0xE4, "a record of ItemTypes.txt is 0xE4 bytes");
+
 struct sgptDataTable {
 	BYTE*	pPlayerClass;			//0x00
 	DWORD	dwPlayerClassRecords;	//0x04
@@ -1716,7 +1741,7 @@ struct sgptDataTable {
 	BYTE*	pPetTypes;				//0xBEC
 	DWORD	dwPetTypesRecs;			//0xBF0
 	BYTE*	pItemsType;				//0xBF4
-	BYTE*	pItemsTypeTxt;			//0xBF8
+	ItemTypesTxt*	pItemsTypeTxt;	//0xBF8
 	DWORD	dwItemsTypeRecs;		//0xBFC
 	DWORD	dwItemsTypeNesting;		//0xC00
 	BYTE*	pItemsTypeNesting;		//0xC04

@@ -60,6 +60,9 @@ Time your runs against a route, with splits marked for you as you kill bosses, f
 * **Teleport past objects.** Holding right click to Teleport no longer stops when a chest or shrine passes under your cursor. On by default.
 * **Take town portals again sooner.** Take another portal after half a second instead of the game's longer wait. Off by default.
 
+### Items
+* **Pick up to cube when full.** With your inventory closed and full, items you pick up go straight into the Horadric Cube, if it is in your inventory and has room. Off by default.
+
 ### Map and screen
 * **Skip loading screens.** Go straight into the next act or game. A slow join still shows the loading screen. On by default.
 * **Buff timers.** Buff and curse icons count down the time they have left. Times for another Barbarian's war cries are estimates. On by default.

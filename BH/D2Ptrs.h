@@ -425,6 +425,9 @@ ASMPTR(D2CLIENT, PlaySound_I, 0x88A70, 0x26270)
 
 ASMPTR(D2CLIENT, InputCall_I, 0x147A0, 0xB6890)
 
+// Sends a 13 byte packet: al = its id, ecx, edx and one stack argument the three values after it.
+ASMPTR(D2CLIENT, SendPacket13_I, 0x148E0, 0x148E0)
+
 ASMPTR(D2CLIENT, Say_I, 0x70EC6, 0xB27A6)
 
 ASMPTR(D2CLIENT, BodyClickTable, 0xE0EC4, 0xEE4B8)
@@ -503,6 +506,23 @@ FUNCPTR(D2COMMON, GetItemFromInventory, UnitAny *__stdcall, (Inventory* inv), -1
 FUNCPTR(D2COMMON, GetNextItemFromInventory, UnitAny *__stdcall, (UnitAny *pItem), -10464, -10879)
 FUNCPTR(D2COMMON, GetItemType, int __stdcall, (UnitAny *pItem), -11088, -10121)
 FUNCPTR(D2COMMON, IsMatchingType, BOOL __stdcall, (UnitAny *pItem, int iType), -10744, -10601)
+
+// Which layout of Inventory.txt a storage page of the unit (STORAGE_CUBE, ...) has.
+FUNCPTR(D2COMMON, GetInventoryLayoutId, int __stdcall, (UnitAny* pUnit, DWORD dwStorage, BOOL bExpansion), -10584, -10584)
+// Where the item fits on a storage page, or FALSE where it fits nowhere. Nothing is moved.
+FUNCPTR(D2COMMON, GetFreePosition, BOOL __stdcall, (Inventory* pInventory, UnitAny* pItem, int nLayoutId, int* pX, int* pY, DWORD dwStorage), -10956, -10956)
+// The next tome after pAfter, or the first for NULL, with room for the scroll or tome.
+FUNCPTR(D2COMMON, FindFillableBook, UnitAny* __stdcall, (Inventory* pInventory, UnitAny* pItem, UnitAny* pAfter), -10964, -10964)
+// Likewise a stack with room for the item, among what is worn and in the inventory.
+FUNCPTR(D2COMMON, FindFillableEquipped, UnitAny* __stdcall, (Inventory* pInventory, UnitAny* pItem, UnitAny* pAfter), -10643, -10643)
+FUNCPTR(D2COMMON, FindFillableStack, UnitAny* __stdcall, (Inventory* pInventory, UnitAny* pItem, UnitAny* pAfter), -10836, -10836)
+// Whether a picked up item goes to the belt by itself: a kind that always does, or one like it is there.
+FUNCPTR(D2COMMON, BelongsInBelt, BOOL __stdcall, (Inventory* pInventory, UnitAny* pItem), -10624, -10624)
+FUNCPTR(D2COMMON, GetFreeBeltSlot, BOOL __stdcall, (Inventory* pInventory, UnitAny* pItem, int* pSlot), -10842, -10842)
+// The item in an EQUIP_ slot of what is worn, or NULL.
+FUNCPTR(D2COMMON, GetEquippedItem, UnitAny* __stdcall, (Inventory* pInventory, int nSlot), -11139, -11139)
+// The last three, each NULL or told whether that one requirement is met.
+FUNCPTR(D2COMMON, MeetsRequirements, BOOL __stdcall, (UnitAny* pItem, UnitAny* pUnit, BOOL bEquipping, BOOL* pStrength, BOOL* pDexterity, BOOL* pLevel), -10244, -10244)
 
 FUNCPTR(D2COMMON, GetRunesTxt, RunesTxt* __stdcall, (int RecordNo), -10006, -10405)
 FUNCPTR(D2COMMON, GetRunesTxtRecords, int* __stdcall, (void), -11032, -10981)
