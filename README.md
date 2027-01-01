@@ -47,6 +47,8 @@ Major features include:
   * Shift-rightclick moves between stash/open cube and inventory
   * Ctrl-rightclick moves from stash/open cube/inventory to ground
   * Ctrl-shift-rightclick moves from stash/inventory into closed cube
+* Pick up straight into the Horadric Cube when the inventory is closed and full
+  (`Pickup To Cube`, off by default)
 * Auto-party: automatically accept party invites (`Party Enabled`, on by
   default, no hotkey)
 * Auto-loot permission: automatically grant looting permission to your party

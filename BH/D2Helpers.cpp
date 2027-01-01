@@ -289,6 +289,21 @@ bool Interact(DWORD UnitId, DWORD UnitType) {
 	return 1;
 }
 
+void PutItemInStorage(DWORD itemId, DWORD column, DWORD row, DWORD storage) {
+	BYTE packet[17] = { 0x18 };
+	*(DWORD*)&packet[1] = itemId;
+	*(DWORD*)&packet[5] = column;
+	*(DWORD*)&packet[9] = row;
+	*(DWORD*)&packet[13] = storage;
+	D2NET_SendPacket(sizeof(packet), 1, packet);
+}
+
+void DropItem(DWORD itemId) {
+	BYTE packet[5] = { 0x17 };
+	*(DWORD*)&packet[1] = itemId;
+	D2NET_SendPacket(sizeof(packet), 1, packet);
+}
+
 std::string GetItemCode(int dwTxtFileNo) {
 	ItemText* text = D2COMMON_GetItemText(dwTxtFileNo);
 	std::string code = text->szCode;

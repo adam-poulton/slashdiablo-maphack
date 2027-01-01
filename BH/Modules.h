@@ -19,6 +19,7 @@
 #include "Modules\GameLoad\GameLoad.h"
 #include "Modules\TownPortal\TownPortal.h"
 #include "Modules\MovementMode\MovementMode.h"
+#include "Modules\CubePickup\CubePickup.h"
 #include "Modules\QuickCast\QuickCast.h"
 #include "Modules\Session\Session.h"
 #include "Modules\Session\SessionWindow.h"

@@ -159,6 +159,7 @@ void BH::Initialize()
 	new GameLoad();
 	new TownPortal();
 	new MovementMode();
+	new CubePickup();
 	new QuickCast();
 	new Session();
 	new SessionWindow();

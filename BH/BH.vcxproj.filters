@@ -189,6 +189,10 @@
     <ClCompile Include="Modules\TownPortal\TownPortal.cpp" />
     <ClCompile Include="Modules\MovementMode\MoveClick.cpp" />
     <ClCompile Include="Modules\MovementMode\MovementMode.cpp" />
+    <ClCompile Include="Modules\CubePickup\CubePickup.cpp" />
+    <ClCompile Include="Modules\CubePickup\GameRoom.cpp" />
+    <ClCompile Include="Modules\CubePickup\PickupFlow.cpp" />
+    <ClCompile Include="Modules\CubePickup\WornPair.cpp" />
     <ClCompile Include="Modules\Race\EditPage.cpp" />
     <ClCompile Include="Modules\Race\Race.cpp" />
     <ClCompile Include="Modules\Race\RaceHudLayout.cpp" />
@@ -492,6 +496,10 @@
     <ClInclude Include="Modules\TownPortal\TownPortal.h" />
     <ClInclude Include="Modules\MovementMode\MoveClick.h" />
     <ClInclude Include="Modules\MovementMode\MovementMode.h" />
+    <ClInclude Include="Modules\CubePickup\CubePickup.h" />
+    <ClInclude Include="Modules\CubePickup\GameRoom.h" />
+    <ClInclude Include="Modules\CubePickup\PickupFlow.h" />
+    <ClInclude Include="Modules\CubePickup\WornPair.h" />
     <ClInclude Include="Modules\Race\EditPage.h" />
     <ClInclude Include="Modules\Race\Race.h" />
     <ClInclude Include="Modules\Race\RaceHudLayout.h" />

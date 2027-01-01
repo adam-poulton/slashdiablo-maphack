@@ -1437,6 +1437,7 @@ enum QuestFlags {
 #define ITEM_HASSOCKETS			0x00000800 // Has sockets
 #define ITEM_INSTORE			0x00002000 // In npc store or gamble screen TODO: remove this?
 #define ITEMFLAG_NEW			0x00002000 // This flag is called 'new' by Nefarius
+#define ITEM_NOEQUIP			0x00004000 // The server does not put it on the character by itself
 #define ITEM_ISEAR				0x00010000 // Player's ear
 #define ITEM_STARTITEM			0x00020000 // Start item(1 selling/repair value)
 #define ITEM_COMPACTSAVE		0x00200000 

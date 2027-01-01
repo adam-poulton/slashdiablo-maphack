@@ -25,6 +25,11 @@ bool CastOnMap(WORD x, WORD y, bool Left);
 bool RunTo(WORD x, WORD y);
 bool Interact(DWORD UnitId, DWORD UnitType);
 
+// Ask the server to take the item off the cursor: into a storage page (STORAGE_CUBE,
+// ...) with its top left cell at column, row, or onto the ground.
+void PutItemInStorage(DWORD itemId, DWORD column, DWORD row, DWORD storage);
+void DropItem(DWORD itemId);
+
 std::string GetItemCode(int dwTxtFileNo);
 std::string GetItemName(UnitAny* item);
 bool IsTown(DWORD levelId);
